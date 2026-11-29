@@ -96,3 +96,6 @@ automation/notifier/*.app/
 
 # combat_actions_db.py's writer lock (python-tooling-44): an empty sidecar flock'd per write.
 foundry/actions.jsonl.lock
+
+# Movement playground suite results (kept records are findings-*.md / standing-*.md)
+automation/browser-test/movement-playground/suite/out/

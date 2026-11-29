@@ -2077,3 +2077,5 @@ accepted / warned.
 C30 / C56), C10 cleared for every core and the README (250 lines). `make test`: 2,461 passed, 9 skipped, 4 xfailed.
 `make foundry-movement-sim SEEDS=10000`: 0 failing runs, summary and per-seed digest identical to the 0.10.2 baseline.
 Not deployed by this slice.
+
+**Live (2026-11-28).** 0.10.3 deployed to the world (only ZZ GM8H and Claude online), opus review clean, Fable sign-off "ship". Final playground round `r7final` (all 16 stations, state and GPU paths): pass 118, fail 0, xfail 4, the same standing as 0.10.2's r6.1, no regressions; S01.k 24.7 ms for 8 on the GPU page (100 ms gate), S04.b 102 ms for 20 (250 ms gate), S05.i 46 ms (50 ms gate). S05.q (eight back and forth over the stair) run alone three times on the GPU page: 3 of 3 pass. Gates on the final tree: 772 node tests green, `make test` 2,461 passed, check-context OK, `sim-compare.sh` summary and digest identical over 10,000 seeds. Real data unchanged (29 scenes, 8 users, 333 actors, 26 journals). Known flake: R9 "warm max under 50 ms" (`narrow.test.mjs`:77), about one full check run in four, predates the cleanup (`context/foundry/movement.md` known limits).
