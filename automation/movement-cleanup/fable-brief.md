@@ -38,6 +38,6 @@ Source code outside tests went from 11,547 to 11,457 lines. The C10 size warning
 3. **`launch`'s `now0` is now an array.** The order is the same (Foundry ids are not integer-like). A duplicate member id would now send two updates, but each member comes from its own drag context, so ids are unique.
 4. **`game.pentaryn.movement.core` gained `GROUP_OPT` and `LEAD_OPT`.** This is additive, and no golden lists `core`.
 5. **0.10.3 has not been tested live** (the r6.1 standing is for 0.10.2). After the deploy and world relaunch, run `selftest()` and one playground round before main.
-6. **Known timing flake F6, unchanged.** Under the full suite, the R9 "warm max under 50 ms" check failed once at 50.04 ms. It passed on two re-runs (49.1, 44.3 ms); alone it is 28 ms either side.
+6. **Known timing flake F6, unchanged.** Under the full suite the R9 "warm max under 50 ms" check (narrow.test.mjs line 77) fails about one run in four (2 of 5 at HEAD; 1 of 4 on the pre-cleanup tree 5debda95, max 45-51 ms on both). It predates the cleanup; a red R9 timing line alone is not a regression, re-run it. Alone it is 28 ms.
 
 **Verdict:** no behaviour change found and no slice reverted. Recommend sign-off, with a live smoke test after deploy.

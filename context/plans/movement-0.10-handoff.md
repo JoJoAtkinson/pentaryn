@@ -1,7 +1,7 @@
 ---
 title: "pentaryn-movement 0.10.0 — handoff for Joe's play-test: the hands-on list and the report"
 status: built
-last_modified: 2026-11-24
+last_modified: 2026-11-28
 tags: [foundry, plans, movement, pathfinding, handoff]
 ---
 
@@ -96,6 +96,14 @@ At the same moment: Device 2 drags Heroes 1-4 to the east end, Device 1 drags He
 
 ### S16 Fight yard. Centre X 8700, Y 8700. Both devices.
 Scenario dialog: S16, scenario fight (a combat is running, Hero 1 has the turn). Device 2: select the heroes and drag Hero 1 to the far side. Look for: nothing moves at the drop, the leader walks first, then the others one at a time, each charged 5 ft a square; the slow one (speed 15) stops on the last square its movement pays for and a notice says so; the standing ally is not in the drag and is not walked through. Click the walker: the queue ends. Grab the Rider or the Horse: the mount leads and the rider goes with it.
+
+## 0.10.2 / 0.10.3: what to look at (added 2026-11-28)
+
+The module on the world is 0.10.3 (0.10.2's door plug and no page freeze, then the cleanup pass, behaviour identical). Two things changed what you feel; check them first, a minute each, on the same stations as above.
+
+1. **S07, the door plug states** (Device 1; paths reset first). Drop the leader one, two, three, then five squares past the open door with the eight heroes. Expect: one past, the leader stands in the way in and nobody passes it (no diagonal squeeze past the frame); two past, the free squares of the two columns just inside fill beside and behind the leader (six of eight), the doorway square last, the rest wait outside; three past, eight in; five past, everyone in as before. Look for: nobody ahead of the leader, nobody in the door frame at rest, no one standing outside while a free square inside is next to the leader. Say if a drop where "a little more of the party would have come through" still stops short.
+2. **S05, drop feel with no freeze** (Device 2). Box-select Hero 1-4 and drag to room B, then the eight. Expect: the leader sets off at once and the page never stalls (before 0.10.2 it held for 0.6 to 0.9 s on the eight); the pack sets off about a second after the leader over the stair (it waits for the plan; on open ground it is still one wave). Look for: a hitch in the pan or other tokens while the plan runs, a hero left behind without a notice (S05.q, the old weak spot), "No route there." on a second or third drag.
+3. **Anything else** should feel exactly as in 0.10.0/0.10.1: the cleanup moved code behind `core/` barrels and shared helpers, and the simulator (10,000 seeds) and 772 node tests judged it identical. If a drag feels different, Alt+W on that device and say which station.
 
 ## After
 
