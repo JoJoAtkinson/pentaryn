@@ -1,5 +1,21 @@
 # Changelog — pentaryn-movement
 
+## 0.10.3 — branch movement-0.9: the cleanup pass (no behaviour change)
+
+- **[declared] Cleanup, no behaviour change** (Joe's rule for the pass: behaviour identical). Dead code out (motion-core
+  `firstConflict` / `minSeparation` and the helpers only they used, pathfind-core `edgeKey`, four unread `ctx.expose`
+  keys); `stop.mjs` and `drop.mjs` helpers shared (`GROUP_OPT` / `LEAD_OPT` in movement-core, one `segDist` in
+  motion-core, `launch` and `launchLater` sharing `splitPlan` / `tellOutcome` / `waveOpts` / `ridersOfFn` /
+  `groupTag`); `narrow-core.mjs` and `file-core.mjs` are barrels over `core/` (`narrow-geom`, `narrow-field`,
+  `narrow-walk`, `stagger`, `lead`), every core file under 600 lines, export lists identical. The simulator over
+  10,000 seeds is identical to 0.10.2 (summary and per-seed digest), the API, hooks, settings and toolbar goldens are
+  byte-identical, and 248 characterisation tests (`pin-plan`, `pin-motion`, `pin-api`, `pin-stop`) pin the behaviour.
+  Tried and dropped: `walkFrom` on numeric keys (about 11 % of its self time, noise on the wall clock).
+- **Measured, kept:** the three stop rules the settle seemed to make redundant (`stopOrder`, `makeRoom`, the brush)
+  are each still load-bearing (517 / 8 / 5 simulator seeds change without them, 3 / 1 / 0 end in a HARD failure).
+- Docs: the README is 250 lines in the blueprint's order (the drag-help detail lives in `context/foundry/movement.md`).
+  Only the version string changed in code.
+
 ## 0.10.2 — branch movement-0.9: the door plug, no page freeze
 
 - **[declared] No page freeze on a big drop over a narrow way** (`drop.mjs` `groupDrop` / `planLater`, `file.mjs`

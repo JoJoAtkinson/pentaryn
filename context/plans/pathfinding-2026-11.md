@@ -1873,8 +1873,8 @@ protects).
 - Narrow ways (S05, S06) are outside the simulator: unit tests and the live rounds cover them. The timing gates are judged
   on the GPU page; the software-GL page misses them under load (S05.i 119 ms, S01.d 104 ms): the host, not the module.
 - Code size: drag assist 5,736 lines against the 4,200 target, narrow ways 1,294 against 280 (accepted for the deploy);
-  `stop.mjs` (842 to 1,384) holds three stop rules the settle made redundant (`stopOrder`, `makeRoom`, the brush):
-  consolidation is backlog, after the hands-on.
+  `stop.mjs` (842 to 1,384) holds three stop rules the settle seemed to make redundant (`stopOrder`, `makeRoom`, the
+  brush): **measured in the 0.10.3 cleanup (§18.13), each is still load-bearing and stays.**
 
 **Backlog, in order:** (1) the door plug's squares beside the leader just inside; (2) S05.p, the stair's stragglers (find the
 live cause: the page's route to a line point); (3) a Large leader's pack forming behind where it stops (R10); (4) fold the
@@ -2030,3 +2030,50 @@ own 21-23 ms, S01.k 3/3 (lastMs 17-28), S01.l at 4x: the drop's own 25-54 ms (wa
 one wave holds when the plan is under it); frames may still be 50-150 ms apart while it runs (Foundry's own handling
 of the moves' writes, not the plan). Not deployed.
 
+### 18.13 0.10.3: the cleanup pass (behaviour identical)
+
+Joe's rule for this pass (decisions.md, 2026-11-25): clean up and tighten, **behaviour identical**, make the module follow
+the addon blueprint like his other plugins. Built on the branch `movement-0.9`, from 0.10.2 (HEAD `5c0f62b5`); nothing
+else changed in the module but its version string, 0.10.2 to 0.10.3.
+
+**The net first.** Four characterisation files, 248 tests (`pin-plan` 35, `pin-motion` 47, `pin-api` 80, `pin-stop` 86),
+written against the unchanged 0.10.2: the pure cores, the API rows, the click-stop and the drop through their exports,
+never through a private helper the cleanup meant to delete. Node tests 525 to 773. The simulator (10,000 seeds) models
+`stop.mjs`, `drop.mjs` and `file.mjs` but does not run them, so for those files the pins are the only judge; a digest
+(a SHA-1 of each seed's whole record, `automation/movement-cleanup/sim-compare.sh`) judges the cores. Every slice ran both
+and the digest stayed identical to the baseline over all 10,000 seeds.
+
+**What went.** S1 dead code (196 lines out): motion-core `firstConflict`, `minSeparation` and their helpers, pathfind-core
+`edgeKey`, four `ctx.expose` keys no file read. S2 `stop.mjs` plumbing shared (`sizeOf`, `centreOf`, `discAt`, `routeOf`,
+`spotsFor`, `nameStayed`, `snapPx`, `carryTo`, `walkPoints`; `takenAround` builds its circle tests once). S3 the repeated
+constants and helpers in one place (`GROUP_OPT` / `LEAD_OPT` in movement-core, one `segDist` in motion-core with an `eps`
+parameter, because the two original guards differ: 0 and 1e-12; `drop.mjs` `launch` and `launchLater` share `splitPlan`,
+`tellOutcome`, `waveOpts`, `ridersOfFn`, `groupTag`). S5 `narrow-core.mjs` and `file-core.mjs` became barrels over `core/`
+(`narrow-geom`, `narrow-field`, `narrow-walk`; `stagger`, `lead`), every file under 600 lines, export lists identical.
+Not merged, because not identical: the two `segmentsCross` (EPS 1e-6 and 1e-9). S4 (`walkFrom` / `reachOf` on numeric
+keys) was built and measured: `walkFrom` self time 4.4 % to 4.0 % of a 300-seed profile and the simulator's wall clock
+unchanged, below the thresholds set beforehand (30 % of its self time, 3 % of the wall), so reverted, nothing committed.
+S6 this note, the README to the pattern (421 to 250 lines; the drag-help detail is in `context/foundry/movement.md`) and
+the version.
+
+**What stayed, and why.** The three stop rules the settle seemed to make redundant (backlog item 4 above) are
+**load-bearing**: with each switched off on the simulator's model of `stop.mjs`, over 10,000 seeds,
+
+| Rule switched off | Seeds that change | HARD failures |
+|---|---|---|
+| `stopOrder` | 517 | 3 (seeds 3847, 7696, 8249) |
+| `makeRoom` | 8 | 1 (seed 5418) |
+| the brush | 5 | 0 |
+
+Joe's rule is "identical", so none is deleted (auto-decision P1). `MOTION.restGap` stays although no code reads it
+(`status().group.limits.motion` prints `{ ...MOTION }`, a public read) and so does `remainingFrom` (the S3R1-01
+regression test's vehicle). The line targets (drag assist 4,200, narrow ways 280) need behaviour changes and were not
+chased: drag assist is 9,362 lines before and 9,269 after (93 net), the files behind barrels now all under 600; `drop.mjs`
+(1,932), `stop.mjs` (1,381), `file.mjs` (896) and `pathfind.mjs` (768) stay large features, as ties' `attributes.mjs` and
+aoe's `resolve.mjs` do on Joe's other modules. C30 / C56 (`stopOwn`) and C59 (the one-time 0.8.0 migration) stay as
+accepted / warned.
+
+**Gates (this tree).** `make foundry-movement-check`: 772 node tests (773 before S1, less its tests of the deleted `firstConflict` / `minSeparation`), 0 failing; conformance 95.9 % (47 / 49, accepted
+C30 / C56), C10 cleared for every core and the README (250 lines). `make test`: 2,461 passed, 9 skipped, 4 xfailed.
+`make foundry-movement-sim SEEDS=10000`: 0 failing runs, summary and per-seed digest identical to the 0.10.2 baseline.
+Not deployed by this slice.
