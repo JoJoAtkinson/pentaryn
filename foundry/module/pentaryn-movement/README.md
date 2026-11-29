@@ -128,8 +128,7 @@ row (any sender, run on the active GM, which stops only a move it started) and t
 |---|---|---|---|
 | Actor (a token's synthetic actor for an unlinked token) | `flags.pentaryn-movement.ghostInCombat` | GM | `true` = its owner may ghost it during a fight (Token HUD toggle, `setGhost(creature, { combat })`); cleared with `unsetFlag` |
 
-Settings: the world ones (GM) and the client ones (each player). Group waves and stops write token positions through
-core's own movement updates.
+Settings: the world ones (GM), the client ones (each player). Group waves and stops move tokens by core's own updates.
 
 ## Flags other modules read
 

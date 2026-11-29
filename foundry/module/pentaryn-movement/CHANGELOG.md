@@ -10,7 +10,8 @@
   `narrow-walk`, `stagger`, `lead`), every core file under 600 lines, export lists identical. The simulator over
   10,000 seeds is identical to 0.10.2 (summary and per-seed digest), the API, hooks, settings and toolbar goldens are
   byte-identical, and 248 characterisation tests (`pin-plan`, `pin-motion`, `pin-api`, `pin-stop`) pin the behaviour.
-  Tried and dropped: `walkFrom` on numeric keys (about 11 % of its self time, noise on the wall clock).
+  One additive read: `game.pentaryn.movement.core` (movement-core's exports) now also carries the two update-option
+  names, `GROUP_OPT` and `LEAD_OPT` (strings unchanged; no golden lists `core`'s keys). Tried and dropped: `walkFrom` on numeric keys (about 11 % of its self time, noise on the wall clock).
 - **Measured, kept:** the three stop rules the settle seemed to make redundant (`stopOrder`, `makeRoom`, the brush)
   are each still load-bearing (517 / 8 / 5 simulator seeds change without them, 3 / 1 / 0 end in a HARD failure).
 - Docs: the README is 250 lines in the blueprint's order (the drag-help detail lives in `context/foundry/movement.md`).
