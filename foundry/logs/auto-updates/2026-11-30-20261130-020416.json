@@ -1,0 +1,3782 @@
+{
+  "run_id": "20261130-020416",
+  "outcome": "done",
+  "started": "2026-11-30T02:04:16-0500",
+  "finished": "2026-11-30T02:18:36-0500",
+  "snapshot": "world-2026-11-30-070448-fvtt14.370-boss.tar.gz",
+  "native_snapshot": null,
+  "applied": [
+    {
+      "id": "core",
+      "type": "core",
+      "from": "14.370",
+      "to": "14.371",
+      "restarted": "self"
+    }
+  ],
+  "failed": [],
+  "recoveries": [],
+  "smoke": [
+    {
+      "world": "ardenford",
+      "ok": true,
+      "server_ok": true,
+      "client_ok": true,
+      "migrated_system": null,
+      "migrated_core": "14.370 \u2192 14.371",
+      "errors": [],
+      "notes": [],
+      "client": {
+        "gameReady": true,
+        "canvasReady": true,
+        "scene": "Arena Prison of the Condemned",
+        "systemVersion": "6.1.1",
+        "coreVersion": "14.371",
+        "durationMs": 120536,
+        "loggedInAs": "Gamemaster",
+        "note": null
+      }
+    },
+    {
+      "world": "ardenhaven",
+      "ok": true,
+      "server_ok": true,
+      "client_ok": true,
+      "migrated_system": null,
+      "migrated_core": "14.370 \u2192 14.371",
+      "errors": [],
+      "notes": [],
+      "client": {
+        "gameReady": true,
+        "canvasReady": true,
+        "scene": "Alchemist's Shop",
+        "systemVersion": "6.1.1",
+        "coreVersion": "14.371",
+        "durationMs": 82693,
+        "loggedInAs": "Gamemaster",
+        "note": null
+      }
+    },
+    {
+      "world": "pentaryn",
+      "ok": true,
+      "server_ok": true,
+      "client_ok": true,
+      "migrated_system": null,
+      "migrated_core": "14.370 \u2192 14.371",
+      "errors": [],
+      "notes": [],
+      "client": {
+        "gameReady": true,
+        "canvasReady": true,
+        "scene": "ZZ M2 Lit Village",
+        "systemVersion": "6.1.1",
+        "coreVersion": "14.371",
+        "durationMs": 87820,
+        "loggedInAs": "Gamemaster",
+        "note": null
+      }
+    },
+    {
+      "world": "space-journey",
+      "ok": true,
+      "server_ok": true,
+      "client_ok": true,
+      "migrated_system": null,
+      "migrated_core": "14.370 \u2192 14.371",
+      "errors": [],
+      "notes": [],
+      "client": {
+        "gameReady": true,
+        "canvasReady": true,
+        "scene": "1. The Library (The Parley)",
+        "systemVersion": "6.1.1",
+        "coreVersion": "14.371",
+        "durationMs": 85061,
+        "loggedInAs": "Gamemaster",
+        "note": null
+      }
+    }
+  ],
+  "warnings": {},
+  "messages": [
+    "escalation held ddb-importer: analysis recommends hold \u2014 Not confirmed. If 7.6.x renames the characterProcessDataComplete hook, drops it or changes its payload, nothing throws. The corrections just stop running after a sync. Only the GM-ready sweep would still catch synced actors.",
+    "escalation held enhancedcombathud-dnd5e: analysis recommends hold \u2014 Nothing confirmed. The special-action wraps find Argon's buttons by createChatMessage and by the package's i18n names, then wrap _onLeftClick per instance. If the major release renames these, the wraps are skipped without an error and Dash, Dodge and Hide stop spending the"
+  ],
+  "traceback": null,
+  "plan": {
+    "generated": "2026-11-30T02:06:41-0500",
+    "mode": "foundry",
+    "core": {
+      "installed": "14.370",
+      "channel": "stable"
+    },
+    "system": {
+      "id": "dnd5e",
+      "installed": "6.1.1"
+    },
+    "active_world_at_scan": null,
+    "worlds": [
+      {
+        "id": "ardenford",
+        "title": "Ardenford",
+        "system": "dnd5e",
+        "system_version": "6.1.1",
+        "core_version": "14.370",
+        "last_played": "Mon Nov 23 2026 02:14:43 GMT-0500 (Eastern Standard Time)"
+      },
+      {
+        "id": "ardenhaven",
+        "title": "ardenhaven",
+        "system": "dnd5e",
+        "system_version": "6.1.1",
+        "core_version": "14.370",
+        "last_played": "Mon Nov 23 2026 02:16:20 GMT-0500 (Eastern Standard Time)"
+      },
+      {
+        "id": "pentaryn",
+        "title": "Pentaryn",
+        "system": "dnd5e",
+        "system_version": "6.1.1",
+        "core_version": "14.370",
+        "last_played": "Mon Nov 30 2026 02:04:11 GMT-0500 (Eastern Standard Time)"
+      },
+      {
+        "id": "space-journey",
+        "title": "Space Journey",
+        "system": "dnd5e",
+        "system_version": "6.1.1",
+        "core_version": "14.370",
+        "last_played": "Mon Nov 23 2026 02:27:02 GMT-0500 (Eastern Standard Time)"
+      }
+    ],
+    "counts": {
+      "tracked": 20,
+      "protected": 7,
+      "local": 24,
+      "forked": 0,
+      "untracked": 0
+    },
+    "local_drift": [
+      {
+        "id": "pentaryn-feedback",
+        "installed": "0.1.2",
+        "repo": "0.1.2",
+        "note": "same version, different files in Data/ \u2014 run make foundry-feedback-sync",
+        "content_drift": true
+      },
+      {
+        "id": "pentaryn-seafoot-maps",
+        "installed": "1.0.0",
+        "repo": null,
+        "note": "installed but not present in foundry/module/"
+      }
+    ],
+    "decisions": [
+      {
+        "id": "core",
+        "type": "core",
+        "bucket": "auto",
+        "installed": "14.370",
+        "target": "14.371",
+        "bump": "minor",
+        "reasons": [
+          "build bump 14.370 -> 14.371 within generation 14; compatibility preview clean",
+          "not blocking, but noted: dice-so-nice (UNVERIFIED_BUILD), multi-token-edit (UNVERIFIED_BUILD), pentaryn-aoe (UNVERIFIED_BUILD), pentaryn-attunement (UNVERIFIED_BUILD), pentaryn-combat (UNVERIFIED_BUILD), pentaryn-creatures (UNVERIFIED_BUILD)"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "bucket": "hold",
+        "installed": "6.1.1",
+        "target": "6.1.2",
+        "bump": "patch",
+        "reasons": [
+          "not seen by a previous run \u2014 reviewed once before it can update unattended",
+          "adjudicated hold: Notes flag a Breaking Change: Activity#_finalizeMessageConfig is now async. Installed modules that subclass activities may need updating. Low impact today, but explicitly breaking."
+        ],
+        "notes_url": "https://github.com/foundryvtt/dnd5e/releases",
+        "protected": false,
+        "adjudication": "Notes flag a Breaking Change: Activity#_finalizeMessageConfig is now async. Installed modules that subclass activities may need updating. Low impact today, but explicitly breaking."
+      },
+      {
+        "id": "betterroofs",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "4.0.2",
+        "target": "4.0.2",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "ddb-importer",
+        "type": "module",
+        "bucket": "hold",
+        "installed": "7.5.9",
+        "target": "7.6.4",
+        "bump": "minor",
+        "reasons": [
+          "not seen by a previous run \u2014 reviewed once before it can update unattended",
+          "adjudicated apply: Minor jump with empty notes. Empty notes only require a hold on a major jump, and no specific risk is stated.",
+          "escalation: analysis recommends hold \u2014 Not confirmed. If 7.6.x renames the characterProcessDataComplete hook, drops it or changes its payload, nothing throws. The corrections just stop running after a sync. Only the GM-ready sweep would still catch synced actors."
+        ],
+        "notes_url": "https://github.com/mrprimate/ddb-importer/releases",
+        "protected": false,
+        "adjudication": "Minor jump with empty notes. Empty notes only require a hold on a major jump, and no specific risk is stated."
+      },
+      {
+        "id": "dice-so-nice",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "6.4.5",
+        "target": "6.4.5",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "dnd-dungeon-masters-guide",
+        "type": "module",
+        "bucket": "hold",
+        "installed": "2.0.0",
+        "target": "3.0.0",
+        "bump": "major",
+        "reasons": [
+          "not seen by a previous run \u2014 reviewed once before it can update unattended",
+          "adjudicated hold: Major jump (2.0.0 -> 3.0.0) with no release notes available. Policy requires a hold for a major version with missing notes."
+        ],
+        "notes_url": "https://github.com/foundryvtt/foundryvtt-premium-content/releases",
+        "protected": true,
+        "adjudication": "Major jump (2.0.0 -> 3.0.0) with no release notes available. Policy requires a hold for a major version with missing notes."
+      },
+      {
+        "id": "dnd-monster-manual",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "1.4.0",
+        "target": "1.4.0",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": true
+      },
+      {
+        "id": "dnd-players-handbook",
+        "type": "module",
+        "bucket": "hold",
+        "installed": "2.2.0",
+        "target": "3.0.0",
+        "bump": "major",
+        "reasons": [
+          "not seen by a previous run \u2014 reviewed once before it can update unattended",
+          "adjudicated hold: Major jump (2.2.0 -> 3.0.0) with no release notes available. Policy requires a hold for a major version with missing notes."
+        ],
+        "notes_url": "https://github.com/foundryvtt/foundryvtt-premium-content/releases",
+        "protected": true,
+        "adjudication": "Major jump (2.2.0 -> 3.0.0) with no release notes available. Policy requires a hold for a major version with missing notes."
+      },
+      {
+        "id": "eledryll-maps-castle-life-bundle-1",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "1.14.3",
+        "target": "1.14.3",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": true
+      },
+      {
+        "id": "eledryll-spiders-tear-opera-house",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "1.1.0",
+        "target": "1.1.0",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": true
+      },
+      {
+        "id": "enhancedcombathud",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "5.0.2",
+        "target": "5.0.2",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "enhancedcombathud-dnd5e",
+        "type": "module",
+        "bucket": "hold",
+        "installed": "5.2.3",
+        "target": "6.0.0",
+        "bump": "major",
+        "reasons": [
+          "not seen by a previous run \u2014 reviewed once before it can update unattended",
+          "adjudicated apply: Major jump, but notes exist and only mention removing unused internal checks for performance. No stated breaking change, migration, or incompatibility.",
+          "escalation: analysis recommends hold \u2014 Nothing confirmed. The special-action wraps find Argon's buttons by createChatMessage and by the package's i18n names, then wrap _onLeftClick per instance. If the major release renames these, the wraps are skipped without an error and Dash, Dodge and Hide stop spending the"
+        ],
+        "notes_url": "https://github.com/theripper93/enhancedcombathud-dnd5e/releases",
+        "protected": false,
+        "adjudication": "Major jump, but notes exist and only mention removing unused internal checks for performance. No stated breaking change, migration, or incompatibility."
+      },
+      {
+        "id": "fa-nexus",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.6.2",
+        "target": "0.6.2",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "foundry-mcp-bridge",
+        "type": "module",
+        "bucket": "hold",
+        "installed": "0.8.3-pentaryn.2",
+        "target": "0.8.6",
+        "bump": "patch",
+        "reasons": [
+          "pinned by update-policy.yml"
+        ],
+        "notes_url": "https://github.com/adambdooley/foundry-vtt-mcp/releases",
+        "protected": false
+      },
+      {
+        "id": "gm-vision",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "2.0.5",
+        "target": "2.0.5",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "item-piles",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "3.3.4",
+        "target": "3.3.4",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "itempilesdnd5e",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "1.1.0",
+        "target": "1.1.0",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "levels",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "7.0.3",
+        "target": "7.0.3",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "lib-wrapper",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "1.13.5.1",
+        "target": "1.13.5.1",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "mad-endlesswiz",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "14.1.0",
+        "target": "14.1.0",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": true
+      },
+      {
+        "id": "mad-endlesswiz2",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "14.1.0",
+        "target": "14.1.0",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": true
+      },
+      {
+        "id": "monks-active-tiles",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "14.01",
+        "target": "14.01",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "multi-token-edit",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "3.3.9",
+        "target": "3.3.9",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-aoe",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.8.10",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-aoe-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-attunement",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.3.0",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-attunement-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-combat",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.3.5",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-combat-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-creatures",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.5.1",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-creatures-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-cursors",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.2.0",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-cursors-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-dice",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.1.0",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-dice-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-dropbin",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.3.0",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-dropbin-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-feedback",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.1.2",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-feedback-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-importer",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "1.3.1",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-sync WORLD=<world> (then make foundry-clean), not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-journal",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.1.0",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-journal-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-lookup",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.3.0",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-lookup-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-movement",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.10.3",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-movement-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-names",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.1.1",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-names-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-pings",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.1.1",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-pings-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-pins",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.5.3",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-pins-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-portals",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.8.0",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-portals-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-prompts",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.4.6",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-prompts-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-reactions",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.1.1",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-reactions-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-resume",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.2.1",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-resume-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-riders",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.8.0",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-riders-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-seafoot-maps",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "1.0.0",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-seafoot-maps-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-senses",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.5.2",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-senses-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-ties",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.19.6",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-ties-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "pentaryn-transform",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "0.4.0",
+        "target": null,
+        "bump": "none",
+        "reasons": [
+          "built in this repo \u2014 updated by make foundry-transform-sync, not upstream"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "scene-packer",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "2.8.13",
+        "target": "2.8.13",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "socketlib",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "v1.1.4",
+        "target": "v1.1.4",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "theripper-premium-hub",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "6.0.2",
+        "target": "6.0.2",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "tile-scroll",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "5.0.0",
+        "target": "5.0.0",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": false
+      },
+      {
+        "id": "wall-height",
+        "type": "module",
+        "bucket": "skip",
+        "installed": "7.0.8",
+        "target": "7.0.8",
+        "bump": "none",
+        "reasons": [
+          "up to date"
+        ],
+        "notes_url": null,
+        "protected": false
+      }
+    ],
+    "upstream": {
+      "dnd5e": {
+        "id": "dnd5e",
+        "type": "system",
+        "installed": "6.1.1",
+        "latest": "6.1.2",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "14.367",
+          "verified": "14"
+        },
+        "relationships": {},
+        "protected": false,
+        "notes_url": "https://github.com/foundryvtt/dnd5e/releases",
+        "has_update": true,
+        "error": null,
+        "notes": [
+          {
+            "version": "release-6.1.2",
+            "name": "release-6.1.2",
+            "url": "https://github.com/foundryvtt/dnd5e/releases/tag/release-6.1.2",
+            "published": "2026-11-26T22:39:11Z",
+            "body": "This release is a small patch which typically contains bug fixes and sometimes small improvements. For the full 6.1.0 patch notes, please see [here](https://github.com/foundryvtt/dnd5e/releases/tag/release-6.1.0).\r\n\r\n---\r\n\r\n## \u26a0\ufe0fBreaking Changes\u26a0\ufe0f\r\n`Activity#_finalizeMessageConfig` is now `async`. Failing to `await super._finalizeMessageConfig` is presently harmless as the base implementation has no asynchronous code, though this may change in the future.\r\n\r\n## Compendium Content\r\n\r\n- [#7551] Fixed the reach of the Tyrannosaurus Rex's Tail attack (SRD 5.2).\r\n- [#7751] Fixed the Barbarian's Persistent Rage scaling (SRD 5.2).\r\n- [#7758] Fixed the Paladin's Divine Smite missing the Radiant typing from its extra damage.\r\n- [#7769] Fixed the Slow spell applying disadvantage on Dexterity saving throws, rather than a -2 penalty to them (SRD 5.1).\r\n- [#7770] Fixed Bestow Curse's Wisdom option not applying disadvantage on ability checks (SRD 5.1 & SRD 5.2).\r\n- [#7774] Fixed the Net requesting a saving throw rather than ability check (SRD 5.1).\r\n- [#7785] Fixed the Animate Dead spell missing its creature references in its Summon profile (SRD 5.1).\r\n\r\n## Bug Fixes\r\n\r\n- [#7654] Fixed Forward activities always inheriting activation cost even if overridden.\r\n- [#7664] Fixed a display issue in Item Grant advancement configurations.\r\n- [#7725] Fixed chat card description expanded state not persisting across card updates.\r\n- [#7738] Fixed `ChatMessage5e#getOriginatingMessage` sometimes not returning a `ChatMessage5e` instance.\r\n- [#7762] Fixed AC breakdown displaying attributions from ActiveEffect changes that were disabled due to their conditions not being met.\r\n- [#7765] Fixed stale enchantment restriction data preventing enchantment.\r\n- [#7768] Fixed Utility activity rolls using the wrong label.\r\n- [#7784] Fixed AC breakdown displaying the wrong sign for negative attributions.\r\n- [#7786] Fixed Bastion Craft orders ignoring the quantity of the dropped Item.\r\n- [#7789] Fixed moving gear from an NPC deleting the compendium source Item rather than the NPC's Item.\n\n**Installation:** To manually install this release, please use the following manifest URL: https://github.com/foundryvtt/dnd5e/releases/download/release-6.1.2/system.json"
+          }
+        ],
+        "manifest_url": "https://raw.githubusercontent.com/foundryvtt/dnd5e/master/system.json"
+      },
+      "betterroofs": {
+        "id": "betterroofs",
+        "type": "module",
+        "installed": "4.0.2",
+        "latest": "4.0.2",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "14",
+          "verified": "14",
+          "maximum": "14"
+        },
+        "relationships": {
+          "requires": [
+            {
+              "id": "lib-wrapper",
+              "type": "module",
+              "compatibility": {}
+            }
+          ],
+          "recommends": [
+            {
+              "id": "theripper-premium-hub",
+              "type": "module",
+              "reason": "TheRipper93's Module Hub will alert you of critical updates and give you easy access to documentation in the configure settings screen",
+              "compatibility": {}
+            }
+          ]
+        },
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": "https://github.com/theripper93/Better-Roofs/releases/latest/download/module.json"
+      },
+      "ddb-importer": {
+        "id": "ddb-importer",
+        "type": "module",
+        "installed": "7.5.9",
+        "latest": "7.6.4",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "14.367",
+          "verified": "14.367",
+          "maximum": 14
+        },
+        "relationships": {
+          "systems": [
+            {
+              "id": "dnd5e",
+              "type": "system",
+              "compatibility": {
+                "minimum": "6.0.3",
+                "verified": "6.1.2",
+                "maximum": "6.1.99"
+              }
+            }
+          ],
+          "recommends": [
+            {
+              "id": "auraeffects",
+              "type": "module",
+              "reason": "Automates DDB Importer aura features (e.g. Paladin auras) as Aura Effects."
+            },
+            {
+              "id": "tokenizer-2",
+              "type": "module",
+              "reason": "Allows the creation of Pog style tokens from the DDB art."
+            },
+            {
+              "id": "vision-5e",
+              "type": "module",
+              "reason": "Adds advanced Vision/Detection modes to the 5e system."
+            }
+          ]
+        },
+        "protected": false,
+        "notes_url": "https://github.com/mrprimate/ddb-importer/releases",
+        "has_update": true,
+        "error": null,
+        "notes": [
+          {
+            "version": "7.6.4",
+            "name": "Release 7.6.4",
+            "url": "https://github.com/MrPrimate/ddb-importer/releases/tag/7.6.4",
+            "published": "2026-11-28T15:43:52Z",
+            "body": ""
+          },
+          {
+            "version": "7.6.3",
+            "name": "Release 7.6.3",
+            "url": "https://github.com/MrPrimate/ddb-importer/releases/tag/7.6.3",
+            "published": "2026-11-15T19:02:47Z",
+            "body": ""
+          },
+          {
+            "version": "7.6.2",
+            "name": "Release 7.6.2",
+            "url": "https://github.com/MrPrimate/ddb-importer/releases/tag/7.6.2",
+            "published": "2026-11-13T19:40:03Z",
+            "body": ""
+          },
+          {
+            "version": "7.6.1",
+            "name": "Release 7.6.1",
+            "url": "https://github.com/MrPrimate/ddb-importer/releases/tag/7.6.1",
+            "published": "2026-11-13T08:20:44Z",
+            "body": ""
+          },
+          {
+            "version": "7.6.0",
+            "name": "Release 7.6.0",
+            "url": "https://github.com/MrPrimate/ddb-importer/releases/tag/7.6.0",
+            "published": "2026-11-01T11:17:21Z",
+            "body": ""
+          },
+          {
+            "version": "7.5.11",
+            "name": "Release 7.5.11",
+            "url": "https://github.com/MrPrimate/ddb-importer/releases/tag/7.5.11",
+            "published": "2026-10-28T20:51:11Z",
+            "body": ""
+          },
+          {
+            "version": "7.5.10",
+            "name": "Release 7.5.10",
+            "url": "https://github.com/MrPrimate/ddb-importer/releases/tag/7.5.10",
+            "published": "2026-10-28T09:56:43Z",
+            "body": ""
+          }
+        ],
+        "manifest_url": "https://github.com/mrprimate/ddb-importer/releases/download/latest/module.json"
+      },
+      "dice-so-nice": {
+        "id": "dice-so-nice",
+        "type": "module",
+        "installed": "6.4.5",
+        "latest": "6.4.5",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": 14,
+          "verified": "14.370"
+        },
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": "https://gitlab.com/riccisi/foundryvtt-dice-so-nice/-/raw/master/module/module.json"
+      },
+      "dnd-dungeon-masters-guide": {
+        "id": "dnd-dungeon-masters-guide",
+        "type": "module",
+        "installed": "2.0.0",
+        "latest": "3.0.0",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "14",
+          "verified": "14"
+        },
+        "relationships": {
+          "systems": [
+            {
+              "id": "dnd5e",
+              "type": "system",
+              "compatibility": {
+                "minimum": "6.1.1"
+              }
+            }
+          ]
+        },
+        "protected": true,
+        "notes_url": "https://github.com/foundryvtt/foundryvtt-premium-content/releases",
+        "has_update": true,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "dnd-monster-manual": {
+        "id": "dnd-monster-manual",
+        "type": "module",
+        "installed": "1.4.0",
+        "latest": "1.4.0",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "13",
+          "verified": "14"
+        },
+        "relationships": {
+          "systems": [
+            {
+              "id": "dnd5e",
+              "type": "system",
+              "compatibility": {
+                "minimum": "5.3.3"
+              }
+            }
+          ]
+        },
+        "protected": true,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "dnd-players-handbook": {
+        "id": "dnd-players-handbook",
+        "type": "module",
+        "installed": "2.2.0",
+        "latest": "3.0.0",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "14",
+          "verified": "14"
+        },
+        "relationships": {
+          "systems": [
+            {
+              "id": "dnd5e",
+              "type": "system",
+              "compatibility": {
+                "minimum": "6.1.0"
+              }
+            }
+          ]
+        },
+        "protected": true,
+        "notes_url": "https://github.com/foundryvtt/foundryvtt-premium-content/releases",
+        "has_update": true,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "eledryll-maps-castle-life-bundle-1": {
+        "id": "eledryll-maps-castle-life-bundle-1",
+        "type": "module",
+        "installed": "1.14.3",
+        "latest": "1.14.3",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "14",
+          "verified": "14"
+        },
+        "relationships": {},
+        "protected": true,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "eledryll-spiders-tear-opera-house": {
+        "id": "eledryll-spiders-tear-opera-house",
+        "type": "module",
+        "installed": "1.1.0",
+        "latest": "1.1.0",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "14",
+          "verified": "14"
+        },
+        "relationships": {},
+        "protected": true,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "enhancedcombathud": {
+        "id": "enhancedcombathud",
+        "type": "module",
+        "installed": "5.0.2",
+        "latest": "5.0.2",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "14",
+          "verified": "14",
+          "maximum": "14"
+        },
+        "relationships": {
+          "requires": [],
+          "recommends": [],
+          "systems": []
+        },
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": "https://github.com/theripper93/enhancedcombathud/releases/latest/download/module.json"
+      },
+      "enhancedcombathud-dnd5e": {
+        "id": "enhancedcombathud-dnd5e",
+        "type": "module",
+        "installed": "5.2.3",
+        "latest": "6.0.0",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "14",
+          "verified": "14",
+          "maximum": "14"
+        },
+        "relationships": {
+          "requires": [
+            {
+              "id": "enhancedcombathud",
+              "type": "module",
+              "compatibility": {
+                "minimum": "3.0.4"
+              }
+            }
+          ],
+          "systems": [
+            {
+              "id": "dnd5e",
+              "type": "system",
+              "compatibility": {
+                "minimum": "5.0.0"
+              }
+            }
+          ]
+        },
+        "protected": false,
+        "notes_url": "https://github.com/theripper93/enhancedcombathud-dnd5e/releases",
+        "has_update": true,
+        "error": null,
+        "notes": [
+          {
+            "version": "6.0.0",
+            "name": "6.0.0",
+            "url": "https://github.com/theripper93/enhancedcombathud-dnd5e/releases/tag/6.0.0",
+            "published": "2026-11-02T13:37:42Z",
+            "body": "- Removed unused checks, performance should increase"
+          }
+        ],
+        "manifest_url": "https://github.com/theripper93/enhancedcombathud-dnd5e/releases/latest/download/module.json"
+      },
+      "fa-nexus": {
+        "id": "fa-nexus",
+        "type": "module",
+        "installed": "0.6.2",
+        "latest": "0.6.2",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "14",
+          "verified": "14"
+        },
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": "https://github.com/Forgotten-Adventures/FA-Nexus/releases/latest/download/module.json"
+      },
+      "foundry-mcp-bridge": {
+        "id": "foundry-mcp-bridge",
+        "type": "module",
+        "installed": "0.8.3-pentaryn.2",
+        "latest": "0.8.6",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "13",
+          "verified": "14",
+          "maximum": "14"
+        },
+        "relationships": {},
+        "protected": false,
+        "notes_url": "https://github.com/adambdooley/foundry-vtt-mcp/releases",
+        "has_update": true,
+        "error": null,
+        "notes": [
+          {
+            "version": "0.8.6",
+            "name": "Foundry MCP Server v0.8.6",
+            "url": "https://github.com/adambdooley/foundry-vtt-mcp/releases/tag/v0.8.6",
+            "published": "2026-11-04T13:39:01Z",
+            "body": "## Foundry MCP Server v0.8.6\n\nComplete multi-platform distribution for Foundry MCP Server - AI-powered campaign management for Foundry VTT using Claude Desktop.\n\n**Compatible with Foundry VTT v13 and v14.**\n\n### Installation Options\n\n**Windows Users:**\n- Download `FoundryMCPServer-Setup-v0.8.6.exe`\n- Run installer (no admin rights required)\n- Automatic Claude Desktop configuration\n\n**Mac Users:**\n- Download `FoundryMCPServer-v0.8.6.dmg`\n- Open DMG and double-click the PKG installer\n- Choose components: MCP Server (required), Foundry Module, ComfyUI AI Maps\n- Automatic Claude Desktop configuration\n- To uninstall: Double-click `Uninstall.tool` from the DMG\n\n**Manual Installation (All Platforms):**\n- Download `foundry-mcp-server-v0.8.6.zip`\n- Extract and run with Node.js 18+\n- Manual Claude Desktop configuration required\n\n**Foundry VTT Users:**\n- Install directly from Foundry's module browser\n- Or use manifest: `https://github.com/adambdooley/foundry-vtt-mcp/releases/latest/download/module.json`\n\n### Quick Start\n1. Choose your installation method above\n2. Install MCP Bridge module in Foundry VTT\n3. Restart Claude Desktop\n4. Start creating AI-powered campaigns!\n\n### New in this release\n- `create-chat-message`: NPCs can speak in-character lines as speech bubbles, chat-log messages or whispers\n- DSA5: import characters from Dark Aid, Optolith-style or custom JSON exports\n- PF2e: the condition tools work again, and conditions are applied properly\n- dnd5e: removing a condition no longer deletes a larger effect that includes it, such as Paralyzed\n- The creature index now includes compendiums with non-Latin names, and the dnd5e size filter works\n- The Windows installer now configures Claude Desktop in third-party mode (AWS Bedrock or Google Vertex AI)\n\nSee the changelog for the full list.\n\n### Features\n- 50 MCP tools for comprehensive Foundry VTT integration\n- Multi-system support: D&D 5e, Pathfinder 2e, DSA5, Cosmere RPG, WFRP4e, and Mongoose Traveller 2e\n- Generic actor CRUD (create/update/delete actors and embedded items) across all systems\n- D&D 5e NPC creation suite: stat blocks, attacks, saves, auras, and spellcasting\n- Actor creation with natural language processing\n- Quest management with HTML generation and updates\n- Campaign system with multi-part structure and progress tracking\n- Dice roll coordination between Claude and Foundry players\n- Actor ownership management with bulk operations\n- Enhanced creature index for instant monster searches\n- AI-powered battlemap generation with ComfyUI integration\n\nFor full documentation, visit: https://github.com/adambdooley/foundry-vtt-mcp\n\n\n## What's Changed\n* feat(dsa5): add Dark Aid character JSON importer by @frankyh75 in https://github.com/adambdooley/foundry-vtt-mcp/pull/92\n* docs: bring tool count and list to 49 after the DSA5 importer by @adambdooley in https://github.com/adambdooley/foundry-vtt-mcp/pull/123\n* feat: add create-chat-message tool for in-character lines/chat messages by @tacostorm in https://github.com/adambdooley/foundry-vtt-mcp/pull/114\n* docs: bring tool count and list to 50 after create-chat-message by @adambdooley in https://github.com/adambdooley/foundry-vtt-mcp/pull/128\n* Fix: index packs with non-Latin1 labels; fix dnd5e size filter by @GoDsqF in https://github.com/adambdooley/foundry-vtt-mcp/pull/127\n* fix(installer): also configure Claude Desktop's third-party mode folder by @adambdooley in https://github.com/adambdooley/foundry-vtt-mcp/pull/129\n* fix(conditions): toggle conditions through the system's own API by @adambdooley in https://github.com/adambdooley/foundry-vtt-mcp/pull/130\n* chore(release): prepare v0.8.6 by @adambdooley in https://github.com/adambdooley/foundry-vtt-mcp/pull/131\n\n## New Contributors\n* @GoDsqF made their first contribution in https://github.com/adambdooley/foundry-vtt-mcp/pull/127\n\n**Full Changelog**: https://github.com/adambdooley/foundry-vtt-mcp/compare/v0.8.5...v0.8.6"
+          },
+          {
+            "version": "0.8.5",
+            "name": "Foundry MCP Server v0.8.5",
+            "url": "https://github.com/adambdooley/foundry-vtt-mcp/releases/tag/v0.8.5",
+            "published": "2026-10-17T15:34:17Z",
+            "body": "## Foundry MCP Server v0.8.5\n\nComplete multi-platform distribution for Foundry MCP Server - AI-powered campaign management for Foundry VTT using Claude Desktop.\n\n**Compatible with Foundry VTT v13 and v14.**\n\n### Installation Options\n\n**Windows Users:**\n- Download `FoundryMCPServer-Setup-v0.8.5.exe`\n- Run installer (no admin rights required)\n- Automatic Claude Desktop configuration\n\n**Mac Users:**\n- Download `FoundryMCPServer-v0.8.5.dmg`\n- Open DMG and double-click the PKG installer\n- Choose components: MCP Server (required), Foundry Module, ComfyUI AI Maps\n- Automatic Claude Desktop configuration\n- To uninstall: Double-click `Uninstall.tool` from the DMG\n\n**Manual Installation (All Platforms):**\n- Download `foundry-mcp-server-v0.8.5.zip`\n- Extract and run with Node.js 18+\n- Manual Claude Desktop configuration required\n\n**Foundry VTT Users:**\n- Install directly from Foundry's module browser\n- Or use manifest: `https://github.com/adambdooley/foundry-vtt-mcp/releases/latest/download/module.json`\n\n### Quick Start\n1. Choose your installation method above\n2. Install MCP Bridge module in Foundry VTT\n3. Restart Claude Desktop\n4. Start creating AI-powered campaigns!\n\n### New in this release\n- Security fix: bridge queries are now only accepted from GM users. Updating is recommended.\n- `manage-world-items` can read a world item in full: description, system data and rules\n- `get-character` can read an unlinked token's own stats and effects by token ID or UUID\n- PF2e: languages in `get-character`, and rule elements and effect changes now include their `key`\n- dnd5e: Activity save configuration and Advancement data are no longer dropped from detailed item reads\n- Clearer Claude Desktop config instructions for manual installs\n\nSee the changelog for the full list.\n\n### Features\n- 48 MCP tools for comprehensive Foundry VTT integration\n- Multi-system support: D&D 5e, Pathfinder 2e, DSA5, Cosmere RPG, WFRP4e, and Mongoose Traveller 2e\n- Generic actor CRUD (create/update/delete actors and embedded items) across all systems\n- D&D 5e NPC creation suite: stat blocks, attacks, saves, auras, and spellcasting\n- Actor creation with natural language processing\n- Quest management with HTML generation and updates\n- Campaign system with multi-part structure and progress tracking\n- Dice roll coordination between Claude and Foundry players\n- Actor ownership management with bulk operations\n- Enhanced creature index for instant monster searches\n- AI-powered battlemap generation with ComfyUI integration\n\nFor full documentation, visit: https://github.com/adambdooley/foundry-vtt-mcp\n\n\n## What's Changed\n* fix: preserve dnd5e Advancement and Activity save serialization by @LordSkull in https://github.com/adambdooley/foundry-vtt-mcp/pull/110\n* fix: resolve synthetic token actors in get-character by @LordSkull in https://github.com/adambdooley/foundry-vtt-mcp/pull/111\n* docs(get-character): mention token ID and UUID lookup in the tool description by @adambdooley in https://github.com/adambdooley/foundry-vtt-mcp/pull/113\n* feat(pf2e): include languages in get-character stats by @tacostorm in https://github.com/adambdooley/foundry-vtt-mcp/pull/112\n* feat(world-items): read a world item in full, and stop stripping rule element keys by @adambdooley in https://github.com/adambdooley/foundry-vtt-mcp/pull/119\n* docs: fix the Claude Desktop config instructions for manual installs by @adambdooley in https://github.com/adambdooley/foundry-vtt-mcp/pull/120\n* fix(security): check the calling user on bridge query handlers by @adambdooley in https://github.com/adambdooley/foundry-vtt-mcp/pull/121\n* chore(release): prepare v0.8.5 by @adambdooley in https://github.com/adambdooley/foundry-vtt-mcp/pull/122\n\n\n**Full Changelog**: https://github.com/adambdooley/foundry-vtt-mcp/compare/v0.8.4...v0.8.5"
+          },
+          {
+            "version": "0.8.4",
+            "name": "Foundry MCP Server v0.8.4",
+            "url": "https://github.com/adambdooley/foundry-vtt-mcp/releases/tag/v0.8.4",
+            "published": "2026-09-12T15:27:37Z",
+            "body": "## Foundry MCP Server v0.8.4\n\nComplete multi-platform distribution for Foundry MCP Server - AI-powered campaign management for Foundry VTT using Claude Desktop.\n\n**Compatible with Foundry VTT v13 and v14.**\n\n### Installation Options\n\n**Windows Users:**\n- Download `FoundryMCPServer-Setup-v0.8.4.exe`\n- Run installer (no admin rights required)\n- Automatic Claude Desktop configuration\n\n**Mac Users:**\n- Download `FoundryMCPServer-v0.8.4.dmg`\n- Open DMG and double-click the PKG installer\n- Choose components: MCP Server (required), Foundry Module, ComfyUI AI Maps\n- Automatic Claude Desktop configuration\n- To uninstall: Double-click `Uninstall.tool` from the DMG\n\n**Manual Installation (All Platforms):**\n- Download `foundry-mcp-server-v0.8.4.zip`\n- Extract and run with Node.js 18+\n- Manual Claude Desktop configuration required\n\n**Foundry VTT Users:**\n- Install directly from Foundry's module browser\n- Or use manifest: `https://github.com/adambdooley/foundry-vtt-mcp/releases/latest/download/module.json`\n\n### Quick Start\n1. Choose your installation method above\n2. Install MCP Bridge module in Foundry VTT\n3. Restart Claude Desktop\n4. Start creating AI-powered campaigns!\n\n### New in this release\n- Scene music and playlist tools: bind playlists and tracks to scenes, plus playlist CRUD and playback control\n- ActiveEffect management: create, update and delete effects on actors or their items\n- DSA5 system support, plus a new `replace-journal-page` tool\n- `manage-actors` can now place existing world actors onto the current scene\n- Fixes: `use-item` targeting on Foundry V13/V14, Windows installer upgrade safety (no longer risks an existing ComfyUI install), large responses timing out over WebRTC, and several D&D 5e feature-creation defects\n\nSee the changelog for the full list.\n\n### Features\n- 48 MCP tools for comprehensive Foundry VTT integration\n- Multi-system support: D&D 5e, Pathfinder 2e, DSA5, Cosmere RPG, WFRP4e, and Mongoose Traveller 2e\n- Generic actor CRUD (create/update/delete actors and embedded items) across all systems\n- D&D 5e NPC creation suite: stat blocks, attacks, saves, auras, and spellcasting\n- Actor creation with natural language processing\n- Quest management with HTML generation and updates\n- Campaign system with multi-part structure and progress tracking\n- Dice roll coordination between Claude and Foundry players\n- Actor ownership management with bulk operations\n- Enhanced creature index for instant monster searches\n- AI-powered battlemap generation with ComfyUI integration\n\nFor full documentation, visit: https://github.com/adambdooley/foundry-vtt-mcp\n\n\n## What's Changed\n* chore: correct release-notes tool count and system list by @adambdooley in https://github.com/adambdooley/foundry-vtt-mcp/pull/71\n* ci: guard against version drift across manifests by @adambdooley in https://github.com/adambdooley/foundry-vtt-mcp/pull/72\n* fix: repair scene background image after generate-map scene creation by @Sir-Salty-Bacon in https://github.com/adambdooley/foundry-vtt-mcp/pull/79\n* fix(module): use ws:// for loopback hosts even on HTTPS pages (#74) by @adambdooley in https://github.com/adambdooley/foundry-vtt-mcp/pull/82\n* feat: DSA5 adapter support (normalizePayload, describeActorSchema) + system detection + replace-journal-page tool by @frankyh75 in https://github.com/adambdooley/foundry-vtt-mcp/pull/81\n* fix: include scene_name in map job dedup hash (#80) by @adambdooley in https://github.com/adambdooley/foundry-vtt-mcp/pull/84\n* fix: register getPackIndex query for list-dsa5-archetypes (#77) by @adambdooley in https://github.com/adambdooley/foundry-vtt-mcp/pull/83\n* feat: add 'place' action to manage-actors for existing world actors (#75) by @adambdooley in https://github.com/adambdooley/foundry-vtt-mcp/pull/85\n* fix: scope .form-footer rules to the module's own settings forms by @apoapostolov in https://github.com/adambdooley/foundry-vtt-mcp/pull/97\n* Fix/journal page rename (Issue #95) by @tacostorm in https://github.com/adambd"
+          }
+        ],
+        "manifest_url": "https://github.com/adambdooley/foundry-vtt-mcp/releases/latest/download/module.json"
+      },
+      "gm-vision": {
+        "id": "gm-vision",
+        "type": "module",
+        "installed": "2.0.5",
+        "latest": "2.0.5",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "13",
+          "verified": "14"
+        },
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": "https://github.com/dev7355608/gm-vision/releases/latest/download/module.json"
+      },
+      "item-piles": {
+        "id": "item-piles",
+        "type": "module",
+        "installed": "3.3.4",
+        "latest": "3.3.4",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "13",
+          "verified": "14",
+          "maximum": "14"
+        },
+        "relationships": {
+          "requires": [
+            {
+              "id": "socketlib",
+              "type": "module"
+            },
+            {
+              "id": "lib-wrapper",
+              "type": "module"
+            }
+          ]
+        },
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": "https://github.com/fantasycalendar/FoundryVTT-ItemPiles/releases/latest/download/module.json"
+      },
+      "itempilesdnd5e": {
+        "id": "itempilesdnd5e",
+        "type": "module",
+        "installed": "1.1.0",
+        "latest": "1.1.0",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "12",
+          "verified": "14",
+          "maximum": "14"
+        },
+        "relationships": {
+          "requires": [
+            {
+              "id": "item-piles",
+              "type": "module",
+              "manifest": "https://github.com/fantasycalendar/FoundryVTT-ItemPiles/releases/latest/download/module.json",
+              "compatibility": {
+                "minimum": "3.2.7",
+                "verified": "3.2.7"
+              }
+            }
+          ]
+        },
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": "https://github.com/fantasycalendar/FoundryVTT-ItemPilesDnD5e/releases/latest/download/module.json"
+      },
+      "levels": {
+        "id": "levels",
+        "type": "module",
+        "installed": "7.0.3",
+        "latest": "7.0.3",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "14",
+          "verified": "14",
+          "maximum": "14"
+        },
+        "relationships": {
+          "requires": [
+            {
+              "id": "lib-wrapper",
+              "type": "module",
+              "compatibility": {}
+            }
+          ],
+          "recommends": []
+        },
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": "https://github.com/theripper93/Levels/releases/latest/download/module.json"
+      },
+      "lib-wrapper": {
+        "id": "lib-wrapper",
+        "type": "module",
+        "installed": "1.13.5.1",
+        "latest": "1.13.5.1",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "0.6.5",
+          "verified": "14"
+        },
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": "https://github.com/ruipin/fvtt-lib-wrapper/releases/latest/download/module.json"
+      },
+      "mad-endlesswiz": {
+        "id": "mad-endlesswiz",
+        "type": "module",
+        "installed": "14.1.0",
+        "latest": "14.1.0",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "14",
+          "verified": "14"
+        },
+        "relationships": {
+          "requires": [
+            {
+              "id": "scene-packer",
+              "type": "module",
+              "compatibility": {}
+            },
+            {
+              "id": "lib-wrapper",
+              "type": "module",
+              "compatibility": {}
+            },
+            {
+              "id": "multi-token-edit",
+              "type": "module",
+              "compatibility": {}
+            }
+          ],
+          "recommends": [
+            {
+              "id": "monks-active-tiles",
+              "type": "module",
+              "compatibility": {}
+            }
+          ]
+        },
+        "protected": true,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "mad-endlesswiz2": {
+        "id": "mad-endlesswiz2",
+        "type": "module",
+        "installed": "14.1.0",
+        "latest": "14.1.0",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "14",
+          "verified": "14"
+        },
+        "relationships": {
+          "requires": [
+            {
+              "id": "scene-packer",
+              "type": "module",
+              "compatibility": {}
+            },
+            {
+              "id": "lib-wrapper",
+              "type": "module",
+              "compatibility": {}
+            },
+            {
+              "id": "tile-scroll",
+              "type": "module",
+              "compatibility": {}
+            }
+          ],
+          "recommends": [
+            {
+              "id": "monks-active-tiles",
+              "type": "module",
+              "compatibility": {}
+            }
+          ]
+        },
+        "protected": true,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "monks-active-tiles": {
+        "id": "monks-active-tiles",
+        "type": "module",
+        "installed": "14.01",
+        "latest": "14.01",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "14",
+          "verified": "14"
+        },
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": "https://github.com/ironmonk108/monks-active-tiles/releases/latest/download/module.json"
+      },
+      "multi-token-edit": {
+        "id": "multi-token-edit",
+        "type": "module",
+        "installed": "3.3.9",
+        "latest": "3.3.9",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": 14,
+          "verified": "14.367"
+        },
+        "relationships": {
+          "requires": [
+            {
+              "id": "lib-wrapper",
+              "type": "module"
+            }
+          ]
+        },
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": "https://github.com/Aedif/multi-token-edit/releases/latest/download/module.json"
+      },
+      "pentaryn-aoe": {
+        "id": "pentaryn-aoe",
+        "type": "module",
+        "installed": "0.8.10",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-attunement": {
+        "id": "pentaryn-attunement",
+        "type": "module",
+        "installed": "0.3.0",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-combat": {
+        "id": "pentaryn-combat",
+        "type": "module",
+        "installed": "0.3.5",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-creatures": {
+        "id": "pentaryn-creatures",
+        "type": "module",
+        "installed": "0.5.1",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-cursors": {
+        "id": "pentaryn-cursors",
+        "type": "module",
+        "installed": "0.2.0",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-dice": {
+        "id": "pentaryn-dice",
+        "type": "module",
+        "installed": "0.1.0",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-dropbin": {
+        "id": "pentaryn-dropbin",
+        "type": "module",
+        "installed": "0.3.0",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-feedback": {
+        "id": "pentaryn-feedback",
+        "type": "module",
+        "installed": "0.1.2",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-importer": {
+        "id": "pentaryn-importer",
+        "type": "module",
+        "installed": "1.3.1",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-journal": {
+        "id": "pentaryn-journal",
+        "type": "module",
+        "installed": "0.1.0",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-lookup": {
+        "id": "pentaryn-lookup",
+        "type": "module",
+        "installed": "0.3.0",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-movement": {
+        "id": "pentaryn-movement",
+        "type": "module",
+        "installed": "0.10.3",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-names": {
+        "id": "pentaryn-names",
+        "type": "module",
+        "installed": "0.1.1",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-pings": {
+        "id": "pentaryn-pings",
+        "type": "module",
+        "installed": "0.1.1",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-pins": {
+        "id": "pentaryn-pins",
+        "type": "module",
+        "installed": "0.5.3",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-portals": {
+        "id": "pentaryn-portals",
+        "type": "module",
+        "installed": "0.8.0",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-prompts": {
+        "id": "pentaryn-prompts",
+        "type": "module",
+        "installed": "0.4.6",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-reactions": {
+        "id": "pentaryn-reactions",
+        "type": "module",
+        "installed": "0.1.1",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-resume": {
+        "id": "pentaryn-resume",
+        "type": "module",
+        "installed": "0.2.1",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-riders": {
+        "id": "pentaryn-riders",
+        "type": "module",
+        "installed": "0.8.0",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-seafoot-maps": {
+        "id": "pentaryn-seafoot-maps",
+        "type": "module",
+        "installed": "1.0.0",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-senses": {
+        "id": "pentaryn-senses",
+        "type": "module",
+        "installed": "0.5.2",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-ties": {
+        "id": "pentaryn-ties",
+        "type": "module",
+        "installed": "0.19.6",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "pentaryn-transform": {
+        "id": "pentaryn-transform",
+        "type": "module",
+        "installed": "0.4.0",
+        "latest": null,
+        "source": "local",
+        "compatibility": {},
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": null
+      },
+      "scene-packer": {
+        "id": "scene-packer",
+        "type": "module",
+        "installed": "2.8.13",
+        "latest": "2.8.13",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "0.8.6",
+          "verified": "14"
+        },
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": "https://github.com/League-of-Foundry-Developers/scene-packer/releases/download/2.8.13/module.json"
+      },
+      "socketlib": {
+        "id": "socketlib",
+        "type": "module",
+        "installed": "v1.1.4",
+        "latest": "v1.1.4",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "11",
+          "verified": "14"
+        },
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": "https://github.com/farling42/foundryvtt-socketlib/releases/latest/download/module.json"
+      },
+      "theripper-premium-hub": {
+        "id": "theripper-premium-hub",
+        "type": "module",
+        "installed": "6.0.2",
+        "latest": "6.0.2",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "14",
+          "verified": "14",
+          "maximum": "14"
+        },
+        "relationships": {},
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": "https://github.com/theripper93/theripper-premium-hub/releases/latest/download/module.json"
+      },
+      "tile-scroll": {
+        "id": "tile-scroll",
+        "type": "module",
+        "installed": "5.0.0",
+        "latest": "5.0.0",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "14",
+          "verified": "14"
+        },
+        "relationships": {
+          "requires": [
+            {
+              "id": "lib-wrapper",
+              "type": "module",
+              "compatibility": {}
+            }
+          ]
+        },
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": "https://github.com/theripper93/tile-scroll/releases/latest/download/module.json"
+      },
+      "wall-height": {
+        "id": "wall-height",
+        "type": "module",
+        "installed": "7.0.8",
+        "latest": "7.0.8",
+        "source": "manifest",
+        "compatibility": {
+          "minimum": "13",
+          "verified": "13"
+        },
+        "relationships": {
+          "requires": [
+            {
+              "id": "lib-wrapper",
+              "type": "module",
+              "compatibility": {}
+            }
+          ],
+          "recommends": [
+            {
+              "id": "theripper-premium-hub",
+              "type": "module",
+              "reason": "TheRipper93's Module Hub will alert you of critical updates and give you easy access to documentation in the configure settings screen",
+              "compatibility": {}
+            }
+          ]
+        },
+        "protected": false,
+        "notes_url": null,
+        "has_update": false,
+        "error": null,
+        "notes": [],
+        "manifest_url": "https://github.com/theripper93/wall-height/releases/latest/download/module.json"
+      },
+      "core": {
+        "id": "core",
+        "type": "core",
+        "installed": "14.370",
+        "latest": "14.371",
+        "source": "updateCheck",
+        "protected": false,
+        "has_update": true,
+        "notes_url": "<header id=\"update-header\">\n    <h2 class=\"border\" id=\"update-title\">Foundry Virtual Tabletop - Version 14 - Stable 13 Release Notes</h2>\n    <figure id=\"update-banner\">\n        <img alt=\"Release Notes for Foundry Virtual Tabletop Version 14\" src=\"https://r2.foundryvtt.com/website-uploads-public/screen/user_121189/v14-stable-13-release-banner-2026-11-24-ember-thorny-predicamente-2026-11-25.webp\" title=\"Foundry VTT - Version 14 - Stable 13 Release Notes\"/>\n        <figcaption>\n            Foundry VTT Version 14 Stable 13 (14.371), as shown with our own\n            <a href=\"https://foundryvtt.com/packages/crucible\" target=\"_blank\">Crucible</a>\n            game system and a battlemap from\n            <a href=\"https://foundryvtt.com/ember/\" target=\"_blank\">Ember Early Access</a>.\n        </figcaption>\n    </figure>\n</header>\n\n<section id=\"update-overview\">\n    <p>\n        Before turning our development focus fully to Version 15, we have released one more Version 14 (14.371) update\n        dedicated to security.\n    </p>\n    <p>\n        Recent advances in AI-assisted security research have uncovered vulnerabilities across a wide range of software,\n        including some of the libraries Foundry Virtual Tabletop relies on. Recently, a security researcher shared a\n        detailed report with us produced using Claude Mythos, a frontier model specialized in software security testing\n        which is not available to the general public. We chose to delay the start of Version 15 so we could carefully\n        work through that report and address its findings ourselves. The whole development team contributed towards that\n        process and this release contains those fixes along with updates to the underlying platform.\n    </p>\n    <p>\n        We recommend this update for everyone, and we strongly recommend it if you host Foundry Virtual Tabletop on a\n        public-facing domain, or run games for players you don't personally know. Those are the setups where these\n        issues matter most. We understand that some of you prefer to stay on an older generation of Foundry VTT.\n        Unfortunately, it isn't feasible for us to backport these fixes to older generations. If you stay on an older version, we recommend only hosting games and sharing your server address with players you trust. We normally avoid breaking changes during a Stable release, but a few were necessary to close these issues. These are detailed below.\n    </p>\n    <p>\n        For users who run Foundry VTT using the native application (most users), this release updates Electron to\n        <code>45.3.4</code> and requires a full reinstallation of the application, rather than an in-app update. For\n        users who host a server using Node.js, this release requires updating to Node.js <code>24.22.3</code> (LTS) or\n        <code>26.13.1</code> (LTS).\n    </p>\n    <p>\n        Thank you to the researcher who reported these issues responsibly, and to all of you for your support. Finding\n        and fixing issues like these quickly is a normal and important part of keeping software healthy, and it's how we\n        keep Foundry Virtual Tabletop a safe foundation for your games.\n    </p>\n    <p class=\"note warning\">\n        <strong>Warning:</strong> While this is categorized as a stable release there is always a\n        possibility of unexpected bugs or compatibility issues. As with any time you update the core software, be sure\n        to perform a complete backup of your user data to minimize any risk of data loss.\n    </p>\n</section>\n\n<section class=\"section-header\">\n    <h2 class=\"border\" id=\"breaking\">Breaking Changes</h2>\n    <p>\n        There are a couple of breaking changes in this release to be aware of as part of our security fixes.\n    </p>\n    <ul>\n        <li>\n            Disallow the creation of documents with <code>keepId: true</code> which already exist within the world or\n            compendium pack. This prevents any PLAYER from overwriting Macro, ChatMessage, Setting and FogExploration\n            records they are not allowed to update. It also prevents TRUSTED users from also being able to overwrite\n            any JournalEntry. Developers may instead rely on the new\n            <code>Document.createOrReplaceDocuments(data, options)</code> helper for creating a batch of documents,\n            some of which may already exist.\n        </li>\n        <li>\n            Prevent reassignment of Setting documents to different keys or different user scopes. This\n            prevents any PLAYER from being able to overwrite a server's live permission map, from replacing compendium\n            configuration, and from planting world-scoped settings that can shadow the real ones after a restart.\n        </li>\n        <li>\n            Introduce a new workflow that requires a script Macro authored or edited by a Player to be\n            approved by a Game Master before it can be executed by any other User. Script macros can still only be\n            authored by User roles which are given the <code>SCRIPT_MACRO</code> permission. Macros authored by users\n            with the Trusted, Assistant, or Game Master roles do not require approval.\n\n        </li>\n    </ul>\n</section>\n\n<section id=\"features\">\n    <h2 class=\"section-header border\">New Features</h2>\n    <h3 class=\"category-header\" id=\"features-apps\">Applications and User Interface</h3>\n    <p>\n        On a more exciting note, we have some new and exciting features, as well as some bug squashing and performance\n        enhancements for Apple Silicon\u2013based Macs.\n    </p>\n    <ul>\n        <li>\n            Added \"Attached to Token\" icon to Regions in the Placeable sidebar that are attached to a Token,\n            which changes its appearance when the Token is hidden.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/15008\" target=\"_blank\">(15008)</a>\n        </li>\n        <li>\n            When creating a new world and selecting an adventure, Foundry VTT now automatically selects the adventure's\n            system.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/15023\" target=\"_blank\">(15023)</a></li>\n\n    </ul>\n    <h3 class=\"category-header\" id=\"features-canvas\">The Game Canvas</h3>\n    <ul>\n        <li>\n            Added the ability to allow a Region's hidden state (<code>RegionDocument#hidden</code>) to differ from its\n            attached Token's hidden state (<code>TokenDocument#hidden</code>).\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/14496\" target=\"_blank\">(14496)</a>\n        </li>\n        <li>\n            Arc and weave VFX paths now handle explicitly passed control point elevation, sort, and scale.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/14985\" target=\"_blank\">(14985)</a>\n        </li>\n        <li>Added a <code>VFXSplinePath</code> with optional rotation steering.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/14986\" target=\"_blank\">(14986)</a>\n        </li>\n    </ul>\n</section>\n\n<section id=\"api\">\n    <h2 class=\"section-header border\">API Improvements</h2>\n    <h3 class=\"category-header\" id=\"api-apps\">Applications and User Interface</h3>\n    <ul>\n        <li>\n            Added an option for a ping+pan to choose whether the pan is constrained within the canvas, or within the\n            scene bounds. <a href=\"https://github.com/foundryvtt/foundryvtt/issues/15012\" target=\"_blank\">(15012)</a>\n        </li>\n    </ul>\n    <h3 class=\"category-header\" id=\"api-canvas\">The Game Canvas</h3>\n    <ul>\n        <li>\n            Added extension points for <code>DoorMesh</code> state updates.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/14981\" target=\"_blank\">(14981)</a>\n        </li>\n        <li>\n            Introduced a <code>VFXPosition</code> type and a <code>VFXPositionField</code> for storing them in data\n            structures.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/14984\" target=\"_blank\">(14984)</a>\n        </li>\n    </ul>\n</section>\n\n<section id=\"bugs\">\n    <h2 class=\"section-header border\">Bug Fixes</h2>\n    <h3 class=\"category-header\" id=\"bugs-architecture\">Architecture and Infrastructure</h3>\n    <ul>\n        <li>\n            Improved performance on Apple Silicon\u2013based Macs where large Token counts would significantly impact FPS.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/14967\" target=\"_blank\">(14967)</a>\n        </li>\n    </ul>\n\n    <h3 class=\"category-header\" id=\"bugs-docs\">Documents and Data</h3>\n    <ul>\n        <li>\n            Fixed a bug where changing Ownership of a JournalEntry through \"Show Players\" did not have the journal\n            entry appear in the player sidebar until they reloaded or changed JournalEntry sort order.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/14960\" target=\"_blank\">(14960)</a>\n        </li>\n        <li>\n            Fixed a bug where multiple calls to <code>registerHook</code> overwrote the earlier registration, allowing\n            the <code>SceneManager</code> to register multiple hooks for the same event.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/14972\" target=\"_blank\">(14972)</a>\n        </li>\n        <li>\n            Fixed a bug where <code>ClientDocument#createDialog</code> didn't respect\n            <code>createOptions#renderSheet = false</code> and would render the new sheet anyway.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/15003\" target=\"_blank\">(15003)</a>\n        </li>\n        <li>\n            Fixed a bug to prevent Region events triggering in Compendium packs because Region Behaviors in packs are\n            always inactive.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/15018\" target=\"_blank\">(15018)</a>\n        </li>\n        <li>\n            Fixed a bug where Non-GM users were unable to create folders in Compendium packs they own, and were unable\n            to see empty folders in Compendium packs they own.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/15019\" target=\"_blank\">(15019)</a>\n        </li>\n        <li>\n            Fixed a bug where <code>DocumentCollection#importDocument</code> prompted for a replacement when\n            <code>keepId: false</code> was passed.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/15024\" target=\"_blank\">(15024)</a>\n        </li>\n    </ul>\n\n    <h3 class=\"category-header\" id=\"bugs-apps\">Applications and User Interface</h3>\n    <ul>\n        <li>Fixed a bug where, when an Image was popped out, it had no scroll bars.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/13868\" target=\"_blank\">(13868)</a>\n        </li>\n        <li>\n            Fixed a bug where users were unable to scroll a long list of fonts in ProseMirror.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/14932\" target=\"_blank\">(14932)</a></li>\n        <li>\n            Fixed a bug where the <code>/setup</code> page could be configured to be themeless, making text unreadable.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/14990\" target=\"_blank\">(14990)</a>\n        </li>\n        <li>\n            Fixed a bug where Tokens revealed their measured movements to players if they had the\n            <code>Friendly</code> disposition, even when the Token was hidden.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/15017\" target=\"_blank\">(15017)</a>\n        </li>\n    </ul>\n\n    <h3 class=\"category-header\" id=\"bugs-canvas\">The Game Canvas</h3>\n    <ul>\n        <li>\n            Fixed a bug where a failed <code>Canvas#draw</code> made every later <code>Scene#view()</code> reject\n            until the user refreshed the page.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/14971\" target=\"_blank\">(14971)</a>\n        </li>\n        <li>\n            Fixed a bug where <code>PIXI.Ellipse#toPolygon</code> was not an available function.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/14962\" target=\"_blank\">(14962)</a>\n        </li>\n        <li>\n            Fixed a bug where Tiles with 0 rotation and either a horizontal or vertical scale not equal to 1 were not\n            migrated correctly in V14.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/15020\" target=\"_blank\">(15020)</a>\n        </li>\n    </ul>\n\n    <h3 class=\"category-header\" id=\"bugs-i18n\">Localization and Accessibility</h3>\n    <ul>\n        <li>\n            Fixed incorrect <code>PERMISSION.MacroScriptHint</code> hint.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/15006\" target=\"_blank\">(15006)</a>\n        </li>\n    </ul>\n\n    <h3 class=\"category-header\" id=\"bugs-other\">Other Changes</h3>\n    <ul>\n        <li>\n            Fixed <code>RegionDocument#_onDeleteDescendantDocuments</code> to pass in <code>documents</code> argument\n            when it calls <code>super._onDeleteDescendantDocuments</code>.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/14993\" target=\"_blank\">(14993)</a>\n        </li>\n        <li>\n            Fixed a bug where updating the attached token of multiple regions in the same operation did not update\n            <code>TokenDocument#attachments.regions</code> for all but one of the tokens that were attached prior.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/14994\" target=\"_blank\">(14994)</a>\n        </li>\n        <li>\n            Fixed a bug where<code>aria-label</code> with <code>data-tooltip</code> incorrectly rendered the value in\n            the <code>aria-label</code> as HTML instead of text in the tooltip.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/15007\" target=\"_blank\">(15007)</a>\n        </li>\n        <li>\n            Fixed a bug when a restricted Region attached to a Token was initially empty after creation if\n            <code>levels</code> was not present in the creation data.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/15016\" target=\"_blank\">(15016)</a>\n        </li>\n    </ul>\n</section>\n\n<section id=\"documentation\">\n    <h2 class=\"section-header border\">Documentation Improvements</h2>\n    <h3 class=\"category-header\" id=\"documentation-other\">Other Changes</h3>\n    <ul>\n        <li>\n            Fixed JSDoc errors for <code>SceneManager#_registerHooks</code>.\n            <a href=\"https://github.com/foundryvtt/foundryvtt/issues/14992\" target=\"_blank\">(14992)</a>\n        </li>\n    </ul>\n</section>\n\n<section id=\"security-fixes\">\n    <h2 class=\"section-header border\">Security Fixes</h2>\n    <ul>\n        <li>\n            Disallow the creation of documents with <code>keepId: true</code> which already exist within the world or\n            compendium pack.\n        </li>\n        <li>\n            Added a new <code>Document.createOrReplaceDocuments(data, options)</code> helper for creating a batch\n            of documents, some of which may already exist.\n        </li>\n        <li>\n            Prevent reassignment of Setting documents to different keys or different user scopes.\n        </li>\n        <li>\n            Enforced that certain setup actions cannot be performed while a World is active.\n        </li>\n        <li>\n            Improved the response codes used when rejecting unauthorized POST to a server setup route.\n        </li>\n        <li>\n            Limited anonymous socket connections and message sizes, and disconnect sockets with missing or expired\n            sessions.\n        </li>\n        <li>\n            Added a <code>proxyHops</code> setting to configure trusted proxy hops for socket connection limits.\n        </li>\n        <li>\n            PDF.js dependency upgraded from <code>4.x.x</code> to <code>6.5.438</code>.\n        </li>\n        <li>\n            Incorporated upstream security fixes.\n        </li>\n        <li>\n            Fixed folder settings being applied incorrectly to local and S3 paths containing special characters.\n        </li>\n        <li>\n            Validated and escape world background URLs on the Join Game and User Management pages.\n        </li>\n        <li>\n            Check upload permissions before parsing uploads and use temporary files to reduce memory usage.\n        </li>\n        <li>\n            Serve uploaded XML files as plain text while preserving SVG images.\n        </li>\n        <li>\n            Restricted folder management to the right users (Game Master, Assistant Game Master, and server\n            administrators) and validated folder settings.\n        </li>\n        <li>\n            Fixed a bug that allowed broadcasting of user activity data on behalf of another client.\n        </li>\n        <li>\n            Added a warning to input query dialogs (<code>DialogV2.query</code>) from untrusted players to be\n            mindful of sharing sensitive information.\n        </li>\n        <li>\n            Fixed some cases where users could share documents that they did not have ownership of.\n        </li>\n        <li>\n            Validate WebSocket connection origins while honoring reverse proxy settings.\n        </li>\n        <li>\n            Clone object and array field defaults to prevent shared state between Documents.\n        </li>\n        <li>\n            Fixed uploads to S3 buckets incorrectly overwriting non-media file types.\n        </li>\n        <li>\n            Restored the requirement that a User have <code>FILES_BROWSE</code> capability in order to assign\n            a wildcard Token texture path.\n        </li>\n        <li>\n            Keep trailing-slash redirects on the current origin.\n        </li>\n        <li>\n            <code>FVTTThrottle</code> repeated world data requests and retry delayed requests automatically.\n        </li>\n        <li>\n            Fixed <code>ProseMirrorAuthority</code> throwing errors on every autosave tick if a Document is\n            deleted while being edited.\n        </li>\n        <li>\n            Allow a change to the server administrator password to be effective immediately, even though a\n            server restart is still advised.\n        </li>\n        <li>\n            Assistant GMs can no longer change the password of other assistant GMs.\n        </li>\n        <li>\n            Limit in-game world configuration updates to supported fields on the active world.\n        </li>\n        <li>\n            Ensure proper escaping of field names in <code>DataModel</code> validation failure reporting.\n        </li>\n        <li>\n            Improved logging of established sessions.\n        </li>\n        <li>\n            Improved validation of base64 data in <code>FilePathField</code> and asserted allowed extension.\n        </li>\n        <li>\n            Assign <code>noopener</code> to links opened in a separate window.\n        </li>\n        <li>\n            Improved the efficiency of removing expired sessions.\n        </li>\n        <li>\n            Session creation now logged at the lowest logging level.\n        </li>\n        <li>\n            More graceful handling of bad socket requests.\n        </li>\n        <li>\n            Restricted game addresses refresh to be a Game Master only workflow.\n        </li>\n        <li>\n            Cache the results of a World size info for 60 seconds.\n        </li>\n        <li>\n            Ensured that it is possible to set folder-level privacy for paths inside an S3 bucket.\n        </li>\n        <li>\n            Improved parsing performance for roll formulas with nested parentheses and dice pools.\n        </li>\n        <li>\n            Restricted document requests to the public get, create, update, and delete actions.\n        </li>\n        <li>\n            Treat deferred inline-roll flavor as plain text when creating chat messages.\n        </li>\n        <li>\n            Fixed private folders not always applying to every version of a given path.\n        </li>\n        <li>\n            Escape user-supplied section ID when creating secret block replacement regex.\n        </li>\n        <li>\n            Macro ownership is governed by the ownership field alone. The author is no longer implicitly an\n            <code>OWNER</code>.\n        </li>\n    </ul>\n</section>",
+        "manifest_url": null,
+        "error": "release notes unavailable",
+        "notes": []
+      }
+    },
+    "forks": [
+      {
+        "fork": "JoJoAtkinson/foundry-vtt-mcp",
+        "upstream": "adambdooley/foundry-vtt-mcp",
+        "package_id": "foundry-mcp-bridge",
+        "ahead": 0,
+        "behind": 100,
+        "branch": "master",
+        "error": null,
+        "checkout_path": null,
+        "notes": [
+          "100 commit(s) behind upstream with no local changes \u2014 safe to fast-forward: gh repo sync JoJoAtkinson/foundry-vtt-mcp"
+        ]
+      }
+    ],
+    "buckets": {
+      "auto": [
+        "core"
+      ],
+      "review": [],
+      "hold": [
+        "dnd5e",
+        "ddb-importer",
+        "dnd-dungeon-masters-guide",
+        "dnd-players-handbook",
+        "enhancedcombathud-dnd5e",
+        "foundry-mcp-bridge"
+      ]
+    },
+    "host": [
+      {
+        "id": "node",
+        "label": "Node.js (Foundry's service)",
+        "installed": "24.22.3",
+        "target": null,
+        "bucket": "current",
+        "reason": "newest within >=24.22.1 <25.0.0",
+        "restart": [
+          "foundry"
+        ],
+        "detail": {
+          "engines": ">=24.22.1 <25.0.0"
+        }
+      },
+      {
+        "id": "apt:cloudflared",
+        "label": "cloudflared (apt)",
+        "installed": "2026.11.1",
+        "target": "2026.11.2",
+        "bucket": "auto",
+        "reason": "apt candidate",
+        "restart": [
+          "tunnel"
+        ],
+        "detail": {}
+      },
+      {
+        "id": "apt:infisical",
+        "label": "infisical (apt)",
+        "installed": "0.45.14",
+        "target": "0.45.15",
+        "bucket": "auto",
+        "reason": "apt candidate",
+        "restart": [],
+        "detail": {}
+      },
+      {
+        "id": "apt:gh",
+        "label": "gh (apt)",
+        "installed": "2.105.0",
+        "target": "2.106.0",
+        "bucket": "auto",
+        "reason": "apt candidate",
+        "restart": [],
+        "detail": {}
+      },
+      {
+        "id": "apt:ubuntu",
+        "label": "Ubuntu packages (apt)",
+        "installed": "4 pending",
+        "target": "4 upgraded",
+        "bucket": "auto",
+        "reason": "apt-get upgrade (ibus-gtk3, libibus-1.0-5, libsqlite3-0, rsyslog)",
+        "restart": [],
+        "detail": {
+          "packages": [
+            "ibus-gtk3",
+            "libibus-1.0-5",
+            "libsqlite3-0",
+            "rsyslog"
+          ]
+        }
+      },
+      {
+        "id": "rclone",
+        "label": "rclone (backups)",
+        "installed": "1.76.0",
+        "target": null,
+        "bucket": "current",
+        "reason": "current",
+        "restart": [],
+        "detail": {}
+      },
+      {
+        "id": "chrome",
+        "label": "chrome-headless-shell (headless GM)",
+        "installed": "158.0.8127.36",
+        "target": "158.0.8127.88",
+        "bucket": "auto",
+        "reason": "Chrome for Testing stable",
+        "restart": [
+          "bot"
+        ],
+        "detail": {}
+      },
+      {
+        "id": "claude",
+        "label": "Claude Code CLI (LLM steps)",
+        "installed": "2.1.332",
+        "target": null,
+        "bucket": "current",
+        "reason": "updates itself; verified by a real claude -p call",
+        "restart": [],
+        "detail": {}
+      },
+      {
+        "id": "python",
+        "label": "Python deps (.venv)",
+        "installed": "locked",
+        "target": null,
+        "bucket": "review",
+        "reason": "36 outdated \u2014 bump in pyproject/uv.lock by hand",
+        "restart": [],
+        "detail": {
+          "outdated": [
+            "anyio 4.14.2\u21924.16.0",
+            "cairosvg 2.9.0\u21922.9.1",
+            "cattrs 26.1.0\u219226.2.1",
+            "certifi 2026.7.22\u21922026.11.20",
+            "charset-normalizer 3.4.9\u21923.5.3",
+            "cssselect2 0.9.0\u21920.10.1",
+            "debugpy 1.8.21\u21921.8.22",
+            "executing 2.2.1\u21922.3.0",
+            "httpx 0.28.1\u21920.29.0",
+            "idna 3.18\u21923.20",
+            "iniconfig 2.3.0\u21922.3.1",
+            "ipykernel 7.3.0\u21927.4.0",
+            "ipython 9.16.1\u21929.19.1",
+            "jedi 0.20.0\u21920.20.1",
+            "jupyter-client 8.9.1\u21928.10.0",
+            "nest-asyncio2 1.7.2\u21921.7.4",
+            "numpy 2.5.2\u21922.5.5",
+            "packaging 26.3\u219226.4",
+            "pandas 3.0.5\u21923.1.1",
+            "pillow 12.3.0\u219213.0.0",
+            "platformdirs 4.11.1\u21924.14.9",
+            "pluggy 1.6.0\u21921.7.0",
+            "pure-eval 0.2.3\u21920.2.4",
+            "pycparser 3.0\u21923.12",
+            "pygments 2.20.0\u21922.21.0",
+            "pytest 9.1.1\u21929.2.0",
+            "python-dateutil 2.9.0.post0\u21924.0.0",
+            "python-dotenv 1.2.2\u21921.2.4",
+            "pyyaml 6.0.3\u21926.0.4",
+            "pyzmq 27.1.0\u219227.3.0"
+          ]
+        }
+      },
+      {
+        "id": "npm:headless-gm",
+        "label": "npm deps (headless-gm)",
+        "installed": "locked",
+        "target": null,
+        "bucket": "current",
+        "reason": "current",
+        "restart": [],
+        "detail": {
+          "outdated": []
+        }
+      },
+      {
+        "id": "npm:smoke",
+        "label": "npm deps (smoke)",
+        "installed": "locked",
+        "target": null,
+        "bucket": "review",
+        "reason": "1 outdated \u2014 npm update in automation/smoke",
+        "restart": [],
+        "detail": {
+          "outdated": [
+            "puppeteer-core 24.43.1\u219225.19.0"
+          ]
+        }
+      },
+      {
+        "id": "wsl",
+        "label": "WSL (Windows side)",
+        "installed": "3.0.5.0",
+        "target": null,
+        "bucket": "current",
+        "reason": "kernel 6.18.58.1-1; report only \u2014 update from Windows: wsl --update",
+        "restart": [],
+        "detail": {
+          "kernel": "6.18.58.1-1"
+        }
+      }
+    ],
+    "adjudication": {
+      "ran": true,
+      "error": null,
+      "call": {
+        "tier": "adjudicator",
+        "model": "opus",
+        "effort": "medium",
+        "ok": true,
+        "resolved_model": "claude-opus-5-5",
+        "cost_usd": 0.04319,
+        "seconds": 9.3,
+        "error": null,
+        "detail": "dnd5e, ddb-importer, dnd-dungeon-masters-guide, dnd-players-handbook, enhancedcombathud-dnd5e",
+        "budget_usd": 1.5,
+        "cost_known": true
+      },
+      "verdicts": [
+        {
+          "id": "dnd5e",
+          "verdict": "hold",
+          "rationale": "Notes flag a Breaking Change: Activity#_finalizeMessageConfig is now async. Installed modules that subclass activities may need updating. Low impact today, but explicitly breaking."
+        },
+        {
+          "id": "ddb-importer",
+          "verdict": "apply",
+          "rationale": "Minor jump with empty notes. Empty notes only require a hold on a major jump, and no specific risk is stated."
+        },
+        {
+          "id": "dnd-dungeon-masters-guide",
+          "verdict": "hold",
+          "rationale": "Major jump (2.0.0 -> 3.0.0) with no release notes available. Policy requires a hold for a major version with missing notes."
+        },
+        {
+          "id": "dnd-players-handbook",
+          "verdict": "hold",
+          "rationale": "Major jump (2.2.0 -> 3.0.0) with no release notes available. Policy requires a hold for a major version with missing notes."
+        },
+        {
+          "id": "enhancedcombathud-dnd5e",
+          "verdict": "apply",
+          "rationale": "Major jump, but notes exist and only mention removing unused internal checks for performance. No stated breaking change, migration, or incompatibility."
+        }
+      ]
+    }
+  },
+  "escalation": {
+    "enabled": true,
+    "tier_floor": "analyze",
+    "tier_ceiling": "analyze",
+    "tier": "analyze",
+    "ceiling_reasons": [],
+    "packages": [
+      {
+        "id": "core",
+        "type": "core",
+        "installed": "14.370",
+        "target": "14.371",
+        "bump": "minor",
+        "bucket": "auto",
+        "protected": false,
+        "notes_count": 0,
+        "notes_chars": 0,
+        "notes_url": null,
+        "adjustments": [
+          "dnd5e-legacy-roll-modes",
+          "core-region-placement-escape",
+          "core-admin-api",
+          "core-portals-relative-uuid",
+          "core-ties-flag-wipe",
+          "transform-preupdate-unwrap",
+          "creatures-libwrapper",
+          "argon-combat-special-actions",
+          "combat-argon-portrait-conditions",
+          "argon-combat-hud-follows",
+          "dnd5e-combat-roll-dialog-esc",
+          "combat-core-scrolling-text-guard",
+          "dnd5e-combat-roll-dialog-dock",
+          "combat-core-chat-notify-hidden-tab",
+          "core-combat-roll-resolver-focus",
+          "core-token-swap-no-animation",
+          "core-token-auto-rotate-handle",
+          "core-region-delete-handle-race",
+          "core-combat-helper-token-control",
+          "core-private-roll-rows-hidden",
+          "riders-argon-tooltip-item-rolldata",
+          "dnd5e-summon-keeps-sidebar",
+          "aoe-self-area-aim",
+          "aoe-area-walls",
+          "core-teleport-default-and-spread",
+          "combat-core-scrolling-text-teardown",
+          "pings-core-ping-handle",
+          "core-pings-user-activity-socket",
+          "core-board-cursor-vars",
+          "movement-drag-constrain-ghost",
+          "movement-keyboard-constrain-ghost",
+          "movement-pathfind-find-path",
+          "movement-group-drop",
+          "movement-click-stop",
+          "core-door-control-click-precedence",
+          "movement-stop-animation-defuse",
+          "movement-canvas-animation-registration",
+          "core-movement-group-drag-internals",
+          "movement-layer-sort-owned",
+          "feedback-console-error",
+          "feedback-console-warn",
+          "feedback-notifications-notify",
+          "core-riders-query-battle-medic",
+          "core-combat-flag-forced-replacement",
+          "core-combat-reads-aoe-placement",
+          "prompts-token-dblclick",
+          "core-light-animation-shader",
+          "core-primary-sort-layers",
+          "core-teleport-replacements",
+          "core-teleport-dialog-cards",
+          "core-teleport-replacements-follow",
+          "core-region-polygon-tree-warm",
+          "core-region-config-portal-card",
+          "pins-scene-activate",
+          "core-pins-level-switch-rule",
+          "core-pins-pull-replay",
+          "core-kit-pull-rule",
+          "core-portals-pull-rule",
+          "combat-core-token-hud-arithmetic",
+          "combat-core-roll-manually-evaluate",
+          "combat-core-roll-manually-dice-config",
+          "core-riders-expiry-delete",
+          "itempiles-dropbin-never-loot",
+          "core-region-wall-panels",
+          "core-region-spell-walls",
+          "core-controls-layer-wall-breaks",
+          "core-region-placement-panel-counter",
+          "dnd5e-riders-empower-chips",
+          "riders-duration-left",
+          "core-pins-scene-nav-tab"
+        ],
+        "modules": [
+          "pentaryn-aoe",
+          "pentaryn-combat",
+          "pentaryn-creatures",
+          "pentaryn-cursors",
+          "pentaryn-dropbin",
+          "pentaryn-feedback",
+          "pentaryn-movement",
+          "pentaryn-pings",
+          "pentaryn-pins",
+          "pentaryn-portals",
+          "pentaryn-prompts",
+          "pentaryn-riders",
+          "pentaryn-senses",
+          "pentaryn-ties",
+          "pentaryn-transform",
+          "scripts/foundry"
+        ],
+        "exposure": [],
+        "keyword_hits": {},
+        "history": "held",
+        "reasons": [
+          "build bump 14.370 -\u203a 14.371 within generation 14; compatibility preview clean",
+          "not blocking, but noted: dice-so-nice (UNVERIFIED_BUILD), multi-token-edit (UNVERIFIED_BUILD), pentaryn-aoe (UNVERIFIED_BUILD), pentaryn-attunement (UNVERIFIED_BUILD), pentaryn-combat (UNVERIFIED_BUILD), pentaryn-creatures (UNVERIFIED_BUILD)"
+        ],
+        "cached_analysis": false,
+        "analysis_failed_out": false
+      },
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "installed": "6.1.1",
+        "target": "6.1.2",
+        "bump": "patch",
+        "bucket": "hold",
+        "protected": false,
+        "notes_count": 1,
+        "notes_chars": 2253,
+        "notes_url": "https://github.com/foundryvtt/dnd5e/releases",
+        "adjustments": [
+          "dnd5e-armor-proficiencies",
+          "dnd5e-chat-message-types",
+          "dnd5e-importer-gate",
+          "dnd5e-legacy-roll-modes",
+          "dnd5e-token-size-lock",
+          "dnd5e-sense-vision-reset",
+          "itempiles-rarity-i18n",
+          "core-region-placement-escape",
+          "creatures-summon-library",
+          "dnd5e-combat-offhand-mode-reset",
+          "dnd5e-combat-roll-hooks",
+          "dnd5e-combat-roll-dialog-esc",
+          "dnd5e-combat-damage-at-zero",
+          "riders-argon-ritual-adept-list",
+          "argon-collapse-on-area-placement",
+          "dnd5e-concentration-summons",
+          "dnd5e-combat-roll-dialog-dock",
+          "argon-combat-item-button-bonus-pip",
+          "dnd5e-combat-self-effect-apply",
+          "dnd5e-combat-steady-aim-effect",
+          "core-token-swap-no-animation",
+          "argon-combat-item-button-spell-pips",
+          "dnd5e-combat-quickened-spell-bonus-pip",
+          "dnd5e-careful-spell-protected-rows",
+          "dnd5e-supersede-same-usage",
+          "core-private-roll-rows-hidden",
+          "dnd5e-cancelled-area-refund",
+          "dnd5e-summon-keeps-sidebar",
+          "dnd5e-restore-slot-default",
+          "dnd5e-untargeted-touch-self",
+          "dnd5e-same-spell-no-stack",
+          "aoe-self-area-aim",
+          "aoe-area-walls",
+          "dnd5e-instant-area-stationary",
+          "riders-summon-place-default",
+          "dnd5e-usage-dialog-first-click",
+          "riders-summon-wildcard-preview",
+          "dnd5e-riders-arcane-recovery-picker",
+          "dnd5e-riders-projectile-buttons",
+          "dnd5e-usage-dialog-single",
+          "dnd5e-riders-effect-choices",
+          "dnd5e-concentration-auto-break",
+          "attunement-item-tooltip-anchor",
+          "dnd5e-combat-usage-enter-uses",
+          "movement-drag-constrain-ghost",
+          "movement-keyboard-constrain-ghost",
+          "movement-pathfind-find-path",
+          "dnd5e-movement-pathfind-blocking",
+          "movement-group-drop",
+          "itempiles-dropbin-nan-attunement",
+          "dnd5e-riders-damage-tray-preset",
+          "dnd5e-riders-roll-term-riders",
+          "dnd5e-riders-sheet-hit-dice",
+          "dnd5e-light-summon-suppress",
+          "dnd5e-pins-transform-root",
+          "combat-dnd5e-sheet-arithmetic",
+          "combat-dnd5e-roll-manually-action",
+          "dnd5e-riders-self-cast-expiry",
+          "dnd5e-riders-summon-fell",
+          "dnd5e-riders-rest-card",
+          "dnd5e-riders-empowered-spell",
+          "dnd5e-dropbin-item-sheet-noloot",
+          "dnd5e-card-apply-takeover",
+          "dnd5e-card-healing-type",
+          "dnd5e-card-late-targets",
+          "dnd5e-self-card-targets-caster",
+          "dnd5e-card-applied-by-line",
+          "dnd5e-attack-card-hit-miss",
+          "core-region-wall-panels",
+          "core-region-spell-walls",
+          "core-region-placement-panel-counter",
+          "dnd5e-riders-omen-die-decides",
+          "dnd5e-riders-empower-chips",
+          "dnd5e-riders-empower-sheet-use",
+          "riders-duration-left",
+          "creatures-dnd5e-effect-isconcealed"
+        ],
+        "modules": [
+          "pentaryn-aoe",
+          "pentaryn-attunement",
+          "pentaryn-combat",
+          "pentaryn-creatures",
+          "pentaryn-cursors",
+          "pentaryn-dropbin",
+          "pentaryn-importer",
+          "pentaryn-movement",
+          "pentaryn-pins",
+          "pentaryn-portals",
+          "pentaryn-reactions",
+          "pentaryn-riders",
+          "pentaryn-senses",
+          "pentaryn-ties",
+          "pentaryn-transform",
+          "scripts/foundry"
+        ],
+        "exposure": [],
+        "keyword_hits": {
+          "breaking": 1
+        },
+        "history": "held",
+        "reasons": [
+          "not seen by a previous run \u2014 reviewed once before it can update unattended"
+        ],
+        "cached_analysis": false,
+        "analysis_failed_out": false
+      },
+      {
+        "id": "ddb-importer",
+        "type": "module",
+        "installed": "7.5.9",
+        "target": "7.6.4",
+        "bump": "minor",
+        "bucket": "auto",
+        "protected": false,
+        "notes_count": 7,
+        "notes_chars": 0,
+        "notes_url": "https://github.com/mrprimate/ddb-importer/releases",
+        "adjustments": [
+          "ddb-importer-sync-corrections"
+        ],
+        "modules": [
+          "pentaryn-importer"
+        ],
+        "exposure": [
+          "foundry/module/pentaryn-importer/api-manifest.mjs",
+          "foundry/module/pentaryn-importer/ddb-core.mjs",
+          "foundry/module/pentaryn-importer/ddb-corrections.mjs",
+          "foundry/module/pentaryn-importer/settings.mjs"
+        ],
+        "keyword_hits": {},
+        "history": "held",
+        "reasons": [
+          "not seen by a previous run \u2014 reviewed once before it can update unattended"
+        ],
+        "cached_analysis": false,
+        "analysis_failed_out": false
+      },
+      {
+        "id": "dnd-dungeon-masters-guide",
+        "type": "module",
+        "installed": "2.0.0",
+        "target": "3.0.0",
+        "bump": "major",
+        "bucket": "hold",
+        "protected": true,
+        "notes_count": 0,
+        "notes_chars": 0,
+        "notes_url": "https://github.com/foundryvtt/foundryvtt-premium-content/releases",
+        "adjustments": [],
+        "modules": [],
+        "exposure": [
+          "foundry/module/pentaryn-lookup/api.mjs",
+          "foundry/module/pentaryn-lookup/lookup-core.mjs",
+          "foundry/module/pentaryn-prompts/build-core.mjs"
+        ],
+        "keyword_hits": {},
+        "history": "held",
+        "reasons": [
+          "not seen by a previous run \u2014 reviewed once before it can update unattended"
+        ],
+        "cached_analysis": false,
+        "analysis_failed_out": false
+      },
+      {
+        "id": "dnd-players-handbook",
+        "type": "module",
+        "installed": "2.2.0",
+        "target": "3.0.0",
+        "bump": "major",
+        "bucket": "hold",
+        "protected": true,
+        "notes_count": 0,
+        "notes_chars": 0,
+        "notes_url": "https://github.com/foundryvtt/foundryvtt-premium-content/releases",
+        "adjustments": [],
+        "modules": [],
+        "exposure": [
+          "foundry/module/pentaryn-dropbin/itempiles.mjs",
+          "foundry/module/pentaryn-importer/ddb-core.mjs",
+          "foundry/module/pentaryn-lookup/lookup-core.mjs",
+          "foundry/module/pentaryn-prompts/build-core.mjs",
+          "foundry/module/pentaryn-prompts/packs-adapter.mjs"
+        ],
+        "keyword_hits": {},
+        "history": "held",
+        "reasons": [
+          "not seen by a previous run \u2014 reviewed once before it can update unattended"
+        ],
+        "cached_analysis": false,
+        "analysis_failed_out": false
+      },
+      {
+        "id": "enhancedcombathud-dnd5e",
+        "type": "module",
+        "installed": "5.2.3",
+        "target": "6.0.0",
+        "bump": "major",
+        "bucket": "auto",
+        "protected": false,
+        "notes_count": 1,
+        "notes_chars": 52,
+        "notes_url": "https://github.com/theripper93/enhancedcombathud-dnd5e/releases",
+        "adjustments": [
+          "argon-panel-injection",
+          "argon-combat-panel-injection",
+          "argon-combat-swing-pips",
+          "argon-combat-rerender-cleanup",
+          "argon-combat-special-actions",
+          "argon-combat-reaction-slot",
+          "riders-argon-ritual-adept-list",
+          "argon-shared-uses-badge",
+          "argon-combat-offhand-slot-dup",
+          "argon-combat-item-button-bonus-pip",
+          "argon-combat-item-button-spell-pips",
+          "riders-argon-metamagic-no-picker",
+          "riders-argon-tooltip-item-rolldata",
+          "argon-riders-long-casts",
+          "argon-combat-movement-redraw",
+          "argon-riders-omen-badge",
+          "dnd5e-riders-omen-die-decides"
+        ],
+        "modules": [
+          "pentaryn-combat",
+          "pentaryn-riders",
+          "pentaryn-transform"
+        ],
+        "exposure": [
+          "foundry/module/pentaryn-combat/hud/bars.mjs",
+          "foundry/module/pentaryn-combat/hud/buttons-ui.mjs",
+          "foundry/module/pentaryn-combat/patches.mjs",
+          "foundry/module/pentaryn-combat/turnflow/action-buttons.mjs",
+          "foundry/module/pentaryn-combat/turnflow/drawers.mjs",
+          "foundry/module/pentaryn-combat/turnflow/portrait.mjs",
+          "foundry/module/pentaryn-riders/argon-tidy.mjs",
+          "foundry/module/pentaryn-riders/argon.mjs",
+          "foundry/module/pentaryn-riders/rest.mjs",
+          "foundry/module/pentaryn-transform/form-picker.mjs",
+          "foundry/module/pentaryn-transform/hud-panels.mjs"
+        ],
+        "keyword_hits": {
+          "remov": 1
+        },
+        "history": "held",
+        "reasons": [
+          "not seen by a previous run \u2014 reviewed once before it can update unattended"
+        ],
+        "cached_analysis": false,
+        "analysis_failed_out": false
+      },
+      {
+        "id": "foundry-mcp-bridge",
+        "type": "module",
+        "installed": "0.8.3-pentaryn.2",
+        "target": "0.8.6",
+        "bump": "patch",
+        "bucket": "hold",
+        "protected": false,
+        "notes_count": 3,
+        "notes_chars": 11745,
+        "notes_url": "https://github.com/adambdooley/foundry-vtt-mcp/releases",
+        "adjustments": [],
+        "modules": [],
+        "exposure": [
+          "automation/smoke/pins-live.mjs",
+          "foundry/module/pentaryn-prompts/api.mjs",
+          "foundry/module/pentaryn-prompts/npc-adapter.mjs"
+        ],
+        "keyword_hits": {
+          "remov": 1,
+          "renam": 1,
+          "API": 1
+        },
+        "history": "held",
+        "reasons": [
+          "pinned by update-policy.yml"
+        ],
+        "cached_analysis": false,
+        "analysis_failed_out": false
+      }
+    ],
+    "triage": {
+      "ok": true,
+      "tier": "analyze",
+      "reason": "enhancedcombathud-dnd5e is a major bump (5.2.3 to 6.0.0) whose note says unused checks were removed. It has Argon adjustments in pentaryn-combat, riders and transform, and no API is named, so it needs analysis. Core and ddb-importer notes do not touch our code.",
+      "injection_suspected": false,
+      "packages": [
+        {
+          "id": "core",
+          "risk": "clean",
+          "areas": [],
+          "digest": []
+        },
+        {
+          "id": "ddb-importer",
+          "risk": "clean",
+          "areas": [],
+          "digest": []
+        },
+        {
+          "id": "enhancedcombathud-dnd5e",
+          "risk": "watch",
+          "areas": [
+            "pentaryn-combat",
+            "pentaryn-riders",
+            "pentaryn-transform"
+          ],
+          "digest": [
+            {
+              "kind": "removal",
+              "api": "",
+              "note": "6.0.0 notes say unused checks were removed, with no API named. Performance is said to improve. Major bump with adjustments on Argon bars."
+            }
+          ]
+        }
+      ]
+    },
+    "analysis": {
+      "core": {
+        "key": "f816648bc25dcd11ad3cb7e0",
+        "cached": false,
+        "path": "foundry/logs/auto-updates/plans/20261130-020416-core.md",
+        "impact": "none",
+        "confidence": "low",
+        "recommendation": "apply",
+        "areas": [
+          {
+            "area": "scripts/foundry",
+            "impact": "none",
+            "what_breaks": "Nothing known. If 14.371 changed the same-origin POST guard or the worldShutdown route, deactivate and login would fail with 400 or a redirect to /join."
+          },
+          {
+            "area": "pentaryn-aoe",
+            "impact": "none",
+            "what_breaks": "Nothing known. The Escape cancel calls core's private _cancelPlacement and reads _placementContext. If those were renamed, Escape would fall back to core's dismiss, which closes the sheet first."
+          },
+          {
+            "area": "pentaryn-ties",
+            "impact": "none",
+            "what_breaks": "Nothing known. If Roll._mapLegacyRollMode were removed, Study would refuse blind rolls cleanly, and the AoE NPC save would throw at line 384."
+          },
+          {
+            "area": "pentaryn-transform",
+            "impact": "none",
+            "what_breaks": "Nothing known. If core now unwraps ForcedReplacement before testing regions, the wrap is redundant but harmless."
+          },
+          {
+            "area": "pentaryn-pins",
+            "impact": "none",
+            "what_breaks": "Nothing known. The pull rule is copied from the 14.369 line numbers in teleport-token.mjs and token.mjs. If core changed that rule, pins could double-view or miss a level switch."
+          },
+          {
+            "area": "pentaryn-movement",
+            "impact": "none",
+            "what_breaks": "Nothing known. The module reads core drag state and tween internals. If they changed, ghost, pathfinding, group drops and click-to-stop fail open to core behaviour."
+          }
+        ],
+        "still_needed": [
+          {
+            "adjustment": "argon-combat-special-actions",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "argon-combat-hud-follows",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "dnd5e-legacy-roll-modes",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "No notes; private map still assumed present"
+          },
+          {
+            "adjustment": "core-region-placement-escape",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "Private _cancelPlacement; confirm first Escape cancels"
+          },
+          {
+            "adjustment": "core-admin-api",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "n/a",
+            "action": "keep",
+            "why": "Never retires; smoke login confirms"
+          },
+          {
+            "adjustment": "core-portals-relative-uuid",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "n/a",
+            "action": "keep",
+            "why": "Never retires"
+          },
+          {
+            "adjustment": "core-ties-flag-wipe",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "n/a",
+            "action": "keep",
+            "why": "Never retires"
+          },
+          {
+            "adjustment": "transform-preupdate-unwrap",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "No sign core unwraps operators now"
+          },
+          {
+            "adjustment": "creatures-libwrapper",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "Reads private fields; fails soft"
+          },
+          {
+            "adjustment": "combat-argon-portrait-conditions",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "dnd5e-combat-roll-dialog-esc",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "combat-core-scrolling-text-guard",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "No notes of a core fix"
+          },
+          {
+            "adjustment": "dnd5e-combat-roll-dialog-dock",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "combat-core-chat-notify-hidden-tab",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "No notes of a core fix"
+          },
+          {
+            "adjustment": "core-combat-roll-resolver-focus",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "No notes of a resolver change"
+          },
+          {
+            "adjustment": "core-token-swap-no-animation",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "No notes of an animation change"
+          },
+          {
+            "adjustment": "core-token-auto-rotate-handle",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "core-region-delete-handle-race",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "No notes"
+          },
+          {
+            "adjustment": "core-combat-helper-token-control",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "core-private-roll-rows-hidden",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "riders-argon-tooltip-item-rolldata",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "dnd5e-summon-keeps-sidebar",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "aoe-self-area-aim",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "Wraps placeRegions; confirm cone aim"
+          },
+          {
+            "adjustment": "aoe-area-walls",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "Wraps private constraint methods"
+          },
+          {
+            "adjustment": "core-teleport-default-and-spread",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "combat-core-scrolling-text-teardown",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "No notes"
+          },
+          {
+            "adjustment": "pings-core-ping-handle",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "No ping hook known"
+          },
+          {
+            "adjustment": "core-pings-user-activity-socket",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "Private socket payload; confirm"
+          },
+          {
+            "adjustment": "core-board-cursor-vars",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "Probe warns if internals vanish"
+          },
+          {
+            "adjustment": "movement-drag-constrain-ghost",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "No notes"
+          },
+          {
+            "adjustment": "movement-keyboard-constrain-ghost",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "Private result shape; confirm"
+          },
+          {
+            "adjustment": "movement-pathfind-find-path",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "No core pathfinder known"
+          },
+          {
+            "adjustment": "movement-group-drop",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "Private drop shape; confirm"
+          },
+          {
+            "adjustment": "movement-click-stop",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "No notes"
+          },
+          {
+            "adjustment": "core-door-control-click-precedence",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "No notes"
+          },
+          {
+            "adjustment": "movement-stop-animation-defuse",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "No notes"
+          },
+          {
+            "adjustment": "movement-canvas-animation-registration",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "No notes"
+          },
+          {
+            "adjustment": "core-movement-group-drag-internals",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "Private reads; fail open"
+          },
+          {
+            "adjustment": "movement-layer-sort-owned",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "Copy of core sort; confirm"
+          },
+          {
+            "adjustment": "feedback-console-error",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "feedback-console-warn",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "feedback-notifications-notify",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "core-riders-query-battle-medic",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "n/a",
+            "action": "keep",
+            "why": "Never retires"
+          },
+          {
+            "adjustment": "core-combat-flag-forced-replacement",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "n/a",
+            "action": "keep",
+            "why": "Never retires"
+          },
+          {
+            "adjustment": "core-combat-reads-aoe-placement",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "prompts-token-dblclick",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "No vetoable hook known"
+          },
+          {
+            "adjustment": "core-light-animation-shader",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "n/a",
+            "action": "keep",
+            "why": "Never retires"
+          },
+          {
+            "adjustment": "core-primary-sort-layers",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "core-teleport-replacements",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "core-teleport-dialog-cards",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "DOM shape; confirm dialog"
+          },
+          {
+            "adjustment": "core-teleport-replacements-follow",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "core-region-polygon-tree-warm",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "No notes of a segmentizer fix"
+          },
+          {
+            "adjustment": "core-region-config-portal-card",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "pins-scene-activate",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "No veto API known"
+          },
+          {
+            "adjustment": "core-pins-level-switch-rule",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "investigate",
+            "why": "Copy of core logic; diff 14.371 token.mjs"
+          },
+          {
+            "adjustment": "core-pins-pull-replay",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "No notes"
+          },
+          {
+            "adjustment": "core-kit-pull-rule",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "investigate",
+            "why": "Copy of core logic; diff teleport-token.mjs"
+          },
+          {
+            "adjustment": "core-portals-pull-rule",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "combat-core-token-hud-arithmetic",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "combat-core-roll-manually-evaluate",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "Synchronous prefix may shift; confirm"
+          },
+          {
+            "adjustment": "combat-core-roll-manually-dice-config",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing known",
+            "action": "keep",
+            "why": "Paired with evaluate wrap"
+          },
+          {
+            "adjustment": "core-riders-expiry-delete",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "itempiles-dropbin-never-loot",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "core-region-wall-panels",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "core-region-spell-walls",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "core-controls-layer-wall-breaks",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "core-region-placement-panel-counter",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "dnd5e-riders-empower-chips",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "riders-duration-left",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          },
+          {
+            "adjustment": "core-pins-scene-nav-tab",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "",
+            "action": "investigate",
+            "why": "the analyst gave no verdict for this row"
+          }
+        ],
+        "plan_head": [
+          "Confirm the world and core backups for 14.370 exist before you start.",
+          "Run make foundry-adjustments-check and pytest scripts/tests/ on 14.370 to get a baseline.",
+          "Apply the core update 14.370 to 14.371. The world migration runs at launch."
+        ]
+      },
+      "ddb-importer": {
+        "key": "0a369f120c84f78fed032dd9",
+        "cached": false,
+        "path": "foundry/logs/auto-updates/plans/20261130-020416-ddb-importer.md",
+        "impact": "latent",
+        "confidence": "low",
+        "recommendation": "hold",
+        "areas": [
+          {
+            "area": "pentaryn-importer",
+            "impact": "latent",
+            "what_breaks": "Not confirmed. If 7.6.x renames the characterProcessDataComplete hook, drops it or changes its payload, nothing throws. The corrections just stop running after a sync. Only the GM-ready sweep would still catch synced actors."
+          },
+          {
+            "area": "pentaryn-importer",
+            "impact": "latent",
+            "what_breaks": "Not confirmed. If importId stops changing on each import, the sweep no longer spots new syncs (line 628). If the import path now honours another freeze flag, our rules would overwrite items that ddb-importer leaves alone."
+          },
+          {
+            "area": "pentaryn-importer",
+            "impact": "latent",
+            "what_breaks": "Not confirmed. The sweep finds DDB actors by flags.ddbimporter and reads importId from it. If 7.6.x moves or renames that flag scope, the corrections, the sweep and the plan/apply API all treat every character as non-DDB."
+          }
+        ],
+        "still_needed": [
+          {
+            "adjustment": "ddb-importer-sync-corrections",
+            "working": "unknown",
+            "needed": "unknown",
+            "native_now": "Unknown. The empty notes give no sign that ddb-importer now gets custom gear types, innate free casts or PHB spells on item Cast activities right by itself.",
+            "action": "investigate",
+            "why": "This relies on the hook name and payload, the importId flag and the ignoreItemImport flag. Empty notes for 7.6.x cannot confirm any of them, and the last run was held."
+          }
+        ],
+        "plan_head": [
+          "Find out why the earlier 7.5.9 to 7.6.3 review was held, and settle that first.",
+          "In the ddb-importer 7.6.4 source, confirm the hook ddb-importer.characterProcessDataComplete still fires through Hooks.callAll with actor and ddbCharacter, after the import is written.",
+          "Confirm the character importer still sets a fresh flags.ddbimporter.importId on every import, and that the flag scope is still ddbimporter."
+        ]
+      },
+      "enhancedcombathud-dnd5e": {
+        "key": "852c5be883fae32cee625c66",
+        "cached": false,
+        "path": "foundry/logs/auto-updates/plans/20261130-020416-enhancedcombathud-dnd5e.md",
+        "impact": "none",
+        "confidence": "low",
+        "recommendation": "hold",
+        "areas": [
+          {
+            "area": "pentaryn-combat",
+            "impact": "none",
+            "what_breaks": "Nothing confirmed. The special-action wraps find Argon's buttons by createChatMessage and by the package's i18n names, then wrap _onLeftClick per instance. If the major release renames these, the wraps are skipped without an error and Dash, Dodge and Hide stop spending the Action pip."
+          },
+          {
+            "area": "pentaryn-combat",
+            "impact": "none",
+            "what_breaks": "The swing-pip override needs the prototype maxActions and currentActions getters and returns early when they are missing. If 6.0.0 makes them plain values, the Extra Attack pips quietly fall back to Argon's single pip."
+          },
+          {
+            "area": "pentaryn-riders",
+            "impact": "none",
+            "what_breaks": "Nothing confirmed. The Rituals and Longer casts groups read the private _spells, _parent and showPreparedOnly on the spell button. Each read is guarded, so a change would hide the groups without throwing."
+          },
+          {
+            "area": "pentaryn-riders",
+            "impact": "none",
+            "what_breaks": "The omen badge works out which activity a button stands for from isActivity and _item, with a fallback. If those fields change, the badge could mark the wrong omen. Nothing throws."
+          },
+          {
+            "area": "pentaryn-transform",
+            "impact": "none",
+            "what_breaks": "Nothing confirmed. The seat-pip wrapper reads Argon's maxActions, which is null out of combat. If that inCombat check was among those removed, our fallback simply runs less often. The Wild Shape and Starry Form subclasses still need CONFIG.ARGON.MAIN.BUTTONS."
+          }
+        ],
+        "still_needed": [
+          {
+            "adjustment": "argon-panel-injection",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing stated; no add-button API or transform panel is mentioned",
+            "action": "keep",
+            "why": "Major bump. Check at the table that subclassing the CONFIG.ARGON button classes still renders Wild Shape and Starry Form."
+          },
+          {
+            "adjustment": "argon-combat-panel-injection",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing; no multi-attack button is mentioned",
+            "action": "keep",
+            "why": "Render hooks and the _buttons array are not mentioned. Confirm Full Attack and the follow-ups still appear."
+          },
+          {
+            "adjustment": "argon-combat-swing-pips",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing; Extra Attack counting is not mentioned",
+            "action": "investigate",
+            "why": "Depends on the prototype pip getters, which a major version could change. It falls back silently."
+          },
+          {
+            "adjustment": "argon-combat-rerender-cleanup",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing stated about disposing old buttons",
+            "action": "keep",
+            "why": "Best effort and wrapped in try. Watch for leftover drawers after a bar re-renders."
+          },
+          {
+            "adjustment": "argon-combat-special-actions",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing; special actions still do not spend the Action",
+            "action": "investigate",
+            "why": "Finds buttons by createChatMessage and i18n names. A rewrite could rename either and silently skip the wrap."
+          },
+          {
+            "adjustment": "argon-combat-reaction-slot",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing",
+            "action": "keep",
+            "why": "Depends on _isWeaponSet and _onLeftClick. Confirm the Opportunity Attack label and the Reaction pip spend."
+          },
+          {
+            "adjustment": "argon-shared-uses-badge",
+            "working": "yes",
+            "needed": "yes",
+            "native_now": "nothing stated",
+            "action": "keep",
+            "why": "Uses only ui.ARGON.itemButtons and render(), and is guarded."
+          },
+          {
+            "adjustment": "argon-combat-offhand-slot-dup",
+            "working": "yes",
+            "needed": "yes",
+            "native_now": "nothing",
+            "action": "keep",
+            "why": "A CSS toggle on _isWeaponSet slots. No change is mentioned."
+          },
+          {
+            "adjustment": "argon-combat-item-button-bonus-pip",
+            "working": "yes",
+            "needed": "yes",
+            "native_now": "nothing",
+            "action": "keep",
+            "why": "Driven by dnd5e hooks plus Argon's isActionUsed and updateActionUse, which are not mentioned."
+          },
+          {
+            "adjustment": "argon-combat-item-button-spell-pips",
+            "working": "yes",
+            "needed": "yes",
+            "native_now": "nothing; restoring pips on bind is not mentioned",
+            "action": "keep",
+            "why": "Same panel API as before. Confirm the pips repaint after a re-bind."
+          },
+          {
+            "adjustment": "argon-riders-long-casts",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing; minute and hour spells are not mentioned",
+            "action": "keep",
+            "why": "Shares the _renderInner wrap with the Rituals list. Verify the two together."
+          },
+          {
+            "adjustment": "argon-combat-movement-redraw",
+            "working": "yes",
+            "needed": "yes",
+            "native_now": "nothing stated",
+            "action": "keep",
+            "why": "Guarded by a typeof check on updateMovement."
+          },
+          {
+            "adjustment": "argon-riders-omen-badge",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing",
+            "action": "keep",
+            "why": "Reads isActivity and _item, with a fallback. Confirm the badge on the Cosmic Omen button."
+          },
+          {
+            "adjustment": "riders-argon-ritual-adept-list",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing; ritual listing is not mentioned",
+            "action": "investigate",
+            "why": "Reads the private _spells, _parent and showPreparedOnly. Removing checks could change the spell button."
+          },
+          {
+            "adjustment": "riders-argon-metamagic-no-picker",
+            "working": "unknown",
+            "needed": "yes",
+            "native_now": "nothing",
+            "action": "keep",
+            "why": "A lazy, guarded wrap of the targets getter. If the getter is gone, the wrap is skipped."
+          },
+          {
+            "adjustment": "riders-argon-tooltip-item-rolldata",
+            "working": "yes",
+            "needed": "unknown",
+            "native_now": "unknown whether rollData is passed now",
+            "action": "keep",
+            "why": "Adds rollData only when it is missing, so it is harmless either way. Check the Scorching Ray tooltip."
+          },
+          {
+            "adjustment": "dnd5e-riders-omen-die-decides",
+            "working": "yes",
+            "needed": "yes",
+            "native_now": "nothing; the dnd5e dialog is not touched by this package",
+            "action": "keep",
+            "why": "The dialog part is dnd5e's. Only the HUD badge reads Argon."
+          }
+        ],
+        "plan_head": [
+          "Keep the package at 5.2.3 for now. It is a major bump with a one-line note.",
+          "In a test copy of the world, update enhancedcombathud-dnd5e to 6.0.0. Check its required core Argon and dnd5e versions and update those if needed.",
+          "Run make foundry-adjustments-check, make foundry-combat-check, make foundry-riders-check and make foundry-transform-check."
+        ]
+      }
+    },
+    "held": [
+      {
+        "id": "ddb-importer",
+        "reason": "analysis recommends hold \u2014 Not confirmed. If 7.6.x renames the characterProcessDataComplete hook, drops it or changes its payload, nothing throws. The corrections just stop running after a sync. Only the GM-ready sweep would still catch synced actors."
+      },
+      {
+        "id": "enhancedcombathud-dnd5e",
+        "reason": "analysis recommends hold \u2014 Nothing confirmed. The special-action wraps find Argon's buttons by createChatMessage and by the package's i18n names, then wrap _onLeftClick per instance. If the major release renames these, the wraps are skipped without an error and Dash, Dodge and Hide stop spending the"
+      }
+    ],
+    "deferred": [],
+    "calls": [
+      {
+        "tier": "T0",
+        "model": "haiku",
+        "effort": "low",
+        "ok": true,
+        "resolved_model": "claude-haiku-5-5",
+        "cost_usd": 0.0058,
+        "seconds": 9.6,
+        "error": null,
+        "detail": "core, ddb-importer, enhancedcombathud-dnd5e",
+        "budget_usd": 0.25,
+        "cost_known": true
+      },
+      {
+        "tier": "T1",
+        "model": "opus",
+        "effort": "high",
+        "ok": true,
+        "resolved_model": "claude-opus-5-5",
+        "cost_usd": 1.59448,
+        "seconds": 99.2,
+        "error": null,
+        "detail": "core",
+        "budget_usd": 2.5,
+        "cost_known": true
+      },
+      {
+        "tier": "T1",
+        "model": "opus",
+        "effort": "high",
+        "ok": true,
+        "resolved_model": "claude-opus-5-5",
+        "cost_usd": 0.37455,
+        "seconds": 28.3,
+        "error": null,
+        "detail": "ddb-importer",
+        "budget_usd": 2.5,
+        "cost_known": true
+      },
+      {
+        "tier": "T1",
+        "model": "opus",
+        "effort": "high",
+        "ok": true,
+        "resolved_model": "claude-opus-5-5",
+        "cost_usd": 1.23569,
+        "seconds": 31.4,
+        "error": null,
+        "detail": "enhancedcombathud-dnd5e",
+        "budget_usd": 2.5,
+        "cost_known": true
+      }
+    ],
+    "cost_usd": 3.21052,
+    "plans": [
+      "foundry/logs/auto-updates/plans/20261130-020416-core.md",
+      "foundry/logs/auto-updates/plans/20261130-020416-ddb-importer.md",
+      "foundry/logs/auto-updates/plans/20261130-020416-enhancedcombathud-dnd5e.md"
+    ],
+    "errors": [],
+    "skipped": null,
+    "charged_usd": 3.21052
+  },
+  "host_applied": [
+    {
+      "id": "apt:cloudflared",
+      "from": "2026.11.1",
+      "to": "2026.11.2",
+      "restart": [
+        "tunnel"
+      ],
+      "seconds": 3.2
+    },
+    {
+      "id": "apt:infisical",
+      "from": "0.45.14",
+      "to": "0.45.15",
+      "restart": [],
+      "seconds": 3.2
+    },
+    {
+      "id": "apt:gh",
+      "from": "2.105.0",
+      "to": "2.106.0",
+      "restart": [],
+      "seconds": 2.4
+    },
+    {
+      "id": "apt:ubuntu",
+      "from": "4 pending",
+      "to": "4 upgraded",
+      "packages": [
+        "ibus-gtk3",
+        "libibus-1.0-5",
+        "libsqlite3-0",
+        "rsyslog"
+      ],
+      "seconds": 3.2
+    },
+    {
+      "id": "chrome",
+      "from": "158.0.8127.36",
+      "to": "158.0.8127.88",
+      "previous": "/home/joe/.cache/pentaryn-chrome/chrome-headless-shell/linux-158.0.8127.36/chrome-headless-shell-linux64/chrome-headless-shell",
+      "restart": [
+        "bot"
+      ],
+      "path": "/home/joe/.cache/pentaryn-chrome/chrome-headless-shell/linux-158.0.8127.88/chrome-headless-shell-linux64/chrome-headless-shell",
+      "seconds": 3.8
+    }
+  ],
+  "verify": [
+    {
+      "id": "node",
+      "label": "Node.js within Foundry's engines",
+      "ok": true,
+      "detail": "24.22.3 vs >=24.22.3 <25.0.0 || >=26.13.1 <27.0.0",
+      "component": "node"
+    },
+    {
+      "id": "foundry",
+      "label": "Foundry serving the world",
+      "ok": true,
+      "detail": "world=pentaryn (want pentaryn), v14.371",
+      "component": "node"
+    },
+    {
+      "id": "tunnel",
+      "label": "https://vtt.atjoseph.com answers",
+      "ok": true,
+      "detail": "HTTP 302",
+      "component": "apt:cloudflared"
+    },
+    {
+      "id": "backup",
+      "label": "backup remote reachable",
+      "ok": true,
+      "detail": "6 entries in world-backups/",
+      "component": "rclone"
+    },
+    {
+      "id": "secrets",
+      "label": "Infisical resolves the admin password",
+      "ok": true,
+      "detail": "resolved",
+      "component": "apt:infisical"
+    },
+    {
+      "id": "llm",
+      "label": "claude -p answers (the LLM steps)",
+      "ok": true,
+      "detail": "answered",
+      "component": "claude"
+    },
+    {
+      "id": "tool:cloudflared",
+      "label": "cloudflared runs",
+      "ok": true,
+      "detail": "cloudflared version 2026.11.2 (built 2026-11-23-13:03 UTC)",
+      "component": "apt:cloudflared"
+    },
+    {
+      "id": "tool:infisical",
+      "label": "infisical runs",
+      "ok": true,
+      "detail": "infisical version 0.45.15",
+      "component": "apt:infisical"
+    },
+    {
+      "id": "tool:gh",
+      "label": "gh runs",
+      "ok": true,
+      "detail": "gh version 2.106.0 (2026-11-25)",
+      "component": "apt:gh"
+    },
+    {
+      "id": "tool:rclone",
+      "label": "rclone runs",
+      "ok": true,
+      "detail": "rclone v1.76.0",
+      "component": "rclone"
+    },
+    {
+      "id": "tool:git",
+      "label": "git runs",
+      "ok": true,
+      "detail": "git version 2.53.0",
+      "component": null
+    },
+    {
+      "id": "tool:uv",
+      "label": "uv runs",
+      "ok": true,
+      "detail": "uv 0.13.0 (x86_64-unknown-linux-gnu)",
+      "component": null
+    }
+  ],
+  "report_call": {
+    "tier": "report",
+    "model": "sonnet",
+    "effort": "medium",
+    "ok": true,
+    "resolved_model": "claude-sonnet-5-5",
+    "cost_usd": 0.22257,
+    "seconds": 59.6,
+    "error": null,
+    "detail": "20261130-020416",
+    "budget_usd": 0.5,
+    "cost_known": true
+  }
+}
