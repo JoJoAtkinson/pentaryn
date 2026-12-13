@@ -346,6 +346,13 @@
       "type": "Boolean",
       "default": true,
       "doc": "The table's drag help (0.4.9): off, every drag is plain Foundry dragging (no pathfinding, no group plan, no single-drop routing); the GM's toolbar button flips it. Pathfinding and the tier gates keep their own values. The circuit breaker (0.8.0) switches it off after repeated failures."
+    },
+    {
+      "key": "deadTerrain",
+      "scope": "world",
+      "type": "String",
+      "default": "free",
+      "doc": "A dead creature's square (0.11; the Dead status, or an NPC not ticked Important at 0 HP): free (default; a body is not a creature) or difficult (dnd5e's creature Difficult Terrain stands). The dead never block and are drawn under the living either way, also with the drag help off. Read live."
     }
   ],
   "events": [],
@@ -376,11 +383,19 @@
     },
     {
       "name": "updateActor",
-      "label": "updateActor: ownership re-sort"
+      "label": "updateActor: ownership, hit points or Important re-sort (0.11)"
     },
     {
       "name": "updateToken",
-      "label": "updateToken: sort/elevation re-sort; the leader of a moving group on top (0.10)"
+      "label": "updateToken: sort/elevation re-sort; the leader of a moving group on top (0.10); an unlinked death (0.11)"
+    },
+    {
+      "name": "createActiveEffect",
+      "label": "createActiveEffect: a status re-sorts its actor's tokens (0.11)"
+    },
+    {
+      "name": "deleteActiveEffect",
+      "label": "deleteActiveEffect: a status re-sorts its actor's tokens (0.11)"
     },
     {
       "name": "createCombat",
@@ -477,6 +492,26 @@
     {
       "name": "canvasReady",
       "label": "canvasReady: drop path cache, watch fog explored"
+    },
+    {
+      "name": "dnd5e.determineOccupiedGridSpaceBlocking",
+      "label": "dnd5e.determineOccupiedGridSpaceBlocking: the dead never block (0.11)"
+    },
+    {
+      "name": "dnd5e.determineOccupiedGridSpaceDifficult",
+      "label": "dnd5e.determineOccupiedGridSpaceDifficult: a body is no Difficult Terrain while deadTerrain is free (0.11)"
+    },
+    {
+      "name": "updateActor",
+      "label": "updateActor: hit points or Important drop the path cache (0.11)"
+    },
+    {
+      "name": "createActiveEffect",
+      "label": "createActiveEffect: a status drops the path cache (0.11)"
+    },
+    {
+      "name": "deleteActiveEffect",
+      "label": "deleteActiveEffect: a status drops the path cache (0.11)"
     },
     {
       "name": "setup",

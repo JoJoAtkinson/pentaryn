@@ -94,5 +94,19 @@
     "name": "PENTARYN_MOVEMENT.settings.assist.name",
     "hint": "PENTARYN_MOVEMENT.settings.assist.hint",
     "onChange": true
+  },
+  {
+    "key": "deadTerrain",
+    "scope": "world",
+    "config": true,
+    "type": "String",
+    "default": "free",
+    "choices": {
+      "free": "PENTARYN_MOVEMENT.settings.deadTerrain.free",
+      "difficult": "PENTARYN_MOVEMENT.settings.deadTerrain.difficult"
+    },
+    "name": "PENTARYN_MOVEMENT.settings.deadTerrain.name",
+    "hint": "PENTARYN_MOVEMENT.settings.deadTerrain.hint",
+    "onChange": true
   }
 ]
