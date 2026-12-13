@@ -1101,6 +1101,91 @@
 "linked":false,
 "only":null,
 "role":"target"
+},
+{
+"name":"S02 Body 1",
+"actor":"ZZ Monster",
+"x":3200,
+"y":1100,
+"w":1,
+"h":1,
+"owner":null,
+"disposition":-1,
+"hidden":false,
+"hero":false,
+"linked":false,
+"only":[
+"dead"
+],
+"role":"body"
+},
+{
+"name":"S02 Body 2",
+"actor":"ZZ Monster",
+"x":3400,
+"y":1100,
+"w":1,
+"h":1,
+"owner":null,
+"disposition":-1,
+"hidden":false,
+"hero":false,
+"linked":false,
+"only":[
+"dead"
+],
+"role":"body"
+},
+{
+"name":"S02 Body 3",
+"actor":"ZZ Monster",
+"x":3200,
+"y":1300,
+"w":1,
+"h":1,
+"owner":null,
+"disposition":-1,
+"hidden":false,
+"hero":false,
+"linked":false,
+"only":[
+"dead"
+],
+"role":"body"
+},
+{
+"name":"S02 Body 4",
+"actor":"ZZ Monster",
+"x":3400,
+"y":1300,
+"w":1,
+"h":1,
+"owner":null,
+"disposition":-1,
+"hidden":false,
+"hero":false,
+"linked":false,
+"only":[
+"dead"
+],
+"role":"body"
+},
+{
+"name":"S02 Body Drop",
+"actor":"ZZ Monster",
+"x":3800,
+"y":1700,
+"w":1,
+"h":1,
+"owner":null,
+"disposition":-1,
+"hidden":false,
+"hero":false,
+"linked":false,
+"only":[
+"dead"
+],
+"role":"body"
 }
 ],
 "scenarios":{
@@ -1108,6 +1193,18 @@
 "note":"the start layout",
 "tokens":{},
 "doors":{}
+},
+"dead":{
+"note":"bodies (Dead status): four on the Medium target's corner squares, one apart to drop a group on",
+"tokens":{},
+"doors":{},
+"dead":{
+"S02 Body 1":"status",
+"S02 Body 2":"status",
+"S02 Body 3":"status",
+"S02 Body 4":"status",
+"S02 Body Drop":"status"
+}
 }
 },
 "points":{
@@ -1159,6 +1256,13 @@
 1650.0
 ],
 "note":"the pen's only door (open)"
+},
+"dropBody":{
+"c":[
+3850.0,
+1750.0
+],
+"note":"on the body apart (scenario dead): a march onto it, never a swarm"
 }
 },
 "measure":{},
@@ -2271,6 +2375,23 @@
 "cap"
 ],
 "role":"monster"
+},
+{
+"name":"S04 Body L",
+"actor":"ZZ Monster",
+"x":8300,
+"y":1000,
+"w":2,
+"h":2,
+"owner":null,
+"disposition":-1,
+"hidden":false,
+"hero":false,
+"linked":false,
+"only":[
+"dead"
+],
+"role":"body"
 }
 ],
 "scenarios":{
@@ -2374,6 +2495,24 @@
 "note":"five more monsters (21-25) in room W: select 24 (accepted) and 25 (refused with the notice)",
 "tokens":{},
 "doors":{}
+},
+"dead":{
+"note":"the front layout with Monsters 2, 4 ... 20 dead (10: 0 HP, no status) and a Large body on dropE: the ten living walk over them",
+"tokens":{},
+"doors":{},
+"dead":{
+"S04 Monster 2":"status",
+"S04 Monster 4":"status",
+"S04 Monster 6":"status",
+"S04 Monster 8":"status",
+"S04 Monster 10":"hp",
+"S04 Monster 12":"status",
+"S04 Monster 14":"status",
+"S04 Monster 16":"status",
+"S04 Monster 18":"status",
+"S04 Monster 20":"status",
+"S04 Body L":"status"
+}
 }
 },
 "points":{
@@ -12687,6 +12826,23 @@
 "linked":true,
 "only":null,
 "role":"rider"
+},
+{
+"name":"S16 Body",
+"actor":"ZZ Monster",
+"x":8500,
+"y":8700,
+"w":1,
+"h":1,
+"owner":null,
+"disposition":-1,
+"hidden":false,
+"hero":false,
+"linked":false,
+"only":[
+"deadfight"
+],
+"role":"body"
 }
 ],
 "scenarios":{
@@ -12726,9 +12882,52 @@
 },
 "turn":"S16 Hero 1"
 }
+},
+"deadfight":{
+"note":"the fight with Monster 1 dead (status) and S16 Body at 0 HP with no status (the rule's own case) on dropBody",
+"tokens":{},
+"doors":{},
+"combat":{
+"tokens":[
+"S16 Hero 1",
+"S16 Hero 2",
+"S16 Hero 3",
+"S16 Slow Hero",
+"S16 Monster 1",
+"S16 Monster 2",
+"S16 Monster 3",
+"S16 Ally",
+"S16 Horse",
+"S16 Rider"
+],
+"initiative":{
+"S16 Hero 1":20,
+"S16 Hero 2":19,
+"S16 Hero 3":18,
+"S16 Slow Hero":17,
+"S16 Ally":15,
+"S16 Horse":14,
+"S16 Rider":13,
+"S16 Monster 1":10,
+"S16 Monster 2":9,
+"S16 Monster 3":8
+},
+"turn":"S16 Hero 1"
+},
+"dead":{
+"S16 Monster 1":"status",
+"S16 Body":"hp"
+}
 }
 },
 "points":{
+"dropBody":{
+"c":[
+8550.0,
+8750.0
+],
+"note":"on S16 Body (scenario deadfight): a fight step onto a body, charged as a free square"
+},
 "dropFight":{
 "c":[
 8950.0,

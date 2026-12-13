@@ -37,6 +37,19 @@ def f(t):
     return t.verdict(o, [("the module made no plan of its own (mode core, no plan)", l.get("mode") == "core" and not pl, f"mode {l.get('mode')} reason {l.get('reason')} plan {pl}")],
                      guards=dict(account=False, rest=False, standing=False, notices_ok=(r".",)))
 
+LIVE = [f"S04 Monster {i}" for i in range(1, 21, 2)]   # scenario dead: the even ones are bodies (10 by the 0-HP rule alone)
+
+@check("S04.h", S, "0.11 the dead: the ten living walk through the one-wide tunnel over the ten bodies to room E; dropped on the Large body: a march, the leader on its square", path="state", kind="HARD", scenario="dead")
+def h(t):
+    o = t.drag(LIVE, L, pt(S, "dropE"), settle=45); e = leader_err(o, L, pt(S, "dropE")); s = shape_info(o)
+    ax0, ay0 = ST[S]["area"][0], ST[S]["area"][1]
+    inE = [n for n in LIVE if 4 * G <= o.c1(n)[0] - ax0 <= 13 * G and 7 * G <= o.c1(n)[1] - ay0 <= 14 * G]   # room E: squares x 4-12, y 7-13
+    dead = [n for n in o.docs if n.startswith("S04 ") and o.docs[n].get("dead")]
+    return t.verdict(o, [("the bodies read as dead (11: ten in the tunnel, the Large)", len(dead) == 11, f"{len(dead)} dead: {dead[:3]}"),
+                         ("a march, no target (a body is none)", s["shape"] == "march" and s["target"] is None, f"shape={s['shape']} target={s['target']}"),
+                         ("the leader on the drop square (on the Large body)", e <= 0.6, f"{e:.2f} sq off"),
+                         ("all ten living reached room E", len(inE) == 10, f"{len(inE)} in room E; outside: {[n for n in LIVE if n not in inE][:4]}")], num=len(inE), unit="in room E")
+
 @check("S04.g", S, "cap: 25 selected in a fight: 'In a fight, drag one token at a time.' and nobody moves", path="state", kind="HARD", scenario="cap")
 def g(t):
     from s05 import fight

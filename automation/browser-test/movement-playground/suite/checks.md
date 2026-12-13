@@ -1,6 +1,6 @@
 # ZZ Playground suite - the checks
 
-120 checks over 16 stations (92 from the first build + 26 added in live round 1, see "Live round 1 extras" at the end). Id = station + letter. Path: `state` = WSL harness (software GL: positions at rest, notices, charges, shapes, errors), `gpu` = BOSS GPU Chrome (timing, one motion, z-order, two screens, plan time, long frames), `both` = runs on each. `runs` = 3 for timing checks (void when the host load is over 3), else 1. `010` = new in 0.10: expected to fail on 0.9.0 (`expect010`, reported as xfail).
+125 checks over 16 stations (92 from the first build, 26 added in live round 1, see "Live round 1 extras" at the end, and five for pentaryn-movement 0.11's bodies: S02.k, S02.l, S04.h, S16.i, S16.j, scenarios `dead` and `deadfight`). The guards treat a dead token (the module's own rule, `inst.js` v7) as walked over: never a standing token, never in a rest overlap. Id = station + letter. Path: `state` = WSL harness (software GL: positions at rest, notices, charges, shapes, errors), `gpu` = BOSS GPU Chrome (timing, one motion, z-order, two screens, plan time, long frames), `both` = runs on each. `runs` = 3 for timing checks (void when the host load is over 3), else 1. `010` = new in 0.10: expected to fail on 0.9.0 (`expect010`, reported as xfail).
 
 Every check starts from the station's reset (its scenario and mode), does one thing with real mouse input where a person would, and ends with no combat. Every HARD check also runs the guards: no module error in the console, the breaker did not trip, no token through a wall or shut door (drawn path and route, one-way walls by side), no token through or onto a standing token outside the group, no two tokens overlapping at rest (circle metric), every member moving or named within 4 s of the drop, and no notice that the check does not expect.
 
@@ -33,6 +33,8 @@ Every check starts from the station's reset (its scenario and mode), does one th
 | S02.h | state | HARD | 1 | yes | default/paths | heroes dropped on a prop: a swarm (the leader touches it) |
 | S02.i | state | HARD | 1 | yes | default/paths | the pen: they file in through the door, then fan out round the target (leader touching, all inside) |
 | S02.j | gpu | GATED | 3 | yes | default/paths | the pen: never two centres inside the door frame at once |
+| S02.k | state | HARD | 1 |  | dead/paths | 0.11 the dead: the Medium target with bodies on its four corners: still all 8 touching squares filled by the living, the other two in ring 2 |
+| S02.l | state | HARD | 1 |  | dead/paths | 0.11 the dead: heroes dropped on a body: a march (never a swarm), the leader on its square and its mesh drawn above the body |
 
 ## S03 One-wide tunnel
 
@@ -56,6 +58,7 @@ Every check starts from the station's reset (its scenario and mode), does one th
 | S04.e | state | HARD | 1 | yes | cap/paths | cap: 24 selected are accepted (all moving or named within 4 s) |
 | S04.f | state | HARD | 1 |  | cap/paths | cap: 25 selected out of combat: the module hands them to core (mode core, no plan of its own, no module error; as plan R11 says) |
 | S04.g | state | HARD | 1 |  | cap/paths | cap: 25 selected in a fight: the notice "In a fight, drag one token at a time." and nobody moves |
+| S04.h | state | HARD | 1 |  | dead/paths | 0.11 the dead: the ten living walk the one-wide tunnel over ten bodies (Monster 10 by the 0-HP rule alone) to room E; dropped on the Large body: a march, the leader on its square |
 
 ## S05 Spiral C stair
 
@@ -177,6 +180,8 @@ Every check starts from the station's reset (its scenario and mode), does one th
 | S16.d | state | HARD | 1 |  | fight/paths | fight, single drag: Hero 1 alone is charged 5 ft a square (as in 0.9.0; the speed limit is not applied to a single drag) |
 | S16.e | gpu | HARD | 1 |  | fight/paths | fight, group drag: a click on the walker ends the queue (members that had not started never start) |
 | S16.f | state | HARD | 1 |  | fight/paths | fight: a mount and its rider dragged together stay together |
+| S16.i | state | HARD | 1 |  | deadfight/paths | 0.11 the dead, fight: a single drag onto S16 Body (0 HP, no Dead status) ends on its square, charged 5 ft a square (not Difficult Terrain) |
+| S16.j | state | HARD | 1 |  | deadfight/paths | 0.11 the dead, fight: the group dropped on the body marches onto it, the leader on its square, every member charged 5 ft a square |
 
 
 ## Live round 1 extras (checks/s17_l1.py; the Fable check's list)

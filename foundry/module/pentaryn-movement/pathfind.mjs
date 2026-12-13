@@ -21,11 +21,11 @@
 import * as pf from "./pathfind-core.mjs";
 import { LIMITS } from "./pathfind-core.mjs";
 import { MOTION } from "./motion-core.mjs";
-import { MODULE } from "./movement-core.mjs";
-import { dnd5eMovementAutomation, setting } from "./settings.mjs";
+import { MODULE, deathChange } from "./movement-core.mjs";
+import { deadTerrainFree, dnd5eMovementAutomation, setting } from "./settings.mjs";
 import { fieldFor, narrowFor, placesToAvoid } from "./pathfind-adapter.mjs";
 import { drain, walkForSteps } from "./narrow-core.mjs";
-import { fitPath } from "./group-adapter.mjs";
+import { fitPath, isDeadToken } from "./group-adapter.mjs";
 
 /**
  * Corners are always rounded where an arc costs nothing (0.8.0 folded the smoothCorners setting in); only
@@ -219,7 +219,7 @@ function legPlan(token, a, b, options, smooth, { avoid = null } = {}) {
   const f = fieldFor(token, a, b, {
     preview: !!options.preview, constrain: options.constrainOptions ?? {},
     measureOptions: options.measureOptions ?? {}, terrainOptions: options.terrainOptions ?? {},
-    memo: memoNow(), automation: dnd5eMovementAutomation(), avoid, rounded: !fight, narrowCache,
+    memo: memoNow(), automation: dnd5eMovementAutomation(), avoid, rounded: !fight, narrowCache, deadFree: deadTerrainFree(),
   });
   leg.field = f;
   const nf = f.narrow;
@@ -728,16 +728,56 @@ function onSetting() {
   globalThis.canvas?.tokens?.recalculatePlannedMovementPaths?.();
 }
 
+/* -------------------------------------------- */
+/*  The dead (0.11)                             */
+/* -------------------------------------------- */
+
+/** Take the dead creatures' tokens out of a set dnd5e hands its hook (it mutates the Set it is given, nothing else). */
+function dropDead(found) {
+  if (!found?.size || typeof found.delete !== "function") return;
+  for (const t of found) if (isDeadToken(t)) found.delete(t);
+}
+
+/**
+ * dnd5e.determineOccupiedGridSpaceBlocking (TokenLayer5e#isOccupiedGridSpaceBlocking, every square a drag or a route
+ * asks): a dead creature never blocks (0.11, plan §3.3 step 2). dnd5e already passes a token with the Dead status
+ * (neverBlockStatuses); this also passes an NPC not ticked Important at 0 HP before its status is written, and one
+ * that nothing marks dead (no loot). On whatever the drag help's settings are: a rule, not an assist.
+ */
+function dropDeadBlocking(_space, _token, _opts, found) { dropDead(found); }
+
+/**
+ * dnd5e.determineOccupiedGridSpaceDifficult: a dead creature's square is not Difficult Terrain while the world
+ * setting `deadTerrain` is free (the default; plan D4: the 2024 rule names a creature's space, and a body is not a
+ * creature). `difficult`: dnd5e's own rule stands. The setting is read only when the set holds a token.
+ */
+function dropDeadDifficult(_space, _token, _opts, found) {
+  if (!found?.size || !deadTerrainFree()) return;
+  dropDead(found);
+}
+
+/** An actor update that can make its creature dead or alive (hit points, Important): drop the step cache. */
+function onActorDeath(_actor, changes) { if (deathChange(changes)) dropMemo(); }
+/** A status effect added or removed (the Dead status among them): drop the step cache. */
+function onEffectDeath(effect) { if (effect?.statuses?.size) dropMemo(); }
+
 export function install(reg, ctx) {
   feature = ctx;
   log = ctx.log;
-  for (const key of ["pathfinding", "pathfindMine"]) ctx.onSettingChange(key, onSetting);
+  for (const key of ["pathfinding", "pathfindMine", "deadTerrain"]) ctx.onSettingChange(key, onSetting);
   if (ctx.late) findPatched = patchFind();
   else reg.once("setup", () => { findPatched = patchFind(); }, { guard: false, label: "setup: wrap findMovementPath" });
   // A wall or door change also drops the narrow-way fields (0.10 R9): they depend on the walls alone.
   const dropWalls = () => { dropMemo(); dropNarrow(); };
   for (const h of DROP_HOOKS) reg.on(h, h.endsWith("Wall") ? dropWalls : dropMemo, { label: `${h}: drop path cache` });
   reg.on("canvasReady", () => { dropMemo(); dropNarrow(); watchFog(); }, { label: "canvasReady: drop path cache, watch fog explored" });
+  // 0.11: the dead are walked over (dnd5e's own creature tests), and a death or a revival drops the step cache (a
+  // linked actor's arrives as updateActor or an ActiveEffect, an unlinked token's as updateToken with its delta).
+  reg.on("dnd5e.determineOccupiedGridSpaceBlocking", dropDeadBlocking, { label: "dnd5e.determineOccupiedGridSpaceBlocking: the dead never block (0.11)" });
+  reg.on("dnd5e.determineOccupiedGridSpaceDifficult", dropDeadDifficult, { label: "dnd5e.determineOccupiedGridSpaceDifficult: a body is no Difficult Terrain while deadTerrain is free (0.11)" });
+  reg.on("updateActor", onActorDeath, { label: "updateActor: hit points or Important drop the path cache (0.11)" });
+  reg.on("createActiveEffect", onEffectDeath, { label: "createActiveEffect: a status drops the path cache (0.11)" });
+  reg.on("deleteActiveEffect", onEffectDeath, { label: "deleteActiveEffect: a status drops the path cache (0.11)" });
   if (ctx.late) watchFog();
   ctx.expose({
     pathfindStatus: status,
@@ -763,6 +803,6 @@ export function uninstall() {
   dropMemo();
   dropNarrow();
   last = null;
-  if (feature) for (const key of ["pathfinding", "pathfindMine"]) feature.onSettingChange(key, null);
+  if (feature) for (const key of ["pathfinding", "pathfindMine", "deadTerrain"]) feature.onSettingChange(key, null);
   feature = null;
 }

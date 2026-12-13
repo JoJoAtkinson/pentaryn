@@ -37,6 +37,14 @@
   },
   {
     "kind": "on",
+    "name": "createActiveEffect"
+  },
+  {
+    "kind": "on",
+    "name": "deleteActiveEffect"
+  },
+  {
+    "kind": "on",
     "name": "createCombat"
   },
   {
@@ -130,6 +138,26 @@
   {
     "kind": "on",
     "name": "canvasReady"
+  },
+  {
+    "kind": "on",
+    "name": "dnd5e.determineOccupiedGridSpaceBlocking"
+  },
+  {
+    "kind": "on",
+    "name": "dnd5e.determineOccupiedGridSpaceDifficult"
+  },
+  {
+    "kind": "on",
+    "name": "updateActor"
+  },
+  {
+    "kind": "on",
+    "name": "createActiveEffect"
+  },
+  {
+    "kind": "on",
+    "name": "deleteActiveEffect"
   },
   {
     "kind": "once",

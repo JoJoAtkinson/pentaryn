@@ -70,6 +70,16 @@ function place(sim, g, cells, n, placed, { big = 0 } = {}) {
  * already: a member whose speed runs out stops where its movement does (R7).
  */
 const KINDS = [["legacy", 40], ["swarm", 15], ["hidden", 5], ["tunnel", 12], ["crowd", 10], ["station", 18]];
+/**
+ * 0.11 (plan context/plans/dead-creatures-2026-12.md §4): the opt-in `corpse` kind, never drawn from KINDS (so the
+ * default seeds stay identical): `OPTS='{"kind":"corpse"}'`, `variant` one of CORPSE_VARIANTS (else drawn):
+ *   swarm    a swarm on a living target in room B, bodies on about half its touching squares and about the room
+ *   tunnel   the party in room A marches through the tunnel to room B, about half the tunnel's squares bodies
+ *   onBody   the group dropped on a body in room B: a march onto it (D7)
+ * A Large (2×2) body some of the time. The model walks over a body (othersOf, targetOf, preStep, restsFor skip it);
+ * the judges skip every pair with a body (it is no obstacle and may be rested on), two living still never rest on one.
+ */
+export const CORPSE_VARIANTS = ["swarm", "tunnel", "onBody"];
 /** Which tokens a station's drag moves (by role; one list a group), or "lane": its two four-hero groups head to head. */
 const STATION_GROUPS = { S01: [["hero"], ["monster"]], S02: [["hero"], ["monster"]], S03: [["hero"]], S04: [["monster"]], S07: [["hero"]],
   S08: [["hero"]], S09: [["hero"]], S10: [["hero"]], S11: [["hero"]], S12: [["hero"]], S13: [["hero"]], S14: "lane", S15: [["villager"]],
@@ -106,6 +116,8 @@ export function scenario(seed, opts = {}) {
   // The kind's own draws: the 0.9 mix's stream (sim.rand) stays as it was for a legacy seed.
   const r2 = rng(((seed + 40503) * 2654435761) >>> 0);
   const kind = opts.kind ?? (opts.mix === "legacy" || opts.map ? "legacy" : weightedR(r2, KINDS));
+  // 0.11: the corpse kind's own draws, all on r2 and only for that kind (the other kinds' draws are untouched).
+  const corpse = kind === "corpse" ? (CORPSE_VARIANTS.includes(opts.variant) ? opts.variant : pickR(r2, CORPSE_VARIANTS)) : null;
   let map;
   if (kind === "station") {
     const ids = Object.keys(STATION_GROUPS).filter(id => STATIONS.some(x => x.id === id));
@@ -113,7 +125,7 @@ export function scenario(seed, opts = {}) {
     const st = STATIONS.find(x => x.id === id);
     map = station(id, opts.scenario ?? pickR(r2, Object.keys(st.scenarios)));
   } else {
-    const mapName = opts.map ?? (kind === "tunnel" ? "tunnel" : kind === "crowd" ? "hall" : weighted(sim, WEIGHTS));
+    const mapName = opts.map ?? (kind === "tunnel" || corpse === "tunnel" ? "tunnel" : kind === "crowd" ? "hall" : weighted(sim, WEIGHTS));
     map = MAPS[mapName](sim.rand);
   }
   const world = new World(map);
@@ -133,7 +145,8 @@ export function scenario(seed, opts = {}) {
 
   const g0 = world.grid(new Map(map.doors.map(d => [d.id, d.open ?? true])), combat);
   const placed = [];
-  let party, other = [], stand = [], target = null, hiddenTok = null, leaderPick = null, stationDrop = null, otherDrop = null;
+  let party, other = [], stand = [], target = null, hiddenTok = null, leaderPick = null, stationDrop = null, otherDrop = null, onBody = null;
+  const bodies = [];
   if (kind === "station") {
     // Joe's station: its tokens as built; the dragged group by role, the rest standing (a hidden one stays hidden).
     const spec = STATION_GROUPS[map.station];
@@ -174,17 +187,33 @@ export function scenario(seed, opts = {}) {
     const twoGroups = kind === "hidden" ? false : (opts.two ?? sim.rand() < 0.3);
     other = twoGroups ? place(sim, g0, map.rooms.B, 2 + Math.floor(sim.rand() * 3), placed) : [];
     other.forEach((t, k) => { t.id = `O${k + 1}`; t.owner = players[(k + 1) % nPlayers].id; placed.push(t); });
-    const standCells = kind === "tunnel" ? [...map.rooms.B] : [...map.rooms.B, ...(map.rooms.way ?? []), ...(map.rooms.C ?? []), ...(map.rooms.end ?? [])];
+    const standCells = kind === "tunnel" || corpse === "tunnel" ? [...map.rooms.B] : [...map.rooms.B, ...(map.rooms.way ?? []), ...(map.rooms.C ?? []), ...(map.rooms.end ?? [])];
     stand = place(sim, g0, standCells, Math.floor(sim.rand() * 5), placed);
     stand.forEach((t, k) => { t.id = `S${k + 1}`; t.owner = "GM"; placed.push(t); });
     // A target of three sizes (a swarm), or a hidden token (a march).
-    if (kind === "swarm" || ((kind === "tunnel" || kind === "crowd") && r2() < 0.3)) {
+    if (kind === "swarm" || corpse === "swarm" || ((kind === "tunnel" || kind === "crowd") && r2() < 0.3)) {
       const w = weightedR(r2, [[1, 5], [2, 3], [3, 2]]);
       target = placeBox(r2, g0, map.rooms.B, w, placed);
       if (target) { Object.assign(target, { id: "T1", owner: "GM" }); stand.push(target); placed.push(target); }
     } else if (kind === "hidden") {
       hiddenTok = placeBox(r2, g0, map.rooms.B, 1, placed);
       if (hiddenTok) { Object.assign(hiddenTok, { id: "X1", owner: "GM", hidden: true }); stand.push(hiddenTok); placed.push(hiddenTok); }
+    }
+    // 0.11, the corpse kind: the bodies (dead tokens: walked over, never an obstacle, never a target).
+    if (corpse) {
+      const add = b => { if (!b) return null; Object.assign(b, { id: `D${bodies.length + 1}`, owner: "GM", dead: true }); bodies.push(b); stand.push(b); placed.push(b); return b; };
+      const cellsIn = (cx, cy, w, h) => { const out = []; for (let i = Math.round(cy - h / 2); i < cy + h / 2; i++) for (let j = Math.round(cx - w / 2); j < cx + w / 2; j++) out.push({ i, j }); return out; };
+      if (corpse === "onBody") onBody = add(placeBox(r2, g0, map.rooms.B, r2() < 0.35 ? 2 : 1, placed));
+      if (corpse === "swarm" && target) {
+        // About half the squares touching the target (its ring), each a 1×1 body.
+        const inner = new Set(cellsIn(target.x, target.y, target.w, target.h).map(c => `${c.i},${c.j}`));
+        const ring = cellsIn(target.x, target.y, target.w + 2, target.h + 2).filter(c => !inner.has(`${c.i},${c.j}`));
+        for (const c of ring) if (r2() < 0.5) add(placeBox(r2, g0, [c], 1, placed));
+      }
+      if (corpse === "tunnel") for (const c of map.rooms.way ?? []) if (r2() < 0.5) add(placeBox(r2, g0, [c], 1, placed));
+      // A few more about room B, a Large one some of the time.
+      if (r2() < 0.4) add(placeBox(r2, g0, map.rooms.B, 2, placed));
+      for (let k = Math.floor(r2() * 4); k > 0; k--) add(placeBox(r2, g0, map.rooms.B, 1, placed));
     }
   }
   // A fight with limited speed (R7): most members have a walking speed and some walked this turn already.
@@ -195,8 +224,10 @@ export function scenario(seed, opts = {}) {
       if (t.walk && r2() < 0.4) t.cost = Math.floor(r2() * 4);
     }
   }
-  for (const t of placed) server.addToken({ id: t.id, x: t.x, y: t.y, w: t.w, h: t.h, r: t.r, owner: t.owner, hidden: !!t.hidden,
-    ...(t.walk > 0 ? { walk: t.walk } : {}), ...(t.cost ? { cost: t.cost } : {}) });
+  // `bodiesOff` (a diagnosis): the corpse kind's seed with its bodies drawn but left off the map (every draw the same), so
+  // a failure can be told apart from the bodies.
+  for (const t of placed) if (!(t.dead && opts.bodiesOff)) server.addToken({ id: t.id, x: t.x, y: t.y, w: t.w, h: t.h, r: t.r, owner: t.owner, hidden: !!t.hidden,
+    ...(t.walk > 0 ? { walk: t.walk } : {}), ...(t.cost ? { cost: t.cost } : {}), ...(t.dead ? { dead: true } : {}) });
 
   const fog = opts.fog ?? sim.rand() < 0.6;
   const T0 = 500;
@@ -256,7 +287,7 @@ export function scenario(seed, opts = {}) {
   } else {
     anchorId = leaderPick && dropIds.includes(leaderPick) ? leaderPick : sim.pick(dropIds);
     const anchor = party.find(t => t.id === anchorId);
-    const on = target ?? hiddenTok;
+    const on = target ?? hiddenTok ?? onBody;
     if (on) dest = dropOn(on, anchor.w, r2);
     else if (stationDrop) dest = anchor.w % 2 === 0 ? { x: Math.round(stationDrop.x), y: Math.round(stationDrop.y) } : { x: Math.floor(stationDrop.x) + 0.5, y: Math.floor(stationDrop.y) + 0.5 };
     else {
@@ -308,7 +339,9 @@ export function scenario(seed, opts = {}) {
   for (const c of clients) c.listeners.push(msg => { if (msg.type === "turn") mods.get(c.id).cancelQueues("turn"); });
 
   const meta = { seed, kind, map: map.name, scenario: map.scenario ?? null, combat, players: nPlayers, lossy, fog, byPlayer, backgrounded, dropped: dropped?.id ?? null,
-    twoGroups: !!other.length, doorShut, clickAt, turnAt, members: dropIds.length, target: target ? `${target.w}x${target.w}` : hiddenTok ? "hidden" : null, actions };
+    twoGroups: !!other.length, doorShut, clickAt, turnAt, members: dropIds.length, target: target ? `${target.w}x${target.w}` : hiddenTok ? "hidden" : null, actions,
+    // 0.11: only the corpse kind's records carry these (a default seed's meta is as it was).
+    ...(corpse ? { corpse, bodies: bodies.length, largeBodies: bodies.filter(b => b.w > 1).length, onBody: onBody ? `${onBody.w}x${onBody.w}` : null } : {}) };
   return { sim, world, server, clients, mods, env, meta, END: T0 + 14000, T0 };
 }
 
@@ -323,6 +356,9 @@ export function runSeed(seed, opts = {}) {
   const fail = (inv, data) => failures.push({ inv, ...data });
   const ids = [...server.tokens.keys()];
   const R = id => server.tokens.get(id).r;
+  // 0.11: a pair with a body (the corpse kind's dead tokens) is never judged: walked over and rested on by design.
+  const dead = new Set(ids.filter(id => server.tokens.get(id).dead));
+  const withBody = (A, B) => dead.size > 0 && (dead.has(A) || dead.has(B));
 
   // Who is in a drop in progress, and where it rests when done.
   const slotOf = new Map();           // `${seq-client}|${id}` → slot
@@ -392,7 +428,7 @@ export function runSeed(seed, opts = {}) {
       }
       for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) {
         const A = ids[a], B = ids[b];
-        if (!pos.has(A) || !pos.has(B)) continue;
+        if (!pos.has(A) || !pos.has(B) || withBody(A, B)) continue;
         const depth = R(A) + R(B) - dist(pos.get(A), pos.get(B));
         const pair = `${c.id}|${A}|${B}`;
         let kind = null;
@@ -453,6 +489,7 @@ export function runSeed(seed, opts = {}) {
   // Rest overlap at the end, on the server.
   for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) {
     const A = server.tokens.get(ids[a]), B = server.tokens.get(ids[b]);
+    if (withBody(A.id, B.id)) continue;
     const depth = A.r + B.r - dist(A, B);
     if (depth <= STAND_SLACK) continue;
     const rec = { what: "atEnd", ids: [A.id, B.id], depth: +depth.toFixed(3), at: [{ x: A.x, y: A.y }, { x: B.x, y: B.y }] };

@@ -47,6 +47,21 @@ def e(t):
     return t.verdict(o, [("the click landed on a walking member", not cl.get("missed"), f"{cl}"), ("at least one member had not yet started (the check is not vacuous)", (cl.get("notStarted") or 0) >= 1, f"{cl.get('notStarted')} not started"),
                          ("nobody started to walk after the click", not late, f"started later: {late}")], guards=dict(account=False, notices_ok=(r"out of movement|stopped short",)))
 
+@check("S16.i", S, "0.11 the dead, fight: a single drag onto a body (S16 Body, 0 HP, no Dead status: the rule's own case) ends on its square, charged 5 ft a square (a body's square is not Difficult Terrain)", path="state", kind="HARD", scenario="deadfight")
+def i(t):
+    o = t.drag([L], L, pt(S, "dropBody")); c = charge_of(o, L); e = leader_err(o, L, pt(S, "dropBody"))
+    return t.verdict(o, [("S16 Body reads as dead", bool(o.docs.get("S16 Body", {}).get("dead")), "not dead"), ("ends on the body's square", e <= 0.1, f"{e:.2f} sq off"),
+                         ("charge on record", c is not None, "no history"), ("charge == 5 ft x squares (free, never doubled)", bool(c) and abs(c["sum"] - c["squares"] * 5) <= 0.51, f"{c}")], num=(c or {}).get("sum"), unit="ft", guards=dict(account=False))
+
+@check("S16.j", S, "0.11 the dead, fight: the group dropped on a body marches onto it (never a swarm), the leader on its square, every member charged 5 ft a square", path="state", kind="HARD", scenario="deadfight")
+def j(t):
+    t.walk(HS, 60)   # the leader walks 8 squares to the body: a group member's speed limits it (R7), 30 ft would stop it short
+    o = t.drag(HS, L, pt(S, "dropBody")); s = shape_info(o); e = leader_err(o, L, pt(S, "dropBody")); cs = per(o, HS)
+    bad = {n: (c["sum"], round(c["squares"] * 5, 2)) for n, c in cs.items() if abs(c["sum"] - c["squares"] * 5) > 0.51}
+    return t.verdict(o, [("last.shape == march, no target", s["shape"] == "march" and s["target"] is None, f"shape={s['shape']} target={s['target']}"),
+                         ("the leader on the body's square", e <= 0.1, f"{e:.2f} sq off"), ("charge == 5 ft x squares walked for each member", not bad, f"(charged, walked*5): {bad}")],
+                     num=e, unit="sq", guards=dict(account=False, notices_ok=(r"out of movement|stopped short",)))
+
 @check("S16.f", S, "fight: a mount and its rider dragged together stay together", path="state", kind="HARD", scenario="fight")
 def f(t):
     names = ["S16 Horse", "S16 Rider"]; o = t.drag(names, "S16 Horse", pt(S, "dropFight"), meta={})

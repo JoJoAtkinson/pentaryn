@@ -43,7 +43,7 @@
 import { MODULE } from "./movement-core.mjs";
 import { clearAlong, clickStop, firstLegAcross, radiusOf, routeAhead, segDist, segmentsCross, settleAlong, shutBlocked as shutBlockedCore, spotsAlong, stopOrder } from "./motion-core.mjs";
 import { firstIntrusion } from "./group-core.mjs";
-import { continuationInFlight, doorwayAt, drawnPosition, gridSize, holdPinned, inCombat, movementFacts, open as wallOpen, pinDrawn, stopWhereDrawn, unpin } from "./group-adapter.mjs";
+import { continuationInFlight, doorwayAt, drawnPosition, gridSize, holdPinned, inCombat, isDeadToken, movementFacts, open as wallOpen, pinDrawn, stopWhereDrawn, unpin } from "./group-adapter.mjs";
 import { wrapMethod } from "./lib/patch.mjs";
 import { queryGM } from "./lib/queries.mjs";
 
@@ -485,6 +485,8 @@ function takenAround(token, skip, claims, { pending = true } = {}) {
   for (const o of all) {
     if (!o?._source || o.id === doc.id || skip.has(o.id)) continue;
     if (o.hidden && !game.user?.isGM) continue;
+    // A dead creature's square is free to stop on (0.11): a body is walked over.
+    if (isDeadToken(o)) continue;
     if (src.level !== undefined && o._source.level !== undefined && o._source.level !== src.level) continue;
     const ow = o._source.width ?? 1, oh = o._source.height ?? 1;
     const t = o.object;

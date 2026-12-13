@@ -83,6 +83,13 @@ s.point("dropFriend", 5.5, 21.5, "heroes onto a friendly token: a swarm")
 s.point("dropProp", 11.5, 21.5, "heroes onto a prop: a swarm")
 s.point("dropPen", 19.5, 16.5, "the pen target: file in through the door, then fan out round it")
 s.point("penDoor", 17.0, 16.5, "the pen's only door (open)")
+# pentaryn-movement 0.11 (plan dead-creatures-2026-12 §4): bodies. Four on the Medium target's corner squares, one apart.
+for n, (x, y) in enumerate([(7, 11), (9, 11), (7, 13), (9, 13)], 1):
+    s.token(f"S02 Body {n}", "ZZ Monster", x, y, disp=-1, role="body", only=["dead"])
+s.token("S02 Body Drop", "ZZ Monster", 13, 17, disp=-1, role="body", only=["dead"])
+s.scenario("dead", "bodies (Dead status): four on the Medium target's corner squares, one apart to drop a group on", dead={
+    "S02 Body 1": "status", "S02 Body 2": "status", "S02 Body 3": "status", "S02 Body 4": "status", "S02 Body Drop": "status"})
+s.point("dropBody", 13.5, 17.5, "on the body apart (scenario dead): a march onto it, never a swarm")
 
 # ============================================================ S03 one-wide tunnel (the bug)
 s = S("S03", "One-wide tunnel", 2,
@@ -117,6 +124,12 @@ s.scenario("front", "the leader (Monster 1) at the front of the queue, nearest r
 s.scenario("back", "the leader (Monster 1) at the BACK of the queue; Monster 20 at the front", tokens={
     f"S04 Monster {n}": list(p) for n, p in enumerate(path, 1)})
 s.scenario("cap", "five more monsters (21-25) in room W: select 24 (accepted) and 25 (refused with the notice)", tokens={})
+# pentaryn-movement 0.11: every other monster in the tunnel dead (Monster 10 by the 0-HP rule alone, no status), a Large body on dropE.
+s.token("S04 Body L", "ZZ Monster", 8, 10, w=2, disp=-1, role="body", only=["dead"])
+_dead = {f"S04 Monster {n}": "status" for n in range(2, 21, 2)}
+_dead["S04 Monster 10"] = "hp"
+_dead["S04 Body L"] = "status"
+s.scenario("dead", "the front layout with Monsters 2, 4 ... 20 dead (10: 0 HP, no status) and a Large body on dropE: the ten living walk over them", dead=_dead)
 s.point("dropE", 8.5, 10.5, "room E at the far end of the tunnel")
 s.point("dropW", 1.5, 5.5, "room W at the near end")
 
@@ -436,6 +449,15 @@ s.scenario("fight", "a combat is running: every token here is a combatant, Hero 
     "initiative": {"S16 Hero 1": 20, "S16 Hero 2": 19, "S16 Hero 3": 18, "S16 Slow Hero": 17, "S16 Ally": 15, "S16 Horse": 14,
                    "S16 Rider": 13, "S16 Monster 1": 10, "S16 Monster 2": 9, "S16 Monster 3": 8},
     "turn": "S16 Hero 1"})
+# pentaryn-movement 0.11: a fight with bodies: Monster 1 dead (status), a body in the yard dead by the 0-HP rule alone.
+s.token("S16 Body", "ZZ Monster", 10, 12, disp=-1, role="body", only=["deadfight"])
+s.scenario("deadfight", "the fight with Monster 1 dead (status) and S16 Body at 0 HP with no status (the rule's own case) on dropBody", combat={
+    "tokens": ["S16 Hero 1", "S16 Hero 2", "S16 Hero 3", "S16 Slow Hero", "S16 Monster 1", "S16 Monster 2", "S16 Monster 3",
+               "S16 Ally", "S16 Horse", "S16 Rider"],
+    "initiative": {"S16 Hero 1": 20, "S16 Hero 2": 19, "S16 Hero 3": 18, "S16 Slow Hero": 17, "S16 Ally": 15, "S16 Horse": 14,
+                   "S16 Rider": 13, "S16 Monster 1": 10, "S16 Monster 2": 9, "S16 Monster 3": 8},
+    "turn": "S16 Hero 1"}, dead={"S16 Monster 1": "status", "S16 Body": "hp"})
+s.point("dropBody", 10.5, 12.5, "on S16 Body (scenario deadfight): a fight step onto a body, charged as a free square")
 s.point("dropFight", 14.5, 12.5, "group drag target: Hero 3 stands in the leader's lane, the ally is not in the drag")
 s.point("dropFar", 21.5, 12.5, "far side, past the monsters")
 
@@ -585,6 +607,8 @@ def export_station(st):
         e = {"note": sc["note"], "tokens": {k: [P(ox + v[0]), P(oy + v[1])] for k, v in sc["tokens"].items()}, "doors": sc["doors"]}
         if "combat" in sc:
             e["combat"] = sc["combat"]
+        if "dead" in sc:
+            e["dead"] = sc["dead"]
         scen[name] = e
     pts = {k: {"c": [P(ox + v["c"][0]), P(oy + v["c"][1])], "note": v["note"]} for k, v in st.points.items()}
     return {
@@ -597,9 +621,9 @@ def export_station(st):
 
 DESC = {
     "S01": "open field 24x20 with one 1x1 pillar; 8 heroes scattered west, 8 monsters south",
-    "S02": "open arena; Medium + Large + hidden + friend + prop tokens, 10 monsters in a ring, 4 heroes, a walled pen (one open door) with a target",
+    "S02": "open arena; Medium + Large + hidden + friend + prop tokens, 10 monsters in a ring, 4 heroes, a walled pen (one open door) with a target; scenario dead: five bodies (four on the Medium target's corners)",
     "S03": "mouth room and a 1x15 tunnel; 4 heroes at the mouth",
-    "S04": "tunnel 1 wide, 30 long, folded in two rows, room W and room E; 20 monsters queued; scenario cap adds 5",
+    "S04": "tunnel 1 wide, 30 long, folded in two rows, room W and room E; 20 monsters queued; scenario cap adds 5; scenario dead: every other monster dead, a Large body on dropE",
     "S05": "rooms A and B joined by a C of two off-grid curved walls (0.4 square mid-way, 1 square at the mouths); a 2-wide way round behind a door; 4 heroes + a Large in A",
     "S06": "a hall with 2 heroes and six passages to pockets: S-curve (1.0), diagonal slit 0.4, funnel to 0.3, slit 0.2, hairpin (two lanes share squares), pillar field",
     "S07": "hall with 8 heroes; rooms behind an open, a closed, a locked, a double and a diagonal door; a vault behind a secret door with a long open way round",
@@ -611,7 +635,7 @@ DESC = {
     "S13": "two rooms, a 1-wide open door between them, a 4-wide way round (scenario noround walls it shut); Large, Huge, 4 heroes",
     "S14": "a 2-wide 24-long lane; 4 heroes at each end (Player8A west, Player8B east)",
     "S15": "two rooms split by a wall whose only door is 6 squares from 12 villagers bunched against it",
-    "S16": "open yard; 4 heroes (Hero 3 in the leader's lane, one slow: speed 15), 3 monsters, a standing ally, a horse with its rider",
+    "S16": "open yard; 4 heroes (Hero 3 in the leader's lane, one slow: speed 15), 3 monsters, a standing ally, a horse with its rider; scenario deadfight: the fight with two bodies",
 }
 
 

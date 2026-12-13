@@ -79,10 +79,13 @@ export class Movement {
   doc(id) { return this.c.view.get(id); }
   moving(id) { const d = this.doc(id); return !!d && (this.c.animating(id) || d.mv?.state === "pending"); }
   grid(combat) { return this.env.world.grid(this.c.doors, combat); }
-  /** group-adapter othersOf: every token outside `ids` where this client's documents have it (circles, squares). */
+  /**
+   * group-adapter othersOf: every token outside `ids` where this client's documents have it (circles, squares). Never
+   * a dead one (0.11, countsForRoutes: a body is walked over; the `corpse` kind's tokens carry `dead`).
+   */
   othersOf(ids) {
     const skip = new Set(ids);
-    return [...this.c.view.values()].filter(d => !skip.has(d.id)).map(d => ({ x: d.x, y: d.y, r: d.r, id: d.id }));
+    return [...this.c.view.values()].filter(d => !skip.has(d.id) && !d.dead).map(d => ({ x: d.x, y: d.y, r: d.r, id: d.id }));
   }
   named(ids, why) { if (ids.length) this.env.record("named", { client: this.c.id, ids: [...ids], why }); }
   /** The nearest free spot to `p` (whole squares, walking out from it), or null (group-adapter clearOfWalls). */
@@ -146,8 +149,9 @@ export class Movement {
   /** file.mjs targetOf: the token outside the group the drop lands on (every token is visible in the simulator). */
   targetOf(ids, dest) {
     const skip = new Set(ids);
-    // Inside its box (its top-left edge in, as file.mjs reads the drop's centre); a hidden token never (R2).
-    const d = [...this.c.view.values()].find(o => !skip.has(o.id) && !o.hidden && dest.x >= o.x - o.w / 2 && dest.x < o.x + o.w / 2 && dest.y >= o.y - o.h / 2 && dest.y < o.y + o.h / 2);
+    // Inside its box (its top-left edge in, as file.mjs reads the drop's centre); a hidden token never (R2), nor a
+    // dead one (0.11, D7: a march onto the body).
+    const d = [...this.c.view.values()].find(o => !skip.has(o.id) && !o.hidden && !o.dead && dest.x >= o.x - o.w / 2 && dest.x < o.x + o.w / 2 && dest.y >= o.y - o.h / 2 && dest.y < o.y + o.h / 2);
     return d ? { id: d.id, x: d.x, y: d.y, w: d.w, h: d.h } : null;
   }
   /** file.mjs oraclesFor's step: one step between neighbouring squares (walls; a diagonal past a wall corner is shut). */
@@ -416,7 +420,7 @@ export class Movement {
     const through = this.leadThrough(id);
     if (this.env.debugSteps) this.env.record("pre", { client: this.c.id, id, a, b, view: [...this.c.view.values()].filter(o => o.id !== id && dist(o, b) < 2).map(o => ({ id: o.id, x: o.x, y: o.y, moving: this.moving(o.id), st: o.mv?.state })) });
     for (const o of this.c.view.values()) {
-      if (o.id === id || through?.has(o.id)) continue;
+      if (o.id === id || through?.has(o.id) || o.dead) continue;      // 0.11: a body never stops a step
       const rr = me.r + o.r - 0.02;
       if (dist(a, o) < rr) continue;
       // 0.10 L3: a walker passing is no block, but its own square (where its document is) is.
@@ -644,7 +648,7 @@ export class Movement {
       }
     }
     for (const [oid, o] of this.c.view) {
-      if (oid === id || skip.has(oid)) continue;
+      if (oid === id || skip.has(oid) || o.dead) continue;      // 0.11: a body's square is free to stop on
       // stop.mjs takenAround (0.10 L3): one of this client's own walkers counts where it is drawn, not where it is
       // going: if its way meets where this stop rests a token, the same stop stops it too (stopAlso).
       const own = !this.env.noStopAlso && o.mv?.user === this.c.id && this.c.animating(oid);

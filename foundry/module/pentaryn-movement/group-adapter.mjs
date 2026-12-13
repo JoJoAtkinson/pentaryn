@@ -8,6 +8,7 @@
  */
 
 import { MOTION, radiusOf, segDist } from "./motion-core.mjs";
+import { DEAD_STATUS, isDeadActor } from "./movement-core.mjs";
 
 /** A token's centre in squares, for a top-left pixel position and its size in squares. */
 export const toSquares = (p, w, h, s) => ({ x: (p.x + (w * s) / 2) / s, y: (p.y + (h * s) / 2) / s });
@@ -100,7 +101,21 @@ export function memberOf(context, s) {
 }
 
 /**
- * Does a token outside the move count for its routes and spots (HX1-01)? Not `Token#visible`: that is this
+ * Is this token's creature dead (0.11, movement-core isDeadActor: the Dead status, or an NPC not ticked Important at
+ * 0 HP)? A Token placeable or a TokenDocument. The dead are walked over: never an obstacle, a swarm's target, a rider
+ * or a spot taken, and drawn under the living (ghost.mjs rankOf). Reads actor data only (never pentaryn-dropbin's
+ * corpse flag: every dropbin corpse carries the Dead status).
+ */
+export function isDeadToken(t) {
+  let actor = null;
+  try { actor = t?.document?.actor ?? t?.actor ?? null; } catch { actor = null; }
+  if (!actor) return false;
+  return isDeadActor(actor, globalThis.CONFIG?.specialStatusEffects?.DEFEATED ?? DEAD_STATUS);
+}
+
+/**
+ * Does a token outside the move count for its routes and spots (HX1-01)? Never a dead one (0.11: a body is walked
+ * over, for the GM too). Not `Token#visible`: that is this
  * client's vision now, and a GM controlling a member sees only what that member sees, so a token standing past a
  * wall, or round the corner of a door, was left out and the members were walked through it (-29 to -99 px, every
  * two-way, single-then-group and crowd run on the Mac). A GM counts every token; a player every token the GM has
@@ -110,6 +125,7 @@ export function memberOf(context, s) {
 export function countsForRoutes(t) {
   const doc = t?.document;
   if (!doc) return false;
+  if (isDeadToken(t)) return false;
   if (globalThis.game?.user?.isGM) return true;
   if (doc.hidden) return false;
   if (t.visible) return true;

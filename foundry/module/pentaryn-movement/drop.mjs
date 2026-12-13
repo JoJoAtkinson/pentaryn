@@ -31,7 +31,7 @@ import { GROUP_OPT, LEAD_OPT, MODULE } from "./movement-core.mjs";
 import { GROUP_MAX, MOTION, cellChain, dist, doorShutting, fightWalk, firstLegAcross, groupMode, radiusOf, routeAhead, segDist, wallOpenFrom, waves as wavesOf } from "./motion-core.mjs";
 import { coalesceHistory, freePrefix, onCell, pathLength, prefixOf, stacksOf } from "./group-core.mjs";
 import { avoidDist, skipReason } from "./pathfind-core.mjs";
-import { clearOfWalls, countsForRoutes, drawnPosition, gridSize, inCombat, movementFacts, movementLeft, othersOf, restWalkable, sameLayer, speedOf, toSquares } from "./group-adapter.mjs";
+import { clearOfWalls, countsForRoutes, drawnPosition, gridSize, inCombat, isDeadToken, movementFacts, movementLeft, othersOf, restWalkable, sameLayer, speedOf, toSquares } from "./group-adapter.mjs";
 import { assistTripped, setting } from "./settings.mjs";
 import { wrapMethod } from "./lib/patch.mjs";
 
@@ -324,9 +324,11 @@ function stacksFor(contexts, grabbed) {
 /**
  * The tokens stacked on `grabbed` when it is the largest of its stack (AR1-09: a mount dragged alone carries its
  * rider): drop contexts for each, at its offset from the grabbed one's destination. A rider dragged alone leaves its
- * mount. Never one moving.
+ * mount. Never one moving, never a dead one (countsForRoutes), and none at all when the grabbed token is dead (0.11:
+ * a GM dragging a body never carries the living standing on it).
  */
 function soloRiders(grabbed, ctx) {
+  if (isDeadToken(grabbed)) return [];
   const doc = grabbed.document;
   const s = gridSize(grabbed);
   const me = { id: doc.id, c: toSquares(doc._source, doc._source.width ?? 1, doc._source.height ?? 1, s),

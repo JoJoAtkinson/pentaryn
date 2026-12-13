@@ -33,9 +33,9 @@ import { GROUP_MAX, radiusOf } from "./motion-core.mjs";
 import { pathLength } from "./group-core.mjs";
 import { drain, pointsBack } from "./narrow-core.mjs";
 import { avoidDist } from "./pathfind-core.mjs";
-import { gridSize, inCombat, memberOf, othersOf, restWalkable, toSquares, toTopLeft } from "./group-adapter.mjs";
+import { gridSize, inCombat, isDeadToken, memberOf, othersOf, restWalkable, toSquares, toTopLeft } from "./group-adapter.mjs";
 import { fieldFor, placesToAvoid } from "./pathfind-adapter.mjs";
-import { dnd5eMovementAutomation } from "./settings.mjs";
+import { deadTerrainFree, dnd5eMovementAutomation } from "./settings.mjs";
 import { resolveRef } from "./lib/resolve.mjs";
 import { errorCode } from "./lib/errors.mjs";
 import { GROUP_OPT } from "./movement-core.mjs";
@@ -422,7 +422,7 @@ const LEADER_ROUTE_MS = 1000;
 /**
  * The token a group drop lands on, when it swarms (R2): the leader's drop centre inside a token outside the group
  * that this client can see (friend, foe or prop), on the same level. A hidden token never (also for the GM): then it
- * is a march and the token stands in the way. { id, x, y, w, h } (centre and size in squares) or null.
+ * is a march and the token stands in the way. A dead creature never (0.11): a march onto its square. { id, x, y, w, h } (centre and size in squares) or null.
  */
 function targetOf(anchor, centre, ids, s) {
   const level = anchor.document?._source?.level;
@@ -430,7 +430,8 @@ function targetOf(anchor, centre, ids, s) {
   let best = null;
   for (const t of globalThis.canvas?.tokens?.placeables ?? []) {
     const doc = t?.document;
-    if (!doc?._source || ids.has(doc.id) || t.isPreview || t.destroyed || doc.hidden || !t.visible) continue;
+    // A dead creature is no target (0.11, plan D7): a group dropped on a body marches onto it.
+    if (!doc?._source || ids.has(doc.id) || t.isPreview || t.destroyed || doc.hidden || !t.visible || isDeadToken(t)) continue;
     if (level !== undefined && doc._source.level !== undefined && doc._source.level !== level) continue;
     const w = doc._source.width ?? 1, h = doc._source.height ?? 1;
     const x0 = doc._source.x, y0 = doc._source.y;
@@ -471,7 +472,7 @@ function oraclesFor(anchor, contexts, constrain = {}, group = []) {
     const src = lead.token.document._source;
     const at = { ...src, x: 0, y: 0, width: 1, height: 1, snapped: true };
     field = fieldFor(lead.token, at, at, { preview: true, constrain, automation: dnd5eMovementAutomation(), memo: feature.exposed.pathfindMemo?.() ?? new Map(),
-      narrowCache: feature.exposed.pathfindNarrowCache?.() ?? null });
+      narrowCache: feature.exposed.pathfindNarrowCache?.() ?? null, deadFree: deadTerrainFree() });
   } catch (err) { log?.debug?.("file: the step field", err); field = null; }
   // Through a narrow way (0.10 R9) two squares join where a part of one meets a part of the other (narrow-core). A tight
   // square stands for one part in the plan (0.10 F1 B1): the first the drop's own flood over the field's nodes settles,

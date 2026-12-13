@@ -131,10 +131,14 @@ class Station:
                          "owner": owner, "disposition": disp, "hidden": hidden, "hero": hero, "linked": linked,
                          "only": only, "role": role})
 
-    def scenario(s, name, note, tokens=None, doors=None, combat=None):
+    def scenario(s, name, note, tokens=None, doors=None, combat=None, dead=None):
+        """dead (pentaryn-movement 0.11): {token name: "status" | "hp"}: the reset kills those tokens, HP 0 and (status) the Dead
+        status, with dropbin's noLoot so no corpse pile is made; "hp" is the rule's 0-HP case with no status written."""
         sc = {"note": note, "tokens": tokens or {}, "doors": doors or {}}
         if combat:
             sc["combat"] = combat
+        if dead:
+            sc["dead"] = dead
         s.scenarios[name] = sc
         return sc
 

@@ -4350,3 +4350,165 @@ test("0.10.2 no freeze: a click on the moving leader while the plan runs stops t
   const others = r.ts.slice(1).map(t => t.document.id);
   assert.ok(!sent(fromClick).some(c => others.some(id => c.options?.movement?.[id])), "no member sent after the stop");
 });
+
+/* ============================================ */
+/*  0.11: the dead are walked over              */
+/* ============================================ */
+
+/** Make a token's creature dead (0.11): an NPC not ticked Important at 0 HP, or (`status`) one carrying the Dead status. */
+function kill(t, { status = false, hp = 0 } = {}) {
+  const actor = { type: "npc", statuses: new Set(status ? ["dead"] : []),
+    system: { isCreature: true, traits: { important: false, size: "med" }, attributes: { hp: { value: hp, max: 20 } } } };
+  t.document.actor = actor;
+  t.actor = actor;
+  return t;
+}
+function unkill(t) { delete t.document.actor; delete t.actor; return t; }
+
+test("0.11 (plan D7 and §3.3): a single drag walks straight over a body and dropped on one ends on it; a living one there is still gone round", () => {
+  combatFlag = false;
+  clock.step = 0;
+  const a = makeToken("dd1A000000000001", 100, 100);
+  const body = kill(makeToken("dd1B000000000001", 300, 100));
+  body.visible = true;
+  const others = keepOnly([a, body]);
+  const saved = F.canvas.tokens.placeables;
+  F.canvas.tokens.placeables = [a, body];
+  try {
+    let ctx = contextsFor([a], 400, 0);
+    drop.result = coreDrop(ctx);
+    let out = a._prepareDragLeftDropUpdates({ interactionData: { contexts: ctx } });
+    let wps = out[1].movement[a.document.id].waypoints;
+    assert.deepEqual(wps.map(w => [w.x, w.y]), [[500, 100]], "straight over it");
+    ctx = contextsFor([a], 200, 0);
+    drop.result = coreDrop(ctx);
+    out = a._prepareDragLeftDropUpdates({ interactionData: { contexts: ctx } });
+    wps = out[1].movement[a.document.id].waypoints;
+    assert.deepEqual([wps.at(-1).x, wps.at(-1).y], [300, 100], "on its square");
+    // Revived (healed above 0): it stands in the way again.
+    unkill(body);
+    F.fire("updateActor", {}, { system: { attributes: { hp: { value: 5 } } } });
+    ctx = contextsFor([a], 200, 0);
+    drop.result = coreDrop(ctx);
+    out = a._prepareDragLeftDropUpdates({ interactionData: { contexts: ctx } });
+    const end = out[1].movement[a.document.id].waypoints.at(-1);
+    assert.ok(Math.hypot(end.x - 300, end.y - 100) >= 99, `alive again: beside it, ${JSON.stringify(end)}`);
+  } finally {
+    F.canvas.tokens.placeables = saved;
+    for (const x of [a, body]) sceneTokens.delete(x.document.id);
+    for (const [k, v] of others) sceneTokens.set(k, v);
+    tickBy(60000);
+  }
+});
+
+test("0.11 (plan D7): a group dropped on a body marches onto it (never a swarm round it); only the leader rests on its square", () => {
+  combatFlag = false;
+  clock.step = 0;
+  const ts = [makeToken("dd2A000000000001", 100, 100), makeToken("dd2B000000000001", 100, 200), makeToken("dd2C000000000001", 200, 100)];
+  const body = kill(makeToken("dd2T000000000001", 700, 200), { status: true });
+  body.visible = true;
+  const others = keepOnly([...ts, body]);
+  const saved = F.canvas.tokens.placeables;
+  F.canvas.tokens.placeables = [...ts, body];
+  try {
+    const from = F.calls.length;
+    const out = dropWith(ts[0], contextsFor(ts, 600, 100));
+    const last = api.status().group.last;
+    assert.deepEqual([last.shape, last.leader, last.target], ["march", ts[0].document.id, null], "a body is no target");
+    const moves = fileMoves(out, from);
+    const lead = moves[ts[0].document.id].waypoints.at(-1);
+    assert.deepEqual([lead.x, lead.y], [700, 200], "the leader takes the body's square");
+    for (const t of ts.slice(1)) {
+      const end = moves[t.document.id]?.waypoints.at(-1);
+      assert.ok(end, `${t.document.id} moves`);
+      assert.ok(Math.hypot(end.x - 700, end.y - 200) >= 99, `${t.document.id} not on the leader's (the body's) square: ${JSON.stringify(end)}`);
+    }
+  } finally {
+    F.canvas.tokens.placeables = saved;
+    for (const t of [...ts, body]) sceneTokens.delete(t.document.id);
+    for (const [k, v] of others) sceneTokens.set(k, v);
+    tickBy(60000);
+  }
+});
+
+test("0.11: a fight's next square onto a body is sent (stepMeetsStanding passes the dead); onto a living one it is not", () => {
+  combatFlag = true;
+  const t = makeToken("dd3A000000000001", 100, 100);
+  const body = kill(makeToken("dd3B000000000001", 300, 100));
+  const others = keepOnly([t, body]);
+  const saved = F.canvas.tokens.placeables;
+  F.canvas.tokens.placeables = [t, body];
+  try {
+    t.document.rendered = true;
+    F.fireCall("preMoveToken", t.document, moveOp("mvDD3A0000000001", { x: 100, y: 100 }, { x: 200, y: 100 }), {});
+    const onto = moveOp("mvDD3A0000000002", { x: 200, y: 100 }, { x: 300, y: 100 }, { chain: ["mvDD3A0000000001"] });
+    assert.notEqual(F.fireCall("preMoveToken", t.document, onto, { _movementArguments: { continuationId: "d1" } }), false, "onto the body: sent");
+    unkill(body);
+    const living = moveOp("mvDD3A0000000003", { x: 200, y: 100 }, { x: 300, y: 100 }, { chain: ["mvDD3A0000000001"] });
+    assert.equal(F.fireCall("preMoveToken", t.document, living, { _movementArguments: { continuationId: "d2" } }), false, "onto a living one: not sent");
+  } finally {
+    F.canvas.tokens.placeables = saved;
+    delete t.document.rendered;
+    combatFlag = false;
+    for (const x of [t, body]) sceneTokens.delete(x.document.id);
+    for (const [k, v] of others) sceneTokens.set(k, v);
+  }
+});
+
+test("0.11 (soloRiders): a dead mount dragged alone carries nobody standing on it; a living mount does not carry a body lying under it", () => {
+  combatFlag = false;
+  clock.step = 0;
+  const mount = makeToken("dd4M000000000001", 100, 100, { size: 2 });
+  const rider = makeToken("dd4R000000000001", 100, 100);
+  const others = keepOnly([mount, rider]);
+  const saved = F.canvas.tokens.placeables;
+  F.canvas.tokens.placeables = [mount, rider];
+  const movedIn = (out, from) => {
+    tickBy(5000);
+    const batches = [...(Array.isArray(out) ? [{ options: out[1] }] : []), ...sent(from)];
+    return id => batches.some(bb => bb.options?.movement?.[id]);
+  };
+  try {
+    kill(mount, { status: true });
+    let from = F.calls.length;
+    let moved = movedIn(dropWith(mount, contextsFor([mount], 300, 0)), from);
+    assert.ok(moved(mount.document.id), "the GM drags the body");
+    assert.ok(!moved(rider.document.id), "the living one on it stays");
+    tickBy(60000);
+    mount.document._source.x = 100;
+    unkill(mount);
+    kill(rider, { status: true });
+    from = F.calls.length;
+    moved = movedIn(dropWith(mount, contextsFor([mount], 300, 0)), from);
+    assert.ok(moved(mount.document.id));
+    assert.ok(!moved(rider.document.id), "a body under a mount is not its rider");
+  } finally {
+    unkill(mount); unkill(rider);
+    F.canvas.tokens.placeables = saved;
+    for (const x of [mount, rider]) sceneTokens.delete(x.document.id);
+    for (const [k, v] of others) sceneTokens.set(k, v);
+    tickBy(60000);
+  }
+});
+
+test("0.11 (takenAround): a click-stop drawn on a body stops exactly where it is drawn (a body's square is free; the living case is step 5's test above: carried clear)", async () => {
+  combatFlag = false;
+  clock.step = 0;
+  const saved = new Map(sceneTokens);
+  sceneTokens.clear();
+  const t = walking("dd5C000000000001", { x: 330, y: 100 }, { x: 900, y: 100 }, [{ x: 0, y: 100 }, { x: 900, y: 100 }]);
+  kill(makeToken("dd5R000000000001", 300, 100));
+  const from = F.calls.length;
+  try {
+    t._onClickLeft({});
+    await flush();
+    const moves = F.calls.slice(from).filter(c => c.op === "move" && c.id === t.document.id);
+    assert.deepEqual([moves[0].waypoints[0].x, moves[0].waypoints[0].y], [330, 100], "exactly where it is drawn");
+    const end = moves.at(-1).waypoints.at(-1);
+    assert.deepEqual([end.x, end.y], [330, 100], `not carried on: ${JSON.stringify(moves.map(m => m.waypoints.map(w => [w.x, w.y])))}`);
+  } finally {
+    t.animationContexts.clear();
+    sceneTokens.clear();
+    for (const [k, v] of saved) sceneTokens.set(k, v);
+  }
+});

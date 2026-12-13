@@ -5,6 +5,8 @@
 //   sight enabled on the player-owned hero tokens only (station=all: every hero; station=Sxx: that station's heroes).
 // Either mode: puts every token of the chosen station(s) back on its start square for the scenario, restores doors,
 //   regions and scenario walls, deletes the scene's combats, clears movement history, removes stray tokens, releases selections.
+//   A scenario's `dead` tokens (pentaryn-movement 0.11) are killed (HP 0, the Dead status unless "hp", dropbin's noLoot);
+//   any other scenario's reset makes a killed token again from its actor.
 const PGD = /*DATA*/;
 const t0 = Date.now();
 const P = globalThis.PG ?? {};
@@ -46,7 +48,7 @@ if (mode === "sight") { try { await canvas.fog.reset(); out.fogReset = true; } c
 
 // 3. data builders
 const baseTok = name => game.actors.getName(name);
-const TINT = { hero: "#3ec45a", mount: "#3ec45a", rider: "#3ec45a", friend: "#3ec45a", ally: "#3ec45a", monster: "#f0554a", villager: "#e0cf5e", target: "#b070e8", prop: "#8f9aa8" };
+const TINT = { hero: "#3ec45a", mount: "#3ec45a", rider: "#3ec45a", friend: "#3ec45a", ally: "#3ec45a", monster: "#f0554a", villager: "#e0cf5e", target: "#b070e8", prop: "#8f9aa8", body: "#6b5a4a" };
 const rowMissing = [];
 const tokenData = (st, spec, pos, sightOn) => {
   const a = baseTok(spec.actor);
@@ -117,7 +119,11 @@ for (const st of sts) {
   const addR = wantR.filter(x => !haveR.some(r => pgOf(r).key === x.key));
   if (addR.length) await sc.createEmbeddedDocuments("Region", addR.map(r => regionData(st, r)));
   out.created.regions = (out.created.regions ?? 0) + addR.length; out.deleted.regions = (out.deleted.regions ?? 0) + delR.length;
-  // 4d tokens
+  // 4d tokens. The dead (pentaryn-movement 0.11): a token killed by an earlier reset whose state this scenario does not
+  // want is deleted here and made again below from its actor (HP, statuses and flags as new).
+  const deadSpec = scen.dead ?? {};
+  const unkill = sc.tokens.filter(t => pgOf(t).st === st.id && (pgOf(t).dead ?? null) !== (deadSpec[pgOf(t).name] ?? null)).map(t => t.id);
+  if (unkill.length) { await sc.deleteEmbeddedDocuments("Token", unkill); out.deleted.dead = (out.deleted.dead ?? 0) + unkill.length; }
   const wantT = st.tokens.filter(t => !t.only || t.only.includes(sn));
   const heroOn = spec => mode === "paths" ? !!spec.hero : (!!spec.hero && (stSel === "all" || stSel === st.id));
   const have = new Map(sc.tokens.filter(t => pgOf(t).st === st.id).map(t => [pgOf(t).name, t]));
@@ -144,6 +150,19 @@ for (const st of sts) {
   out.deleted.tokens = (out.deleted.tokens ?? 0) + strays.length;
   if (ups.length) { await sc.updateEmbeddedDocuments("Token", ups, { teleport: true, animate: false }); moved += ups.length; }
   if (adds.length) { await sc.createEmbeddedDocuments("Token", adds); out.created.tokens = (out.created.tokens ?? 0) + adds.length; }
+  // 4e the dead this scenario wants (0.11): dropbin's noLoot first (so no corpse pile is made), then HP 0 (the rule's own
+  // case, "hp"), and the Dead status for "status". Only unlinked ZZ tokens (their synthetic actor: the token's delta).
+  for (const t of sc.tokens) {
+    const f = pgOf(t), want = deadSpec[f.name] ?? null;
+    if (f.st !== st.id || !want || f.dead === want) continue;
+    // the base actor's name (a synthetic actor takes the token's name)
+    if (t.actorLink || !t.actor || !/^ZZ /.test(game.actors.get(t.actorId)?.name ?? "")) { out.notes.push("dead: not an unlinked ZZ token: " + f.name); continue; }
+    await t.update({ "flags.world.pg.dead": want, "flags.pentaryn-dropbin.noLoot": true });
+    const max = Math.max(1, Number(t.actor.system?.attributes?.hp?.max) || 10);
+    await t.actor.update({ "system.attributes.hp.max": max, "system.attributes.hp.value": 0 });
+    if (want === "status") await t.actor.toggleStatusEffect("dead", { active: true, overlay: true });
+    out.dead = (out.dead ?? 0) + 1;
+  }
   // movement history
   for (const t of sc.tokens) if (pgOf(t).st === st.id && t.movementHistory?.length) { await t.clearMovementHistory?.(); histCleared++; }
 }
