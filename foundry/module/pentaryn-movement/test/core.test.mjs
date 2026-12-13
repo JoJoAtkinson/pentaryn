@@ -212,3 +212,66 @@ test("flipPolicy answers every (policy, last, on) triple as before (EXT-4)", () 
   }
   assert.equal(n, values.length * values.length * 2);
 });
+
+/* ── The dead (0.11, plan context/plans/dead-creatures-2026-12.md §3.1) ──── */
+// TWIN TABLE: pentaryn-dropbin test/corpses.test.mjs holds the same cases for dropbin-core's isDeadActor. Change one, change both.
+const npc = ({ hp = 0, max = 67, important = false, statuses = [] } = {}) =>
+  ({ type: "npc", statuses: new Set(statuses), system: { traits: { important }, attributes: { hp: { value: hp, max } } } });
+const pc = ({ hp = 0, max = 30, statuses = [] } = {}) =>
+  ({ type: "character", statuses: new Set(statuses), system: { attributes: { hp: { value: hp, max } } } });
+const DEAD_CASES = [
+  ["unimportant NPC at 0/67", npc(), true],
+  ["unimportant NPC below 0", npc({ hp: -5 }), true],
+  ["unimportant NPC at 1/67", npc({ hp: 1 }), false],
+  ["Important NPC at 0 HP (dying, death saves)", npc({ important: true }), false],
+  ["Important NPC with the Dead status", npc({ important: true, statuses: ["dead"] }), true],
+  ["NPC at full HP with the Dead status (the GM's skull)", npc({ hp: 67, statuses: ["dead"] }), true],
+  ["NPC with max 0 (a prop) at 0", npc({ max: 0 }), false],
+  ["NPC with no hp data", { type: "npc", statuses: new Set(), system: {} }, false],
+  ["NPC with a non-number hp", npc({ hp: null }), false],
+  ["PC at 0 HP (dying)", pc(), false],
+  ["PC at 0 HP, Unconscious", pc({ statuses: ["unconscious"] }), false],
+  ["PC with the Dead status", pc({ statuses: ["dead"] }), true],
+  ["vehicle at 0 HP", { type: "vehicle", statuses: new Set(), system: { attributes: { hp: { value: 0, max: 50 } } } }, false],
+  ["no statuses set at all", { type: "npc", system: { traits: {}, attributes: { hp: { value: 0, max: 10 } } } }, true],
+  ["null", null, false],
+  ["undefined", undefined, false],
+];
+test("isDeadActor: the shared rule's case table (the Dead status any type; an unimportant NPC at 0 HP with max > 0)", () => {
+  for (const [name, actor, want] of DEAD_CASES) assert.equal(core.isDeadActor(actor), want, name);
+});
+test("isDeadActor: the dead status id is the caller's (CONFIG.specialStatusEffects.DEFEATED); default \"dead\"", () => {
+  assert.equal(core.DEAD_STATUS, "dead");
+  const marked = npc({ hp: 5, statuses: ["defeated"] });
+  assert.equal(core.isDeadActor(marked), false);
+  assert.equal(core.isDeadActor(marked, "defeated"), true);
+  assert.equal(core.isDeadActor(npc({ hp: 5, statuses: ["dead"] }), null), true, "null id: the default");
+});
+test("deathChange: hit points or Important (the hooks' filter); anything else not", () => {
+  assert.equal(core.deathChange({ system: { attributes: { hp: { value: 0 } } } }), true);
+  assert.equal(core.deathChange({ system: { traits: { important: true } } }), true);
+  assert.equal(core.deathChange({ system: { traits: { size: "lg" } } }), false);
+  assert.equal(core.deathChange({ name: "x" }), false);
+  assert.equal(core.deathChange({ system: null }), false);
+  assert.equal(core.deathChange(undefined), false);
+});
+test("deadTerrain: free (default) or difficult; anything else reads free", () => {
+  assert.deepEqual([...core.DEAD_TERRAIN], ["free", "difficult"]);
+  assert.equal(core.DEFAULT_DEAD_TERRAIN, "free");
+  for (const v of ["free", "difficult"]) assert.equal(core.normalizeDeadTerrain(v), v);
+  for (const v of [undefined, null, "", "Difficult", true]) assert.equal(core.normalizeDeadTerrain(v), "free");
+});
+test("CORPSE_RANK -1: meshSort puts a body under every plain token at any sort; elevation still wins", () => {
+  assert.equal(core.CORPSE_RANK, -1);
+  assert.equal(meshSort(3, -1), 3 - RAISE);
+  assert.ok(meshSort(1e6, core.CORPSE_RANK) < meshSort(-1e6, 0), "a body with a huge sort under a plain token with a tiny one");
+  assert.ok(meshSort(0, core.CORPSE_RANK) < meshSort(0, 1) && meshSort(0, core.CORPSE_RANK) < meshSort(0, core.LEAD_RANK));
+});
+test("compareTokens: a body (rank -1) under a living token even when hovered or controlled (zIndex), unless it stands higher", () => {
+  const order = list => [...list].sort(compareTokens).map(t => t.id);
+  const body = { id: "body", elevation: 0, rank: -1, sort: 9, zIndex: 2, index: 5 };   // controlled, later index
+  const living = { id: "living", elevation: 0, rank: 0, sort: 0, zIndex: 0, index: 0 };
+  assert.deepEqual(order([body, living]), ["body", "living"], "the living token takes the click");
+  assert.deepEqual(order([{ ...body, zIndex: 1 }, living]), ["body", "living"], "hovered body too");
+  assert.deepEqual(order([{ ...body, elevation: 10 }, living]), ["living", "body"], "elevation still wins");
+});

@@ -2,18 +2,19 @@
  * Pure policy logic for pentaryn-movement. No Foundry globals: `node test/run.mjs` imports this
  * bare, and that import is itself the proof that it stays pure.
  *
- * Three things live here:
+ * Four things live here:
  *   1. Ghost policy: may this user, right now, move this token ignoring walls and creatures?
  *   2. Owned-on-top ranking: the sort keys that lift a player's own tokens above everyone else's,
- *      on that player's screen only.
+ *      on that player's screen only (and, 0.11, draw the dead under everyone).
  *   3. Pins under tokens: the placement-rule check (plan D5), since owned-on-top makes a pin under
  *      your own token unclickable for good.
+ *   4. Who is dead (0.11, plan context/plans/dead-creatures-2026-12.md §3.1): the body a drag walks over.
  */
 
 export const MODULE = "pentaryn-movement";
 export const SHORT = "movement";
 export const NS = "movement";                          // game.pentaryn.movement
-export const VERSION = "0.10.3";                    // === module.json version (a test pins it)
+export const VERSION = "0.11.0";                    // === module.json version (a test pins it)
 export const CONTRACT = "pentaryn-movement/api@1";     // bump the major on a published-shape change
 export const I18N = "PENTARYN_MOVEMENT";
 export const CSS = Object.freeze({ blocked: "pm-blocked", hud: "pm-ghost-combat" });
@@ -357,11 +358,14 @@ export function ownedRank({ isGM, enabled, isOwner } = {}) {
 /** The rank of the leader of a moving group drag (0.10 L2, R6): above owned (1), on every screen. */
 export const LEAD_RANK = 2;
 
-/** The mesh sort for the primary canvas group: elevation still wins, then the rank (leader 2, owned 1), then sort. */
+/** The rank of a dead creature's token (0.11): under every living token, on every screen. */
+export const CORPSE_RANK = -1;
+
+/** The mesh sort for the primary canvas group: elevation still wins, then the rank (leader 2, owned 1, the dead -1), then sort. */
 export function meshSort(docSort, rank) {
   const s = Number.isFinite(docSort) ? docSort : 0;
   const k = Number.isFinite(rank) ? rank : rank ? 1 : 0;
-  return k > 0 ? s + RAISE * k : s;
+  return k !== 0 ? s + RAISE * k : s;
 }
 
 /**
@@ -376,6 +380,47 @@ export function compareTokens(a, b) {
     || (n(a.sort) - n(b.sort))
     || (n(a.zIndex) - n(b.zIndex))
     || (n(a.index) - n(b.index));
+}
+
+/* -------------------------------------------- */
+/*  The dead (0.11)                             */
+/* -------------------------------------------- */
+
+/** Core's defeated status id (CONFIG.specialStatusEffects.DEFEATED), when the caller has none to pass. */
+export const DEAD_STATUS = "dead";
+
+/**
+ * Is this actor dead (plan context/plans/dead-creatures-2026-12.md §3.1, the shared rule)? An actor with the Dead
+ * status (any type: a PC the GM marked, or three failed death saves), or an NPC not ticked Important at 0 HP with a
+ * maximum above 0 (the rule dnd5e's Auto-Apply Downed "npcs" applies, read before the status is written). A dying PC
+ * (0 HP, Unconscious), an Important NPC at 0 HP and a prop with no hit points are not. Pure: `deadId` is core's
+ * defeated status id (the adapter passes CONFIG's). TWIN: pentaryn-dropbin's dropbin-core.mjs isDeadActor, the same
+ * rule with the same case table in both test suites (movement test/core.test.mjs, dropbin test/corpses.test.mjs).
+ */
+export function isDeadActor(actor, deadId = DEAD_STATUS) {
+  if (!actor) return false;
+  if (actor.statuses?.has?.(deadId ?? DEAD_STATUS)) return true;
+  if (actor.type !== "npc" || actor.system?.traits?.important) return false;
+  const hp = actor.system?.attributes?.hp;
+  return !!hp && Number.isFinite(hp.value) && hp.max > 0 && hp.value <= 0;
+}
+
+/**
+ * Can this actor update (its `changes`) make its creature dead or alive by the rule above? Hit points or Important
+ * (the Dead status itself arrives as an ActiveEffect). The hooks that re-rank tokens and drop the path cache read it.
+ */
+export function deathChange(changes) {
+  const sys = changes?.system;
+  if (!sys || typeof sys !== "object") return false;
+  return sys.attributes?.hp !== undefined || sys.traits?.important !== undefined;
+}
+
+/** A dead creature's square for the living (world setting `deadTerrain`, plan D4): free (default) or Difficult Terrain (dnd5e's own rule). */
+export const DEAD_TERRAIN = Object.freeze(["free", "difficult"]);
+export const DEFAULT_DEAD_TERRAIN = "free";
+/** Anything unknown reads as the default. */
+export function normalizeDeadTerrain(value) {
+  return DEAD_TERRAIN.includes(value) ? value : DEFAULT_DEAD_TERRAIN;
 }
 
 /* -------------------------------------------- */

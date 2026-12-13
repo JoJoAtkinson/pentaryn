@@ -72,7 +72,7 @@ registerSettings();
 /*  1. settings.mjs                                                                                              */
 /* ============================================================================================================ */
 
-test("SETTINGS: eight rows in order with scope, config, type and default; the drag rows default everyone / true / true", () => {
+test("SETTINGS: nine rows in order with scope, config, type and default; the drag rows default everyone / true / true; deadTerrain free (0.11)", () => {
   assert.ok(Object.isFrozen(SETTINGS));
   assert.deepEqual(SETTINGS.map(r => [r.key, r.scope, r.config, r.type.name, r.default]), [
     ["ghostPolicy", "world", true, "String", "exploration"],
@@ -83,13 +83,15 @@ test("SETTINGS: eight rows in order with scope, config, type and default; the dr
     ["pathfindMine", "client", true, "Boolean", true],
     ["groupDrags", "world", true, "Boolean", true],
     ["assist", "world", true, "Boolean", true],
+    ["deadTerrain", "world", true, "String", "free"],
   ]);
   assert.equal(DEFAULT_POLICY, "exploration");
   assert.equal(DEFAULT_PATHFIND, "everyone");
   assert.deepEqual(Object.keys(SETTINGS.find(r => r.key === "ghostPolicy").choices), ["off", "exploration", "always"]);
   assert.deepEqual(Object.keys(SETTINGS.find(r => r.key === "pathfinding").choices), ["everyone", "gm", "off"]);
+  assert.deepEqual(Object.keys(SETTINGS.find(r => r.key === "deadTerrain").choices), ["free", "difficult"]);
   assert.deepEqual(SETTINGS.filter(r => typeof r.onChange === "function").map(r => r.key),
-    ["ghostPolicy", "ghost", "ownedOnTop", "pathfinding", "pathfindMine", "groupDrags", "assist"], "ghostPolicyLast has no onChange");
+    ["ghostPolicy", "ghost", "ownedOnTop", "pathfinding", "pathfindMine", "groupDrags", "assist", "deadTerrain"], "ghostPolicyLast has no onChange");
   for (const r of SETTINGS) assert.ok(r.name?.startsWith("PENTARYN_MOVEMENT.") && r.hint?.startsWith("PENTARYN_MOVEMENT.") && r.doc, r.key);
 });
 

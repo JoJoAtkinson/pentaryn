@@ -23,6 +23,7 @@ import {
 } from "./movement-core.mjs";
 import { SETTINGS, policyWrite, setting, untripAssist } from "./settings.mjs";
 import { combatSummaries, exemptActor, exemptTokenIds, sceneIdOf, sceneOf } from "./combat-adapter.mjs";
+import { isDeadToken } from "./group-adapter.mjs";
 import { defineAccessor, wrapMethod } from "./lib/patch.mjs";
 
 /** The ctx this feature was installed with (null when uninstalled). */
@@ -125,6 +126,17 @@ function relift(token) {
   if (canvas?.tokens?.objects) canvas.tokens.objects.sortDirty = true;
 }
 
+/** Re-rank an actor's tokens on the viewed scene (its ownership changed, or it died or came back: 0.11). */
+function reRank(actor) {
+  let tokens = [];
+  try { tokens = actor?.getActiveTokens?.() ?? []; } catch (err) { log?.debug?.("rank: active tokens", err); }
+  if (!tokens.length) return;
+  for (const t of tokens) {
+    try { t.renderFlags?.set?.({ refreshState: true }); } catch (err) { log?.debug?.("rank: refresh", err); }
+  }
+  if (canvas?.tokens?.objects) canvas.tokens.objects.sortDirty = true;
+}
+
 /** updateToken, every client: a move naming this token its group's leader (or a rider of it) lifts it while it walks. */
 function onLeadMove(doc, options) {
   const named = options?.[LEAD_OPT];
@@ -150,8 +162,12 @@ function pollLeaders() {
   if (leading.size) leadTimer = setTimeout(pollLeaders, LEAD_POLL_MS);
 }
 
-/** This client's rank for a token: the leader of a moving group above owned-on-top, then owned. */
+/**
+ * This client's rank for a token: a dead creature's under everything (0.11, CORPSE_RANK, first: an owned dead summon is
+ * not lifted, a dead leader not raised), the leader of a moving group above owned-on-top, then owned.
+ */
 function rankOf(token) {
+  if (isDeadToken(token)) return core.CORPSE_RANK;
   const id = token?.document?.id ?? token?.id;
   if (id && leading.has(id)) return core.LEAD_RANK;
   return ownedRankOf(token);
@@ -534,20 +550,32 @@ export function install(reg, ctx) {
   }, { guard: false, label: "refreshToken: lift and fade" });
 
   // Ownership changes who is lifted; our ghostInCombat flag changes whether a fight blocks the button.
+  // A death or a revival (0.11: hit points or Important) re-ranks the actor's tokens on this scene too.
   reg.on("updateActor", (actor, changes) => {
     if (changes?.flags?.[MODULE] !== undefined) queueRefresh();
-    if (!("ownership" in (changes ?? {}))) return;
+    if (!("ownership" in (changes ?? {}))) { if (core.deathChange(changes)) reRank(actor); return; }
     for (const t of actor.getActiveTokens?.() ?? []) t.renderFlags.set({ refreshState: true });
     if (canvas?.tokens?.objects) canvas.tokens.objects.sortDirty = true;
-  }, { guard: false, label: "updateActor: ownership re-sort" });
+  }, { guard: false, label: "updateActor: ownership, hit points or Important re-sort (0.11)" });
   reg.on("updateToken", (doc, changes, options) => {
     // The leader of a group drag is drawn on top while it moves (0.10 R6: its move's option names it).
     onLeadMove(doc, options);
     // An unlinked token's flag lands on its delta (the synthetic actor), which arrives as a Token update.
     if (changes?.delta?.flags?.[MODULE] !== undefined || "actorLink" in (changes ?? {}) || "actorId" in (changes ?? {})) queueRefresh();
+    // An unlinked token's death or revival (0.11) lands on its delta too: its hit points, or a status effect.
+    const delta = changes?.delta;
+    if (delta && (core.deathChange(delta) || delta.effects !== undefined)) { relift(doc?.object); return; }
     if (!("sort" in (changes ?? {})) && !("elevation" in (changes ?? {}))) return;
     if (canvas?.tokens?.objects) canvas.tokens.objects.sortDirty = true;
-  }, { guard: false, label: "updateToken: sort/elevation re-sort; the leader of a moving group on top (0.10)" });
+  }, { guard: false, label: "updateToken: sort/elevation re-sort; the leader of a moving group on top (0.10); an unlinked death (0.11)" });
+  // A status effect added or removed (the Dead status, 0.11) re-ranks its actor's tokens on this scene.
+  const onEffect = effect => {
+    const actor = effect?.parent;
+    if (actor?.documentName !== "Actor" || !effect?.statuses?.size) return;
+    reRank(actor);
+  };
+  reg.on("createActiveEffect", onEffect, { guard: false, label: "createActiveEffect: a status re-sorts its actor's tokens (0.11)" });
+  reg.on("deleteActiveEffect", onEffect, { guard: false, label: "deleteActiveEffect: a status re-sorts its actor's tokens (0.11)" });
 
   for (const h of COMBAT_HOOKS) reg.on(h, () => { invalidate(); queueRefresh(); }, { guard: false, label: `${h}: refresh` });
 

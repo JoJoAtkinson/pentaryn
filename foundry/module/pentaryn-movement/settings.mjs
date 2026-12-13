@@ -1,9 +1,10 @@
 /**
  * Pentaryn Movement — settings. The only file outside lib/ that calls game.settings.register/get.
  *
- * Eight rows: the four ghost / owned-on-top rows in their historic order, then the drag help's four (0.8.0, plan
+ * Nine rows: the four ghost / owned-on-top rows in their historic order, then the drag help's four (0.8.0, plan
  * §16.6): world `pathfinding` and client `pathfindMine` (tier A), the group gate `groupDrags` (out of combat the
- * file, in a fight one member at a time; 0.9.0 removed tier C's `fightGroupDrags`) and the GM toolbar's `assist`.
+ * file, in a fight one member at a time; 0.9.0 removed tier C's `fightGroupDrags`) and the GM toolbar's `assist`,
+ * then (0.11) world `deadTerrain`, a dead creature's square free or Difficult Terrain.
  * (0.10 L2 removed 0.9.0's `groupStagger`, B1 against B0: the motion is the leader rule's, one way.)
  * 0.8.0 folded smoothCorners and clickToStop in (always on) and renamed groupMovement to groupDrags;
  * migrateSettings() carries old values over once. Every row carries full
@@ -12,7 +13,7 @@
  * onSettingChange(); the feature does that during its synchronous install, before `init`.
  */
 
-import { DEFAULT_POLICY, MODULE } from "./movement-core.mjs";
+import { DEFAULT_DEAD_TERRAIN, DEFAULT_POLICY, MODULE, normalizeDeadTerrain } from "./movement-core.mjs";
 import { DEFAULT_PATHFIND } from "./pathfind-core.mjs";
 import { defineKeybindings, defineSettings, settingReader, settingsSnapshot as snapshot } from "./lib/settings.mjs";
 
@@ -93,6 +94,17 @@ export const SETTINGS = Object.freeze([
     hint: "PENTARYN_MOVEMENT.settings.assist.hint",
     onChange: forward("assist"),
     doc: "The table's drag help (0.4.9): off, every drag is plain Foundry dragging (no pathfinding, no group plan, no single-drop routing); the GM's toolbar button flips it. Pathfinding and the tier gates keep their own values. The circuit breaker (0.8.0) switches it off after repeated failures.",
+  },
+  {
+    key: "deadTerrain", scope: "world", config: true, type: String, default: DEFAULT_DEAD_TERRAIN,
+    name: "PENTARYN_MOVEMENT.settings.deadTerrain.name",
+    hint: "PENTARYN_MOVEMENT.settings.deadTerrain.hint",
+    choices: {
+      free: "PENTARYN_MOVEMENT.settings.deadTerrain.free",
+      difficult: "PENTARYN_MOVEMENT.settings.deadTerrain.difficult"
+    },
+    onChange: forward("deadTerrain"),
+    doc: "A dead creature's square (0.11; the Dead status, or an NPC not ticked Important at 0 HP): free (default; a body is not a creature) or difficult (dnd5e's creature Difficult Terrain stands). The dead never block and are drawn under the living either way, also with the drag help off. Read live.",
   },
 ]);
 
@@ -243,6 +255,11 @@ export function dnd5eMovementAutomation() {
   } catch {
     return "none";
   }
+}
+
+/** Is a dead creature's square free (world setting `deadTerrain`, 0.11)? Not gated by the drag help: it is a rule. */
+export function deadTerrainFree() {
+  return normalizeDeadTerrain(setting("deadTerrain")) === "free";
 }
 
 export function settingsSnapshot() {

@@ -30,6 +30,7 @@
 
 import { SECRET_DOOR, avoidDist, avoidHits, avoidRegion, segmentIndex, segmentsCross } from "./pathfind-core.mjs";
 import { narrowField, narrowMore } from "./narrow-core.mjs";
+import { DEAD_STATUS, isDeadActor } from "./movement-core.mjs";
 
 /**
  * The narrow-way field for a token of 1×1 or smaller on its scene (0.10 R9, narrow-core): the walls that block its
@@ -217,11 +218,13 @@ export function terrainBoxes(scene) {
  * (TokenLayer5e#isOccupiedGridSpaceDifficult and #getRelevantOccupyingTokens)? Hidden, secret, moving together (the
  * dragger's own controlled tokens), not a creature; under the 2024 rules also a token of the mover's own disposition
  * or a Tiny one. Its squares then cost what free squares cost (0.10 live round 2: a group's own squares were measured
- * step by step). Only what dnd5e leaves out before its hook: a token kept is measured, as before.
+ * step by step). Only what dnd5e leaves out before its hook, and what this module's own hook takes out (0.11: a dead
+ * creature while `deadTerrain` is free, `deadFree`; pathfind.mjs dropDeadDifficult): a token kept is measured, as before.
  */
-function ignoredForCost(t, doc) {
+export function ignoredForCost(t, doc, deadFree = false) {
   try {
     if (t.hidden) return true;
+    if (deadFree && isDeadActor(t.actor, globalThis.CONFIG?.specialStatusEffects?.DEFEATED ?? DEAD_STATUS)) return true;
     if (t.disposition === (globalThis.CONST?.TOKEN_DISPOSITIONS?.SECRET ?? -2)) return true;
     if (t.object?.controlled === true) return true;
     if (!t.actor?.system?.isCreature) return true;
@@ -250,7 +253,7 @@ function creatureBlocking(token, constrain, automation) {
  * settings.mjs). Results are memoised in `memo` (a Map the feature keeps and clears when walls,
  * regions, doors or tokens change).
  */
-export function fieldFor(token, from, to, { preview = false, constrain = {}, measureOptions = {}, terrainOptions = {}, memo = new Map(), automation = "none", avoid = null, rounded = false, narrowCache = null } = {}) {
+export function fieldFor(token, from, to, { preview = false, constrain = {}, measureOptions = {}, terrainOptions = {}, memo = new Map(), automation = "none", avoid = null, rounded = false, narrowCache = null, deadFree = false } = {}) {
   const doc = token.document;
   const grid = doc.parent?.grid ?? canvas.grid;
   const s = grid.size;
@@ -399,7 +402,7 @@ export function fieldFor(token, from, to, { preview = false, constrain = {}, mea
     occupied = new Set();
     try {
       for (const t of doc.parent?.tokens ?? []) {
-        if (!t || t.id === doc.id || ignoredForCost(t, doc)) continue;
+        if (!t || t.id === doc.id || ignoredForCost(t, doc, deadFree)) continue;
         for (const o of t.getOccupiedGridSpaceOffsets?.() ?? []) occupied.add(`${o.i},${o.j}`);
       }
     } catch { occupied = null; return null; }
