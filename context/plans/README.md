@@ -19,6 +19,7 @@ lore authoring → [`../world/README.md`](../world/README.md)
 
 | Plan | Built what | Status |
 |---|---|---|
+| [`dead-creatures-2026-12.md`](dead-creatures-2026-12.md) | Dead creatures skip their turn (two settings) and can be walked over (movement 0.11.0, dropbin 0.4.0, combat 0.3.6) | shipped 2026-12-13 — use-docs: [`../foundry/movement.md`](../foundry/movement.md), [`../foundry/melee.md`](../foundry/melee.md) |
 | [`foundry-content-pipeline.md`](foundry-content-pipeline.md) | Repo content → Foundry documents (actors, scenes, walls, lights) | partly executed — see its own status line |
 | [`map-library-design-2026.md`](map-library-design-2026.md) | A reorganised map library (sets/scenes tree, manifest, contact sheet, AI captions) | never built — the library as it is: [`../foundry/map-library.md`](../foundry/map-library.md) |
 | [`foundry-importer-verification.md`](foundry-importer-verification.md) | How `pentaryn-importer` 1.0 was verified, and what was left for Gate 2 | history |
