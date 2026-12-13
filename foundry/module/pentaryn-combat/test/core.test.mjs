@@ -37,7 +37,8 @@ const ADDED_TRIAGE = ["arithmeticAssignment", "arithmeticExpression", "manualDic
 const ADDED_MIX = ["swingChoices"];
 // 0.3.4: the per-swing Multiattack picks remembered for the rest of a combat (decision 4, 2026-11-22).
 const ADDED_PICKS = ["applySwingPicks", "swingPicksAfter"];
-const ADDED = [...ADDED_S2, ...ADDED_S4, ...ADDED_S8, ...ADDED_29, ...ADDED_37, ...ADDED_EXT11, ...ADDED_EXT13, ...ADDED_EXT8, ...ADDED_TRIAGE, ...ADDED_MIX, ...ADDED_PICKS];
+const ADDED_DEAD = ["deadSettingsOff"];   // 0.3.6
+const ADDED = [...ADDED_S2, ...ADDED_S4, ...ADDED_S8, ...ADDED_29, ...ADDED_37, ...ADDED_EXT11, ...ADDED_EXT13, ...ADDED_EXT8, ...ADDED_TRIAGE, ...ADDED_MIX, ...ADDED_PICKS, ...ADDED_DEAD];
 
 test("export surface (golden/core-exports.json): 81 names", () => {
   const names = Object.keys(core).sort();
@@ -63,8 +64,9 @@ test("object exports are frozen tables, rows and arrays included", () => {
 // A patch again: 0.4.0 stays the declared legacy event sunset.
 // 0.3.4 (2026-11-22): decision 4 — a Multiattack's per-swing picks are remembered for the rest of the combat.
 // 0.3.5 (2026-11-23): FR2-01 — the HUD's Full Attack button applies and remembers them too.
-test("module.json version is 0.3.5 (per-swing Multiattack picks remembered for the combat, from the HUD too)", () => {
-  assert.equal(manifest.version, "0.3.5");
+// 0.3.6 (2026-12-13): the read-only ready-time warning when the dead-creature settings are off.
+test("module.json version is 0.3.6 (read-only warning when dead creatures would keep their turn)", () => {
+  assert.equal(manifest.version, "0.3.6");
   assert.equal(core.VERSION, manifest.version);
   assert.equal(manifest.id, core.MOD);
 });
@@ -172,4 +174,18 @@ test("decision 4: a Multiattack's per-swing picks are remembered by place and re
   const next = core.applySwingPicks([{ ...mix, weaponId: "scim" }, { ...mix, weaponId: "scim" }, { kind: "main", mode: null, weaponId: "bite" }], { 2: "pistol", 3: "pistol" }, 1);
   assert.deepEqual(next.map(s => s.weaponId), ["scim", "pistol", "bite"], "a swing that does not offer the pick keeps its weapon");
   assert.equal(core.applySwingPicks(swings, null, 0), swings, "no memory: unchanged");
+});
+
+/* ── 0.3.6: dead creatures skip their turn — the ready-time check ───────────────────────────── */
+
+test("deadSettingsOff: names only a setting read as off (none / false); wanted, unreadable and missing values are silent", () => {
+  assert.deepEqual(core.deadSettingsOff({ autoApplyDowned: "npcs", skipDefeated: true }), []);
+  assert.deepEqual(core.deadSettingsOff({ autoApplyDowned: "deadOnly", skipDefeated: true }), []);
+  assert.deepEqual(core.deadSettingsOff({ autoApplyDowned: "all", skipDefeated: true }), []);
+  assert.deepEqual(core.deadSettingsOff({ autoApplyDowned: "none", skipDefeated: true }), ["autoApplyDowned"]);
+  assert.deepEqual(core.deadSettingsOff({ autoApplyDowned: "npcs", skipDefeated: false }), ["skipDefeated"]);
+  assert.deepEqual(core.deadSettingsOff({ autoApplyDowned: "none", skipDefeated: false }), ["autoApplyDowned", "skipDefeated"]);
+  assert.deepEqual(core.deadSettingsOff({ autoApplyDowned: null, skipDefeated: null }), []);
+  assert.deepEqual(core.deadSettingsOff({}), []);
+  assert.deepEqual(core.deadSettingsOff(), []);
 });

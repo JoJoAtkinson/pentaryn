@@ -210,6 +210,7 @@ Strike) are here; damage/heal rule riders, rituals, concentration and Argon tidy
   through dnd5e and gets no Dash effect; add the movement by hand. (Argon's own item-less Dash /
   Disengage / Dodge / Hide / Ready / Shove are handled by `specialActions` and spend the pips, confirmed
   live in Area 10; Argon's movement readout now follows the Dash effect, 0.2.2.)
+- **Dead creatures keep their turn** unless dnd5e Auto-Apply Downed is not None and Combat Tracker Skip Defeated is on; at ready the active GM gets one console warning when either is off (0.3.6, read-only, writes nothing).
 - **No Opportunity Attack prompt** when an enemy leaves reach: the player clicks the Reaction weapon.
 - **Bladesinger / Valor Bard "replace one attack with a cantrip"** is not modelled: the cantrip counts
   as another Action and zeroes the remaining swings (clicking the weapon by hand still works).

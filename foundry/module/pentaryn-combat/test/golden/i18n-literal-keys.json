@@ -1,4 +1,7 @@
 [
+  "PENTARYN_COMBAT.DeadWarning.AutoApplyDowned",
+  "PENTARYN_COMBAT.DeadWarning.Lead",
+  "PENTARYN_COMBAT.DeadWarning.SkipDefeated",
   "PENTARYN_COMBAT.FollowUp.NoFocus",
   "PENTARYN_COMBAT.FollowUp.flurry",
   "PENTARYN_COMBAT.FollowUp.hew",

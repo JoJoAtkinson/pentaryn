@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { pinJSON } from "./kit/harness.mjs";
 import { MODULE, captureConsole, drain, makeCombat, makeToken, setupWorld } from "./fixtures/world.mjs";
 import { fighter, wolf } from "./fixtures/actors.mjs";
+import { makeUser } from "./kit/foundry-stub.mjs";
 
 mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
 
@@ -175,4 +176,47 @@ test("one Full Attack by the Fighter in a started combat: F.calls pinned (golden
   assert.equal(api.running(), null);
   assert.equal(doc.getElementById("pentaryn-combat-strip"), null, "strip gone");
   assert.equal(F.game.messages.contents.filter(m => m.type === "usage").length, 1, "one usage card for the item");
+});
+
+// 0.3.6: the read-only dead-creature warning. The ready test above runs with neither setting
+// registered (both read as null), so nothing is warned there; this registers both and drives
+// warnDeadSettings directly.
+test("warnDeadSettings: active GM only, one prefixed warning naming each setting that is off; writes nothing", async () => {
+  const { warnDeadSettings } = await import("../combat.mjs");
+  F.game.settings.register("dnd5e", "autoApplyDowned", { scope: "world", type: String, default: "none" });
+  F.game.settings.register("core", "combatTrackerConfig", { scope: "world", type: Object, default: { skipDefeated: false } });
+  F.calls.length = 0;
+  lines.length = 0;
+  const L = key => F.game.i18n.localize(`PENTARYN_COMBAT.DeadWarning.${key}`);
+
+  // (a) the active GM, both off: both keys, exactly one console.warn naming both
+  assert.deepEqual(warnDeadSettings(), ["autoApplyDowned", "skipDefeated"]);
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].level, "warn");
+  assert.equal(lines[0].text, `${MODULE} | ${L("Lead")} ${L("AutoApplyDowned")} ${L("SkipDefeated")}`);
+  assert.deepEqual(F.calls, [], "read-only: no settings.set, no update");
+  lines.length = 0;
+
+  // (b) a GM who is not the active GM (another GM outranks by id): nothing, no warning
+  const other = makeUser({ id: "aGm0000000000001", name: "Other GM", isGM: true });
+  F.game.users.set(other.id, other);
+  assert.equal(F.game.users.activeGM.id, other.id);
+  assert.deepEqual(warnDeadSettings(), []);
+  assert.deepEqual(lines, []);
+  F.game.users.delete(other.id);
+  assert.equal(F.game.users.activeGM.isSelf, true);
+
+  // (c) the wanted values (npcs / skipDefeated true): nothing, no warning
+  await F.game.settings.set("dnd5e", "autoApplyDowned", "npcs");
+  await F.game.settings.set("core", "combatTrackerConfig", { skipDefeated: true });
+  assert.deepEqual(warnDeadSettings(), []);
+  assert.deepEqual(lines, []);
+
+  // one off at a time: only that one is named
+  await F.game.settings.set("core", "combatTrackerConfig", { skipDefeated: false });
+  assert.deepEqual(warnDeadSettings(), ["skipDefeated"]);
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].text, `${MODULE} | ${L("Lead")} ${L("SkipDefeated")}`);
+  lines.length = 0;
+  F.calls.length = 0;
 });
