@@ -66,8 +66,9 @@ test("object exports are frozen tables, rows and arrays included", () => {
 // 0.3.5 (2026-11-23): FR2-01 — the HUD's Full Attack button applies and remembers them too.
 // 0.3.6 (2026-12-13): the read-only ready-time warning when the dead-creature settings are off.
 // 0.3.7 (2026-12-13): feedback VsMNVh — Enter finishes Argon's target picker with fewer targets (setting pickerEnter).
-test("module.json version is 0.3.7 (Enter finishes Argon's target picker with fewer targets)", () => {
-  assert.equal(manifest.version, "0.3.7");
+// 0.3.8 (2026-12-13): review of PR 8 — Enter finishes only on targets picked in this picker.
+test("module.json version is 0.3.8 (Enter finishes Argon's picker only on targets picked in it)", () => {
+  assert.equal(manifest.version, "0.3.8");
   assert.equal(core.VERSION, manifest.version);
   assert.equal(manifest.id, core.MOD);
 });

@@ -1,5 +1,5 @@
 // Feedback VsMNVh [declared]: Enter while Argon's target picker is open finishes the pick with the
-// targets already picked (Bless on 2 of 3, Slow on fewer than 6). The fake Argon below copies
+// targets already picked (Bless on 2 of 3, a six-target activity on fewer). The fake Argon below copies
 // TargetPicker (enhancedcombathud 5.1.0, scripts/app/targetPicker.js): a keyup listener on document
 // where "-" lowers the required count (never below 1) and "+" raises it, and the pick ends with
 // success, removing the label, once the targets picked reach the count.
@@ -32,18 +32,35 @@ doc.addEventListener("keyup", (ev) => {
   else if (ev.key === "+" || ev.key === "=") { argon.max++; checkComplete(); }
 });
 
-function openPicker(max, picked) {
+const tok = id => ({ id });
+const relabel = () => { if (argon.label) argon.label.textContent = `${F.game.user.targets.size}/${argon.max} Targets`; };
+/** Argon's targetToken hook: the label shows the new count, and the pick ends once it reaches max. */
+function target(t, on = true) {
+  const set = F.game.user.targets;
+  if (on) set.add(t); else for (const x of [...set]) if (x.id === t.id) set.delete(x);
+  relabel();
+  checkComplete();
+}
+/**
+ * Open the fake picker: `stale` targets kept from before the click (rangepickerclear off, U-R-1),
+ * the label appended and seen by the module's observer (as the browser's MutationObserver would),
+ * then `picked` creatures targeted in the picker.
+ */
+function openPicker(max, picked, { stale = [] } = {}) {
   argon.label?.remove();
   argon.max = max;
   argon.ended = [];
+  F.game.user.targets.clear();
+  for (const id of stale) F.game.user.targets.add(tok(id));
   argon.label = doc.createElement("div");
   argon.label.className = "ech-target-picker";
-  argon.label.textContent = `${picked}/${max} Targets`;
   doc.body.append(argon.label);
-  F.game.user.targets.clear();
-  for (let i = 0; i < picked; i++) F.game.user.targets.add({ id: `tok${i}` });
+  const el = argon.label;
+  for (const o of doc.observers.filter(o => !o.disconnected)) o.cb([{ addedNodes: [el], removedNodes: [] }]);
+  relabel();
+  for (let i = 0; i < picked; i++) target(tok(`tok${i}`));
   doc.dispatched.length = 0;
-  return argon.label;
+  return el;
 }
 const minuses = () => doc.dispatched.filter(d => d.type === "keyup" && d.key === "-" && d.bubbles === false).length;
 const keydowns = () => doc.listeners.filter(l => l.type === "keydown" && l.capture).length;
@@ -59,7 +76,7 @@ test("required 3, picked 2: Enter sends one '-', Argon ends the pick, the key is
   assert.equal(ev.propagationStopped, true);
 });
 
-test("required 6, picked 2 (Slow): four '-'", async () => {
+test("required 6, picked 2 (a six-target activity): four '-'", async () => {
   const el = openPicker(6, 2);
   await enter();
   assert.equal(minuses(), 4);
@@ -111,16 +128,112 @@ test("Shift+Enter, a repeated Enter, another key, or no picker open: ignored", a
   assert.equal(picker.finishPicker(), false);
 });
 
-test("Argon renamed its label or ignores '-': finishPicker gives up after 32 and reports false", async () => {
+/* ── review PR 8 #1: a target kept from before the click (rangepickerclear off) is never "picked" ── */
+
+test("a stale target and an immediate Enter: no finish, nothing sent, the key is not consumed", async () => {
+  const el = openPicker(3, 0, { stale: ["old"] });
+  assert.equal(el.textContent, "1/3 Targets");
+  const ev = await enter();
+  assert.equal(minuses(), 0);
+  assert.equal(el.isConnected, true);
+  assert.deepEqual(argon.ended, []);
+  assert.equal(ev.defaultPrevented, false);
+  assert.equal(ev.propagationStopped ?? false, false);
+  assert.equal(picker.finishPicker(), false);
+});
+
+test("a stale target kept and one more picked: Enter finishes with both", async () => {
+  const el = openPicker(3, 1, { stale: ["old"] });
+  assert.equal(el.textContent, "2/3 Targets");
+  const ev = await enter();
+  assert.equal(minuses(), 1);
+  assert.equal(el.isConnected, false);
+  assert.deepEqual([...F.game.user.targets].map(t => t.id), ["old", "tok0"]);
+  assert.equal(ev.defaultPrevented, true);
+});
+
+test("the stale target removed and a new one picked (same count): Enter finishes", async () => {
+  const el = openPicker(3, 0, { stale: ["old"] });
+  target(tok("old"), false);
+  target(tok("new"));
+  assert.equal(el.textContent, "1/3 Targets");
+  const ev = await enter();
+  assert.equal(minuses(), 2);
+  assert.equal(el.isConnected, false);
+  assert.deepEqual([...F.game.user.targets].map(t => t.id), ["new"]);
+  assert.equal(ev.defaultPrevented, true);
+});
+
+test("the stale target removed and nothing picked: no finish (no targets)", async () => {
+  const el = openPicker(3, 0, { stale: ["old", "older"] });
+  target(tok("old"), false);
+  target(tok("older"), false);
+  const ev = await enter();
+  assert.equal(minuses(), 0);
+  assert.equal(el.isConnected, true);
+  assert.equal(ev.defaultPrevented, false);
+});
+
+test("a target toggled off and on again: the same set as at open, no finish", async () => {
+  const el = openPicker(3, 0, { stale: ["old"] });
+  target(tok("old"), false);
+  target(tok("old"));
+  const ev = await enter();
+  assert.equal(minuses(), 0);
+  assert.equal(el.isConnected, true);
+  assert.equal(ev.defaultPrevented, false);
+});
+
+test("a picker the observer never saw (pickerEnter switched on mid-pick): no snapshot, no finish", async () => {
+  argon.label?.remove();
+  argon.label = null;
   const el = doc.createElement("div");
   el.className = "ech-target-picker";
+  el.textContent = "1/3 Targets";
   doc.body.append(el);
   F.game.user.targets.clear();
-  F.game.user.targets.add({ id: "tok0" });
+  F.game.user.targets.add(tok("tok0"));
   doc.dispatched.length = 0;
-  assert.equal(picker.finishPicker(), false);
-  assert.equal(minuses(), 32);
+  const ev = await enter();
+  assert.equal(ev.defaultPrevented, false);
+  assert.equal(minuses(), 0);
   el.remove();
+});
+
+/* ── review PR 8 #2: the label must be Argon's; Enter is consumed only when the pick finished ── */
+
+test("a .ech-target-picker that is not Argon's 'N/M Targets' label: nothing sent, the key left alone", async () => {
+  const el = openPicker(3, 1);
+  el.textContent = "Pick something";
+  const ev = await enter();
+  assert.equal(minuses(), 0);
+  assert.equal(el.isConnected, true);
+  assert.equal(ev.defaultPrevented, false);
+  el.remove();
+  argon.label = null;
+});
+
+test("Argon ignores '-': finishPicker gives up after 32, reports false, and Enter is not swallowed", async () => {
+  const el = openPicker(3, 1);
+  argon.label = null;   // the fake Argon stops listening: '-' does nothing
+  const ev = await enter();
+  assert.equal(minuses(), 32);
+  assert.equal(el.isConnected, true);
+  assert.equal(ev.defaultPrevented, false);
+  assert.equal(ev.propagationStopped ?? false, false);
+  el.remove();
+});
+
+/* ── review PR 8 #4: an IME composition's Enter commits the text, never the pick ── */
+
+test("Enter during an IME composition: ignored", async () => {
+  const el = openPicker(3, 2);
+  const ev = await enter({ isComposing: true });
+  assert.equal(ev.defaultPrevented, false);
+  assert.equal(minuses(), 0);
+  assert.equal(el.isConnected, true);
+  el.remove();
+  argon.label = null;
 });
 
 test("pickerEnter off removes the keydown listener and the cue drops 'Enter: done'; back on restores both", async () => {
@@ -140,7 +253,30 @@ test("pickerEnter off removes the keydown listener and the cue drops 'Enter: don
   assert.equal(keydowns(), on);
   assert.equal(cue(), JSON.stringify(LANG.PENTARYN_COMBAT.Hud.PickerCueEnter));
   await enter();
-  assert.equal(el.isConnected, false, "back on: Enter finishes");
+  assert.equal(el.isConnected, true, "a picker opened while off has no snapshot: Enter leaves it");
+  const again = openPicker(3, 2);
+  await enter();
+  assert.equal(again.isConnected, false, "back on: Enter finishes");
+});
+
+test("review PR 8 #3: skipPickerGuide off, pickerEnter on: the 'Enter: done' cue still shows, and Enter works", async () => {
+  const cueClass = () => doc.body.classList.contains("pentaryn-combat-picker-cue");
+  const cue = () => doc.body.style["--pentaryn-combat-picker-cue"];
+  await F.game.settings.set(MODULE, "skipPickerGuide", false);
+  F.Hooks.callAll("updateSetting", { key: `${MODULE}.skipPickerGuide` });
+  assert.equal(cueClass(), true);
+  assert.equal(cue(), JSON.stringify(LANG.PENTARYN_COMBAT.Hud.PickerCueEnter));
+  const el = openPicker(3, 1);
+  await enter();
+  assert.equal(el.isConnected, false, "the observer still snapshots with the tutorial setting off");
+  await F.game.settings.set(MODULE, "pickerEnter", false);
+  F.Hooks.callAll("updateSetting", { key: `${MODULE}.pickerEnter` });
+  assert.equal(cueClass(), false, "both off: Argon's own label");
+  assert.equal(doc.observers.filter(o => !o.disconnected).length, 0);
+  await F.game.settings.set(MODULE, "pickerEnter", true);
+  await F.game.settings.set(MODULE, "skipPickerGuide", true);
+  F.Hooks.callAll("updateSetting", { key: `${MODULE}.pickerEnter` });
+  assert.equal(cueClass(), true);
 });
 
 test("the cue text: PickerCueEnter mentions Enter, +/- and right-click", () => {

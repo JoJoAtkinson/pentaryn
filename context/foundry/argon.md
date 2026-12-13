@@ -87,7 +87,7 @@ Read from `CONFIG.ARGON` at render time (Argon keeps its dnd5e classes closure-p
 | `_itemButtons` (**write**: `delete`) and `Hooks.off("argon-onSetChangeUpdateItem", …)` | combat `hud/bars.mjs` `forgetButtons` | before a bar re-renders, drop the old buttons, drawer panels and weapon-set slot hooks Argon never disposes (`argon-combat-rerender-cleanup`) |
 | `_hudState` (**write**: each saved panel's `visible = false`) | combat `argon.mjs` `closeDrawersOf` | at a turn boundary, forget the open drawers so Argon does not restore them on the next render (`argon-combat-drawer-turn-close`) |
 | a synthetic right-button `mouseup` | transform `argon.mjs` | cancel Argon's target picker before a form swap (`argon-target-picker-cancel`) |
-| synthetic non-bubbling `keyup` "-" on `document` (at most 32) | combat `hud/picker.mjs` `finishPicker` | Enter with at least one target picked finishes Argon's picker with fewer targets than the activity's count (Bless on 2 of 3); leans on the `.ech-target-picker` label and Argon's "-" key, so after an Argon update check both still exist (`argon-combat-picker-enter`, setting `pickerEnter`) |
+| synthetic non-bubbling `keyup` "-" on `document` (at most 32) | combat `hud/picker.mjs` `finishPicker` | Enter with at least one target picked in this picker (the targets differ from the observer's snapshot at open, 0.3.8) finishes Argon's picker with fewer targets than the activity's count (Bless on 2 of 3); leans on the `.ech-target-picker` label and Argon's "-" key, so after an Argon update check both still exist (`argon-combat-picker-enter`, setting `pickerEnter`) |
 | `MovementHud.updateMovement` | combat `turnflow/movement.mjs` | redraw the movement readout after an effect or Speed change (`argon-combat-movement-redraw`) |
 
 The §1 listeners also carry these rows: combat `hud/bars.mjs` — the duplicate off-hand slot
@@ -95,7 +95,7 @@ The §1 listeners also carry these rows: combat `hud/bars.mjs` — the duplicate
 `argon-combat-item-button-spell-pips`) and re-placing restored drawers (`argon-combat-drawer-restore-place`);
 transform `hud-panels.mjs` — the bonus-used mark after a rebuild (`argon-bonus-used-tracking`) and the
 portrait HP (`argon-portrait-hp`). combat `hud/picker.mjs` watches the DOM (a `MutationObserver` for
-`.ech-target-picker`) to place Argon's targets cue (`argon-combat-picker-cue-position`), and combat
+`.ech-target-picker`) to place Argon's targets cue (`argon-combat-picker-cue-position`) and to snapshot the targets as it opens for Enter (`argon-combat-picker-enter`, 0.3.8), and combat
 `turnflow/helper-token.mjs` reselects your caster so the HUD stays up (`core-combat-helper-token-control`).
 
 Data, not code: combat seeds `flags.enhancedcombathud.weaponSets` once per character whose flag

@@ -1,5 +1,26 @@
 # Changelog — Pentaryn Combat (`pentaryn-combat`)
 
+## 0.3.8 — 2026-12-13 (code review of PR 8: Enter on Argon's target picker)
+
+- **[declared] Enter no longer casts on a target that was never picked in the picker.** The world keeps
+  Argon's `rangepickerclear` off (U-R-1), so a target set before the HUD click is still targeted when the
+  picker opens, and 0.3.7's "at least one target" check let Enter cast on it at once. The picker's
+  `MutationObserver` now snapshots the target ids when Argon's `.ech-target-picker` label appears, and
+  Enter finishes only when the targets differ from that snapshot (the player added or removed one in this
+  picker) and are not empty; unchanged, Enter does nothing and the picker stays. A stale target kept and one
+  more added, or the stale one swapped for a new one, finishes as before. A picker the observer never saw
+  (`pickerEnter` switched on mid-pick) is never finished by Enter.
+- **[declared] Enter is consumed only when the pick finished**, and only on Argon's own label: `finishPicker`
+  first checks the label reads "N/M Targets", and the key passes through (not `preventDefault`ed) whenever
+  it returns false (no change, not Argon's label, or Argon ignored "-").
+- **[declared] The "Enter: done" cue shows whenever `pickerEnter` is on**, also with `skipPickerGuide` off;
+  the cue's pointer listeners and observer now live while either setting is on (combat-riders-35 D-c4
+  widened). `skipPickerGuide`'s and `pickerEnter`'s hints say so.
+- Enter during an IME composition (`isComposing`) is ignored, as `turnflow/dialogs.mjs`.
+- Tests: `picker-enter.test.mjs` models the stale target (rangepickerclear off) and drives the observer;
+  the stale-target-then-Enter test fails on 0.3.7. The Slow mentions are gone (2024 Slow is a 40-ft cube
+  and never opens the picker); a generic six-target activity stands in.
+
 ## 0.3.7 — 2026-12-13 (feedback VsMNVh: fewer targets than the spell's maximum)
 
 - **[declared] Enter finishes Argon's target picker with the targets already picked.** Argon's TargetPicker
