@@ -18,6 +18,11 @@ pathfinding and group movement were designed → `context/plans/pathfinding-2026
 - **Client-side only** (nothing is written to the scene; the GM is never affected); **elevation still wins**.
   Per-player switch: *Settings → Pentaryn Movement → Show my own tokens on top* (default on).
 
+**The dead are walked over (everyone, 0.11).** A dead creature (the Dead status, a PC too; or an NPC not ticked Important
+at 0 HP; never a dying PC) blocks no drag, route, fight step or click-stop; a group dropped on it marches onto it; it is
+drawn **under every living token** on every screen, and the living one takes the click. Its square is free or Difficult
+Terrain by `deadTerrain`. These are rules, not drag help: they stay on with `assist` off.
+
 **Ghost movement (players).**
 
 - **The ghost button** (a ghost icon) in the token tools, just under the Ruler. Click it to move
@@ -65,15 +70,13 @@ fight charges are hard; two tokens that are both moving may brush.
 - **"That move was wrong"** (Alt+W, rebindable) files the last ten seconds of telemetry as a Bug through
   pentaryn-feedback. **The GM's drag-help button** (Token controls, the route icon) turns pathfinding and group drags
   off for the whole table; click to stop keeps working. Not for arrow keys, gridless or hex scenes.
-- **Known limits (0.10.3; the list is in `context/foundry/movement.md`):** the door plug (a leader dropped just past a
+- **Known limits (0.11.0; the list is in `context/foundry/movement.md`):** the door plug (a leader dropped just past a
   one-wide door brings in as many as fit within 2.5 squares, behind and beside it, never ahead), a fight walk on an
   off-grid way is charged core's measure (5 ft per square entered), a Large leader at a narrow mouth moves nobody.
 
-**How ghost works.** It reuses the constrain options core's *Unconstrained Movement* tool passes into a move
-(`ignoreWalls`, `ignoreCost`, dnd5e's `ignoreTokens`), which core offers only to the GM in
-`Token#_getDragConstrainOptions`: this module wraps that and `TokenLayer#_prepareKeyboardMovementUpdates` and adds them
-while ghost is in effect for a player's token. No collision code is reimplemented and no GM relay is needed. Verified
-on core 14.370 / dnd5e 6.1.1.
+**How ghost works.** The constrain options core's *Unconstrained Movement* tool passes (`ignoreWalls`, `ignoreCost`,
+dnd5e's `ignoreTokens`), added by wrapping `Token#_getDragConstrainOptions` and `TokenLayer#_prepareKeyboardMovementUpdates`
+while ghost is in effect for a player's token: no collision code reimplemented, no GM relay. Core 14.370 / dnd5e 6.1.1.
 
 ## Settings
 
@@ -87,6 +90,7 @@ on core 14.370 / dnd5e 6.1.1.
 | `pathfindMine` | client | `true` | this client's drags find a path (corners always rounded where free, 0.8.0) |
 | `groupDrags` | world | `true` | group drags: out of combat the file, in a fight one member at a time (0.8.0; was `groupMovement`, migrated once; 0.9.0 folded tier C's `fightGroupDrags` in, its row deleted once; 0.10 deleted 0.9.0's `groupStagger`, B1 against B0, its stored row removed once) |
 | `assist` | world | `true` | the table's drag help; off = plain Foundry dragging for everyone (pathfinding reads off, both tiers false); the GM's toolbar button flips it (0.4.9); the circuit breaker turns it off (0.8.0) |
+| `deadTerrain` | world | `free` | a dead creature's square: Free / Difficult Terrain (0.11; read live, no reload; `assist` does not touch it) |
 
 Keybinding: `wrongMove` (Alt+W) files "that move was wrong". Retired in 0.8.0: `smoothCorners` and `clickToStop` (folded
 in, always on) and `groupMovement` (moved to `groupDrags` once); `status().migrated` says what was carried over.
@@ -139,7 +143,9 @@ n/a — no other module reads `ghostInCombat` (ask `inspect(ref)`), and movement
 Emits none of its own. The kit fires two hooks at publish: `pentaryn-movement.ready` `(api)` and `pentaryn.ready` `("movement", api, { when: "ready" })`.
 
 Listens to, in the order pinned in `test/golden/hooks.json`: `ghost.mjs` (init / setup, toolbar, canvas, token, actor,
-combat and combatant hooks); `pathfind.mjs` (wall, region and token changes drop its step cache); `drop.mjs`
+combat and combatant hooks; 0.11: hit points, Important, a token delta or a status `ActiveEffect` re-rank);
+`pathfind.mjs` (wall, region and token changes drop its step cache, 0.11: so do hit points, Important and a status; dnd5e's
+`determineOccupiedGridSpaceBlocking` / `…Difficult` lose the dead); `drop.mjs`
 (`preMoveToken`, `updateToken`, `createWall` / `updateWall`); `file.mjs` (`updateToken`, `deleteToken`, `updateCombat`,
 `deleteCombat`); `stop.mjs` (`moveToken`, `updateToken`, `canvasReady`, `refreshToken`); `telemetry.mjs`; `ready`.
 
@@ -196,6 +202,8 @@ the `ghostInCombat` flag.
 - The next-square test touches only moves the module drove (a drag, or a move carrying its options): a macro's or
   MCP's `update({x, y})`, Argon's Dash and forced movement go as core moves them (C10).
 - The incorporeal test is by **feat name** (`INCORPOREAL_FEATS`); a differently named trait needs the GM toggle.
+- **Who is dead** is `core.isDeadActor` (twin of pentaryn-dropbin's; never dropbin's corpse flag): a GM who removes the
+  Dead status from a 0-HP unimportant NPC still sees it walked over until its HP changes or it is ticked Important.
 - The simulator runs only the pure cores and its own model of `stop.mjs` / `drop.mjs` / `file.mjs`; for the glue and
   the narrow ways the judges are the node tests (`pin-*`, `drop`, `narrow`, `pathfind`).
 
@@ -229,10 +237,10 @@ the `ghostInCombat` flag.
 `node test/run.mjs` from this folder (or `make foundry-movement-check`): core rules, the glue driven through its
 hooks and settings, the hook manifest, patch records, the API goldens, i18n keys and logging; the pathfinder, narrow
 ways (generated stairs and the ZZ Playground's S05 / S06) and the group drag (`lead`, `file-core`, `fight`, `plug`,
-`sliced`, `drop`); telemetry; `regressions.test` (every round ID a comment cites names a test). The `pin-*` tests
+`sliced`, `drop`); the dead (`dead`, `drop`'s 0.11 block); telemetry; `regressions.test` (every round ID a comment cites names a test). The `pin-*` tests
 (`pin-plan`, `pin-motion`, `pin-api`, `pin-stop`) are the cleanup's characterisation net: they pin the pure cores, the
 API and the click-stop through their exports, so a refactor that changes behaviour fails them. `test/sim/` is the
-simulator (`make foundry-movement-sim SEEDS=10000`). Fixtures are synthetic (`test/` is published). One golden:
+simulator (`make foundry-movement-sim SEEDS=10000`; bodies: `OPTS='{"kind":"corpse"}'`). Fixtures are synthetic (`test/` is published). One golden:
 `GOLDEN_UPDATE=1 node --test test/<file>.test.mjs`, review the diff.
 
 **Verify live (as a player):**
@@ -240,9 +248,8 @@ simulator (`make foundry-movement-sim SEEDS=10000`). Fixtures are synthetic (`te
 1. Policy *Exploration only*, no combat: the ghost button shows; on, a drag goes through a wall and a hostile creature.
 2. Start a combat with a combatant there: the button switches off with a toast, is dimmed, and a drag stops at walls
    (a **hidden** combatant alone changes nothing). An Undead Spirit (Incorporeal Passage) still ghosts, with one toast.
-3. The GM button removes and restores the players' buttons. Overlapping tokens: your own is on top and takes the click.
-4. `game.pentaryn.movement.selftest().ok` is true. Drag movement: `context/foundry/movement.md` and the play-test list
-   in `context/plans/pathfinding-2026-11.md` §9 / §12; `status().group.last` shows the last drop.
+3. The GM button removes and restores the players' buttons. Overlapping tokens: your own is on top and takes the click;
+   a body under a living token stays under it. `selftest().ok` is true. Drag movement: `context/foundry/movement.md`.
 
 ## Sync
 

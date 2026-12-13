@@ -1,5 +1,40 @@
 # Changelog — pentaryn-movement
 
+## 0.11.0 — walk over the dead (plan `context/plans/dead-creatures-2026-12.md` PR-2; feedback UsK0VE)
+
+- **[declared] A dead creature is walked over and drawn under the living.** Dead is `movement-core` `isDeadActor`: the
+  Dead status (any actor type, a PC too: plan D6), or an NPC not ticked Important at 0 HP with a maximum above 0 (the
+  rule dnd5e's Auto-Apply Downed `npcs` applies, read before any status is written). A dying PC and an Important NPC at
+  0 HP are not dead. Read from actor data only, never pentaryn-dropbin's corpse flag (twin: dropbin-core's
+  `isDeadActor`, the same case table in both suites). At the table: a drag or a route goes straight over a body; a fight
+  step and a click-stop may end on its square; a group dropped on a body marches onto it (plan D7, never a swarm round
+  it); a GM dragging a body carries nobody standing on it; the living token is drawn on top and takes the click.
+- **dnd5e's own creature tests:** `dnd5e.determineOccupiedGridSpaceBlocking` loses the dead (core's plain drag and the
+  pathfinder's creature test agree with the group loops in the window before dnd5e or dropbin write the Dead status,
+  and for a body nothing marks dead); `dnd5e.determineOccupiedGridSpaceDifficult` loses them while the new world setting
+  **`deadTerrain`** is `free` (default; plan D4: the 2024 rule names a creature's space) — `difficult` keeps dnd5e's
+  rule. Both stay on with the drag help off (rules, not assist). `ignoredForCost` mirrors the setting.
+- **The loops:** `countsForRoutes` false for the dead before the GM shortcut (so `othersOf`, `stepMeetsStanding`,
+  `soloRiders`' riders); `file.mjs` `targetOf` skips them; `stop.mjs` `takenAround` skips them; `soloRiders` gives no
+  riders when the grabbed token is dead. Two living tokens still never rest on one body's square.
+- **Rank:** `CORPSE_RANK = -1`; `rankOf` returns it first (an owned dead summon is not lifted); `meshSort` now ranks
+  any non-zero rank (`k !== 0`); `compareTokens` already ordered it, and -1 is compared before core's hover/control
+  zIndex. **Re-sort and cache:** `updateActor` with hit points or Important, an unlinked token's `delta` (hit points or
+  effects) and `create`/`deleteActiveEffect` with a status re-rank the actor's tokens on the viewed scene and drop the
+  pathfinder's step cache (`deathChange`).
+- Tests: `core.test` (the twin case table, `deathChange`, `deadTerrain`, rank -1 against hover/control), `dead.test`
+  (the adapter, both dnd5e hooks, rank on the mesh and the layer, the re-sort hooks, the setting), `drop.test`'s 0.11
+  block (straight over a body, a march onto one, a fight step onto one, a dead mount, a click-stop on one; each fails
+  with the dead test switched off). Goldens: describe, hooks and settings-register (their own commit).
+- Simulator: the opt-in `corpse` kind (`OPTS='{"kind":"corpse"}'`, variants swarm / tunnel / onBody, a Large body some
+  of the time), never drawn by default: `make foundry-movement-sim SEEDS=10000` is the 0.10.3 summary line for line,
+  and a per-seed digest of all 10,000 seeds is identical. 2,000 corpse seeds: 4 restOverlap (seeds 238, 971, 985,
+  1613), every one the same with the bodies left off the map (`bodiesOff`): 0.10.3's own two-screen races on geometry
+  the default mix does not draw (two groups from two screens crossing; open, not this change).
+- Playground: scenarios `dead` on S02 and S04, `deadfight` on S16 (the reset kills ZZ tokens: dropbin noLoot first, HP
+  0, the Dead status unless the 0-HP case); suite checks S02.k, S02.l, S04.h, S16.i, S16.j; the guards treat a body as
+  walked over (inst.js v7).
+
 ## 0.10.3 — branch movement-0.9: the cleanup pass (no behaviour change)
 
 - **[declared] Cleanup, no behaviour change** (Joe's rule for the pass: behaviour identical). Dead code out (motion-core
