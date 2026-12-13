@@ -319,7 +319,7 @@ const byTag = tag => ({ [Symbol.hasInstance]: x => x instanceof FakeElement && x
 
 /**
  * Install `document`, `window`, the element classes, `MutationObserver`, `customElements`,
- * `requestAnimationFrame`, `getComputedStyle`, `Event` and `MouseEvent` globals. Returns the document.
+ * `requestAnimationFrame`, `getComputedStyle`, `Event`, `MouseEvent` and `KeyboardEvent` globals. Returns the document.
  */
 export function installDom() {
   const documentElement = new FakeElement("html");
@@ -343,6 +343,13 @@ export function installDom() {
       const i = listeners.findIndex(l => l.type === type && l.fn === fn && l.capture === capture);
       if (i >= 0) listeners.splice(i, 1);
       listenerLog.push({ op: "remove", type, capture, found: i >= 0 });
+    },
+    /** DOM dispatchEvent on the document: its own listeners of the type, synchronously (capture first). Recorded on `doc.dispatched`. */
+    dispatchEvent: (ev) => {
+      doc.dispatched.push({ type: ev.type, target: "document", bubbles: !!ev.bubbles, key: ev.key });
+      const ls = [...listeners.filter(l => l.type === ev.type && l.capture), ...listeners.filter(l => l.type === ev.type && !l.capture)];
+      for (const l of ls) l.fn(ev);
+      return true;
     },
     /** Fire the document-level listeners of one type (capture first, in registration order). */
     fire: async (type, init = {}) => {
@@ -378,6 +385,7 @@ export function installDom() {
   define("getComputedStyle", el => ({ zIndex: el?.style?.zIndex ?? "auto" }));
   define("Event", class Event { constructor(type, init = {}) { this.type = type; this.bubbles = !!init.bubbles; } });
   define("MouseEvent", class MouseEvent { constructor(type, init = {}) { this.type = type; Object.assign(this, init); } });
+  define("KeyboardEvent", class KeyboardEvent { constructor(type, init = {}) { this.type = type; Object.assign(this, init); this.bubbles = !!init.bubbles; } });
   doc.observers = observers;
   doc.frames = frames;
   /** Run the queued animation frames (and any they queue), up to `max` rounds. */

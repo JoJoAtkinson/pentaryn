@@ -6,7 +6,7 @@
 //   golden/listeners.json          live listener count per hook name after ready
 //   golden/document-listeners.json the document listeners (three keydown from turnflow — Esc,
 //                                  Enter-uses, digits — then pointerover, pointermove, pointerdown
-//                                  from hud) and the MutationObserver's target
+//                                  and the picker's Enter keydown, from hud) and the MutationObserver's target
 // plus source scans: the pentarynCombat.* event names, the import graph from both entries
 // (reachability and DFS order, combat-riders-31), and the dead exports (combat-riders-34, combat-core-M8).
 import { test } from "node:test";
@@ -87,7 +87,7 @@ test("document listeners and the observer (golden/document-listeners.json)", () 
   };
   pinJSON("document-listeners", pin, import.meta.url);
   assert.deepEqual(doc.listenerLog.map(l => `${l.type}${l.capture ? ":capture" : ""}${l.passive ? ":passive" : ""}`), [
-    "keydown:capture", "keydown:capture", "keydown:capture", "pointerover:capture:passive", "pointermove:capture:passive", "pointerdown:capture:passive",
+    "keydown:capture", "keydown:capture", "keydown:capture", "pointerover:capture:passive", "pointermove:capture:passive", "pointerdown:capture:passive", "keydown:capture",
   ]);
   assert.equal(afterImport.observers, 0, "the observer is created at ready, not at import");
   assert.equal(doc.observers.length, 1);

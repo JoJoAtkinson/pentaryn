@@ -115,6 +115,10 @@ export const SETTINGS = Object.freeze([
   { key: "hpMath", scope: "world", config: true, type: Boolean, default: true,
     name: "PENTARYN_COMBAT.Setting.hpMath.Name", hint: "PENTARYN_COMBAT.Setting.hpMath.Hint",
     doc: "\"50-10\" in the Token HUD's bar box or a sheet's HP box gives 40 (=40 sets, -10 subtracts, as before)" },
+  // feedback VsMNVh (2026-12): fewer targets than the spell's maximum
+  { key: "pickerEnter", scope: "world", config: true, type: Boolean, default: true,
+    name: "PENTARYN_COMBAT.Setting.pickerEnter.Name", hint: "PENTARYN_COMBAT.Setting.pickerEnter.Hint",
+    doc: "Enter while Argon's target picker is open finishes with the targets already picked" },
 ].map(Object.freeze));
 
 /** `{ key: default }` for every row, derived from the table. */

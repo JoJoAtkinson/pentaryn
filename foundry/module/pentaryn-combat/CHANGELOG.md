@@ -1,5 +1,81 @@
 # Changelog — Pentaryn Combat (`pentaryn-combat`)
 
+## 0.3.10 — 2026-12-13 (code review round 3 of PR 8)
+
+- **[declared] With `skipPickerGuide` off, the cue waits for Argon to place its label.** Argon creates the
+  label empty at the page's top-left and moves it only on the first mousemove, so 0.3.9 showed
+  " · Enter: done · +/- count · right-click cancels" alone in the corner until the mouse moved (the bug A2
+  fixed for `skipPickerGuide` on). The label gets a `pentaryn-combat-cue-wait` class (CSS hides `::after`)
+  and a `MutationObserver` on its `style` removes it once Argon has set its position and text; the label's
+  position and text are never written in this mode.
+- **[declared] Enter sends exactly M−N "-"**, read from Argon's "N/M" label, and none when the gap is over 32,
+  so a failed finish never lowers Argon's required count part-way.
+- Hint, README and the 0.3.9 entry say the label gains the full cue, not only "Enter: done".
+- Tests: `picker-enter.test.mjs` (the cue waits until Argon places the label; exactly the gap; a gap of 39
+  sends nothing) fail on 0.3.9.
+
+## 0.3.9 — 2026-12-13 (code review round 2 of PR 8: Enter on Argon's target picker)
+
+- **[declared] Enter needs at least one creature you clicked in this picker; targets still set from before
+  stay included, so check the highlighted rings.** Enter finishes only when at least one target id was
+  added since the observer's snapshot at open and the targets are not empty; removing a target alone (two
+  stale, one untargeted) no longer unlocks Enter.
+- **[declared] Argon's label is matched by its leading "N/M" only** (`/^\s*\d+\s*\/\s*\d+/`), so a
+  translated "Targets" still counts.
+- **[declared] Each synthetic keyup "-" carries `pentarynSynthetic: true`** (`Object.defineProperty`), so
+  other keyup listeners on `document` / `window` capture can tell it from a real key (argon.md).
+- **[declared] With `skipPickerGuide` off, the label stays Argon's own:** `pickerEnter` only takes its
+  snapshot and appends the full cue " · Enter: done · +/- count · right-click cancels"; it no longer moves the label to the pointer or writes the
+  "Click a creature to target" starting text. Hints and README say so.
+- README: Argon is `enhancedcombathud` 5.1.0 (`-dnd5e` 5.2.3); the picker behaviour was verified against 5.1.0.
+- Tests: four new `picker-enter.test.mjs` cases (removal-only, translated label, the tag, the label left
+  alone with `skipPickerGuide` off) all fail on 0.3.8.
+
+## 0.3.8 — 2026-12-13 (code review of PR 8: Enter on Argon's target picker)
+
+- **[declared] Enter no longer casts on a target that was never picked in the picker.** The world keeps
+  Argon's `rangepickerclear` off (U-R-1), so a target set before the HUD click is still targeted when the
+  picker opens, and 0.3.7's "at least one target" check let Enter cast on it at once. The picker's
+  `MutationObserver` now snapshots the target ids when Argon's `.ech-target-picker` label appears, and
+  Enter finishes only when the targets differ from that snapshot (the player added or removed one in this
+  picker) and are not empty; unchanged, Enter does nothing and the picker stays. A stale target kept and one
+  more added, or the stale one swapped for a new one, finishes as before. A picker the observer never saw
+  (`pickerEnter` switched on mid-pick) is never finished by Enter.
+- **[declared] Enter is consumed only when the pick finished**, and only on Argon's own label: `finishPicker`
+  first checks the label reads "N/M Targets", and the key passes through (not `preventDefault`ed) whenever
+  it returns false (no change, not Argon's label, or Argon ignored "-").
+- **[declared] The "Enter: done" cue shows whenever `pickerEnter` is on**, also with `skipPickerGuide` off;
+  the cue's pointer listeners and observer now live while either setting is on (combat-riders-35 D-c4
+  widened). `skipPickerGuide`'s and `pickerEnter`'s hints say so.
+- Enter during an IME composition (`isComposing`) is ignored, as `turnflow/dialogs.mjs`.
+- Tests: `picker-enter.test.mjs` models the stale target (rangepickerclear off) and drives the observer;
+  the stale-target-then-Enter test fails on 0.3.7. The Slow mentions are gone (2024 Slow is a 40-ft cube
+  and never opens the picker); a generic six-target activity stands in.
+
+## 0.3.7 — 2026-12-13 (feedback VsMNVh: fewer targets than the spell's maximum)
+
+- **[declared] Enter finishes Argon's target picker with the targets already picked.** Argon's TargetPicker
+  ends a pick only when the targets picked reach the activity's count (Bless 3), and right-click
+  cancels the cast; its "-" key lowers the count, but nothing said so once the tutorial was skipped. With the
+  new world setting `pickerEnter` (default on), Enter with at least one creature picked sends Argon's own "-"
+  (a synthetic non-bubbling keyup on `document`, at most 32) until the count equals the targets picked, and
+  Argon ends the pick itself; the cast goes on to dnd5e's usage window (slot, concentration). Enter with no
+  target, with a modifier, on auto-repeat or typed in chat or any text box is left alone. The weapon Retarget
+  picker takes Enter too. The cursor cue reads "· Enter: done · +/- count · right-click cancels" (new lang key
+  `Hud.PickerCueEnter`; `PickerCue` when the setting is off). One more capture keydown listener on `document`
+  while the setting is on (`test/golden/document-listeners.json`). New adjustments row
+  `argon-combat-picker-enter`. See it: cast Bless from the HUD, click two allies, press Enter.
+- **GPU play-test 2026-12-13 (BOSS GPU Chrome, a Player-role ZZ user, 0.3.7 loaded after a Foundry
+  restart): passed.** Bless on 2 of 3: Enter closed the "2/3 Targets" label, the usage window cast it,
+  one slot spent, both Blessed, concentration on. A six-creature spell on 1 target (a ZZ copy of Slow
+  retargeted to 6 creatures): "1/6" → Enter → usage window → cast. Enter with 0 targets: the label stayed
+  at "0/3" and right-click then cancelled with no slot spent. Enter typed in chat posted the message and
+  the label stayed at "1/3". "-" on its own: "1/3" → "1/2", label and cue kept, Enter then finished. The
+  cue read "· Enter: done · +/- count · right-click cancels". No console error from the module.
+  **Slow itself never reaches the picker:** the 2024 Slow (compendium and Marwen's) targets a 40-ft
+  cube, so Argon places a template and the creatures are the ones inside it; "Slow on fewer than 6" is
+  struck from the README and `melee.md`.
+
 ## 0.3.6 — 2026-12-13 (dead creatures skip their turn, plans/dead-creatures-2026-12.md PR-3)
 
 - **[declared] A read-only warning at ready when a dead creature would keep its turn.** On the active GM's client

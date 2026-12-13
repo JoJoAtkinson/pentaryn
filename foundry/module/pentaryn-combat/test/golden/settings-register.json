@@ -339,5 +339,16 @@
     "namespace": "pentaryn-combat",
     "key": "hpMath",
     "onChange": "function"
+  },
+  {
+    "name": "PENTARYN_COMBAT.Setting.pickerEnter.Name",
+    "hint": "PENTARYN_COMBAT.Setting.pickerEnter.Hint",
+    "scope": "world",
+    "config": true,
+    "type": "Boolean",
+    "default": true,
+    "namespace": "pentaryn-combat",
+    "key": "pickerEnter",
+    "onChange": "function"
   }
 ]

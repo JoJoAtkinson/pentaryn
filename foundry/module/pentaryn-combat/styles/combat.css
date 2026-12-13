@@ -96,6 +96,10 @@ body.pentaryn-combat-picker-cue .ech-target-picker::after {
   opacity: 0.85;
   white-space: nowrap;
 }
+/* 0.3.10: skipPickerGuide off: no cue until Argon has placed its label (it starts empty at top-left). */
+body.pentaryn-combat-picker-cue .ech-target-picker.pentaryn-combat-cue-wait::after {
+  content: none;
+}
 @keyframes pentaryn-combat-fade { from { opacity: 0; } to { opacity: 1; } }
 .pentaryn-combat-strip .pc-head {
   display: flex;

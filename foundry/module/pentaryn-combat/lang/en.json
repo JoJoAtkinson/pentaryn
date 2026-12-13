@@ -17,6 +17,7 @@
       "NewTurnHint": "Out of combat there is no turn order: click to start a fresh turn (swings, Sneak Attack and follow-ups available again).",
       "PoleStrikeGated": "Pole Strike opens after you take the Attack action with a Quarterstaff, Spear or Heavy weapon with Reach.",
       "PickerCue": " · right-click cancels",
+      "PickerCueEnter": " · Enter: done · +/- count · right-click cancels",
       "WithNick": "{weapon}, then {nick} as the free Nick attack",
       "PlusNick": "{left}, + Nick: {weapon}",
       "PickerStart": "Click a creature to target"
@@ -178,7 +179,7 @@
       },
       "skipPickerGuide": {
         "Name": "Skip Argon's Target Picker Tutorial",
-        "Hint": "Nobody gets Argon's one-time Target Picker Tutorial on their first attack (it cost a Confirm click mid-combat); instead the '0/1 Targets' label at the cursor says 'right-click cancels'. Off: the label is Argon's own; a browser that has not yet seen the tutorial sees it once."
+        "Hint": "Nobody gets Argon's one-time Target Picker Tutorial on their first attack (it cost a Confirm click mid-combat); instead the '0/1 Targets' label at the cursor says 'right-click cancels'. Off: the label is Argon's own, where and what it shows (with 'Enter finishes Argon's target picker' on it gains ' · Enter: done · +/- count · right-click cancels' once Argon has placed it); a browser that has not yet seen the tutorial sees it once."
       },
       "specialActions": {
         "Name": "Dash, Disengage, Dodge and Hide do what they say",
@@ -255,6 +256,10 @@
       "hpMath": {
         "Name": "HP box arithmetic",
         "Hint": "Typing 50-10 into the Token HUD's bar box or a sheet's HP box gives 40 (rounded down). =40 sets, -10 subtracts and 50% work as before. Off: core's and dnd5e's own parsing, which drops an expression."
+      },
+      "pickerEnter": {
+        "Name": "Enter finishes Argon's target picker",
+        "Hint": "While Argon's '2/3 Targets' label is up, Enter carries on with the targets already picked (Bless on 2 creatures), then the spell's usual window (slot, concentration). Enter needs at least one creature you clicked in this picker; targets still set from before stay included, so check the highlighted rings; Enter in chat or a text box is left alone. Off: press - (minus) until the count matches, as in Argon."
       }
     },
     "HpMath": {

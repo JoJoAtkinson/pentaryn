@@ -6,7 +6,7 @@
   },
   {
     "label": "switched off",
-    "cue": false
+    "cue": true
   },
   {
     "label": "switched on again",
