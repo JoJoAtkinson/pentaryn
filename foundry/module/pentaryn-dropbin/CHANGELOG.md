@@ -1,5 +1,22 @@
 # Changelog — Pentaryn Drop Bin (`pentaryn-dropbin`)
 
+## 0.4.2 — 2026-12-13 (PR #9 review)
+
+Declared changes:
+
+- **deadmark no longer races dnd5e on the GM's own hit [declared].** `users.activeGM` is the GM with
+  the highest role, so while Joe (Gamemaster) is connected deadmark runs on his tab. When he damaged an
+  NPC in the combat he was viewing, dnd5e's `onUpdateHP` wrote Dead there after two round trips
+  (`updateBloodied`, then the create) while deadmark's 400 ms timer ran from the same broadcast; over
+  the tunnel both creates of `dnd5edead0000000` could go out, and the loser showed a red error toast.
+  Now an hp change whose `userId` is this client's, on an actor that is `inCombat`, is skipped (dnd5e's
+  own predicate on the writing client, so dnd5e is certain to write). New export `dnd5eWritesHere`.
+- **`DEADMARK_MS` 400 → 1000 ms**, so a remote writer's two round trips land before deadmark reads.
+- **Docs corrected:** a refused create is not quiet. Core's `SocketInterface#handleError` runs
+  `console.error` and `ui.notifications.error` on the creating client before the promise rejects, so a
+  lost race (deadmark's or the corpse sync's `deadAsOverlay`) shows a red toast on that tab; the catch
+  only prevents the warning and the unhandled rejection. The 0.4.1 entry below said "one debug line".
+
 ## 0.4.1 — 2026-12-13 (dead creatures residual gap; plan `context/plans/dead-creatures-2026-12.md` §3.1, §6)
 
 Declared changes:
@@ -23,7 +40,9 @@ Declared changes:
 - **A Dead that lands first no longer fails the corpse.** The corpse's own Dead and dnd5e's (or
   deadmark's) share one static id: when theirs is created while dropbin's add is in flight, dropbin's
   is refused with `already exists`; `deadAsOverlay` now promotes the Dead that is there to the overlay
-  (one debug line) instead of a `corpse sync failed` warning.
+  (one debug line) instead of a `corpse sync failed` warning. (Correction, 0.4.2: core has already
+  shown a red error toast and a console.error on that client for the refused create; only the warning
+  is gone.)
 - Pure exports of `dropbin-core.mjs`: `needsDeadMark`, `inAnyCombat`, `needsDeadClear`,
   `autoDownedDeadIds`; `settings.mjs` gains `autoApplyDowned()` (a read of dnd5e's setting, never
   written). No API, setting or flag added.

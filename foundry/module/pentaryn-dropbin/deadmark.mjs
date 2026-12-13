@@ -9,8 +9,8 @@
  * turn, unless dropbin's corpse sync supplied Dead, which it does not for noLoot NPCs, summons, or
  * with Item Piles off.
  *
- * The active GM fills that gap, 400 ms after the change (after dnd5e's own write and the corpse
- * sync's 150 ms), for an NPC that is a combatant in ANY combat: it adds the Dead effect exactly as
+ * The active GM fills that gap, 1 s after the change (after dnd5e's own write, two round trips from
+ * a remote client over the tunnel, and the corpse sync's 150 ms), for an NPC that is a combatant in ANY combat: it adds the Dead effect exactly as
  * dnd5e builds it (its static id, `flags.dnd5e.autoDowned`, `flags.core.overlay`), so dnd5e takes it
  * off itself on a heal and dropbin's revive leaves it alone. When the GM switched Auto-Apply Downed to
  * "none" nothing new is marked, and only an autoDowned Dead left on a healed creature is removed (dnd5e
@@ -18,14 +18,23 @@
  * writes `combatant.defeated` (core's isDefeated reads the status). With no active GM connected the
  * gap stays.
  *
+ * An hp change the GM's own client made while it views that NPC's combat is skipped: there dnd5e is
+ * certain to write Dead (its own predicate, `userId === game.userId && actor.inCombat`), and a second
+ * create with the same static id would be refused. A refused create is NOT quiet: core's
+ * SocketInterface shows a red `ui.notifications.error` and a `console.error` on the creating client
+ * before the promise rejects, whoever catches it. users.activeGM is the GM with the highest role, so
+ * when Joe (Gamemaster) is connected, deadmark runs on his tab, not the headless Claude's. The wait
+ * and the re-read before the create make a race with a remote writer rare, not impossible.
+ *
  * The rules are pure in dropbin-core.mjs: `needsDeadMark`, `inAnyCombat`, `needsDeadClear`.
  */
 
 import { MODULE, isActiveGMSelf, needsDeadMark, inAnyCombat, needsDeadClear, autoDownedDeadIds } from "./dropbin-core.mjs";
 import { autoApplyDowned } from "./settings.mjs";
 
-/** Longer than dnd5e's own write and the corpse sync's 150 ms debounce: deadmark only fills in. */
-export const DEADMARK_MS = 400;
+/** Longer than dnd5e's own write from a remote client (updateBloodied, then the Dead create: two
+ * round trips over the tunnel) and the corpse sync's 150 ms debounce: deadmark only fills in. */
+export const DEADMARK_MS = 1000;
 
 const timers = new Map();
 const isGMRunner = () => isActiveGMSelf(game.users);
@@ -62,10 +71,21 @@ async function fire(uuid) {
   }
 }
 
-function onActor(actor, changes) {
+/**
+ * dnd5e's onUpdateHP runs updateDowned on the writing client, and writes Dead there when the actor is
+ * in the combat that client views. When that client is this one, dnd5e is certain to write: skip, so
+ * two creates of one static id never race (the loser's red error toast shows on this tab).
+ */
+export function dnd5eWritesHere(actor, changes, userId, selfId) {
+  return userId === selfId && !!actor?.inCombat
+    && foundry.utils.hasProperty(changes, "system.attributes.hp");
+}
+
+function onActor(actor, changes, _options, userId) {
   if (!isGMRunner()) return;
   if (!foundry.utils.hasProperty(changes, "system.attributes.hp")
     && !foundry.utils.hasProperty(changes, "system.traits.important")) return;
+  if (dnd5eWritesHere(actor, changes, userId, game.user?.id)) return;   // game.userId, as dnd5e reads it
   schedule(actor);
 }
 

@@ -53,13 +53,15 @@ locks, directory filters, the in-view rule, the dnd5e 6 rarity keys).
   when it steps off, on every client for what that client sees. Any dead token fades, ours or not.
 - **Dead for the combatants dnd5e missed** (0.4.1, `deadmark.mjs`). dnd5e's Auto-Apply Downed gives a
   0-HP NPC not ticked Important the Dead status only from the client that changed its HP, and only if
-  that client views the combat. The active GM fills the gap 400 ms later for an NPC that is a combatant
+  that client views the combat. The active GM fills the gap 1 s later (0.4.2; 400 ms in 0.4.1) for an NPC that is a combatant
   in **any** combat: the same Dead dnd5e writes (its static id, `flags.dnd5e.autoDowned`, the skull
   overlay), so core's *Skip Defeated* passes its turn and dnd5e removes it on a heal. It covers noLoot
   NPCs, summons and Item Piles off, which never become corpses. Also when an NPC already at 0 HP is
   added to the tracker, and once at `ready` for every combat. Nothing when Auto-Apply Downed is `none`
   (then it only clears a leftover autoDowned Dead on a healed creature), for an Important NPC, a PC or
   an `hp.max 0` prop, or for an NPC in no combat. Dead stays if the NPC leaves the combat, as dnd5e's.
+  Not for an hp change the GM's own tab made while it views that NPC's combat (0.4.2): dnd5e writes Dead
+  there itself, and a second create of the same id would be refused with a red error toast.
   A Dead the GM removes by hand stays off until the next HP change. Never touches `combatant.defeated`.
 - **GM token HUD on a corpse:** *Open character sheet (GM)* (Item Piles otherwise takes over the
   double-click) and *Revive (1 HP)*. A Revive that fails leaves the HUD open with one warning toast
@@ -232,8 +234,14 @@ and the four patches above get their own rows (`adjustments-batch.md`, dropbin s
 - **Corpses:** conversion, revival and the legacy migration run where `activeGM.isSelf` — every
   tab of the active GM account (see the wave-2 report, W2-D1).
 - **Dead marks (deadmark):** the active GM user only, from document hooks (no canvas, no
-  `game.combat`), so the headless GM does it. A race with dnd5e's own write on another client loses
-  quietly (`already exists`, one debug line); no active GM connected, no mark.
+  `game.combat`), so the headless GM does it. The active GM is the one with the highest role, so while
+  Joe (Gamemaster) is connected it runs on his tab, not the headless Claude's. Its own hp writes on a
+  combat it views are left to dnd5e (0.4.2). A race with dnd5e's write on another client is not quiet:
+  whichever create loses, core shows a red `ui.notifications.error` ("The _id [dnd5edead0000000] already
+  exists…") and a `console.error` on the losing client before the promise rejects; the catch only stops
+  a warning or an unhandled rejection. The 1 s wait and the re-read before the create make that rare,
+  not impossible (a remote writer more than about 1 s late). The same holds for the corpse sync's own
+  Dead (`deadAsOverlay`). No active GM connected, no mark.
 - **Ready backfills** (lock sounds, in-view rule): the active GM user — every tab on that account
   (W2-D1); the writes are idempotent.
 - **Locks, directory filters, the eye and its fade, Loot all:** each client, for itself.

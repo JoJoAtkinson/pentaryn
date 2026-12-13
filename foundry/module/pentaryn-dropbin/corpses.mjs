@@ -271,7 +271,9 @@ async function releaseOrphanBases() {
 /**
  * Make sure the actor carries Dead as the big overlay (adding it, or promoting a corner icon). Our add
  * and dnd5e's (or deadmark's) share one static id: when theirs lands while ours is in flight, ours is
- * refused with "already exists", and theirs is promoted instead of failing the corpse (0.4.1).
+ * refused with "already exists", and theirs is promoted instead of failing the corpse (0.4.1). The
+ * refusal is not silent: core's SocketInterface has already shown a red error toast and a console.error
+ * on this client before the promise rejects; the catch only keeps the corpse sync from failing.
  */
 async function deadAsOverlay(actor) {
   if (!actor) return;
