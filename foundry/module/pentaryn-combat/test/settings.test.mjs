@@ -82,3 +82,22 @@ test("no module file but settings.mjs calls game.settings (combat-core-M6)", () 
   })(root, "");
   assert.deepEqual(offenders, []);
 });
+
+// 0.3.6: the ready-time dead-creature check reads dnd5e's and core's settings and never writes them.
+test("deadCreatureSettings: reads autoApplyDowned and the combat tracker's skipDefeated; null when unregistered; writes nothing", async () => {
+  assert.deepEqual(settings.deadCreatureSettings(), { autoApplyDowned: null, skipDefeated: null }, "nothing registered");
+  F.game.settings.register("dnd5e", "autoApplyDowned", { scope: "world", config: false, type: String, default: "none" });
+  F.game.settings.register("core", "combatTrackerConfig", { scope: "world", config: false, type: Object, default: { skipDefeated: false, turnMarker: { enabled: true } } });
+  assert.deepEqual(settings.deadCreatureSettings(), { autoApplyDowned: "none", skipDefeated: false });
+  const core = await import("../combat-core.mjs");
+  assert.deepEqual(core.deadSettingsOff(settings.deadCreatureSettings()), ["autoApplyDowned", "skipDefeated"]);
+  await F.game.settings.set("dnd5e", "autoApplyDowned", "npcs");
+  await F.game.settings.set("core", "combatTrackerConfig", { skipDefeated: true, turnMarker: { enabled: true } });
+  const set = F.game.settings.set;
+  let writes = 0;
+  F.game.settings.set = (...a) => { writes++; return set.apply(F.game.settings, a); };
+  try {
+    assert.deepEqual(settings.deadCreatureSettings(), { autoApplyDowned: "npcs", skipDefeated: true });
+    assert.equal(writes, 0, "a read, not a write");
+  } finally { F.game.settings.set = set; }
+});

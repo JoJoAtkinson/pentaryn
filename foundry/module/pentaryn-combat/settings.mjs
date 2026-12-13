@@ -164,6 +164,21 @@ export function aoeAutoDamage() {
   catch { return false; }
 }
 
+/**
+ * Read (never write) the two world settings that make a dead creature skip its turn: dnd5e's
+ * `autoApplyDowned` and core's `combatTrackerConfig.skipDefeated`. A value that cannot be read is
+ * `null`, which `deadSettingsOff` does not report.
+ */
+export function deadCreatureSettings() {
+  let autoApplyDowned = null, skipDefeated = null;
+  try { autoApplyDowned = game.settings.get("dnd5e", "autoApplyDowned") ?? null; } catch { /* unregistered */ }
+  try {
+    const cfg = game.settings.get("core", "combatTrackerConfig");
+    if (cfg && typeof cfg.skipDefeated === "boolean") skipDefeated = cfg.skipDefeated;
+  } catch { /* unregistered */ }
+  return { autoApplyDowned, skipDefeated };
+}
+
 /* ── per-user choices (user flags) ───────────────────────────────────────── */
 
 /** Quick mode: swings after the first skip the dialog and reuse its Normal/Adv/Dis. Off by default. */

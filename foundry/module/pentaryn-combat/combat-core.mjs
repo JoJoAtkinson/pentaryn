@@ -33,7 +33,7 @@ export const MODULE = "pentaryn-combat";
 export { MODULE as MOD };                  // game.pentaryn.combat.core.MOD stays readable for macros
 export const SHORT = "combat";
 export const NS = "combat";                // game.pentaryn.combat
-export const VERSION = "0.3.5";            // === module.json version (core.test pins it)
+export const VERSION = "0.3.6";            // === module.json version (core.test pins it)
 export const CONTRACT = "pentaryn-combat/api@1";
 export const I18N = "PENTARYN_COMBAT";
 export const CSS = "pc-";
@@ -211,3 +211,20 @@ export {
   specialActionOf, turnBoundary, turnEffectData, clampToView, dockRect, drawerLeft, swingTag, pruneOlder, DELAYS,
   ATTACK_ACTION_KINDS, MOVEMENT_KEYS, arithmeticAssignment, arithmeticExpression, manualDiceConfig
 };
+
+/* ── dead creatures skip their turn (0.3.6): the ready-time check, pure ──────────────────────── */
+
+/**
+ * Which of the two settings that make a dead creature skip its turn are off. `autoApplyDowned`
+ * is dnd5e's "Auto-Apply Downed" ("none" | "npcs" | "deadOnly" | "all"), `skipDefeated` core's
+ * Combat Tracker "Skip Defeated". An unreadable value (null / undefined) is not reported: only a
+ * setting read as off is named. Returns the offending keys, `[]` when all is as wanted.
+ * @param {{autoApplyDowned?: string|null, skipDefeated?: boolean|null}} s
+ * @returns {Array<"autoApplyDowned"|"skipDefeated">}
+ */
+export function deadSettingsOff({ autoApplyDowned, skipDefeated } = {}) {
+  const off = [];
+  if (autoApplyDowned === "none") off.push("autoApplyDowned");
+  if (skipDefeated === false) off.push("skipDefeated");
+  return off;
+}

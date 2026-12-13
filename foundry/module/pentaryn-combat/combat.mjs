@@ -25,9 +25,9 @@
  * Design: context/plans/melee-streamlining.md · Use: README.md · Exposes game.pentaryn.combat.
  */
 
-import { DELAYS, MODULE, NS } from "./combat-core.mjs";
+import { DELAYS, MODULE, NS, deadSettingsOff } from "./combat-core.mjs";
 import { ctx, installFeature, log } from "./context.mjs";
-import { registerSettings } from "./settings.mjs";
+import { registerSettings, deadCreatureSettings } from "./settings.mjs";
 import { renderHud } from "./argon.mjs";
 import { buildApiFor } from "./api.mjs";
 import { publishNamespace } from "./lib/publish.mjs";
@@ -55,6 +55,21 @@ function onSetup() {
 }
 
 /**
+ * Active GM only, read-only: one console warning when a dead creature would keep its turn
+ * (dnd5e Auto-Apply Downed "none" or core Skip Defeated off). Writes no setting.
+ */
+export function warnDeadSettings() {
+  if (!isActiveGM()) return [];
+  const off = deadSettingsOff(deadCreatureSettings());
+  if (!off.length) return off;
+  const t = key => game.i18n.localize(key);
+  const why = off.map(k => (k === "autoApplyDowned"
+    ? t("PENTARYN_COMBAT.DeadWarning.AutoApplyDowned") : t("PENTARYN_COMBAT.DeadWarning.SkipDefeated")));
+  log.warn(`${t("PENTARYN_COMBAT.DeadWarning.Lead")} ${why.join(" ")}`);
+  return off;
+}
+
+/**
  * Build the API first (a manifest drift stops here with one error line), publish it (module.api,
  * game.pentaryn.combat, pentaryn-combat.ready) synchronously (W2-K1), then the active GM's
  * weapon-set seed, still one tick later as before.
@@ -67,6 +82,7 @@ function onReady() {
     return;
   }
   publishNamespace(NS, ctx.api, { moduleId: MODULE });
+  try { warnDeadSettings(); } catch (err) { log.warn("dead-creature settings check failed", err); }
   setTimeout(() => {
     if (isActiveGM()) seedAll().catch(err => log.warn("weapon-set seed failed", err));
   }, DELAYS.seedAfterReady);

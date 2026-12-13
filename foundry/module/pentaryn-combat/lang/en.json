@@ -46,6 +46,11 @@
       "main": "Attack",
       "pole-strike": "Bonus Action"
     },
+    "DeadWarning": {
+      "Lead": "Dead creatures will keep their turn:",
+      "AutoApplyDowned": "dnd5e Auto-Apply Downed is None, so a creature at 0 HP never gets the Dead status (Game Settings, dnd5e, Combat; pick NPCs).",
+      "SkipDefeated": "Combat Tracker Skip Defeated is off, so a creature marked Dead is not skipped (Game Settings, Configure Combat Tracker)."
+    },
     "Strip": {
       "SwingOf": "Swing {i} of {n}",
       "NoTarget": "no target",
