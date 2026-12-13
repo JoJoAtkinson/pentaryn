@@ -23,13 +23,15 @@ const reset = () => { F.calls.length = 0; out.length = 0; };
 /* ── the pure rule ───────────────────────────────────────────────────── */
 
 test("targetsApplyReason over the card shapes", () => {
-  const r = over => targetsApplyReason({ casterUuid: "Actor.sab", targetUuids: ["Actor.mar", "Actor.baz", "Actor.sab"], affectsType: "creature", affectsCount: 3, scaling: 0, activityType: "utility", effectCount: 1, ...over });
+  const r = over => targetsApplyReason({ casterUuid: "Actor.sab", targetUuids: ["Actor.mar", "Actor.baz", "Actor.sab"], affectsType: "creature", affectsCount: 3, activityType: "utility", effectCount: 1, ...over });
   assert.equal(r({}), "targeted", "Bless: three targets including the caster, count 3");
   assert.equal(r({ targetUuids: ["Actor.mar", "Actor.baz"] }), "targeted", "two others");
   assert.equal(r({ targetUuids: ["Actor.mar", "Actor.mar", null] }), "targeted", "de-duplicated, blanks dropped");
   assert.equal(r({ targetUuids: ["Actor.sab"] }), null, "the caster alone is targeted-self's");
   assert.equal(r({ targetUuids: ["Actor.a", "Actor.b", "Actor.c", "Actor.d"] }), null, "4 targets for a 3-target spell: leftover targets");
-  assert.equal(r({ targetUuids: ["Actor.a", "Actor.b", "Actor.c", "Actor.d"], scaling: 1 }), "targeted", "upcast one level: 4 allowed");
+  assert.equal(r({ targetUuids: ["Actor.a", "Actor.b", "Actor.c", "Actor.d"], affectsCount: 4 }), "targeted", "upcast one level: the scaled count, 4, allowed");
+  assert.equal(r({ targetUuids: ["Actor.a", "Actor.b", "Actor.c", "Actor.d", "Actor.e"], affectsCount: 4, scaling: 1 }), null,
+    "review PR 10: the scaled count already holds the upcast; `scaling` is not added again");
   assert.equal(r({ targetUuids: ["Actor.a", "Actor.b", "Actor.c", "Actor.d"], affectsCount: null }), "targeted", "no numeric count: no cap");
   assert.equal(r({ targetUuids: ["Actor.a", "Actor.b", "Actor.c", "Actor.d"], affectsCount: "" }), "targeted");
   assert.equal(r({ targetUuids: ["Actor.a", "Actor.b", "Actor.c", "Actor.d"], affectsCount: "3" }), null, "a numeric string counts");
@@ -46,18 +48,33 @@ test("targetsApplyReason over the card shapes", () => {
   assert.equal(targetsApplyReason(), null);
 });
 
+test("review PR 10: any target hostile to the caster refuses the auto-apply", () => {
+  const r = over => targetsApplyReason({ casterUuid: "Actor.sab", targetUuids: ["Actor.gob"], affectsType: "willing", affectsCount: 1, activityType: "utility", effectCount: 1, rangeUnits: "touch", ...over });
+  assert.equal(r({}), "targeted", "no dispositions known: as before");
+  assert.equal(r({ casterDisposition: 1, targetDispositions: [-1] }), null, "Mage Armor at a stale goblin");
+  assert.equal(r({ casterDisposition: null, targetDispositions: [-1] }), null, "an unknown caster counts as friendly");
+  assert.equal(r({ targetUuids: ["Actor.a", "Actor.b"], affectsCount: 3, casterDisposition: 1, targetDispositions: [1, -1] }), null, "one hostile among allies");
+  assert.equal(r({ casterDisposition: 1, targetDispositions: [1] }), "targeted", "a friendly target");
+  assert.equal(r({ casterDisposition: 1, targetDispositions: [0] }), "targeted", "a neutral target is not hostile");
+  assert.equal(r({ casterDisposition: 1, targetDispositions: [null] }), "targeted", "unknown target disposition");
+  assert.equal(r({ casterDisposition: -1, targetDispositions: [1] }), null, "a hostile caster buffing a PC");
+  assert.equal(r({ casterDisposition: -1, targetDispositions: [-1] }), "targeted", "a hostile caster buffing its own side");
+  assert.equal(r({ casterDisposition: 0, targetDispositions: [1, -1] }), "targeted", "a neutral caster has no enemies");
+});
+
 /* ── the world ───────────────────────────────────────────────────────── */
 
 const scene = W.scene({ id: "BlessScene000001" });
-const actor = (id, name, owner) => {
-  const a = W.actor({ id, name, type: "character", ownership: { default: 0, [owner]: 3 } });
+const actor = (id, name, owner, disposition = 1) => {
+  const a = W.actor({ id, name, type: "character", ownership: { default: 0, [owner]: 3 }, prototypeToken: { disposition } });
   W.register(a.uuid, a);
   return a;
 };
 const sabriel = actor("actSabriel000001", "Sabriel Vane", PLAYER_ID);
 const marwen = actor("actMarwen0000001", "Marwen", OTHER_ID);
 const bazgar = actor("actBazgar0000001", "Bazgar", OTHER_ID);
-const extra = [actor("actExtraA0000001", "Goblin A", GM_ID), actor("actExtraB0000001", "Goblin B", GM_ID)];
+const talo = actor("actTalo000000001", "Talo", OTHER_ID);
+const extra = [actor("actExtraA0000001", "Goblin A", GM_ID, -1), actor("actExtraB0000001", "Goblin B", GM_ID, -1)];
 const bless = W.item({ id: "itemBless0000001", name: "Bless", system: { identifier: "bless" } }, sabriel);
 const fx = (item, id, name) => {
   const e = W.effect(null, { id, name, type: "base" });
@@ -70,14 +87,22 @@ const otherFx = fx(bless, "effBlessOther001", "Bless (other)");
 const tg = (a, name) => ({ actor: a.uuid, name });
 const BLESS_TARGETS = [tg(marwen, "Marwen Ashcroft"), tg(bazgar, "Bazgar of the Dakmar'nak"), tg(sabriel, "Sabriel")];
 
-function card({ targets = BLESS_TARGETS, effects = [blessFx], type = "utility", affects = "creature", count = 3, scaling = 0, range = "ft", timestamp = Date.now(), flags = {} } = {}) {
-  return W.message({
-    type: "usage", author: PLAYER_ID, timestamp, flags, speaker: { alias: "Sabriel" },
+/**
+ * A usage card. `count` is the affects count; "2 + @item.level" is evaluated as dnd5e prepares it:
+ * the plain activity at the spell's base level 1, the scaled one (getAssociatedActivity({ scaled: true }))
+ * at 1 + scaling, as dnd5e's scaledClone raises @item.level.
+ */
+function card({ targets = BLESS_TARGETS, effects = [blessFx], type = "utility", affects = "creature", count = 3, scaling = 0, range = "ft", timestamp = Date.now(), flags = {}, speaker = {} } = {}) {
+  const at = level => ({ type, target: { affects: { type: affects, count: count === "2 + @item.level" ? 2 + level : count } }, range: { units: range } });
+  const m = W.message({
+    type: "usage", author: PLAYER_ID, timestamp, flags, speaker: { alias: "Sabriel", ...speaker },
     system: { effects: effects.map(e => e.uuid), targets, scaling, activity: { type }, getEffects: async () => [...effects] },
-    actor: sabriel, item: bless, activity: { type, target: { affects: { type: affects, count } }, range: { units: range } },
+    actor: sabriel, item: bless, activity: at(1),
   });
+  m.getAssociatedActivity = ({ scaled = false } = {}) => at(1 + (scaled ? scaling : 0));
+  return m;
 }
-const clearCopies = () => { for (const a of [sabriel, marwen, bazgar, ...extra]) for (const e of a.effects.contents) a.effects.delete(e.id); };
+const clearCopies = () => { for (const a of [sabriel, marwen, bazgar, talo, ...extra]) for (const e of a.effects.contents) a.effects.delete(e.id); };
 const blessed = a => a.effects.some(e => e._stats?.duplicateSource === blessFx.uuid);
 /** selfApply through the GM's claim (its settle delay runs on the mocked clock). */
 async function applied(m, opts) {
@@ -155,8 +180,65 @@ test("too many targets for the slot, several effects, a save: nothing applied, t
   assert.equal(await applied(card({ type: "save" })), null, "Bane");
   assert.equal(await applied(card({ type: "attack" })), null);
   assert.deepEqual(ops("_prepareEffectData"), []);
-  const up = await applied(card({ targets: [...BLESS_TARGETS, tg(extra[0], "Goblin A")], scaling: 1 }));
+  const up = await applied(card({ targets: [...BLESS_TARGETS, tg(talo, "Talo")], count: "2 + @item.level", scaling: 1 }));
   assert.equal(up.actors.length, 4, "upcast at level 2: four targets");
+});
+
+test("review PR 10: Bless (2 + @item.level) at level 2, four allies and a stale fifth target: cap 4, nothing applied", async () => {
+  clearCopies();
+  reset();
+  // A fifth creature with no known disposition, so only the cap can refuse it (the hostility rule is the next test's).
+  const stranger = W.actor({ id: "actStranger00001", name: "Stranger", type: "npc", ownership: { default: 0 } });
+  W.register(stranger.uuid, stranger);
+  const m = card({ targets: [...BLESS_TARGETS, tg(talo, "Talo"), tg(stranger, "Stranger")], count: "2 + @item.level", scaling: 1 });
+  assert.equal(await E.applyReason(m), null, "the scaled count (4) is the cap, the upcast is not added twice");
+  assert.equal(await applied(m), null);
+  assert.deepEqual(ops("_prepareEffectData"), []);
+  assert.equal(blessed(stranger), false);
+  assert.deepEqual(await E.pendingFor(m), [blessFx.id], "the tray keeps it");
+});
+
+test("review PR 10: Mage Armor with a goblin still targeted from the last fight: nothing applied, the tray lit; allies still get it", async () => {
+  clearCopies();
+  reset();
+  const goblin = tg(extra[0], "Goblin A");
+  const mageArmor = card({ targets: [goblin], affects: "willing", count: 1, range: "touch" });
+  F.fire("createChatMessage", mageArmor, {}, PLAYER_ID);
+  await advance(800);
+  await flush(8);
+  assert.equal(await E.applyReason(mageArmor), null);
+  assert.equal(mageArmor.flags[MODULE]?.effectsApplied, undefined);
+  assert.deepEqual(ops("_prepareEffectData"), [], "the goblin gets nothing");
+  assert.deepEqual(await E.pendingFor(mageArmor), [blessFx.id]);
+  const host = root(TRAY);
+  F.fire("dnd5e.renderChatMessage", mageArmor, host);
+  await flush(8);
+  assert.equal(host.querySelector("effect-application").className, "pentaryn-aoe-unapplied", "the tray lights at once");
+  assert.equal(await applied(card({ targets: [...BLESS_TARGETS.slice(0, 2), goblin] })), null, "one hostile among Bless's allies");
+  const ok = await applied(card({ targets: [tg(marwen, "Marwen Ashcroft")], affects: "willing", count: 1, range: "touch" }));
+  assert.deepEqual(ok.actors, [marwen.uuid], "a friendly target still gets it");
+});
+
+test("review PR 10: the caster's side comes from the speaker's token; a hostile caster buffs its own side, not a PC", async () => {
+  clearCopies();
+  reset();
+  const sc = W.scene({ id: "DispScene0000001", tokens: [
+    { id: "tokCaster0000001", name: "Cult Fanatic", actorId: sabriel.id, disposition: -1 },
+    { id: "tokGoblin0000001", name: "Goblin A", actorId: extra[0].id, disposition: -1 },
+  ] });
+  const speaker = { scene: sc.id, token: "tokCaster0000001" };
+  assert.equal(await applied(card({ targets: [tg(marwen, "Marwen Ashcroft")], speaker })), null, "a PC is the hostile caster's enemy");
+  const own = await applied(card({ targets: [{ actor: extra[0].uuid, token: sc.tokens.get("tokGoblin0000001").uuid, name: "Goblin A" }], speaker }));
+  assert.deepEqual(own.actors, [extra[0].uuid], "its own side gets it");
+});
+
+test("review PR 10: a target with no recorded or token name is \"a creature\" on the public line, never the actor's name", async () => {
+  clearCopies();
+  reset();
+  const m = card({ targets: [{ actor: marwen.uuid }, tg(bazgar, "Bazgar")] });
+  const r = await applied(m);
+  assert.deepEqual(r.actors, [marwen.uuid, bazgar.uuid]);
+  assert.equal(m.flags[MODULE].effectsApplied.actorName, "a creature, Bazgar");
 });
 
 test("autoApplyTargets off: only the self reasons fire", async () => {

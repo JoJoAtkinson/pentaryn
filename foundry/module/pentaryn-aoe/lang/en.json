@@ -6,7 +6,8 @@
     "CannotRemove": "You don't own those templates. Ask the GM to remove them.",
     "Effects": {
       "Unapplied": "Not applied yet",
-      "AutoApplied": "Applied to {actor}: {effects}"
+      "AutoApplied": "Applied to {actor}: {effects}",
+      "Someone": "a creature"
     },
     "Request": {
       "Flavor": "{item} — {ability} saving throw",
@@ -147,7 +148,7 @@
       },
       "autoApplyTargets": {
         "Name": "Auto-apply buffs to targeted creatures",
-        "Hint": "A spell with one effect that is not an attack or a save (Bless, Shield of Faith, Heroism) goes on every creature you targeted, up to the spell's number of targets (more for a higher slot). The GM's client writes it, so it reaches creatures other players own. Dropping concentration removes them all. Too many targets, or a card with several effects (Guidance), stays in the Effects tray."
+        "Hint": "A spell with one effect that is not an attack or a save (Bless, Shield of Faith, Longstrider) goes on every creature you targeted, up to the spell's number of targets (more for a higher slot), unless one of them is hostile to you. The GM's client writes it, so it reaches creatures other players own. Dropping concentration removes them all. Too many targets, a hostile target, or a card with several effects (Guidance), stays in the Effects tray."
       },
       "retargetAttacks": {
         "Name": "Attacks use the targets at Roll",

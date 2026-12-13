@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- **0.9.2 (2026-12-13). PR 10 code review.**
+  - **[declared] The upcast target cap no longer counts the slot twice.** `effects.applyReason` reads the
+    affects count from the scaled activity, whose `@item.level` dnd5e already raised (PHB Bless is
+    `2 + @item.level`: 4 at level 2), and `core.targetsApplyReason` added `system.scaling` on top, so a
+    level-2 Bless with four allies and a stale goblin targeted (cap 5) blessed the goblin. The `scaling`
+    input is gone; the scaled count is the cap.
+  - **[declared] A targeted buff is never auto-applied while a target is hostile to the caster.**
+    Count-1 buffs (Shield of Faith, Mage Armor, Barkskin, Death Ward) were not protected by the cap: a
+    goblin still targeted from the last fight got the buff. `core.targetsApplyReason` takes
+    `casterDisposition` and `targetDispositions` (the speaker's token, else the actor's token or
+    prototype token; an unknown caster counts as friendly) and refuses any FRIENDLY ↔ HOSTILE pair. The
+    card stays in the Effects tray, lit, for the player or GM to Apply.
+  - **[declared] A `config.target` the caller set survives a retarget.** `onPostAttackRollConfiguration`
+    overwrote it with the new single-target AC; it now follows the same rule as the rolls
+    (`core.retargetAttack` returns `configTarget`: replaced only when it equals the snapshot's AC).
+  - **[declared] The public "Applied to …" line never falls back to the actor's name**, which a token
+    name may hide: the recorded or token name, else "a creature" (`PENTARYN_AOE.Effects.Someone`).
+  - **[declared] Docs:** Heroism (a PHB `heal` activity, refused by the rule) is no longer named as
+    auto-applied; Shield of Faith and Longstrider are.
 - **0.9.1 (2026-12-13). PR 10 review.**
   - **[declared] A targeted buff needs an explicit affects type and a range other than Self.**
     `core.targetsApplyReason` now applies only for affects type `creature`, `ally`, `willing` or `any`

@@ -9,8 +9,9 @@
  *    or the activity can only affect its user (Shield), or (setting untargetedSelf) a touch spell for
  *    one willing creature was cast with nothing targeted (Mage Armor, usability Area 6 re-run W1).
  *    Since 0.9.0 (feedback eapRrg, setting autoApplyTargets) a one-effect utility spell (Bless,
- *    Shield of Faith, Heroism) also goes on every creature the card targeted, up to the spell's
- *    target count plus the upcast levels (core.targetsApplyReason); the GM's write reaches actors
+ *    Shield of Faith, Longstrider) also goes on every creature the card targeted, up to the spell's
+ *    target count at the card's slot, never while a target is hostile to the caster
+ *    (core.targetsApplyReason); the GM's write reaches actors
  *    the caster does not own, and dnd5e's dependentOn link removes them when concentration ends.
  *    The same spell's effect from another source is replaced, not stacked (setting noSpellStacking). A card with several effects is a choice
  *    (Guidance's skills) and is left in the tray. The active GM's client does the write, so a
@@ -61,8 +62,22 @@ function targetEntries(message) {
   return (message.system?.targets ?? []).map(tg => {
     const { token, actor } = recordedTarget(tg);
     const a = token?.actor ?? (actor ? fromUuidSync(actor, { strict: false }) : null);
-    return { actor: a, name: tg?.name || token?.name || a?.name || "" };
+    // Never the actor's name: the card line is public and a token name may hide it (0.9.2, review PR 10).
+    return { actor: a, name: tg?.name || token?.name || "", disposition: tokenDisposition(token, a) };
   }).filter(e => e.actor?.effects);
+}
+
+/** A token's disposition, else its actor's (a synthetic actor's token, its prototype token), else null. */
+function tokenDisposition(token, actor) {
+  const d = token?.disposition ?? actor?.token?.disposition ?? actor?.prototypeToken?.disposition;
+  return Number.isFinite(d) ? d : null;
+}
+
+/** The caster's disposition: the speaker's token, else its own token, else its prototype token. */
+function casterDisposition(message, caster) {
+  const sp = message?.speaker ?? {};
+  const token = sp.token ? (game.scenes?.get(sp.scene) ?? canvas?.scene)?.tokens?.get(sp.token) ?? null : null;
+  return tokenDisposition(token, caster);
 }
 
 /** The actors a usage card targeted (targetEntries without the names). */
@@ -186,22 +201,25 @@ async function applyReason(message, effects = null, { self = !!setting("autoAppl
     if (reason) return { reason, recipients: [{ actor: caster, name: alias }] };
   }
   if (!targets) return null;
-  // The scaled activity: an upcast card's own target count (dnd5e re-prepares the formula).
+  // The scaled activity: an upcast card's own target count (dnd5e re-prepares the formula with the
+  // raised @item.level), so the upcast levels are already in it and are not added again.
   const activity = message.getAssociatedActivity?.({ scaled: true });
+  const entries = targetEntries(message);
   const reason = targetsApplyReason({
     casterUuid: caster.uuid,
     targetUuids: (message.system?.targets ?? []).map(targetActorUuid),
     affectsType: activity?.target?.affects?.type ?? null,
     affectsCount: activity?.target?.affects?.count ?? null,
-    scaling: Number(message.system?.scaling) || 0,
     activityType: activity?.type ?? message.system?.activity?.type ?? null,
     effectCount: effects.length,
-    rangeUnits: activity?.range?.units ?? null
+    rangeUnits: activity?.range?.units ?? null,
+    casterDisposition: casterDisposition(message, caster),
+    targetDispositions: entries.map(e => e.disposition)
   });
   if (!reason) return null;
   const seen = new Set();
   const recipients = [];
-  for (const { actor, name } of targetEntries(message)) {
+  for (const { actor, name } of entries) {
     if (!actor.uuid || seen.has(actor.uuid)) continue;
     seen.add(actor.uuid);
     recipients.push({ actor, name: actor.uuid === caster.uuid ? alias : name });
@@ -282,7 +300,7 @@ export async function selfApply(message, { force = false } = {}) {
     const actors = reason === "targeted" ? { actors: landed.map(r => r.actor.uuid) } : {};
     await markApplied(message, complete, {
       auto: true, reason, actor: caster.uuid, ...actors,
-      actorName: landed.map(r => r.name || r.actor.name).join(", "),
+      actorName: landed.map(r => r.name || _loc("PENTARYN_AOE.Effects.Someone")).join(", "),
       names: item?.system?.identified === false ? [item.name] : done.map(e => e.name)
     });
     return { reason, actor: caster.uuid, ...actors, effects: done.map(e => e.id) };

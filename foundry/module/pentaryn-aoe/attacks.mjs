@@ -59,7 +59,7 @@ export function onPostAttackRollConfiguration(rolls, config, dialog, message) {
   const stale = foundry.utils.getProperty(message ?? {}, "data.system.targets");
   if (!Array.isArray(stale)) return undefined;
   const fresh = targetDescriptors(game.user?.targets ?? []);
-  const out = retargetAttack({ stale, fresh, rollTargets: rolls.map(r => r?.options?.target) });
+  const out = retargetAttack({ stale, fresh, rollTargets: rolls.map(r => r?.options?.target), configTarget: config.target });
   if (!out.changed) return undefined;
   foundry.utils.setProperty(message, "data.system.targets", out.targets);
   rolls.forEach((roll, i) => {
@@ -73,7 +73,8 @@ export function onPostAttackRollConfiguration(rolls, config, dialog, message) {
       else delete die.target;
     }
   });
-  config.target = out.freshAC;
+  // Only the snapshot's AC follows the new targets; a config.target the caller set is kept (0.9.2).
+  if (out.configTarget !== config.target) config.target = out.configTarget;
   log.info("retarget", { from: stale.map(t => t?.name ?? t?.token ?? null), to: out.targets.map(t => t?.name ?? t?.token ?? null) });
   return undefined;
 }

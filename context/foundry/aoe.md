@@ -185,8 +185,9 @@ spell that only affects its caster (Shield), puts its effect on the caster strai
 spell for one willing creature cast with nothing targeted goes on the caster too. A card with
 several effects (Guidance's skills) is a choice and stays in the tray.
 **Bless only went on me (0.9.0, feedback eapRrg).** A spell with one effect that is not an attack,
-a save or a heal (Bless, Shield of Faith, Heroism) goes on every creature you targeted, yourself
-included, as long as you targeted no more creatures than the spell allows (more for a higher slot).
+a save or a heal (Bless, Shield of Faith, Longstrider) goes on every creature you targeted, yourself
+included, as long as you targeted no more creatures than the spell allows (more for a higher slot)
+and none of them is hostile to you (0.9.2: a goblin left targeted keeps the buff in the tray).
 The GM's client writes it, so it reaches the characters other players own, and the card says
 "Applied to Marwen Ashcroft, Bazgar of the Dakmar'nak, Sabriel: Bless". Ending concentration removes
 every copy. Too many targets leaves it in the tray (leftover targets never get a buff); with no GM

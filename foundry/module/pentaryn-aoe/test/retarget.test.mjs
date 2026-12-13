@@ -29,12 +29,12 @@ test("retargetAttack: the same targets in another order → no change", () => {
 
 test("retargetAttack: 2 → 1 sets the dummy's AC; 1 → 2 clears it; 1 → 0 clears it", () => {
   const two = retargetAttack({ stale: [marwen, bazgar], fresh: [dummy], rollTargets: [undefined] });
-  assert.deepEqual(two, { changed: true, targets: [dummy], rollTargets: [10], freshAC: 10 });
+  assert.deepEqual(two, { changed: true, targets: [dummy], rollTargets: [10], freshAC: 10, configTarget: 10 });
   assert.notEqual(two.targets[0], dummy, "copies, not the descriptors themselves");
-  assert.deepEqual(retargetAttack({ stale: [dummy], fresh: [marwen, bazgar], rollTargets: [10] }),
-    { changed: true, targets: [marwen, bazgar], rollTargets: [undefined], freshAC: undefined });
-  assert.deepEqual(retargetAttack({ stale: [dummy], fresh: [], rollTargets: [10] }),
-    { changed: true, targets: [], rollTargets: [undefined], freshAC: undefined });
+  assert.deepEqual(retargetAttack({ stale: [dummy], fresh: [marwen, bazgar], rollTargets: [10], configTarget: 10 }),
+    { changed: true, targets: [marwen, bazgar], rollTargets: [undefined], freshAC: undefined, configTarget: undefined });
+  assert.deepEqual(retargetAttack({ stale: [dummy], fresh: [], rollTargets: [10], configTarget: 10 }),
+    { changed: true, targets: [], rollTargets: [undefined], freshAC: undefined, configTarget: undefined });
 });
 
 test("retargetAttack: total cover keeps dnd5e's null AC, both ways", () => {
@@ -47,6 +47,13 @@ test("retargetAttack: a roll target the caller set (not the snapshot's AC) is ke
   assert.deepEqual(retargetAttack({ stale: [marwen], fresh: [dummy], rollTargets: [15, 16] }).rollTargets, [15, 10]);
   assert.deepEqual(retargetAttack({ stale: [marwen, bazgar], fresh: [dummy], rollTargets: [12] }).rollTargets, [12]);
   assert.deepEqual(retargetAttack({ stale: [dummy], fresh: [marwen], rollTargets: [null] }).rollTargets, [null], "a null set on purpose against a known AC is kept");
+});
+
+test("review PR 10: configTarget follows the rolls' rule — the snapshot's AC follows, a caller-set value is kept", () => {
+  assert.equal(retargetAttack({ stale: [marwen], fresh: [dummy], rollTargets: [16], configTarget: 16 }).configTarget, 10);
+  assert.equal(retargetAttack({ stale: [marwen], fresh: [dummy], rollTargets: [15], configTarget: 15 }).configTarget, 15);
+  assert.equal(retargetAttack({ stale: [marwen, bazgar], fresh: [dummy], rollTargets: [12], configTarget: 12 }).configTarget, 12);
+  assert.equal(retargetAttack({ stale: [marwen, bazgar], fresh: [dummy], rollTargets: [undefined] }).configTarget, 10, "no AC before: the fresh one");
 });
 
 test("retargetAttack: garbage in → treated as empty lists", () => {
@@ -88,6 +95,16 @@ test("the handler itself returns undefined, and clears the single AC when the ne
   assert.equal(A.onPostAttackRollConfiguration(rolls, config, {}, message), undefined);
   assert.deepEqual(message.data.system.targets.map(t => t.name), ["Marwen Ashcroft", "Bazgar of the Dakmar'nak"]);
   assert.deepEqual([rolls[0].options.target, "target" in rolls[0].d20.options, config.target], [undefined, false, undefined]);
+});
+
+test("review PR 10: a config.target the caller set (not the snapshot's AC) survives the retarget", () => {
+  aim(dummy);
+  const rolls = [roll(15)];
+  const config = { subject, target: 15 };
+  const message = msgOf([marwen]);
+  A.onPostAttackRollConfiguration(rolls, config, {}, message);
+  assert.deepEqual(message.data.system.targets, [dummy], "the card still follows the new target");
+  assert.deepEqual([rolls[0].options.target, config.target], [15, 15], "the caller's 15 is kept on the roll and the config");
 });
 
 test("untarget everyone in the window: no targets, no AC", () => {

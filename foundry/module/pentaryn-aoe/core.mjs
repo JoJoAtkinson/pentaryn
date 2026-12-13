@@ -8,7 +8,7 @@
 export const MODULE = "pentaryn-aoe";
 export const SHORT = "aoe";
 export const NS = "aoe";
-export const VERSION = "0.9.1";                           // === module.json version (core.test pins it)
+export const VERSION = "0.9.2";                           // === module.json version (core.test pins it)
 export const CONTRACT = "pentaryn-aoe/api@1";            // bump the major on a published-shape change
 export const I18N = "PENTARYN_AOE";
 export const CSS = "pa-";
@@ -810,10 +810,17 @@ export function selfApplyReason({ casterUuid = null, targetUuids = [], affectsTy
  *     still targeted from the last fight got the potion's buff instead of the drinker);
  *   - not a Self-range activity (its effect is its user's; selfApplyReason covers it);
  *   - at least one target that is not just the caster ("targeted-self" covers [caster]);
- *   - stale-target cap: with a numeric affects count, no more unique targets than that count plus
- *     the upcast levels (`scaling`), so leftover targets never get a buff by accident.
+ *   - stale-target cap: with a numeric affects count, no more unique targets than that count, so
+ *     leftover targets never get a buff by accident. The count is the SCALED activity's (the card's
+ *     slot): dnd5e's scaled clone already raises `@item.level`, so `2 + @item.level` is 4 for Bless
+ *     at level 2 and nothing more is added (0.9.2, review PR 10: adding the upcast levels again
+ *     let a stale goblin into a level-2 Bless with four allies);
+ *   - no target hostile to the caster (0.9.2, review PR 10): Shield of Faith or Mage Armor (count 1)
+ *     cast with a goblin still targeted from the last fight is not protected by the cap. With
+ *     `casterDisposition` and `targetDispositions` (TOKEN_DISPOSITIONS) any FRIENDLY ↔ HOSTILE pair
+ *     refuses; an unknown caster disposition counts as FRIENDLY. The tray keeps the effect.
  */
-export function targetsApplyReason({ casterUuid = null, targetUuids = [], affectsType = null, affectsCount = null, scaling = 0, activityType = null, effectCount = 0, rangeUnits = null } = {}) {
+export function targetsApplyReason({ casterUuid = null, targetUuids = [], affectsType = null, affectsCount = null, activityType = null, effectCount = 0, rangeUnits = null, casterDisposition = null, targetDispositions = [] } = {}) {
   if (!casterUuid || effectCount !== 1) return null;
   if (activityType !== "utility") return null;
   if (!TARGETS_ALLOWED.has(affectsType)) return null;
@@ -823,8 +830,20 @@ export function targetsApplyReason({ casterUuid = null, targetUuids = [], affect
   if (unique.length === 1 && unique[0] === casterUuid) return null;
   const count = Number(affectsCount);
   if (affectsCount !== null && affectsCount !== "" && Number.isFinite(count) && count > 0
-    && unique.length > count + Math.max(0, Number(scaling) || 0)) return null;
+    && unique.length > count) return null;
+  if (anyHostile(casterDisposition, targetDispositions)) return null;
   return "targeted";
+}
+
+/** TOKEN_DISPOSITIONS FRIENDLY and HOSTILE (core constants, kept pure here). */
+const FRIENDLY = 1, HOSTILE = -1;
+
+/** Is any target on the other side from the caster? FRIENDLY ↔ HOSTILE only; an unknown caster is FRIENDLY. */
+function anyHostile(casterDisposition, targetDispositions) {
+  const caster = (casterDisposition === null || casterDisposition === undefined) ? FRIENDLY : Number(casterDisposition);
+  const enemy = caster === FRIENDLY ? HOSTILE : caster === HOSTILE ? FRIENDLY : null;
+  if (enemy === null) return false;
+  return (targetDispositions ?? []).some(d => d !== null && d !== undefined && Number(d) === enemy);
 }
 
 /** The only affects types a targeted buff is applied for (dnd5e target.affects.type); none, self, space and enemy are refused. */
@@ -847,11 +866,12 @@ const targetKey = t => t?.token ?? t?.actor ?? t?.uuid ?? null;
  *     AC (dnd5e's own rule: one target → its AC, which is null in total cover; else undefined)
  *     becomes the fresh one's. A roll target with any other value was set on purpose by the caller
  *     (config.target) and is kept. null and undefined count as the same only when the old AC was
- *     nullish.
- * @param {{stale: object[], fresh: object[], rollTargets?: Array<number|null|undefined>}} o
- * @returns {{changed: boolean, targets?: object[], rollTargets?: Array<number|null|undefined>, freshAC?: number|null|undefined}}
+ *     nullish. `configTarget` (the process config's target) follows the same rule (0.9.2, review
+ *     PR 10: a caller-set config.target was overwritten).
+ * @param {{stale: object[], fresh: object[], rollTargets?: Array<number|null|undefined>, configTarget?: number|null}} o
+ * @returns {{changed: boolean, targets?: object[], rollTargets?: Array<number|null|undefined>, freshAC?: number|null|undefined, configTarget?: number|null|undefined}}
  */
-export function retargetAttack({ stale = [], fresh = [], rollTargets = [] } = {}) {
+export function retargetAttack({ stale = [], fresh = [], rollTargets = [], configTarget = undefined } = {}) {
   stale = Array.isArray(stale) ? stale : [];
   fresh = Array.isArray(fresh) ? fresh : [];
   const keys = list => list.map(targetKey).map(String).sort();
@@ -865,6 +885,7 @@ export function retargetAttack({ stale = [], fresh = [], rollTargets = [] } = {}
     targets: fresh.map(t => ({ ...t })),
     rollTargets: (rollTargets ?? []).map(v => (wasStale(v) ? freshAC : v)),
     freshAC,
+    configTarget: wasStale(configTarget) ? freshAC : configTarget,
   };
 }
 
