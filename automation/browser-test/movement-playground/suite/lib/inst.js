@@ -1,11 +1,13 @@
 // ZI: page-side instruments for the pentaryn-movement suite. Injected over CDP (harness /eval), never module code.
 // Body of an async function: installs window.ZI once per page and returns "zi ok". Everything read comes from what
 // the page DRAWS (placeable x/y, sort) and what the documents HOLD; the module's API is read defensively.
-if (window.ZI?.v === 6) return "zi ok (already)";
+if (window.ZI?.v === 7) return "zi ok (already)";
 if (window.ZI) { try { window.ZI.off?.(); } catch (e) {} }
-const ZI = window.ZI = { v: 6, on: false, fr: [], ev: [], notes: [], errs: [], ptr: [], gaps: [], loaf: [], z: [], t0: 0 };
+const ZI = window.ZI = { v: 7, on: false, fr: [], ev: [], notes: [], errs: [], ptr: [], gaps: [], loaf: [], z: [], t0: 0 };
 const NOW = () => Date.now();
 const TOKRE = /^S\d\d /;
+// v7 (pentaryn-movement 0.11): is a token's creature dead by the module's own rule (a body, walked over, never standing)?
+const deadOf = d => { try { return !!game.pentaryn?.movement?.core?.isDeadActor?.(d?.actor, CONFIG.specialStatusEffects?.DEFEATED ?? "dead"); } catch (e) { return false; } };
 const hooks = [];
 const H = (name, fn) => { hooks.push([name, Hooks.on(name, fn)]); };
 ZI.idx = new Map();
@@ -60,11 +62,11 @@ ZI.toks = () => canvas.tokens.placeables.filter(t => TOKRE.test(t.name) && !t.de
 ZI.start = function (opt = {}) {
   this.on = true; this.fr = []; this.ev = []; this.notes = []; this.errs = []; this.ptr = []; this.gaps = []; this.loaf = []; this.z = []; this.t0 = NOW(); this.rafs = 0; this.opt = opt;
   const T = this.toks(); this.idx = new Map(T.map((t, i) => [t.id, i]));
-  this.init = T.map(t => ({ id: t.id, n: t.name, x: t.document._source.x, y: t.document._source.y, w: t.document.width, h: t.document.height, hidden: !!t.document.hidden, dx: Math.round(t.x), dy: Math.round(t.y), o: orderOf(t) }));
+  this.init = T.map(t => ({ id: t.id, n: t.name, x: t.document._source.x, y: t.document._source.y, w: t.document.width, h: t.document.height, hidden: !!t.document.hidden, dead: deadOf(t.document), dx: Math.round(t.x), dy: Math.round(t.y), o: orderOf(t) }));
   this.last = T.map(t => [Math.round(t.x), Math.round(t.y)]); this.lastO = T.map(t => orderOf(t).join(","));
   this.lastRaf = performance.now();
   const tick = () => { if (!this.on) return; const nowMs = NOW(), p = performance.now(); this.rafs++; if (p - this.lastRaf > 60) this.gaps.push([nowMs, Math.round(p - this.lastRaf)]); this.lastRaf = p;
-    for (const t of this.toks()) { let i = this.idx.get(t.id); if (i == null) { i = this.idx.size; this.idx.set(t.id, i); this.init[i] = { id: t.id, n: t.name, x: t.document._source.x, y: t.document._source.y, w: t.document.width, h: t.document.height, hidden: !!t.document.hidden, dx: Math.round(t.x), dy: Math.round(t.y), o: orderOf(t), late: true }; this.last[i] = [-1e9, -1e9]; this.lastO[i] = ""; }
+    for (const t of this.toks()) { let i = this.idx.get(t.id); if (i == null) { i = this.idx.size; this.idx.set(t.id, i); this.init[i] = { id: t.id, n: t.name, x: t.document._source.x, y: t.document._source.y, w: t.document.width, h: t.document.height, hidden: !!t.document.hidden, dead: deadOf(t.document), dx: Math.round(t.x), dy: Math.round(t.y), o: orderOf(t), late: true }; this.last[i] = [-1e9, -1e9]; this.lastO[i] = ""; }
       const x = Math.round(t.x), y = Math.round(t.y), l = this.last[i]; if (Math.abs(l[0] - x) >= 1 || Math.abs(l[1] - y) >= 1) { this.fr.push([nowMs - this.t0, i, x, y]); this.last[i] = [x, y]; }
       const o = orderOf(t).join(","); if (o !== this.lastO[i]) { this.z.push([nowMs - this.t0, i, o]); this.lastO[i] = o; } }
     this.raf = requestAnimationFrame(tick); };
@@ -80,7 +82,7 @@ ZI.off = function () { this.on = false; for (const [n, id] of hooks) Hooks.off(n
 // ---- documents as they are right now (the truth at rest) and the module's own account of the last drop
 ZI.docs = function () {
   const sc = canvas.scene; const G = canvas.grid.size;
-  const toks = sc.tokens.filter(t => TOKRE.test(t.name)).map(t => ({ id: t.id, n: t.name, x: t._source.x, y: t._source.y, w: t.width, h: t.height, hidden: !!t.hidden, elev: t.elevation, disp: t.disposition, own: Object.keys(t.actor?.ownership ?? {}).filter(k => (t.actor.ownership[k] ?? 0) >= 3 && k !== "default"),
+  const toks = sc.tokens.filter(t => TOKRE.test(t.name)).map(t => ({ id: t.id, n: t.name, x: t._source.x, y: t._source.y, w: t.width, h: t.height, hidden: !!t.hidden, dead: deadOf(t), elev: t.elevation, disp: t.disposition, own: Object.keys(t.actor?.ownership ?? {}).filter(k => (t.actor.ownership[k] ?? 0) >= 3 && k !== "default"),
     hist: (t.movementHistory ?? []).map(h => [Math.round(h.x), Math.round(h.y), +(h.cost ?? 0).toFixed(2), h.action ?? null, h.method ?? null]), drawn: (() => { const p = canvas.tokens.get(t.id); return p ? [Math.round(p.x), Math.round(p.y)] : null; })(), speed: t.actor?.system?.attributes?.movement?.walk ?? null }));
   const walls = sc.walls.map(w => ({ id: w.id, c: w.c, door: w.door, ds: w.ds, move: w.move, sight: w.sight, dir: w.dir, key: w.flags?.world?.pg?.key ?? null, st: w.flags?.world?.pg?.st ?? null, only: w.flags?.world?.pg?.only ?? null }));
   const regions = sc.regions.map(r => ({ id: r.id, name: r.name, st: r.flags?.world?.pg?.st ?? null, key: r.flags?.world?.pg?.key ?? null, shapes: r.shapes.map(s => JSON.parse(JSON.stringify(s.toObject?.() ?? s))), behaviors: r.behaviors.map(b => ({ type: b.type, mult: b.system?.modifications ?? null })) }));

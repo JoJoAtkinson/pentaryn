@@ -197,7 +197,8 @@ class Obs:
     def movers(self): return [n for n in self.init if self.moved_doc(n) or any(e["k"] == "tok" and e["n"] == n and "sx" in e for e in self.ev)]
     def standing(self, group):
         moved = {e["n"] for e in self.ev if e["k"] == "tok" and e["n"] and "sx" in e and not e.get("teleport")}
-        return [n for n in self.init if n not in group and n not in moved and not self.init[n]["hidden"] and n in self.docs]
+        # a body (pentaryn-movement 0.11: the module's own dead rule, inst.js v7) is walked over: never a standing token
+        return [n for n in self.init if n not in group and n not in moved and not self.init[n]["hidden"] and not self.init[n].get("dead") and n in self.docs]
 
     def standing_hits(self, group):
         """a moving token's circle sunk into a standing token (outside the group) deeper than TOL_STAND: [{mover, standing, depth_sq}]"""
@@ -226,7 +227,8 @@ class Obs:
         return [{"mover": a, "standing": b, "depth_sq": round(v, 2)} for (a, b), v in out.items()]
 
     def rest_overlaps(self):
-        names = [n for n in self.docs if not self.docs[n]["hidden"]]; out = []
+        # a body may be rested on (0.11); two living tokens on one body still overlap each other
+        names = [n for n in self.docs if not self.docs[n]["hidden"] and not self.docs[n].get("dead")]; out = []
         for i in range(len(names)):
             for j in range(i + 1, len(names)):
                 a, b = names[i], names[j]

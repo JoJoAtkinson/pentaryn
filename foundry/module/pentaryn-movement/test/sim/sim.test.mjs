@@ -187,3 +187,24 @@ test("SIM5-03: most members dropped move (0.9: one whose formation spot lay behi
   // rest are a door shut, a click, a turn change, a dead end).
   assert.ok(unmoved / dropped < 0.36, `${unmoved} of ${dropped} never moved`);
 });
+
+test("0.11 the corpse kind (opt-in, never drawn by default): every variant, both modes, no hard failure; the living walk over the bodies and rest on them; a group dropped on a body marches", () => {
+  const seen = new Set();
+  let crossed = 0, rested = 0, marches = 0, swarms = 0;
+  for (let s = 1; s <= 30; s++) for (const combat of [false, true]) {
+    const r = runSeed(s, { kind: "corpse", combat, keep: true, events: true });
+    assert.deepEqual(r.failures, [], `seed ${s} ${combat ? "fight" : "explore"}: ${JSON.stringify(r.failures[0])}`);
+    seen.add(`${r.meta.corpse}/${combat}`);
+    const toks = [...r.sc.server.tokens.values()];
+    const bodies = toks.filter(t => t.dead);
+    assert.equal(bodies.length, r.meta.bodies);
+    if (toks.some(l => !l.dead && bodies.some(d => Math.hypot(d.x - l.x, d.y - l.y) < d.r + l.r - 0.05))) rested += 1;
+    if (r.sc.server.log.some(e => e.kind === "move" && e.waypoints?.some(p => bodies.some(d => Math.hypot(d.x - p.x, d.y - p.y) < d.r)))) crossed += 1;
+    const plan = r.events.find(e => e.kind === "plan");
+    if (r.meta.corpse === "onBody" && plan) { marches += plan.shape === "march" ? 1 : 0; swarms += plan.shape === "swarm" ? 1 : 0; }
+  }
+  assert.equal(seen.size, 6, [...seen].join(" "));
+  assert.equal(swarms, 0, "a body is never a swarm's target");
+  assert.ok(marches > 0 && crossed > 20 && rested > 10, JSON.stringify({ marches, crossed, rested }));
+  assert.equal(runSeed(7).meta.corpse, undefined, "a default seed has no bodies (and no corpse keys)");
+});
