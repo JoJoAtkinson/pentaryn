@@ -163,8 +163,8 @@ visibility setting.
 **Retargeting while the Attack Roll window is open (0.9.0, feedback uC5Rbf).** dnd5e takes the
 targets when the window opens; the module swaps in the ones you have when you click Roll, so
 untargeting the allies and targeting the dummy mid-cast attacks the dummy (the card, Hit/Miss, the
-auto damage and the Shield reminders all follow). Untargeting everyone leaves no targets and no auto
-damage. Setting *Attacks use the targets at Roll*.
+auto damage and the Shield reminders all follow). Untargeting everyone (or a turn end clearing your
+targets) keeps the targets the window opened with (0.9.3). Setting *Attacks use the targets at Roll*.
 
 **Careful Spell.** Metamagic is tracked, not forced onto a spell (Joe's ruling, 2026-10-12). When a
 sorcerer uses Careful Spell, a picker opens on their screen: the creatures on their scene by token

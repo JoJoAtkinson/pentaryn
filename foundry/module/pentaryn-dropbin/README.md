@@ -254,7 +254,10 @@ and the four patches above get their own rows (`adjustments-batch.md`, dropbin s
   **Two tabs of one GM account** (0.4.4): both run deadmark and the corpse sync, so before its own
   create each tab waits its own random 0–600 ms (`deadJitter`) and re-reads the actor; the later one
   finds the first one's Dead and skips (or promotes it). Residual: two tabs whose draws land within one
-  round trip of each other can still both create, very rarely — one red toast, one Dead.
+  round trip of each other can still both create — one red toast, one Dead. **Don't keep two tabs open
+  as the same GM account on a fight:** the GPU play-test (2026-12-13) showed dnd5e itself then adds Dead
+  and Bloodied from both tabs on every kill (`onUpdateHP` runs on every tab of the user whose write it
+  was), so a red "already exists" toast on each kill. That write is dnd5e's; dropbin cannot stop it.
   After the wait and the draw both re-check that the creature is still dead (0.4.5): one healed or
   revived meanwhile gets no Dead, and the corpse sync reverts it.
   No active GM connected, no mark.
