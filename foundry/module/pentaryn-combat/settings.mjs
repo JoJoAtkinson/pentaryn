@@ -171,11 +171,11 @@ export function aoeAutoDamage() {
  */
 export function deadCreatureSettings() {
   let autoApplyDowned = null, skipDefeated = null;
-  try { autoApplyDowned = game.settings.get("dnd5e", "autoApplyDowned") ?? null; } catch { /* unregistered */ }
+  try { autoApplyDowned = game.settings.get("dnd5e", "autoApplyDowned") ?? null; } catch { autoApplyDowned = null; }
   try {
     const cfg = game.settings.get("core", "combatTrackerConfig");
     if (cfg && typeof cfg.skipDefeated === "boolean") skipDefeated = cfg.skipDefeated;
-  } catch { /* unregistered */ }
+  } catch { skipDefeated = null; }
   return { autoApplyDowned, skipDefeated };
 }
 
