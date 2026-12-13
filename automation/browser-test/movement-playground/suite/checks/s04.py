@@ -44,7 +44,7 @@ def h(t):
     o = t.drag(LIVE, L, pt(S, "dropE"), settle=45); e = leader_err(o, L, pt(S, "dropE")); s = shape_info(o)
     ax0, ay0 = ST[S]["area"][0], ST[S]["area"][1]
     inE = [n for n in LIVE if 4 * G <= o.c1(n)[0] - ax0 <= 13 * G and 7 * G <= o.c1(n)[1] - ay0 <= 14 * G]   # room E: squares x 4-12, y 7-13
-    dead = [n for n in o.docs if o.docs[n].get("dead")]
+    dead = [n for n in o.docs if n.startswith("S04 ") and o.docs[n].get("dead")]
     return t.verdict(o, [("the bodies read as dead (11: ten in the tunnel, the Large)", len(dead) == 11, f"{len(dead)} dead: {dead[:3]}"),
                          ("a march, no target (a body is none)", s["shape"] == "march" and s["target"] is None, f"shape={s['shape']} target={s['target']}"),
                          ("the leader on the drop square (on the Large body)", e <= 0.6, f"{e:.2f} sq off"),

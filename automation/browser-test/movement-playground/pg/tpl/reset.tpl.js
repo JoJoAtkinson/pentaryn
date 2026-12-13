@@ -155,7 +155,8 @@ for (const st of sts) {
   for (const t of sc.tokens) {
     const f = pgOf(t), want = deadSpec[f.name] ?? null;
     if (f.st !== st.id || !want || f.dead === want) continue;
-    if (t.actorLink || !/^ZZ /.test(t.actor?.name ?? "")) { out.notes.push("dead: not an unlinked ZZ token: " + f.name); continue; }
+    // the base actor's name (a synthetic actor takes the token's name)
+    if (t.actorLink || !t.actor || !/^ZZ /.test(game.actors.get(t.actorId)?.name ?? "")) { out.notes.push("dead: not an unlinked ZZ token: " + f.name); continue; }
     await t.update({ "flags.world.pg.dead": want, "flags.pentaryn-dropbin.noLoot": true });
     const max = Math.max(1, Number(t.actor.system?.attributes?.hp?.max) || 10);
     await t.actor.update({ "system.attributes.hp.max": max, "system.attributes.hp.value": 0 });

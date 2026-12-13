@@ -55,6 +55,7 @@ def i(t):
 
 @check("S16.j", S, "0.11 the dead, fight: the group dropped on a body marches onto it (never a swarm), the leader on its square, every member charged 5 ft a square", path="state", kind="HARD", scenario="deadfight")
 def j(t):
+    t.walk(HS, 60)   # the leader walks 8 squares to the body: a group member's speed limits it (R7), 30 ft would stop it short
     o = t.drag(HS, L, pt(S, "dropBody")); s = shape_info(o); e = leader_err(o, L, pt(S, "dropBody")); cs = per(o, HS)
     bad = {n: (c["sum"], round(c["squares"] * 5, 2)) for n, c in cs.items() if abs(c["sum"] - c["squares"] * 5) > 0.51}
     return t.verdict(o, [("last.shape == march, no target", s["shape"] == "march" and s["target"] is None, f"shape={s['shape']} target={s['target']}"),
