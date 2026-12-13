@@ -17,6 +17,11 @@ Declared changes:
   queues on a `system.traits.important` change, not only on hp: unticking Important on a 0-HP NPC turns
   it into a pile with Dead within the 150 ms debounce, as fade already does, instead of waiting for the
   next hp or ActiveEffect change. To see it: an Important NPC at 0 HP, untick Important on its sheet.
+- **Healing a creature dnd5e marked Dead no longer throws (GPU play-test).** With Auto-Apply Downed on,
+  dnd5e removes its own Dead (`flags.dnd5e.autoDowned`) when the creature is healed; the revive path
+  deleted the same effect first, and dnd5e's delete failed with `ActiveEffect "dnd5edead0000000" does
+  not exist!` on the healing GM's screen. Revive now clears only a Dead that dnd5e did not apply. To
+  see it: in combat, drop a Bloodied goblin to 0, then heal it — no error, Dead gone, pile reverted.
 - **The skull and the eye fade under the living (plan §3.3.6, D5).** New feature `fade.mjs`. A body's
   Dead overlay and loot eye live in its own Token placeable, which paints above every token mesh, so they
   covered a living creature standing on the body. While the drawn centre of a visible, living token on

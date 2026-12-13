@@ -666,6 +666,26 @@ test("0.4.0: unticking Important on a 0-HP NPC makes it dead by the rule, and th
   assert.equal(tok.actor.statuses.has("dead"), true, "Dead as the overlay, as for any corpse");
 });
 
+// GPU play-test 2026-12-13: healing a corpse whose Dead came from dnd5e's Auto-Apply Downed threw
+// "ActiveEffect dnd5edead0000000 does not exist" — dropbin and dnd5e both deleted it. dnd5e removes
+// its own (flags.dnd5e.autoDowned); dropbin clears only a Dead it did not get from dnd5e.
+for (const autoDowned of [true, false]) {
+  test(`0.4.0: healing a corpse ${autoDowned ? "leaves dnd5e's autoDowned Dead to dnd5e" : "clears a plain Dead itself"}`, async () => {
+    const tok = goblin(null);
+    await corpses.sync(tok.actor);
+    assert.equal(tok.flags[MOD]?.corpse, true);
+    tok.actor.effects = [{ statuses: new Set(["dead"]), getFlag: (s, k) => (s === "dnd5e" && k === "autoDowned" ? autoDowned : undefined) }];
+    const cleared = [];
+    const toggle = tok.actor.toggleStatusEffect;
+    tok.actor.toggleStatusEffect = async (id, o = {}) => { if (id === "dead" && o.active === false) cleared.push(id); return toggle(id, o); };
+    tok.actor.system.attributes.hp.value = 5;
+    Hooks.callAll("updateActor", tok.actor, { system: { attributes: { hp: { value: 5 } } } }, {}, game.user.id);
+    assert.deepEqual(cleared, autoDowned ? [] : ["dead"]);
+    mock.timers.tick(200);
+    for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r));
+  });
+}
+
 /* ── 0.3.0: summons are never corpses (E3); corpse piles filter noLoot items (A2) ──────────────── */
 
 // Review 2026-11-07, finding 3 / E3: the Elemental Spirit at 0 HP became a lootable corpse. Any actor

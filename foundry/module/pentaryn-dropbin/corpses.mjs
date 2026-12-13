@@ -403,7 +403,10 @@ function onActorHp(actor, changes) {
   const hp = foundry.utils.getProperty(changes, "system.attributes.hp.value");
   if (isGMRunner() && typeof hp === "number" && hp > 0) {
     for (const t of tokensOf(actor)) {
-      if (ourCorpse(t) && t.actor?.statuses?.has("dead")) {
+      // dnd5e's Auto-Apply Downed removes its own Dead (flagged autoDowned) in the same update;
+      // deleting it here too made dnd5e's delete throw "ActiveEffect … does not exist" (GPU test).
+      const autoDowned = t.actor?.effects?.some(e => e.statuses?.has("dead") && e.getFlag?.("dnd5e", "autoDowned"));
+      if (ourCorpse(t) && t.actor?.statuses?.has("dead") && !autoDowned) {
         // not awaited (the hook stays synchronous); a failure is one warning, not an unhandled rejection
         Promise.resolve(t.actor.toggleStatusEffect("dead", { active: false }))
           .catch(err => console.warn(`${MODULE} | revive: could not clear Dead on ${t.name}`, err));
