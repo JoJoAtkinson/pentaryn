@@ -105,7 +105,7 @@
       "query": false,
       "sideEffects": [],
       "legacy": true,
-      "doc": "Dead by the corpse rule: hp 0 or below with hp.max > 0, or the dead status."
+      "doc": "Dead by the shared rule (0.4.0): the Dead status, or an NPC not ticked Important at 0 HP or below with hp.max > 0. An Important NPC at 0 HP is dying, not dead; a PC is dead only with the status."
     },
     {
       "path": "corpses.revive",
@@ -539,6 +539,54 @@
     {
       "name": "ready",
       "label": "corpse: natural-weapon filter check"
+    },
+    {
+      "name": "refreshToken",
+      "label": "fade: refresh"
+    },
+    {
+      "name": "destroyToken",
+      "label": "fade: destroy"
+    },
+    {
+      "name": "drawToken",
+      "label": "fade: draw"
+    },
+    {
+      "name": "createToken",
+      "label": "fade: createToken"
+    },
+    {
+      "name": "updateToken",
+      "label": "fade: updateToken"
+    },
+    {
+      "name": "deleteToken",
+      "label": "fade: deleteToken"
+    },
+    {
+      "name": "updateActor",
+      "label": "fade: actor"
+    },
+    {
+      "name": "createActiveEffect",
+      "label": "fade: createActiveEffect"
+    },
+    {
+      "name": "deleteActiveEffect",
+      "label": "fade: deleteActiveEffect"
+    },
+    {
+      "name": "updateActiveEffect",
+      "label": "fade: updateActiveEffect"
+    },
+    {
+      "name": "canvasReady",
+      "label": "fade: canvas"
+    },
+    {
+      "name": "canvasTearDown",
+      "label": "fade: teardown"
     },
     {
       "name": "renderItemPileInventoryApp",
