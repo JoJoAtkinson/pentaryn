@@ -93,11 +93,33 @@ dnd5e 6 only. Chat data is read from typed messages (`message.type` `usage` / `a
   visibility of `none` shows nothing (`core.attackOutcome`, from `message.system.evaluatedTargets`, else
   the pills' `data-hit` / `data-miss`). The damage card after a hit (the newest attack card of the same
   activity before it) gets a blue title. Render-only; a re-render replaces the labels.
+  **Targets at Roll (0.9.0, feedback uC5Rbf, setting `retargetAttacks`).** dnd5e snapshots the
+  targets when the Attack Roll window opens; `dnd5e.postAttackRollConfiguration` (sync, never a veto,
+  the roller's client) puts the targets current at the Roll click on the attack message about to be
+  created and the single-target AC on the rolls (`core.retargetAttack`), so the card, Hit/Miss, the
+  auto damage and pentaryn-reactions follow a retarget made while the window was open. A
+  `config.target` the caller set is kept; `config.keepTargets === true` opts a caller out, and a caller
+  that passes its own `message.data.system.targets` must set it. Since 0.9.3 no target at the Roll
+  click (cleared when the turn ended) keeps dnd5e's snapshot, and a throw changes nothing.
 - **Part D — effects meant for you** (`effects.mjs`). A usage card's one effect goes on its caster
   when the caster is its only target, the activity affects only `self` (Shield), or a touch spell
-  for one willing creature was cast at nobody. A card with several effects is a choice and stays in
-  the tray. The card says "Applied to X: Y". An Effects tray nobody has applied yet is outlined
-  (cards under an hour old). The same spell's effect from another source replaces, never stacks.
+  for one willing creature was cast at nobody. **Since 0.9.0 (feedback eapRrg, setting
+  `autoApplyTargets`)** a one-effect `utility` spell (Bless, Shield of Faith, Longstrider) goes on every
+  creature the card targeted, the caster too when targeted, as long as there are no more targets
+  than the spell's count at the cast level (the scaled activity's, `2 + @item.level` = 4 for Bless at
+  level 2) and, since 0.9.3, every target is the caster or on its side: exactly the caster's token
+  disposition (its token on the targets' scene, else FRIENDLY for a player-owned actor, else its
+  prototype). A hostile, neutral, secret or unknown target (a goblin still targeted from the last
+  fight) keeps Shield of Faith or Mage Armor in the tray (`core.targetsApplyReason`). Since 0.9.1 it needs an
+  explicit affects type (`creature`, `ally`, `willing`, `any`) and a range other than Self, so a
+  potion or self-buff feature with no affects type never lands on a stale target; the active GM's client
+  writes it through dnd5e's own tray data, so it reaches creatures other players own and carries
+  `flags.dnd5e.dependentOn`: ending concentration removes them all. With no GM online the caster's
+  client applies only to what it owns and the tray stays lit for the rest. A card with several
+  effects (Guidance), and an attack, save, heal or enchant card, stays in the tray. The card says
+  "Applied to X, Y, Z: Bless" (the token names the card shows). An Effects tray nobody has applied
+  yet is outlined (cards under an hour old). The same spell's effect from another source replaces,
+  never stacks.
 - **Part E — Escape** (`escape.mjs`) cancels an area placement on the first press, even with the
   sheet open (core's own Escape closes every window first).
 - **Part F — refund** (`refund.mjs`). A cancelled placement gives back the slot, charge or uses it
@@ -250,6 +272,8 @@ live through `setting()`, so a change applies without a reload).
 | `applyFromCard` | on | I | Apply on a damage / healing card: unowned rows relayed to the active GM, late targets fill an untargeted card, a typed total per row |
 | `hitMissLabels` | on | C | D2: an attack card says Hit (blue) / Miss (orange) in its title (each pill with several targets), a "Miss — no damage" line on a miss, a blue title on the damage card after a hit; nothing while `dnd5e.attackRollVisibility` is `none` |
 | `spellWalls` | on | B2 | wall spells raise Wall documents (Stone, Ice: movement and sight; Force: movement; Fire: sight) and the GM gets a break control per section; off: the active GM removes the viewed scene's spell walls |
+| `autoApplyTargets` | on | D | 0.9.0: a one-effect utility spell (Bless) goes on every targeted creature, up to its target count at the cast level (0.9.3: only when every target is the caster or on its side); written by the active GM (no GM: only what the caster owns) |
+| `retargetAttacks` | on | C | 0.9.0: an attack roll uses the targets at the Roll click, not when its window opened (card targets and the single-target AC) |
 | `showAppliedBy` | `owners` | I | G2: who reads "Applied by <user> → <token> (±n)" under a card's tray: `gm`, `owners` (the GM, the card's roller, the owners of a row's token) or `all`; a player never reads a monster's row |
 | `areaWalls` | `cover` | H | which walls clip an area: `cover` (block movement and sight), `move` (dnd5e: every movement wall), `none` |
 
@@ -275,7 +299,7 @@ row with its params, returns and null cases (`api-manifest.mjs`). Kit members: `
 | `pingPlayers(messageId)` | `Promise<ChatMessage \| Notification \| null>` | GM; the info toast when nobody waits |
 | `setRow(messageId, rowId, { apply?, multiplier?, protected?, amount? })` | `Promise<resolution \| null>` | GM; a multiplier that is not one of the tray's (0, 0.25, 0.5, 1, 2) leaves the row unchanged, logs `setRow multiplier` and returns null; `amount` (B5) is the row's typed total, a number ≥ 0 (floored) — null, '' or the rolled total clears it, anything else logs `setRow amount` and returns null |
 | `applyRelay({ messageId, requestId, rows: { uuid, multiplier, amount?, options? }[] })` | `Promise<{ ok, applied[], claimed? } \| { ok: false, code, reason }>` | GM client; query `pentaryn-aoe.applyRelay` (`relay: true`: any sender, the active GM answers). The sender must be the card's author or own its actor (`REFUSED`; the sender checks the same rule first and skips such rows silently); the damage is read from the card, the request brings which rows, each multiplier, a typed total and the pill menu's ignore / downgrade choices (`options`, arrays on the wire); the `requestId` (required, one per Apply press) is claimed on the card so two GM tabs land it once (the loser answers `claimed: false`); a ×0 row or a missing token is skipped; `NOT_FOUND` for anything but a damage or healing message (dnd5e types `damage` / `healing`), `BAD_ARGS` with no rows or no `requestId`, `NOT_GM` on a player client |
-| `selfApply(messageOrId, { force? })` | `Promise<{ reason, actor, effects } \| null>` | the applier client; `force` skips the setting and the claim; an unknown id → null |
+| `selfApply(messageOrId, { force? })` | `Promise<{ reason, actor, actors?, effects } \| null>` | the applier client: the card's one effect onto the caster or (0.9.0, reason `targeted`, `actors` set) its targets; `force` skips the settings and the claim; an unknown id → null |
 | `pendingFor(message, { effects? })` | `Promise<string[]>` | any |
 | `cardEffects(message)` | `Promise<ActiveEffect[]>` | any |
 | `activePlacement()` | `object \| null` | this client |
@@ -302,7 +326,7 @@ row with its params, returns and null cases (`api-manifest.mjs`). Kit members: `
 | `flags.pentaryn-aoe.recordedTargets` | the damage message resolved off an area | the card's `system.targets` as they were before the first area stamp, a plain array of dnd5e descriptors (`[]` when the roller targeted nobody); written once, and what `resolve(id, { regionId: null })` builds its rows from after the stamp |
 | `flags.pentaryn-aoe.applied` | a damage / healing message, after any Apply from its dnd5e tray (G2; before, only one with no recorded targets or that followed late targets) | `{ at, by, targets[] }`, so late targets stop following it |
 | `flags.pentaryn-aoe.appliedLog.<id>` | a damage / healing message | G2: one entry per Apply press, `{ at, by, byName, rows: [{ token, name, delta, pc }] }` (`delta` the HP change, negative for damage; `pc` a player owns the creature); read by the "Applied by" line |
-| `flags.pentaryn-aoe.effectsApplied` | the usage card | `{ ids, auto, reason, actor, actorName, names }` |
+| `flags.pentaryn-aoe.effectsApplied` | the usage card | `{ ids, auto, reason, actor, actors?, actorName, names }`: `actor` the caster; `actors` (0.9.0, reason `targeted` only) every actor it went on; `actorName` their card names joined with ", "; `ids` only the effects that reached every creature the card meant |
 | `flags.pentaryn-aoe.npcSave` | a monster save message | `true` |
 | `flags.pentaryn-aoe.damageMessage` | the request card | the damage message id |
 | `flags.pentaryn-aoe.careful` | the caster actor | `{ at, scene, tokens, names }`: the picked token ids and names, until a save tray uses them |

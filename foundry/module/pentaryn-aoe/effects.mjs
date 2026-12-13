@@ -8,6 +8,11 @@
  *  - auto-applies a usage card's one effect to the caster when the card's only target is the caster,
  *    or the activity can only affect its user (Shield), or (setting untargetedSelf) a touch spell for
  *    one willing creature was cast with nothing targeted (Mage Armor, usability Area 6 re-run W1).
+ *    Since 0.9.0 (feedback eapRrg, setting autoApplyTargets) a one-effect utility spell (Bless,
+ *    Shield of Faith, Longstrider) also goes on every creature the card targeted, up to the spell's
+ *    target count at the card's slot, never while a target is hostile to the caster
+ *    (core.targetsApplyReason); the GM's write reaches actors
+ *    the caster does not own, and dnd5e's dependentOn link removes them when concentration ends.
  *    The same spell's effect from another source is replaced, not stacked (setting noSpellStacking). A card with several effects is a choice
  *    (Guidance's skills) and is left in the tray. The active GM's client does the write, so a
  *    player who can't write still gets it; with no GM online, the casting client does it itself.
@@ -23,7 +28,7 @@
  * not duplicated, so a later press of the tray's own Apply refreshes the same effect.
  */
 
-import { MODULE, aoeFlags, selfApplyReason, pendingEffects, sameSpellEffect } from "./core.mjs";
+import { MODULE, aoeFlags, selfApplyReason, targetsApplyReason, pendingEffects, sameSpellEffect } from "./core.mjs";
 import { setting } from "./settings.mjs";
 import { claimMessage } from "./lib/election.mjs";
 import { makeLog } from "./lib/log.mjs";
@@ -48,12 +53,46 @@ const localApplied = new Map();      // message id → Set(effect ids) applied f
 /*  Reading a usage card                        */
 /* -------------------------------------------- */
 
-/** The actors a usage card targeted: dnd5e 6 records { actor, token } uuids (migrated cards only the actor). */
-function targetActors(message) {
+/**
+ * The actors a usage card targeted, each with the name the card shows for it (the recorded token
+ * name): dnd5e 6 records { actor, token } uuids (migrated cards only the actor). A target whose
+ * actor no longer resolves (deleted, its token gone with no actor) is skipped.
+ */
+function targetEntries(message) {
   return (message.system?.targets ?? []).map(tg => {
     const { token, actor } = recordedTarget(tg);
-    return token?.actor ?? (actor ? fromUuidSync(actor, { strict: false }) : null);
-  }).filter(a => a?.effects);
+    const a = token?.actor ?? (actor ? fromUuidSync(actor, { strict: false }) : null);
+    // Never the actor's name: the card line is public and a token name may hide it (0.9.2, review PR 10).
+    return { actor: a, name: tg?.name || token?.name || "", disposition: tokenDisposition(token, a), token };
+  }).filter(e => e.actor?.effects);
+}
+
+/** A token's disposition, else its actor's (a synthetic actor's token, its prototype token), else null. */
+function tokenDisposition(token, actor) {
+  const d = token?.disposition ?? actor?.token?.disposition ?? actor?.prototypeToken?.disposition;
+  return Number.isFinite(d) ? d : null;
+}
+
+/**
+ * The caster's disposition (0.9.3, review round 2): its token on the targets' scene first — the
+ * speaker's token, else a token of the caster on the first target's scene — then FRIENDLY for an
+ * actor with a player owner (a PC cast from its sheet with no token on that scene), and only then
+ * its prototype token. null when none is known.
+ */
+function casterDisposition(message, caster, firstTarget = null) {
+  const sp = message?.speaker ?? {};
+  let token = sp.token ? (game.scenes?.get(sp.scene) ?? canvas?.scene)?.tokens?.get(sp.token) ?? null : null;
+  const scene = firstTarget?.parent ?? null;
+  if (!token && scene?.tokens) token = scene.tokens.find(t => t.actor === caster || (t.actor?.uuid && t.actor.uuid === caster?.uuid)) ?? null;
+  const d = token?.disposition;
+  if (Number.isFinite(d)) return d;
+  if (caster?.hasPlayerOwner) return 1;   // TOKEN_DISPOSITIONS.FRIENDLY
+  return tokenDisposition(null, caster);
+}
+
+/** The actors a usage card targeted (targetEntries without the names). */
+function targetActors(message) {
+  return targetEntries(message).map(e => e.actor);
 }
 
 /** Is `applied` (on an actor) a copy of the card effect `effect`? dnd5e 6 links them by source, not origin. */
@@ -153,6 +192,55 @@ async function selfReason(message, effects = null) {
   });
 }
 
+/**
+ * Who a card's one effect goes on, and why (0.9.0): `{ reason, recipients }`, or null.
+ *   - a self reason (selfReason: "self-only", "targeted-self", "untargeted-self") → the caster;
+ *   - else "targeted" (core.targetsApplyReason: a one-effect utility activity, not too many
+ *     targets for its count plus the upcast levels) → every targeted actor once, the caster too
+ *     when targeted, each with the name the card shows for it.
+ * `self` / `targets` say which reasons may answer (the autoApplySelf / autoApplyTargets settings).
+ * @returns {Promise<{reason: string, recipients: {actor: Actor, name: string}[]}|null>}
+ */
+async function applyReason(message, effects = null, { self = !!setting("autoApplySelf"), targets = !!setting("autoApplyTargets") } = {}) {
+  effects ??= await cardEffects(message);
+  const caster = message.getAssociatedActor?.();
+  if (!caster || !effects.length) return null;
+  const alias = message.speaker?.alias || caster.name;
+  if (self) {
+    const reason = await selfReason(message, effects);
+    if (reason) return { reason, recipients: [{ actor: caster, name: alias }] };
+  }
+  if (!targets) return null;
+  // 0.9.3 (review round 2, perf): only a one-effect utility card can be "targeted"; answer before
+  // building the scaled activity (a clone per render of every fresh card).
+  if (effects.length !== 1 || (message.system?.activity?.type ?? message.getAssociatedActivity?.()?.type) !== "utility") return null;
+  // The scaled activity: an upcast card's own target count (dnd5e re-prepares the formula with the
+  // raised @item.level), so the upcast levels are already in it and are not added again.
+  const activity = message.getAssociatedActivity?.({ scaled: true });
+  // The targets whose actor still resolves (a deleted one gets nothing), each with its disposition.
+  const entries = targetEntries(message);
+  const reason = targetsApplyReason({
+    casterUuid: caster.uuid,
+    targetUuids: entries.map(e => e.actor.uuid),
+    affectsType: activity?.target?.affects?.type ?? null,
+    affectsCount: activity?.target?.affects?.count ?? null,
+    activityType: activity?.type ?? message.system?.activity?.type ?? null,
+    effectCount: effects.length,
+    rangeUnits: activity?.range?.units ?? null,
+    casterDisposition: casterDisposition(message, caster, entries.find(e => e.token)?.token ?? null),
+    targetDispositions: entries.map(e => e.disposition)
+  });
+  if (!reason) return null;
+  const seen = new Set();
+  const recipients = [];
+  for (const { actor, name } of entries) {
+    if (!actor.uuid || seen.has(actor.uuid)) continue;
+    seen.add(actor.uuid);
+    recipients.push({ actor, name: actor.uuid === caster.uuid ? alias : name });
+  }
+  return recipients.length ? { reason, recipients } : null;
+}
+
 /** A recorded target's actor uuid (the token's actor when the token still exists, else the stored actor). */
 function targetActorUuid(tg) {
   const { token, actor } = recordedTarget(tg);
@@ -167,14 +255,22 @@ function isApplier(userId) {
 }
 
 /**
- * Apply a card's effects to its caster if the card is meant for them. Returns the reason and
- * what was applied, or null. Safe to call twice: a recorded card is skipped.
+ * Apply a card's one effect to the caster or to its targets when the card is meant for them (Part
+ * D: a self-cast card, or since 0.9.0 a one-effect utility spell's targets — Bless). Returns the
+ * reason and what was applied, or null. Safe to call twice: a recorded card is skipped.
+ *
+ * Who writes: the active GM's client (createChatMessage + isApplier), which may create an effect on
+ * any actor, so a player's Bless reaches creatures other players own. With no GM online the
+ * casting client applies only to the actors it owns; the rest are left to the tray (the effect id
+ * is not recorded, so the tray stays lit).
  * @param {ChatMessage|string} message  the card, or its id (an unknown id → null)
- * @param {{force?: boolean}} [opts]  force ignores the setting (manual use from the console)
+ * @param {{force?: boolean}} [opts]  force ignores the settings (manual use from the console)
  */
 export async function selfApply(message, { force = false } = {}) {
   message = messageFrom(message);
-  if (!message || (!force && !setting("autoApplySelf"))) return null;
+  const self = force || !!setting("autoApplySelf");
+  const targets = force || !!setting("autoApplyTargets");
+  if (!message || !(self || targets)) return null;
   if (aoeFlags(message).effectsApplied?.auto || inflight.has(message.id)) return null;
   inflight.add(message.id);
   try {
@@ -182,30 +278,46 @@ export async function selfApply(message, { force = false } = {}) {
     if (!effects.length) return null;
     const caster = message.getAssociatedActor?.();
     if (!caster || !(game.user.isGM || caster.isOwner)) return null;
-    const reason = await selfReason(message, effects);
-    if (!reason) return null;
+    const why = await applyReason(message, effects, { self, targets });
+    if (!why) return null;
+    const { reason } = why;
+    // No GM online: this (the casting) client writes only what it owns, and never throws for the rest.
+    const recipients = game.user.isGM ? why.recipients : why.recipients.filter(r => r.actor.isOwner);
+    if (!recipients.length) return null;
     // Two sessions on the GM account are both the applier: one of them applies.
     if (!force && !(await claimMessage(message, "selfApply", { scope: MODULE }))) return null;
     if (!force && aoeFlags(game.messages.get(message.id)).effectsApplied?.auto) return null;
-    const applied = [];
-    for (const effect of effects) {
-      try {
-        await applyEffect(message, effect, caster);
-        applied.push(effect);
-      } catch (err) {
-        log.warn(`self-apply ${effect.name} → ${caster.name}`, err);
+    const reached = new Map();          // effect id → how many recipients it reached
+    const landed = [];                  // recipients that got at least one effect
+    for (const r of recipients) {
+      let any = false;
+      for (const effect of effects) {
+        try {
+          await applyEffect(message, effect, r.actor);
+          reached.set(effect.id, (reached.get(effect.id) ?? 0) + 1);
+          any = true;
+        } catch (err) {
+          log.warn(`self-apply ${effect.name} → ${r.actor.name}`, err);
+        }
       }
+      if (any) landed.push(r);
     }
-    if (!applied.length) return null;
-    // The card line is public: name the caster as the card's header does (the token name, which
-    // may hide the actor's full name), and an unidentified item by its unidentified name, not by
-    // the effect that would give it away ("Flyer" off an unidentified potion).
+    const done = effects.filter(e => reached.has(e.id));
+    if (!done.length) return null;
+    // Only an effect that reached EVERY creature the card meant is recorded as applied, so a tray
+    // with someone still waiting (not owned with no GM online, or a failed write) stays lit.
+    const complete = done.filter(e => reached.get(e.id) === why.recipients.length).map(e => e.id);
+    // The card line is public: name each creature as the card does (the token name, which may hide
+    // the actor's full name), and an unidentified item by its unidentified name, not by the effect
+    // that would give it away ("Flyer" off an unidentified potion).
     const item = message.getAssociatedItem?.();
-    await markApplied(message, applied.map(e => e.id), {
-      auto: true, reason, actor: caster.uuid, actorName: message.speaker?.alias || caster.name,
-      names: item?.system?.identified === false ? [item.name] : applied.map(e => e.name)
+    const actors = reason === "targeted" ? { actors: landed.map(r => r.actor.uuid) } : {};
+    await markApplied(message, complete, {
+      auto: true, reason, actor: caster.uuid, ...actors,
+      actorName: landed.map(r => r.name || _loc("PENTARYN_AOE.Effects.Someone")).join(", "),
+      names: item?.system?.identified === false ? [item.name] : done.map(e => e.name)
     });
-    return { reason, actor: caster.uuid, effects: applied.map(e => e.id) };
+    return { reason, actor: caster.uuid, ...actors, effects: done.map(e => e.id) };
   } finally {
     inflight.delete(message.id);
   }
@@ -249,7 +361,8 @@ function decorate(message, html) {
       // -14: one effects fetch per render for a fresh card (selfReason and the highlight shared
       // it); a settled card fetches nothing. The re-check after the grace fetches fresh.
       const effects = age > HIGHLIGHT_MAX_AGE ? null : await cardEffects(message);
-      const autoSoon = setting("autoApplySelf") && !flag?.auto && age < AUTO_GRACE && !!(await selfReason(message, effects ?? undefined));
+      const autoSoon = (setting("autoApplySelf") || setting("autoApplyTargets")) && !flag?.auto && age < AUTO_GRACE
+        && !!(await applyReason(message, effects ?? undefined));
       if (!autoSoon) return light(message, effects);
       setTimeout(() => {
         const live = game.messages.get(message.id);
@@ -291,7 +404,7 @@ function applyTargets(tray) {
 export function install(reg, ctx) {
   log = ctx.log;
   reg.on("createChatMessage", reg.guardSwallowAsync("createChatMessage(selfApply)", async (message, options, userId) => {
-    if (!setting("autoApplySelf") || !isApplier(userId)) return;
+    if (!(setting("autoApplySelf") || setting("autoApplyTargets")) || !isApplier(userId)) return;
     await selfApply(message);
   }), { guard: false, label: "createChatMessage(selfApply)" });
   reg.on("dnd5e.renderChatMessage", reg.guardSwallowAsync("renderChatMessage(effects)", decorate), { guard: false, label: "renderChatMessage(effects)" });
@@ -304,4 +417,4 @@ export function uninstall() {}
 
 // Test seam (characterisation checkpoint): tests import this through test/fixtures/seams.mjs only,
 // so the blueprint refactor edits that shim, not the frozen tests. Not part of the API.
-export const _internals = { targetActors, targetActorUuid, appliedIds, applyEffect, onPreCreateEffect, markApplied, selfReason, isApplier, decorate, applyTargets, inflight, localApplied };
+export const _internals = { targetActors, targetEntries, targetActorUuid, appliedIds, applyEffect, onPreCreateEffect, markApplied, selfReason, applyReason, isApplier, decorate, applyTargets, inflight, localApplied };

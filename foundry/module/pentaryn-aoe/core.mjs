@@ -8,7 +8,7 @@
 export const MODULE = "pentaryn-aoe";
 export const SHORT = "aoe";
 export const NS = "aoe";
-export const VERSION = "0.8.10";                          // === module.json version (core.test pins it)
+export const VERSION = "0.9.3";                           // === module.json version (core.test pins it)
 export const CONTRACT = "pentaryn-aoe/api@1";            // bump the major on a published-shape change
 export const I18N = "PENTARYN_AOE";
 export const CSS = "pa-";
@@ -796,6 +796,108 @@ export function selfApplyReason({ casterUuid = null, targetUuids = [], affectsTy
   }
   if (unique.length !== 1 || unique[0] !== casterUuid) return null;
   return "targeted-self";
+}
+
+/**
+ * 0.9.0 (feedback eapRrg): should a usage card's one effect go onto the creatures it targeted?
+ * Returns "targeted" or null. Bless cast at Marwen, Bazgar and herself left the effect in the tray,
+ * and a player cannot apply an effect to an actor she does not own; the active GM's client applies it.
+ *   - exactly one effect (several are a choice: Guidance) and a `utility` activity (an attack, save or
+ *     enchant activity's effect is for the creature it hits, a heal card is not a buff);
+ *   - an explicit affects type for other creatures (`creature`, `ally`, `willing`, `any`). No affects
+ *     type is refused: dnd5e 6.1 then sets `affects.count` null, so there would be no stale-target
+ *     cap, and that is the shape of many DDB potions and self-buff features (review, PR 10: an enemy
+ *     still targeted from the last fight got the potion's buff instead of the drinker);
+ *   - not a Self-range activity (its effect is its user's; selfApplyReason covers it);
+ *   - at least one target that is not just the caster ("targeted-self" covers [caster]);
+ *   - stale-target cap: with a numeric affects count, no more unique targets than that count, so
+ *     leftover targets never get a buff by accident. The count is the SCALED activity's (the card's
+ *     slot): dnd5e's scaled clone already raises `@item.level`, so `2 + @item.level` is 4 for Bless
+ *     at level 2 and nothing more is added (0.9.2, review PR 10: adding the upcast levels again
+ *     let a stale goblin into a level-2 Bless with four allies);
+ *   - every target on the caster's own side (0.9.3, review round 2; replaces 0.9.2's "no hostile
+ *     target" pair test): `targetDispositions` (TOKEN_DISPOSITIONS) runs index by index with
+ *     `targetUuids`; each target is the caster itself or has exactly the caster's disposition
+ *     (FRIENDLY for a friendly caster, the NPC caster's own otherwise; an unknown caster counts as
+ *     FRIENDLY). A neutral (0), secret (-2) or unknown target, or a disposition list that does not
+ *     line up with the targets, refuses: Shield of Faith or Mage Armor (count 1) cast with a goblin
+ *     still targeted from the last fight is not protected by the cap. The tray keeps the effect.
+ */
+export function targetsApplyReason({ casterUuid = null, targetUuids = [], affectsType = null, affectsCount = null, activityType = null, effectCount = 0, rangeUnits = null, casterDisposition = null, targetDispositions = [] } = {}) {
+  if (!casterUuid || effectCount !== 1) return null;
+  if (activityType !== "utility") return null;
+  if (!TARGETS_ALLOWED.has(affectsType)) return null;
+  if (rangeUnits === "self") return null;
+  const unique = [...new Set((targetUuids ?? []).filter(Boolean))];
+  if (!unique.length) return null;
+  if (unique.length === 1 && unique[0] === casterUuid) return null;
+  const count = Number(affectsCount);
+  if (affectsCount !== null && affectsCount !== "" && Number.isFinite(count) && count > 0
+    && unique.length > count) return null;
+  if (!allOnSide(casterUuid, casterDisposition, targetUuids, targetDispositions)) return null;
+  return "targeted";
+}
+
+/** TOKEN_DISPOSITIONS FRIENDLY (core constant, kept pure here). */
+const FRIENDLY = 1;
+
+/** Is every target the caster or on its side (exactly its disposition)? Unknown, neutral or secret → no. */
+function allOnSide(casterUuid, casterDisposition, targetUuids, targetDispositions) {
+  const side = (casterDisposition === null || casterDisposition === undefined) ? FRIENDLY : Number(casterDisposition);
+  const uuids = targetUuids ?? [], dispositions = targetDispositions ?? [];
+  if (!Array.isArray(dispositions) || dispositions.length !== uuids.length) return false;
+  return uuids.every((uuid, i) => {
+    if (!uuid) return true;   // a blank recorded target (dropped above)
+    if (uuid === casterUuid) return true;
+    const d = dispositions[i];
+    return d !== null && d !== undefined && Number(d) === side;
+  });
+}
+
+/** The only affects types a targeted buff is applied for (dnd5e target.affects.type); none, self, space and enemy are refused. */
+const TARGETS_ALLOWED = new Set(["creature", "ally", "willing", "any"]);
+
+/* -------------------------------------------- */
+/*  Part C — the targets at Roll time           */
+/* -------------------------------------------- */
+
+/** A target descriptor's identity: its token uuid, else its actor uuid. */
+const targetKey = t => t?.token ?? t?.actor ?? t?.uuid ?? null;
+
+/**
+ * 0.9.0 (feedback uC5Rbf): dnd5e snapshots the user's targets when the attack roll dialog OPENS
+ * (Activity#rollAttack) and never looks again, so retargeting while the dialog is open changed
+ * nothing. This answers what the roll should use instead, given the snapshot and the targets at the
+ * Roll click:
+ *   - the same targets in any order, or no target at all at the Roll click (0.9.3) → `{ changed: false }`;
+ *   - else `targets` = copies of `fresh`, and each roll target equal to the snapshot's single-target
+ *     AC (dnd5e's own rule: one target → its AC, which is null in total cover; else undefined)
+ *     becomes the fresh one's. A roll target with any other value was set on purpose by the caller
+ *     (config.target) and is kept. null and undefined count as the same only when the old AC was
+ *     nullish. `configTarget` (the process config's target) follows the same rule (0.9.2, review
+ *     PR 10: a caller-set config.target was overwritten).
+ * @param {{stale: object[], fresh: object[], rollTargets?: Array<number|null|undefined>, configTarget?: number|null}} o
+ * @returns {{changed: boolean, targets?: object[], rollTargets?: Array<number|null|undefined>, freshAC?: number|null|undefined, configTarget?: number|null|undefined}}
+ */
+export function retargetAttack({ stale = [], fresh = [], rollTargets = [], configTarget = undefined } = {}) {
+  stale = Array.isArray(stale) ? stale : [];
+  fresh = Array.isArray(fresh) ? fresh : [];
+  // 0.9.3 (review round 2): no target at the Roll click keeps the snapshot — targets cleared when the
+  // turn ended while the window was open must not wipe the attack.
+  if (!fresh.length) return { changed: false };
+  const keys = list => list.map(targetKey).map(String).sort();
+  const a = keys(stale), b = keys(fresh);
+  if (a.length === b.length && a.every((k, i) => k === b[i])) return { changed: false };
+  const staleAC = stale.length === 1 ? stale[0]?.ac : undefined;
+  const freshAC = fresh.length === 1 ? fresh[0]?.ac : undefined;
+  const wasStale = v => (staleAC === null || staleAC === undefined) ? (v === null || v === undefined) : v === staleAC;
+  return {
+    changed: true,
+    targets: fresh.map(t => ({ ...t })),
+    rollTargets: (rollTargets ?? []).map(v => (wasStale(v) ? freshAC : v)),
+    freshAC,
+    configTarget: wasStale(configTarget) ? freshAC : configTarget,
+  };
 }
 
 /** Who an untargeted touch spell may default to the caster for (dnd5e target.affects.type). */

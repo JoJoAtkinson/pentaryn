@@ -211,6 +211,26 @@
   },
   {
     "ns": "pentaryn-aoe",
+    "key": "autoApplyTargets",
+    "name": "PENTARYN_AOE.Setting.autoApplyTargets.Name",
+    "hint": "PENTARYN_AOE.Setting.autoApplyTargets.Hint",
+    "scope": "world",
+    "config": true,
+    "type": "Boolean",
+    "default": true
+  },
+  {
+    "ns": "pentaryn-aoe",
+    "key": "retargetAttacks",
+    "name": "PENTARYN_AOE.Setting.retargetAttacks.Name",
+    "hint": "PENTARYN_AOE.Setting.retargetAttacks.Hint",
+    "scope": "world",
+    "config": true,
+    "type": "Boolean",
+    "default": true
+  },
+  {
+    "ns": "pentaryn-aoe",
     "key": "showAppliedBy",
     "name": "PENTARYN_AOE.Setting.showAppliedBy.Name",
     "hint": "PENTARYN_AOE.Setting.showAppliedBy.Hint",

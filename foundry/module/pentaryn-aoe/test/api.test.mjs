@@ -172,7 +172,9 @@ test("inspect(…, { as: a player }): no tray summary; Careful Spell only on an 
 
 test("settings() is every SETTINGS row's live value", () => {
   const s = api.settings();
-  assert.equal(Object.keys(s).length, 24);
+  assert.equal(Object.keys(s).length, 26);
+  assert.equal(s.retargetAttacks, true, "0.9.0 uC5Rbf: on by default");
+  assert.equal(typeof s.autoApplyTargets, "boolean", "0.9.0 eapRrg (stored off in the test worlds, on by default)");
   assert.equal(s.hitMissLabels, true);
   assert.equal(s.spellWalls, true, "0.8.0 B2: on by default");
   assert.equal(s.showAppliedBy, "owners");

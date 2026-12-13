@@ -26,11 +26,62 @@
  * never a new ChatMessage (every client renders; a posted line would come once per client). The damage
  * card after a hit gets a blue title. Render-only, idempotent on a re-render; nothing while the
  * visibility is "none" (core.attackOutcome).
+ *
+ * 0.9.0 (feedback uC5Rbf): dnd5e snapshots the roller's targets when the Attack Roll window OPENS
+ * (Activity#rollAttack) and never looks again, so untargeting the allies and targeting the dummy while
+ * the window was open still attacked the allies. With retargetAttacks on, dnd5e.postAttackRollConfiguration
+ * (after the window, before the roll is evaluated, on the roller's client only) puts the targets current
+ * at the Roll click on the message about to be created and the single-target AC on the rolls
+ * (core.retargetAttack). Nothing is written: Hit/Miss, the auto damage above and pentaryn-reactions
+ * then read the corrected card. A config.target the caller set is kept; `config.keepTargets === true`
+ * opts a caller out, and a caller that passes its own `message.data.system.targets` must set it. Since
+ * 0.9.3 no target at the Roll click (cleared at turn end) keeps dnd5e's snapshot.
  */
 
-import { RECENT_MESSAGES, attackHitTargets, attackOutcome, autoDamageHasTarget, shouldAutoDamage, shouldAutoDamageOnUse } from "./core.mjs";
+import { MODULE, RECENT_MESSAGES, attackHitTargets, attackOutcome, autoDamageHasTarget, retargetAttack, shouldAutoDamage, shouldAutoDamageOnUse } from "./core.mjs";
 import { setting, dnd5eAttackVisibility } from "./settings.mjs";
-import { activityOf } from "./messages-adapter.mjs";
+import { activityOf, targetDescriptors } from "./messages-adapter.mjs";
+import { makeLog } from "./lib/log.mjs";
+
+let log = makeLog(MODULE);   // the entry's ctx.log once installed
+
+/**
+ * 0.9.0 (uC5Rbf): dnd5e.postAttackRollConfiguration — SYNC (a Hooks.call: a literal false would veto
+ * the roll) and always returns undefined. Refreshes the not-yet-created attack message's targets and
+ * the rolls' target AC from the roller's targets at the Roll click (core.retargetAttack).
+ * @param {object[]} rolls   the configured, unevaluated rolls ([] when the window was cancelled)
+ * @param {object} config    the roll process config (subject = the activity, target = the single-target AC)
+ * @param {object} dialog
+ * @param {object} message   the message config (`data.system.targets` = dnd5e's snapshot)
+ */
+export function onPostAttackRollConfiguration(rolls, config, dialog, message) {
+  if (!setting("retargetAttacks") || !rolls?.length) return undefined;
+  if (config?.subject?.type !== "attack" || config.keepTargets === true) return undefined;
+  const stale = foundry.utils.getProperty(message ?? {}, "data.system.targets");
+  // A caller that passes its own message.data.system.targets must set config.keepTargets, or the
+  // targets at the Roll click replace them (the hook cannot tell them from dnd5e's snapshot).
+  if (!Array.isArray(stale)) return undefined;
+  const fresh = targetDescriptors(game.user?.targets ?? []);
+  const out = retargetAttack({ stale, fresh, rollTargets: rolls.map(r => r?.options?.target), configTarget: config.target });
+  if (!out.changed) return undefined;
+  // 0.9.3 (review round 2): every new value first, the writes last, the caller's config first among
+  // them — a throw while working it out (or on the config) leaves the message and the rolls as dnd5e made them.
+  const plan = rolls.map((roll, i) => (roll?.options ? { roll, next: out.rollTargets[i], die: roll.d20?.options ?? null } : null));
+  // Only the snapshot's AC follows the new targets; a config.target the caller set is kept (0.9.2).
+  if (out.configTarget !== config.target) config.target = out.configTarget;
+  for (const p of plan) {
+    if (!p) continue;
+    p.roll.options.target = p.next;
+    // D20Roll#configureModifiers copied the old AC onto the d20 at construction (its tooltip colours).
+    if (p.die) {
+      if (Number.isFinite(p.next)) p.die.target = p.next;
+      else delete p.die.target;
+    }
+  }
+  foundry.utils.setProperty(message, "data.system.targets", out.targets);
+  log.info("retarget", { from: stale.map(t => t?.name ?? t?.token ?? null), to: out.targets.map(t => t?.name ?? t?.token ?? null) });
+  return undefined;
+}
 
 export async function onPostRollAttack(rolls, { subject } = {}) {
   if (!setting("autoDamageOnHit") || subject?.type !== "attack") return;
@@ -181,8 +232,11 @@ export function onRenderChatMessage(message, html) {
   return null;
 }
 
-export function install(reg) {
+export function install(reg, ctx) {
+  if (ctx?.log) log = ctx.log;
   reg.on("dnd5e.renderChatMessage", reg.guardSwallowAsync("renderChatMessage(hit-miss)", onRenderChatMessage), { guard: false, label: "renderChatMessage(hit-miss)" });
+  // Before postRollAttack (golden/hooks.json): the attack card's targets are settled before anything reads them.
+  reg.on("dnd5e.postAttackRollConfiguration", reg.guard("postAttackRollConfiguration(retarget)", onPostAttackRollConfiguration), { guard: false, label: "postAttackRollConfiguration(retarget)" });
   reg.on("dnd5e.postRollAttack", reg.guardSwallowAsync("postRollAttack", onPostRollAttack), { guard: false, label: "postRollAttack" });
   reg.on("dnd5e.postUseActivity", reg.guardSwallowAsync("postUseActivity(save)", onPostUseActivity), { guard: false, label: "postUseActivity(save)" });
 }

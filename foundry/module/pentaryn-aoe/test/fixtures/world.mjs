@@ -266,7 +266,10 @@ export async function boot({ user = null, users = [], settings = {}, entry = fal
   F = await installFoundry({
     user: user ?? { id: GM_ID, name: "Gamemaster", isGM: true },
     users: users.length ? users : [{ id: PLAYER_ID, name: "Player", isGM: false }],
-    settings, lang: LANG, modules: [{ id: MODULE, active: true }],
+    // 0.9.0: autoApplyTargets (Part D, targeted buffs) is stored OFF in every test world unless the
+    // test passes it: the frozen Part D tests (effects, effects-fetch) pin the pre-0.9.0 behaviour,
+    // where a card targeting an ally stays in the tray. test/targets-apply.test.mjs boots it on.
+    settings: { [`${MODULE}.autoApplyTargets`]: false, ...settings }, lang: LANG, modules: [{ id: MODULE, active: true }],
   });
   F.uuids = new Map();
   const baseFrom = F.fromUuidSync;
