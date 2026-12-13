@@ -458,3 +458,58 @@ test("a world actor at 0 HP whose unlinked tokens are combatants is not marked",
   await flush();
   assert.equal(since(n).length, 0, "the sidebar actor is not the fighting goblin");
 });
+
+/* ── 0.4.4 [declared] (PR 9 review round 2) ──────────────────────────────── */
+
+// Item 2: every tab of the active GM account runs deadmark (0.4.3's Web Locks election is gone).
+// Before the create each tab waits its own random 0-600 ms and re-reads the actor: the later tab sees
+// the first one's Dead and creates nothing (a second create of the static id is refused, red toast).
+test("jitter then re-read: a second tab that sees the first tab's Dead after its draw creates nothing", async () => {
+  const keep = Math.random;
+  Math.random = () => 0.5;                         // this tab draws 300 ms
+  try {
+    const gob = npc();
+    combat("combatR000000001", [gob]);
+    const n = creates.length;
+    Hooks.callAll("updateActor", gob, { system: { attributes: { hp: { value: 0 } } } }, {}, PLAYER);
+    mock.timers.tick(DEADMARK_MS);
+    await flush();
+    assert.equal(since(n).length, 0, "still in this tab's draw");
+    // The first tab's create lands here meanwhile.
+    gob.effects.set(DEAD_ID, { id: DEAD_ID, statuses: new Set(["dead"]), getFlag: (s, k) => (s === "dnd5e" && k === "autoDowned") || undefined });
+    gob.statuses.add("dead");
+    mock.timers.tick(300);
+    await flush();
+    assert.equal(since(n).length, 0, "re-read found Dead: no second create");
+  } finally { Math.random = keep; }
+});
+
+test("jitter then re-read: with nobody else's Dead, the tab creates after its draw", async () => {
+  const keep = Math.random;
+  Math.random = () => 0.999;                       // the longest draw, 599 ms
+  try {
+    const gob = npc();
+    combat("combatR000000002", [gob]);
+    const n = creates.length;
+    Hooks.callAll("updateActor", gob, { system: { attributes: { hp: { value: 0 } } } }, {}, PLAYER);
+    mock.timers.tick(DEADMARK_MS);
+    await flush();
+    mock.timers.tick(598);
+    await flush();
+    assert.equal(since(n).length, 0);
+    mock.timers.tick(1);
+    await flush();
+    assert.deepEqual(since(n).map(c => c.on), [gob.name]);
+  } finally { Math.random = keep; }
+});
+
+// Item 4: a world actor's combatant whose token cannot be found (deleted, its scene gone) but that
+// carries a tokenId says nothing about which actor fought: it does not count. No tokenId at all does.
+test("inAnyCombat: a world actor's combatant with a tokenId but no findable token does not count", () => {
+  const base = { id: "actorBase0000002" };
+  const mk = rows => ({ getCombatantsByActor: a => rows.filter(r => r.actorId === a.id) });
+  assert.equal(inAnyCombat(base, [mk([{ actorId: base.id, tokenId: "tokGone000000001", token: null }])]), false, "token gone");
+  assert.equal(inAnyCombat(base, [mk([{ actorId: base.id, tokenId: "tokGone000000002" }])]), false, "token undefined");
+  assert.equal(inAnyCombat(base, [mk([{ actorId: base.id, tokenId: null, token: null }])]), true, "no tokenId: the world actor");
+  assert.equal(inAnyCombat(base, [mk([{ actorId: base.id }])]), true, "no tokenId field");
+});

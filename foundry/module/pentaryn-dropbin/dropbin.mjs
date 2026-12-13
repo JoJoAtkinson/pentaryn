@@ -10,7 +10,6 @@
  *   settings.mjs         SETTINGS (the ledger's log and counter store rows), readLog, appendLedger, clearLog
  *   piles.mjs            ADAPTER: every game.itempiles touch (API, drop hook, Svelte store)
  *   socketlib-adapter.mjs ADAPTER: the player → GM ledger relay
- *   tabs-adapter.mjs     ADAPTER: the runner lock, one tab of the active GM's account writes (0.4.3)
  *   corpses.mjs          FEATURE: dead NPCs become lootable piles, the drawn eye, the GM HUD
  *   deadmark.mjs         FEATURE: dnd5e's Dead on a 0-HP NPC combatant dnd5e missed (any combat, 0.4.1)
  *   fade.mjs             FEATURE: a body's Dead overlay and eye fade while a living token stands on it
@@ -21,8 +20,8 @@
  *   itempiles.mjs        FEATURE: attunement repair, container locks, directory filters, in-view rule
  *   lib/*.mjs            vendored kit — never edited here (scripts/foundry/blueprint/vendor.py)
  *
- * Lifecycle: module body → corpses, deadmark, fade, loot, noloot and the shim install; the `init` listener (settings,
- * then the runner-lock request) is registered; then the ledger and the Item Piles patches install — all synchronously, in this
+ * Lifecycle: module body → corpses, deadmark, fade, loot, noloot and the shim install; the `init` listener (settings) is
+ * registered; then the ledger and the Item Piles patches install — all synchronously, in this
  * order, so every listener keeps its place against other modules (golden/hooks.json). ready, in
  * registration order: the corpse eye migration, base release and filter check; the deadmark sweep; the ledger (capture hooks, then the API is built
  * and published on module.api and game.pentaryn.dropbin, D2); then the Item Piles patches
@@ -38,7 +37,6 @@ import { buildApiFor } from "./api.mjs";
 import { hookRegistry } from "./lib/hooks.mjs";
 import { makeLog } from "./lib/log.mjs";
 import { publishNamespace } from "./lib/publish.mjs";
-import { claimTab, releaseTab } from "./tabs-adapter.mjs";
 import * as corpses from "./corpses.mjs";
 import * as deadmark from "./deadmark.mjs";
 import * as fade from "./fade.mjs";
@@ -94,13 +92,11 @@ function publish() {
 
 function onInit() {
   registerSettings();
-  claimTab();          // game.userId and game.world exist from init; granted before ready when first in line
 }
 
 /** Remove every hook and feature state (hot patch: then re-import the entry to re-wire). */
 function uninstall() {
   for (const feature of [...BEFORE_INIT, ...AFTER_INIT].reverse()) feature.uninstall();
-  releaseTab();
   reg.offAll();
 }
 

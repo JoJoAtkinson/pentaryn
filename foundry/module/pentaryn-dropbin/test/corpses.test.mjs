@@ -783,16 +783,21 @@ test("A2: without Item Piles' filter list (undefined) the pile still gets the no
 // creates its static-id Dead on the same client (after updateBloodied's round trip). Adding ours then
 // raced it, and the refused create showed a red error toast. In combat with Auto-Apply Downed on, the
 // sync now waits for theirs (deadmark's, 1 s, when dnd5e had no viewer) and adds its own only if none came.
+// The wait is wall clock (0.4.4): `clock` is Date.now, and `step(ms)` moves it with the timers.
+let clock = 0;
+const step = ms => { clock += ms; mock.timers.tick(ms); };
 async function inFight(fn) {
   const tok = goblin(null);
   const fight = { id: `combatCorpse${seq}`, getCombatantsByActor: a => (a?.isToken && a.token?.id === tok.id ? [{ tokenId: tok.id, token: tok }] : []) };
   F.game.combats.set(fight.id, fight);
   const keep = globalThis.dnd5e;
   globalThis.dnd5e = { settings: { autoApplyDowned: "npcs" } };
+  const now = mock.method(Date, "now", () => clock);
   const toggles = [];
   const toggle = tok.actor.toggleStatusEffect;
   tok.actor.toggleStatusEffect = async (id, o = {}) => { toggles.push(id); return toggle(id, o); };
   try { return await fn(tok, toggles); } finally {
+    now.mock.restore();
     globalThis.dnd5e = keep;
     F.game.combats.delete(fight.id);
   }
@@ -804,11 +809,11 @@ test("0.4.3: in a fight, the corpse sync adds no Dead of its own while dnd5e's l
     let done = false;
     const run = corpses.toCorpse(tok).then(() => { done = true; });
     await settle();
-    for (let t = 0; t < 300; t += 100) { mock.timers.tick(100); await settle(); }
+    for (let t = 0; t < 300; t += 100) { step(100); await settle(); }
     assert.deepEqual(toggles, [], "no create while dnd5e's is on its way (it would be refused with a red toast)");
     tok.actor.effects.push({ id: "dnd5edead0000000", statuses: new Set(["dead"]), flags: { dnd5e: { autoDowned: true }, core: { overlay: true } } });
     tok.actor.statuses.add("dead");
-    mock.timers.tick(100);
+    step(100);
     await settle();
     await run;
     assert.equal(done, true);
@@ -821,9 +826,9 @@ test("0.4.3: in a fight, nobody's Dead after the wait: the corpse sync adds its 
   await inFight(async (tok, toggles) => {
     const run = corpses.toCorpse(tok);
     await settle();
-    for (let t = 0; t < 1900; t += 100) { mock.timers.tick(100); await settle(); }
+    for (let t = 0; t < 1900; t += 100) { step(100); await settle(); }
     assert.deepEqual(toggles, [], "still waiting at 1.9 s");
-    for (let t = 0; t < 300; t += 100) { mock.timers.tick(100); await settle(); }
+    for (let t = 0; t < 300; t += 100) { step(100); await settle(); }
     await run;
     assert.deepEqual(toggles, ["dead"]);
   });
@@ -837,4 +842,48 @@ test("0.4.3: not in any fight: the corpse sync adds Dead at once (nobody else wi
     await corpses.toCorpse(tok);
     assert.equal(tok.actor.statuses.has("dead"), true);
   } finally { globalThis.dnd5e = keep; }
+});
+
+/* ── 0.4.4 [declared] (PR 9 review round 2) ──────────────────────────────── */
+
+// Item 3: the wait for dnd5e's or deadmark's Dead is a 2 s wall-clock deadline. A background tab's
+// timers are throttled (a 100 ms poll fires after ~1 s), so 0.4.3's 20-poll count waited ~20 s.
+test("0.4.4: the wait for someone else's Dead ends on a 2 s wall-clock deadline, also with throttled timers", async () => {
+  await inFight(async (tok, toggles) => {
+    const run = corpses.toCorpse(tok);
+    await settle();
+    // Each 100 ms poll fires only after a full second of wall clock (a throttled background tab).
+    for (let i = 0; i < 3; i++) { clock += 900; step(100); await settle(); }
+    assert.deepEqual(toggles, ["dead"], "gave up after 2 s of wall clock (3 throttled polls), not 20 polls");
+    await run;
+  });
+});
+
+// Item 2: every tab of the active GM account runs the corpse sync. Before its own create each tab
+// waits its own random 0-600 ms and re-reads: the second tab finds the first one's Dead and promotes
+// it instead of creating a second (refused, red toast).
+test("0.4.4: jitter then re-read: another tab's Dead landing during this tab's draw is promoted, not created again", async () => {
+  const tok = goblin(null);
+  const toggles = [];
+  const toggle = tok.actor.toggleStatusEffect;
+  tok.actor.toggleStatusEffect = async (id, o = {}) => { toggles.push(id); return toggle(id, o); };
+  const updates = [];
+  tok.actor.updateEmbeddedDocuments = async (kind, rows) => { updates.push(...rows); return rows; };
+  const keep = Math.random;
+  Math.random = () => 0.5;                                     // this tab draws 300 ms
+  try {
+    const run = corpses.toCorpse(tok);
+    await settle();
+    mock.timers.tick(200);
+    await settle();
+    assert.deepEqual(toggles, [], "still in this tab's draw");
+    // The other tab (drew less) created Dead meanwhile; it arrives here as a flat icon.
+    tok.actor.effects.push({ id: "dnd5edead0000000", statuses: new Set(["dead"]), flags: {} });
+    tok.actor.statuses.add("dead");
+    mock.timers.tick(100);
+    await settle();
+    await run;
+    assert.deepEqual(toggles, [], "no second create");
+    assert.deepEqual(updates, [{ _id: "dnd5edead0000000", "flags.core.overlay": true }], "the other tab's Dead is the overlay");
+  } finally { Math.random = keep; }
 });

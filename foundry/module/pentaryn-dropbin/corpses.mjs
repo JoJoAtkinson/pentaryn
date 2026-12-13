@@ -21,9 +21,8 @@
  * actor but never shows in the pile: each corpse pile carries the world's item filters plus that row
  * as its `overrideItemFilters` (noloot.mjs owns the toggle).
  *
- * Only the active GM user converts, and of its open tabs only the one holding the runner lock
- * (tabs-adapter.mjs, 0.4.3; until then every tab of that account, W2-D1), so other players' and GMs'
- * clients, and the GM's second tab, never race it.
+ * Only the active GM user converts (activeGM.isSelf: every tab of that account, W2-D1), so other
+ * players' and GMs' clients never race it.
  *
  * Pile settings:
  *   - `type: "pile"`, keeping the creature's own token art, so the body stays a body on the map.
@@ -47,15 +46,15 @@
 import {
   MODULE, showEye, eyePlacement, needsRedraw, isActiveGMSelf, isOurCorpse as ourCorpse, hasNoLoot as noLoot, isPileFlagged,
   isSummoned, corpseItemFilters, naturalFilterCheck, isDeadActor, EYE_KEY, fadeAlpha, DEADMARK_MS, needsDeadMark, inAnyCombat,
+  deadJitter,
 } from "./dropbin-core.mjs";
 import { autoApplyDowned } from "./settings.mjs";
-import { isRunnerTab } from "./tabs-adapter.mjs";
 import { api as itemPilesApi, isValidItemPile, isItemPileEmpty, turnTokensIntoItemPiles, revertTokensFromItemPiles, itemFilters } from "./piles.mjs";
 
 const OBSERVER = CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER;
 const EYE = "modules/pentaryn-dropbin/assets/icon-eye.webp";     // the module's own asset, never one world's (dropbin-EXT-8)
 
-const isGMRunner = () => isActiveGMSelf(game.users) && isRunnerTab();
+const isGMRunner = () => isActiveGMSelf(game.users);
 
 /**
  * The actor's token documents on every scene (dropbin-EC-5): getActiveTokens saw only the GM's viewed
@@ -287,12 +286,19 @@ const DEAD_WAIT_MS = 2 * DEADMARK_MS;
 const DEAD_POLL_MS = 100;
 const deadOn = actor => actor.effects.filter(e => e.statuses?.has("dead"));
 
-/** Wait until the actor carries a Dead effect, or `ms` passed; its Dead effects either way. */
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+/**
+ * Wait until the actor carries a Dead effect, or `ms` of wall clock passed; its Dead effects either
+ * way. A deadline, not a count of polls (0.4.4): a background tab's throttled timers stretch every
+ * 100 ms poll to a second or more.
+ */
 async function deadLanded(actor, ms) {
-  for (let waited = 0; waited < ms; waited += DEAD_POLL_MS) {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
     const dead = deadOn(actor);
     if (dead.length) return dead;
-    await new Promise(resolve => setTimeout(resolve, DEAD_POLL_MS));
+    await sleep(DEAD_POLL_MS);
   }
   return deadOn(actor);
 }
@@ -303,13 +309,20 @@ async function deadLanded(actor, ms) {
  * SocketInterface shows a red error toast and a console.error on this client before the promise
  * rejects. So when dnd5e or deadmark is about to write it (`othersMarkDead`), the sync waits for
  * theirs (up to DEAD_WAIT_MS; it already carries the overlay) instead of racing it, and adds its own
- * only if none came (0.4.3, PR 9 review). A refusal that still happens is promoted instead of failing
+ * only if none came (0.4.3, PR 9 review). Every tab of the active GM account runs the sync, so before
+ * its own create each tab waits its own random 0–600 ms (`deadJitter`) and re-reads: another tab's
+ * Dead is promoted, not raced (0.4.4). A refusal that still happens is promoted instead of failing
  * the corpse (0.4.1).
  */
 async function deadAsOverlay(actor) {
   if (!actor) return;
   let dead = deadOn(actor);
   if (!dead.length && othersMarkDead(actor)) dead = await deadLanded(actor, DEAD_WAIT_MS);
+  if (!dead.length) {
+    const ms = deadJitter();
+    if (ms > 0) await sleep(ms);
+    dead = deadOn(actor);
+  }
   if (!dead.length) {
     try { await actor.toggleStatusEffect("dead", { active: true, overlay: true }); return; } catch (err) {
       if (!/already exists/i.test(String(err?.message ?? err))) throw err;

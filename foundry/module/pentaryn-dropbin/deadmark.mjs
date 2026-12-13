@@ -25,26 +25,29 @@
  * the creating client before the promise rejects, whoever catches it. Under "none" dnd5e's
  * updateDowned returns at once, so that hp change is deadmark's to clear (0.4.3).
  * users.activeGM is the GM with the highest role, so when Joe (Gamemaster) is connected, deadmark
- * runs on his client, not the headless Claude's; and of his open tabs only the one holding the
- * runner lock (tabs-adapter.mjs, 0.4.3), so two tabs never both create. The wait and the re-read
- * before the create make a race with a remote writer rare, not impossible; the same GM account in
- * two different browsers is the residual (two runners).
+ * runs on his client, not the headless Claude's, in every tab of his account. So before the create
+ * each tab waits its own random 0–600 ms (`deadJitter`) and re-reads the actor: the later tab sees the
+ * first one's Dead and skips (0.4.4; 0.4.3's Web Locks tab election is gone). The wait and the
+ * re-read make a race rare, not impossible: two tabs of the same GM account whose draws land within
+ * one round trip of each other still both create, and the loser shows one red toast.
  *
  * The rules are pure in dropbin-core.mjs: `needsDeadMark`, `inAnyCombat`, `needsDeadClear`.
  */
 
 import {
   MODULE, DEADMARK_MS, isActiveGMSelf, needsDeadMark, inAnyCombat, needsDeadClear, autoDownedDeadIds, dnd5eWritesDowned,
+  deadJitter,
 } from "./dropbin-core.mjs";
 import { autoApplyDowned } from "./settings.mjs";
-import { isRunnerTab, onRunnerTab } from "./tabs-adapter.mjs";
 
 export { DEADMARK_MS };
 
 const timers = new Map();
-const isGMRunner = () => isActiveGMSelf(game.users) && isRunnerTab();
+const isGMRunner = () => isActiveGMSelf(game.users);
 const defeatedId = () => globalThis.CONFIG?.specialStatusEffects?.DEFEATED ?? "dead";
 const raced = err => /already exists|does not exist/i.test(String(err?.message ?? err));
+const hasDead = actor => !!actor?.statuses?.has?.("dead")
+  || Array.from(actor?.effects ?? []).some(e => e?.statuses?.has?.("dead"));
 
 /** Debounced per actor uuid; only the active GM's client keeps a timer. */
 function schedule(actor) {
@@ -57,7 +60,7 @@ function schedule(actor) {
 /** Re-resolve the actor (a summon may be gone) and mark or clear it; never throws out of a timer. */
 async function fire(uuid) {
   if (!isGMRunner()) return;
-  const actor = fromUuidSync(uuid);
+  let actor = fromUuidSync(uuid);
   if (!actor) return;
   try {
     const autoApply = autoApplyDowned();
@@ -66,8 +69,13 @@ async function fire(uuid) {
       return;
     }
     if (!needsDeadMark(actor, { defeated: defeatedId(), autoApply, inCombat: inAnyCombat(actor, game.combats) })) return;
+    // Another tab of this GM account runs this too: wait this tab's own draw, then re-read (0.4.4).
+    const ms = deadJitter();
+    if (ms > 0) await new Promise(resolve => setTimeout(resolve, ms));
+    actor = fromUuidSync(uuid);
+    if (!actor || hasDead(actor)) return;           // another tab, dnd5e or the corpse sync got there
     const effect = await ActiveEffect.implementation.fromStatusEffect("dead");
-    if (actor.effects?.has?.(effect.id) || actor.statuses?.has?.("dead")) return;   // dnd5e or the corpse sync got there
+    if (actor.effects?.has?.(effect.id) || hasDead(actor)) return;
     effect.updateSource({ flags: { dnd5e: { autoDowned: true }, core: { overlay: true } } });
     await ActiveEffect.implementation.create(effect, { parent: actor, keepId: true });
   } catch (err) {
@@ -111,7 +119,6 @@ export function install(reg, ctx) {
   reg.on("updateActor", onActor, { label: "deadmark: hp" });
   reg.on("createCombatant", onCombatant, { label: "deadmark: combatant" });
   ctx.onReady(sweep, "deadmark: ready sweep");
-  onRunnerTab(sweep);                              // this tab took over from a closed one: catch up
 }
 
 /** Cancel the pending marks. */

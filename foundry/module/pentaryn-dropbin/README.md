@@ -63,8 +63,9 @@ locks, directory filters, the in-view rule, the dnd5e 6 rarity keys).
   Not for an hp change the GM's own tab made while it views that NPC's combat (0.4.2): dnd5e writes Dead
   there itself, and a second create of the same id would be refused with a red error toast. Under
   `none` dnd5e writes nothing, so that change is deadmark's again and a heal clears the leftover (0.4.3).
-  A world (sidebar) actor counts as fighting only through a linked or tokenless combatant, never
-  through its unlinked tokens' (0.4.3): a Dead on it would ride into every later token.
+  A world (sidebar) actor counts as fighting only through a linked combatant or one with no `tokenId`,
+  never through its unlinked tokens' (0.4.3), nor through a combatant whose token is gone (0.4.4): a
+  Dead on it would ride into every later token.
   A Dead the GM removes by hand stays off until the next HP change. Never touches `combatant.defeated`.
 - **GM token HUD on a corpse:** *Open character sheet (GM)* (Item Piles otherwise takes over the
   double-click) and *Revive (1 HP)*. A Revive that fails leaves the HUD open with one warning toast
@@ -234,15 +235,10 @@ and the four patches above get their own rows (`adjustments-batch.md`, dropbin s
   Two tabs of one GM account both record a drop and both receive a relay; they compute the same
   row, and the tail dedupe (same item name and source `_id`, actor, quantity and pile within 2 s) catches the
   sequential case; a second, distinct same-named item lost within 2 s is its own entry (dropbin-EC-2).
-- **One tab** (0.4.3, `tabs-adapter.mjs`): of the active GM account's open tabs only the one holding
-  the browser's runner lock (Web Locks, one per world and user, taken at `init`) runs the corpse sync
-  and deadmark; the others wait in line, and when the runner closes the next takes over and re-runs
-  deadmark's sweep. Before 0.4.3 every tab ran them (W2-D1) and two tabs both created the static-id
-  Dead: a red error toast on one. Residual: the same GM account in two different browsers (or
-  machines) still has two runners, and without Web Locks (a plain-http origin other than localhost)
-  every tab runs, as before.
-- **Corpses:** conversion, revival and the legacy migration run where `activeGM.isSelf`, on the
-  runner tab (above).
+- **Corpses:** conversion, revival and the legacy migration run where `activeGM.isSelf` — every
+  tab of the active GM account (see the wave-2 report, W2-D1). (0.4.3's Web Locks tab election is
+  gone in 0.4.4: a tab waiting in line never wrote Dead, a tab that died held the lock, a handover
+  lost a conversion.)
 - **Dead marks (deadmark):** the active GM user only, from document hooks (no canvas, no
   `game.combat`), so the headless GM does it. The active GM is the one with the highest role, so while
   Joe (Gamemaster) is connected it runs on his tab, not the headless Claude's. Its own hp writes on a
@@ -252,8 +248,13 @@ and the four patches above get their own rows (`adjustments-batch.md`, dropbin s
   a warning or an unhandled rejection. The 1 s wait and the re-read before the create make that rare,
   not impossible (a remote writer more than about 1 s late). The corpse sync's own Dead
   (`deadAsOverlay`) no longer races either (0.4.3): for an unimportant 0-HP NPC in any combat with
-  Auto-Apply Downed on, where dnd5e or deadmark is about to write it, the sync waits up to 2 s for
-  theirs (already the overlay) and adds its own only if none came; elsewhere it adds it at once.
+  Auto-Apply Downed on, where dnd5e or deadmark is about to write it, the sync waits up to 2 s of
+  wall clock (0.4.4: a deadline, not a poll count, so a throttled background tab does not wait 20 s)
+  for theirs (already the overlay) and adds its own only if none came; elsewhere it adds it at once.
+  **Two tabs of one GM account** (0.4.4): both run deadmark and the corpse sync, so before its own
+  create each tab waits its own random 0–600 ms (`deadJitter`) and re-reads the actor; the later one
+  finds the first one's Dead and skips (or promotes it). Residual: two tabs whose draws land within one
+  round trip of each other can still both create, very rarely — one red toast, one Dead.
   No active GM connected, no mark.
 - **Ready backfills** (lock sounds, in-view rule): the active GM user — every tab on that account
   (W2-D1); the writes are idempotent.
@@ -301,7 +302,7 @@ and the four patches above get their own rows (`adjustments-batch.md`, dropbin s
 | `dropbin-core.mjs` | pure barrel: constants, pile flags, backfill planners |
 | `ledger-core.mjs`, `loot-core.mjs` | pure ledger rules; pure Loot all / eye rules (`MODULE` lives here) |
 | `settings.mjs` | SETTINGS store rows, readLog, the serialised appendLedger |
-| `piles.mjs`, `socketlib-adapter.mjs`, `tabs-adapter.mjs` | adapters: Item Piles, socketlib, the Web Locks runner tab |
+| `piles.mjs`, `socketlib-adapter.mjs` | adapters: Item Piles, socketlib |
 | `ledger.mjs`, `itempiles.mjs`, `corpses.mjs`, `deadmark.mjs`, `fade.mjs`, `loot.mjs`, `noloot.mjs`, `i18n-shim.mjs` | features (`noloot.mjs`: the GM's *Never loot this* surfaces; `fade.mjs`: a body's skull and eye under a living token; `deadmark.mjs`: dnd5e's Dead on a combatant dnd5e missed) |
 | `api-manifest.mjs`, `api.mjs` | API rows; implementations, inspect, selftest |
 | `assets/icon-eye.webp` | the corpse eye badge's texture, shipped with the module |

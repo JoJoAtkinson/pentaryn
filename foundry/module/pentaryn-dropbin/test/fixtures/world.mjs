@@ -27,6 +27,9 @@ export async function dropbinWorld() {
   globalThis.Actor = Actor;
   F.game.packs = new Map();
   F.calls.socket = [];
+  // deadJitter (0.4.4) draws from Math.random; 0 means no wait, so a suite on mocked timers never
+  // hangs on a random draw. The jitter tests set their own draws.
+  Math.random = () => 0;
 
   const notify = level => (message, opts) => {
     const token = { level, message: String(message) };

@@ -1,5 +1,29 @@
 # Changelog — Pentaryn Drop Bin (`pentaryn-dropbin`)
 
+## 0.4.4 — 2026-12-13 (PR #9 review, third round)
+
+Declared changes:
+
+- **The Web Locks tab election is gone [declared].** 0.4.3's `tabs-adapter.mjs` let only the lock
+  holder run deadmark and the corpse sync, which broke more than it fixed: a second tab of the same GM
+  user (the one waiting in line) never wrote Dead, a tab that died without closing held the lock for
+  good, a handover lost the corpse conversion in flight, and a hot re-import re-queued. Every tab of
+  the active GM account runs them again, as in 0.4.2.
+- **Jitter, then re-read, before creating Dead [declared].** Instead, before deadmark creates Dead
+  (and before the corpse sync adds its own) each tab waits its own random 0–600 ms (`deadJitter`,
+  `DEAD_JITTER_MS` in the core) and re-reads the actor: a Dead another tab (or dnd5e) wrote meanwhile
+  is skipped (deadmark) or promoted to the overlay (corpse sync). Residual: two tabs of the same GM
+  account whose draws land within one round trip of each other can still both create, very rarely —
+  core's red "already exists" toast on one, one Dead on the actor.
+- **The corpse sync's wait for dnd5e's or deadmark's Dead is a 2 s wall-clock deadline [declared]**
+  (`Date.now()`), not 20 polls: a background tab's throttled timers stretched 0.4.3's wait to ~20 s.
+- **`inAnyCombat`: a combatant whose token is gone does not count [declared].** For a world actor only
+  a combatant whose token is linked (`c.token?.actorLink === true`) or that has no `tokenId` at all
+  counts; one with a `tokenId` whose token cannot be found (0.4.3 counted it) does not.
+
+Kept from 0.4.3: the `none`-mode heal clear, `dnd5eWritesHere` only when Auto-Apply Downed is not
+`none`, and the corpse sync waiting for dnd5e's or deadmark's Dead.
+
 ## 0.4.3 — 2026-12-13 (PR #9 review, second round)
 
 Declared changes:

@@ -26,7 +26,7 @@ export {
 
 export const SHORT = "dropbin";
 export const NS = "dropbin";
-export const VERSION = "0.4.3";                        // === module.json version (a test pins it)
+export const VERSION = "0.4.4";                        // === module.json version (a test pins it)
 export const CONTRACT = "pentaryn-dropbin/api@1";
 export const I18N = "PENTARYN_DROPBIN";
 export const CSS = "pd-";
@@ -161,11 +161,13 @@ export function needsDeadMark(actor, { defeated = "dead", autoApply, inCombat } 
  * world actor it matches every combatant with that `actorId`, also the ones whose token is UNLINKED
  * (a goblin's base actor when only goblin tokens fight): those are not this actor, and a Dead put on
  * it would ride into every later token (0.4.3). A world actor counts only through a combatant whose
- * token is linked, or that has no token on a scene (core's `Combatant#actor` is then the world actor).
+ * token is linked, or that has no `tokenId` at all (core's `Combatant#actor` is then the world actor).
+ * A combatant with a `tokenId` whose token cannot be found (deleted, its scene gone) does not count
+ * (0.4.4): nothing says it is this actor rather than one of its unlinked copies.
  */
 export function inAnyCombat(actor, combats) {
   if (!actor || typeof combats?.values !== "function") return false;
-  const ours = actor.isToken ? () => true : c => c?.token?.actorLink !== false;
+  const ours = actor.isToken ? () => true : c => c?.token?.actorLink === true || !c?.tokenId;
   for (const c of combats.values()) if (c?.getCombatantsByActor?.(actor)?.some?.(ours)) return true;
   return false;
 }
@@ -176,6 +178,16 @@ export function inAnyCombat(actor, combats) {
  * create: two round trips over the tunnel) and the corpse sync's 150 ms debounce.
  */
 export const DEADMARK_MS = 1000;
+
+/**
+ * The most a tab waits, at random, before it creates Dead itself (deadmark, the corpse sync), and then
+ * re-reads the actor (0.4.4). Every open tab of the active GM account runs both, so two tabs would
+ * both create the one static id and core toasts the refused one red; with each tab drawing its own
+ * 0–600 ms, the later one sees the first one's Dead and skips. Two draws within one round trip of each
+ * other can still both create: rare, one red toast.
+ */
+export const DEAD_JITTER_MS = 600;
+export const deadJitter = (random = Math.random) => Math.floor(random() * DEAD_JITTER_MS);
 
 /**
  * Whether dnd5e's updateDowned is certain to write the downed status on THIS client for this change:
