@@ -541,6 +541,18 @@
       "label": "corpse: natural-weapon filter check"
     },
     {
+      "name": "updateActor",
+      "label": "deadmark: hp"
+    },
+    {
+      "name": "createCombatant",
+      "label": "deadmark: combatant"
+    },
+    {
+      "name": "ready",
+      "label": "deadmark: ready sweep"
+    },
+    {
       "name": "refreshToken",
       "label": "fade: refresh"
     },

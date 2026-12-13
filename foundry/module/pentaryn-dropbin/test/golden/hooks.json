@@ -77,6 +77,18 @@
   },
   {
     "kind": "on",
+    "name": "updateActor"
+  },
+  {
+    "kind": "on",
+    "name": "createCombatant"
+  },
+  {
+    "kind": "once",
+    "name": "ready"
+  },
+  {
+    "kind": "on",
     "name": "refreshToken"
   },
   {
