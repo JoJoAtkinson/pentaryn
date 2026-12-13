@@ -408,3 +408,53 @@ test("uninstall() cancels a pending mark", async () => {
   await flush();
   assert.equal(since(n).length, 0);
 });
+
+/* ── 0.4.3 [declared] (PR 9 review) ─────────────────────────────────────── */
+
+// Finding 1: under 'none' dnd5e's updateDowned returns at once, so the GM's own heal of an NPC in the
+// combat its tab views is deadmark's to clear; 0.4.2 skipped it as "dnd5e's" and the Dead stayed.
+test("Auto-Apply Downed 'none': the GM's own heal on an NPC in the combat it views clears the leftover autoDowned Dead", async () => {
+  const { dnd5eWritesHere } = await import("../deadmark.mjs");
+  const hp = { system: { attributes: { hp: { value: 6 } } } };
+  assert.equal(dnd5eWritesHere({ inCombat: true }, hp, "me", "me", "none"), false, "dnd5e writes nothing under none");
+  assert.equal(dnd5eWritesHere({ inCombat: true }, hp, "me", "me", "deadOnly"), true);
+  globalThis.dnd5e.settings.autoApplyDowned = "none";
+  try {
+    const gob = npc();
+    combat("combatP000000001", [gob]);
+    gob.inCombat = true;                           // the combat this GM's tab views
+    gob.effects.set(DEAD_ID, { id: DEAD_ID, statuses: new Set(["dead"]), getFlag: (s, k) => (s === "dnd5e" && k === "autoDowned") || undefined });
+    gob.statuses.add("dead");
+    hpTo(gob, 6);                                  // userId === game.userId
+    mock.timers.tick(DEADMARK_MS);
+    await flush();
+    assert.deepEqual(F.calls.filter(c => c.op === "deleteEmbeddedDocuments" && c.on === gob.name).map(c => c.ids), [[DEAD_ID]]);
+  } finally {
+    globalThis.dnd5e.settings.autoApplyDowned = "npcs";
+  }
+});
+
+// Finding 3: core's getCombatantsByActor matches a world actor by actorId, also through its UNLINKED
+// tokens' combatants; a Dead put on the sidebar actor rides into every later token.
+test("inAnyCombat: a world actor counts only through a linked (or tokenless) combatant, not its unlinked tokens'", () => {
+  const base = { id: "actorBase0000001" };
+  const synthetic = { id: "actorBase0000001", isToken: true, token: { id: "tokUnl0000000001" } };
+  const mk = rows => ({ getCombatantsByActor: a => rows.filter(r => (a.isToken ? r.tokenId === a.token.id : r.actorId === a.id)) });
+  const unlinked = { actorId: base.id, tokenId: "tokUnl0000000001", token: { actorLink: false } };
+  assert.equal(inAnyCombat(base, [mk([unlinked])]), false, "only its unlinked tokens fight");
+  assert.equal(inAnyCombat(synthetic, [mk([unlinked])]), true, "the token's own actor does");
+  assert.equal(inAnyCombat(base, [mk([{ actorId: base.id, tokenId: "tokLnk0000000001", token: { actorLink: true } }])]), true, "linked");
+  assert.equal(inAnyCombat(base, [mk([{ actorId: base.id, tokenId: null, token: null }])]), true, "tokenless combatant: core's Combatant#actor is the world actor");
+  assert.equal(inAnyCombat(base, [mk([unlinked, { actorId: base.id, tokenId: "tokLnk0000000002", token: { actorLink: true } }])]), true);
+});
+
+test("a world actor at 0 HP whose unlinked tokens are combatants is not marked", async () => {
+  const base = npc({ name: "Goblin base" });
+  const fight = combat("combatQ000000001", []);
+  fight.combatants.set("combatQ000000001C0", { id: "combatQ000000001C0", actorId: base.id, tokenId: "tokUnlQ000000001", token: { actorLink: false }, actor: null });
+  const n = creates.length;
+  hpTo(base, 0);
+  mock.timers.tick(DEADMARK_MS);
+  await flush();
+  assert.equal(since(n).length, 0, "the sidebar actor is not the fighting goblin");
+});

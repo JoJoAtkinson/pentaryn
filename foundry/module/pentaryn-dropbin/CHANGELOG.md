@@ -1,5 +1,36 @@
 # Changelog — Pentaryn Drop Bin (`pentaryn-dropbin`)
 
+## 0.4.3 — 2026-12-13 (PR #9 review, second round)
+
+Declared changes:
+
+- **One tab of the GM account writes [declared].** `users.activeGM.isSelf` is true in every tab of that
+  account, so two open GM tabs both ran deadmark (and the corpse sync), both created
+  `dnd5edead0000000` after the 1 s wait, and the server refused one: a red "The _id … already exists"
+  toast on that tab on every such kill. No create option avoids the toast (core's
+  `SocketInterface#handleError` runs before the rejection). New adapter `tabs-adapter.mjs`: at `init`
+  each tab asks the browser's Web Locks API for one lock per world and user; only the holder runs
+  deadmark and the corpse sync, and when it closes the next tab takes over and re-runs deadmark's
+  sweep. No document writes, no extra wait. Residual: the same GM account in two different browsers
+  or machines (two locks), and an origin without Web Locks (plain http other than localhost), where
+  every tab runs as before. To see it: two GM tabs on one combat in the same browser, kill a noLoot NPC
+  from a player's client: one skull, no red toast in either tab.
+- **Under Auto-Apply Downed `none`, the GM's own heal clears a leftover Dead again [declared].**
+  0.4.2 skipped the GM tab's own hp change on an NPC in the combat it views as "dnd5e's", but dnd5e's
+  `updateDowned` returns at once under `none`, so a leftover autoDowned Dead stayed on a healed
+  creature. `dnd5eWritesHere` now takes the setting (new pure `dnd5eWritesDowned` in the core).
+- **A sidebar actor is not "in combat" through its unlinked tokens [declared].** Core's
+  `getCombatantsByActor` matches a world actor by `actorId`, also through combatants whose token is
+  unlinked, so an hp change on the base actor put Dead on it and every later token inherited it.
+  `inAnyCombat` counts a world actor only through a linked or tokenless combatant.
+- **The corpse sync waits for dnd5e's or deadmark's Dead instead of racing it [declared].** On the
+  GM's own kill while viewing the fight, the corpse sync (150 ms after the hp change) created Dead
+  while dnd5e's own create was in flight: the same red toast. Now, for an unimportant 0-HP NPC in any
+  combat with Auto-Apply Downed on (exactly where dnd5e or deadmark writes it), `deadAsOverlay` waits up
+  to 2 s (`2 × DEADMARK_MS`) for that Dead, already the overlay, and adds its own only if none came.
+  Out of combat, under `none`, or an Important NPC with Dead, it adds or promotes at once as before.
+  The pile itself is not delayed. `DEADMARK_MS` moved to the core (deadmark re-exports it).
+
 ## 0.4.2 — 2026-12-13 (PR #9 review)
 
 Declared changes:

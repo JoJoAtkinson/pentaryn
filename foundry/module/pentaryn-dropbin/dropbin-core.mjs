@@ -26,7 +26,7 @@ export {
 
 export const SHORT = "dropbin";
 export const NS = "dropbin";
-export const VERSION = "0.4.2";                        // === module.json version (a test pins it)
+export const VERSION = "0.4.3";                        // === module.json version (a test pins it)
 export const CONTRACT = "pentaryn-dropbin/api@1";
 export const I18N = "PENTARYN_DROPBIN";
 export const CSS = "pd-";
@@ -157,12 +157,34 @@ export function needsDeadMark(actor, { defeated = "dead", autoApply, inCombat } 
 
 /**
  * A combatant in any of `combats` (a Collection, Map or array of Combats), not only the viewed one.
- * `Combat#getCombatantsByActor` matches an unlinked token's synthetic actor through its token.
+ * `Combat#getCombatantsByActor` matches an unlinked token's synthetic actor through its token. For a
+ * world actor it matches every combatant with that `actorId`, also the ones whose token is UNLINKED
+ * (a goblin's base actor when only goblin tokens fight): those are not this actor, and a Dead put on
+ * it would ride into every later token (0.4.3). A world actor counts only through a combatant whose
+ * token is linked, or that has no token on a scene (core's `Combatant#actor` is then the world actor).
  */
 export function inAnyCombat(actor, combats) {
   if (!actor || typeof combats?.values !== "function") return false;
-  for (const c of combats.values()) if (c?.getCombatantsByActor?.(actor)?.length) return true;
+  const ours = actor.isToken ? () => true : c => c?.token?.actorLink !== false;
+  for (const c of combats.values()) if (c?.getCombatantsByActor?.(actor)?.some?.(ours)) return true;
   return false;
+}
+
+/**
+ * How long after an hp change deadmark adds Dead (and the corpse sync stops waiting for someone
+ * else's, ×2): longer than dnd5e's own write from a remote client (updateBloodied, then the Dead
+ * create: two round trips over the tunnel) and the corpse sync's 150 ms debounce.
+ */
+export const DEADMARK_MS = 1000;
+
+/**
+ * Whether dnd5e's updateDowned is certain to write the downed status on THIS client for this change:
+ * the change carries hp, it was this user's (`userId === game.userId`, dnd5e's own test), the actor is
+ * in the combat this client views (`actor.inCombat`), and Auto-Apply Downed is not "none" (there
+ * updateDowned returns at once and writes nothing, not even the clear on a heal).
+ */
+export function dnd5eWritesDowned(actor, changes, { userId, selfId, autoApply } = {}) {
+  return autoApply !== "none" && userId === selfId && !!actor?.inCombat && !!changes?.system?.attributes?.hp;
 }
 
 /** The ids of the actor's Dead effects that dnd5e's Auto-Apply Downed wrote (`flags.dnd5e.autoDowned`). */

@@ -18,26 +18,31 @@
  * writes `combatant.defeated` (core's isDefeated reads the status). With no active GM connected the
  * gap stays.
  *
- * An hp change the GM's own client made while it views that NPC's combat is skipped: there dnd5e is
- * certain to write Dead (its own predicate, `userId === game.userId && actor.inCombat`), and a second
- * create with the same static id would be refused. A refused create is NOT quiet: core's
- * SocketInterface shows a red `ui.notifications.error` and a `console.error` on the creating client
- * before the promise rejects, whoever catches it. users.activeGM is the GM with the highest role, so
- * when Joe (Gamemaster) is connected, deadmark runs on his tab, not the headless Claude's. The wait
- * and the re-read before the create make a race with a remote writer rare, not impossible.
+ * An hp change the GM's own client made while it views that NPC's combat is skipped (with Auto-Apply
+ * Downed on): there dnd5e is certain to write Dead (its own predicate, `userId === game.userId &&
+ * actor.inCombat`), and a second create with the same static id would be refused. A refused create
+ * is NOT quiet: core's SocketInterface shows a red `ui.notifications.error` and a `console.error` on
+ * the creating client before the promise rejects, whoever catches it. Under "none" dnd5e's
+ * updateDowned returns at once, so that hp change is deadmark's to clear (0.4.3).
+ * users.activeGM is the GM with the highest role, so when Joe (Gamemaster) is connected, deadmark
+ * runs on his client, not the headless Claude's; and of his open tabs only the one holding the
+ * runner lock (tabs-adapter.mjs, 0.4.3), so two tabs never both create. The wait and the re-read
+ * before the create make a race with a remote writer rare, not impossible; the same GM account in
+ * two different browsers is the residual (two runners).
  *
  * The rules are pure in dropbin-core.mjs: `needsDeadMark`, `inAnyCombat`, `needsDeadClear`.
  */
 
-import { MODULE, isActiveGMSelf, needsDeadMark, inAnyCombat, needsDeadClear, autoDownedDeadIds } from "./dropbin-core.mjs";
+import {
+  MODULE, DEADMARK_MS, isActiveGMSelf, needsDeadMark, inAnyCombat, needsDeadClear, autoDownedDeadIds, dnd5eWritesDowned,
+} from "./dropbin-core.mjs";
 import { autoApplyDowned } from "./settings.mjs";
+import { isRunnerTab, onRunnerTab } from "./tabs-adapter.mjs";
 
-/** Longer than dnd5e's own write from a remote client (updateBloodied, then the Dead create: two
- * round trips over the tunnel) and the corpse sync's 150 ms debounce: deadmark only fills in. */
-export const DEADMARK_MS = 1000;
+export { DEADMARK_MS };
 
 const timers = new Map();
-const isGMRunner = () => isActiveGMSelf(game.users);
+const isGMRunner = () => isActiveGMSelf(game.users) && isRunnerTab();
 const defeatedId = () => globalThis.CONFIG?.specialStatusEffects?.DEFEATED ?? "dead";
 const raced = err => /already exists|does not exist/i.test(String(err?.message ?? err));
 
@@ -73,12 +78,12 @@ async function fire(uuid) {
 
 /**
  * dnd5e's onUpdateHP runs updateDowned on the writing client, and writes Dead there when the actor is
- * in the combat that client views. When that client is this one, dnd5e is certain to write: skip, so
- * two creates of one static id never race (the loser's red error toast shows on this tab).
+ * in the combat that client views and Auto-Apply Downed is not "none". When that client is this one,
+ * dnd5e is certain to write: skip, so two creates of one static id never race (the loser's red error
+ * toast shows on this tab). Under "none" dnd5e does nothing, so the change is ours (a leftover clear).
  */
-export function dnd5eWritesHere(actor, changes, userId, selfId) {
-  return userId === selfId && !!actor?.inCombat
-    && foundry.utils.hasProperty(changes, "system.attributes.hp");
+export function dnd5eWritesHere(actor, changes, userId, selfId, autoApply = autoApplyDowned()) {
+  return dnd5eWritesDowned(actor, changes, { userId, selfId, autoApply });
 }
 
 function onActor(actor, changes, _options, userId) {
@@ -106,6 +111,7 @@ export function install(reg, ctx) {
   reg.on("updateActor", onActor, { label: "deadmark: hp" });
   reg.on("createCombatant", onCombatant, { label: "deadmark: combatant" });
   ctx.onReady(sweep, "deadmark: ready sweep");
+  onRunnerTab(sweep);                              // this tab took over from a closed one: catch up
 }
 
 /** Cancel the pending marks. */

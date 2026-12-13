@@ -21,8 +21,9 @@
  * actor but never shows in the pile: each corpse pile carries the world's item filters plus that row
  * as its `overrideItemFilters` (noloot.mjs owns the toggle).
  *
- * Only the active GM user converts (activeGM.isSelf: every tab of that account, W2-D1), so other
- * players' and GMs' clients never race it.
+ * Only the active GM user converts, and of its open tabs only the one holding the runner lock
+ * (tabs-adapter.mjs, 0.4.3; until then every tab of that account, W2-D1), so other players' and GMs'
+ * clients, and the GM's second tab, never race it.
  *
  * Pile settings:
  *   - `type: "pile"`, keeping the creature's own token art, so the body stays a body on the map.
@@ -45,14 +46,16 @@
 
 import {
   MODULE, showEye, eyePlacement, needsRedraw, isActiveGMSelf, isOurCorpse as ourCorpse, hasNoLoot as noLoot, isPileFlagged,
-  isSummoned, corpseItemFilters, naturalFilterCheck, isDeadActor, EYE_KEY, fadeAlpha,
+  isSummoned, corpseItemFilters, naturalFilterCheck, isDeadActor, EYE_KEY, fadeAlpha, DEADMARK_MS, needsDeadMark, inAnyCombat,
 } from "./dropbin-core.mjs";
+import { autoApplyDowned } from "./settings.mjs";
+import { isRunnerTab } from "./tabs-adapter.mjs";
 import { api as itemPilesApi, isValidItemPile, isItemPileEmpty, turnTokensIntoItemPiles, revertTokensFromItemPiles, itemFilters } from "./piles.mjs";
 
 const OBSERVER = CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER;
 const EYE = "modules/pentaryn-dropbin/assets/icon-eye.webp";     // the module's own asset, never one world's (dropbin-EXT-8)
 
-const isGMRunner = () => isActiveGMSelf(game.users);
+const isGMRunner = () => isActiveGMSelf(game.users) && isRunnerTab();
 
 /**
  * The actor's token documents on every scene (dropbin-EC-5): getActiveTokens saw only the GM's viewed
@@ -269,20 +272,49 @@ async function releaseOrphanBases() {
 }
 
 /**
+ * Whether someone else is about to write dnd5e's Dead on this actor: dnd5e itself (on the client that
+ * changed the hp, when it views the combat) or deadmark (DEADMARK_MS after the change, on this tab).
+ * Both write it exactly when deadmark's rule holds: Auto-Apply Downed on, an unimportant 0-HP NPC, a
+ * combatant of some combat. Off that rule (not fighting, "none", a GM-placed Dead) nobody else adds
+ * it and the corpse sync adds its own at once.
+ */
+const othersMarkDead = actor => needsDeadMark(actor, {
+  defeated: CONFIG.specialStatusEffects?.DEFEATED ?? "dead", autoApply: autoApplyDowned(), inCombat: inAnyCombat(actor, game.combats),
+});
+
+/** How long the corpse sync waits for that Dead (deadmark's own delay twice over), and how often it looks. */
+const DEAD_WAIT_MS = 2 * DEADMARK_MS;
+const DEAD_POLL_MS = 100;
+const deadOn = actor => actor.effects.filter(e => e.statuses?.has("dead"));
+
+/** Wait until the actor carries a Dead effect, or `ms` passed; its Dead effects either way. */
+async function deadLanded(actor, ms) {
+  for (let waited = 0; waited < ms; waited += DEAD_POLL_MS) {
+    const dead = deadOn(actor);
+    if (dead.length) return dead;
+    await new Promise(resolve => setTimeout(resolve, DEAD_POLL_MS));
+  }
+  return deadOn(actor);
+}
+
+/**
  * Make sure the actor carries Dead as the big overlay (adding it, or promoting a corner icon). Our add
- * and dnd5e's (or deadmark's) share one static id: when theirs lands while ours is in flight, ours is
- * refused with "already exists", and theirs is promoted instead of failing the corpse (0.4.1). The
- * refusal is not silent: core's SocketInterface has already shown a red error toast and a console.error
- * on this client before the promise rejects; the catch only keeps the corpse sync from failing.
+ * and dnd5e's (or deadmark's) share one static id, and a refused create is not silent: core's
+ * SocketInterface shows a red error toast and a console.error on this client before the promise
+ * rejects. So when dnd5e or deadmark is about to write it (`othersMarkDead`), the sync waits for
+ * theirs (up to DEAD_WAIT_MS; it already carries the overlay) instead of racing it, and adds its own
+ * only if none came (0.4.3, PR 9 review). A refusal that still happens is promoted instead of failing
+ * the corpse (0.4.1).
  */
 async function deadAsOverlay(actor) {
   if (!actor) return;
-  let dead = actor.effects.filter(e => e.statuses?.has("dead"));
+  let dead = deadOn(actor);
+  if (!dead.length && othersMarkDead(actor)) dead = await deadLanded(actor, DEAD_WAIT_MS);
   if (!dead.length) {
     try { await actor.toggleStatusEffect("dead", { active: true, overlay: true }); return; } catch (err) {
       if (!/already exists/i.test(String(err?.message ?? err))) throw err;
       console.debug(`${MODULE} | corpse: Dead on ${actor.name} was added by another writer first`);
-      dead = actor.effects.filter(e => e.statuses?.has("dead"));
+      dead = deadOn(actor);
     }
   }
   const flat = dead.filter(e => !e.flags?.core?.overlay).map(e => ({ _id: e.id, "flags.core.overlay": true }));
