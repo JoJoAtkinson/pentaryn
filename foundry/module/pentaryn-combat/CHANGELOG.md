@@ -5,7 +5,9 @@
 - **[declared] A read-only warning at ready when a dead creature would keep its turn.** On the active GM's client
   only, one console warning when dnd5e's Auto-Apply Downed is `none` or core's Combat Tracker Skip Defeated is off
   (`warnDeadSettings`, pure check `deadSettingsOff`, reader `deadCreatureSettings`). It reads core and dnd5e settings
-  and writes nothing; no API row, no golden change. See it: set either off, reload the GM tab, read the console.
+  and writes nothing. No API row; two goldens moved: `test/golden/surface.json` (`core.deadSettingsOff`, the core
+  export count 105 → 106) and `test/golden/i18n-literal-keys.json` (the three `DeadWarning` keys). See it: set
+  either off, reload the GM tab, read the console.
 
 ## 0.3.5 — 2026-11-23 (final acceptance round 2, FR2-01)
 
