@@ -259,7 +259,7 @@
       },
       "pickerEnter": {
         "Name": "Enter finishes Argon's target picker",
-        "Hint": "While Argon's '2/3 Targets' label is up, Enter carries on with the targets already picked (Bless on 2 creatures, Slow on fewer than 6), then the spell's usual window (slot, concentration). Needs at least one target; Enter in chat or a text box is left alone. Off: press - (minus) until the count matches, as in Argon."
+        "Hint": "While Argon's '2/3 Targets' label is up, Enter carries on with the targets already picked (Bless on 2 creatures), then the spell's usual window (slot, concentration). Needs at least one target; Enter in chat or a text box is left alone. Off: press - (minus) until the count matches, as in Argon."
       }
     },
     "HpMath": {

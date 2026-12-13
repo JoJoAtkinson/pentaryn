@@ -81,7 +81,7 @@ const placeCue = (records) => {
 
 /* ── Enter finishes the pick with fewer targets (feedback VsMNVh, setting pickerEnter) ── */
 // Argon's TargetPicker ends with success only when the targets picked reach its required count
-// (Bless 3, Slow 6); its keyup listener on `document` takes "+" and "-" to change that count, and
+// (Bless 3); its keyup listener on `document` takes "+" and "-" to change that count, and
 // nothing else. The class and its live instance are private to Argon, so Enter drives Argon's own
 // public path: a synthetic, non-bubbling keyup "-" on `document` lowers the count by one until it
 // equals the picked count, and Argon then ends the pick itself and removes its label (as the
