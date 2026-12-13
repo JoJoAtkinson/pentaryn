@@ -1,5 +1,19 @@
 # Changelog — Pentaryn Combat (`pentaryn-combat`)
 
+## 0.3.10 — 2026-12-13 (code review round 3 of PR 8)
+
+- **[declared] With `skipPickerGuide` off, the cue waits for Argon to place its label.** Argon creates the
+  label empty at the page's top-left and moves it only on the first mousemove, so 0.3.9 showed
+  " · Enter: done · +/- count · right-click cancels" alone in the corner until the mouse moved (the bug A2
+  fixed for `skipPickerGuide` on). The label gets a `pentaryn-combat-cue-wait` class (CSS hides `::after`)
+  and a `MutationObserver` on its `style` removes it once Argon has set its position and text; the label's
+  position and text are never written in this mode.
+- **[declared] Enter sends exactly M−N "-"**, read from Argon's "N/M" label, and none when the gap is over 32,
+  so a failed finish never lowers Argon's required count part-way.
+- Hint, README and the 0.3.9 entry say the label gains the full cue, not only "Enter: done".
+- Tests: `picker-enter.test.mjs` (the cue waits until Argon places the label; exactly the gap; a gap of 39
+  sends nothing) fail on 0.3.9.
+
 ## 0.3.9 — 2026-12-13 (code review round 2 of PR 8: Enter on Argon's target picker)
 
 - **[declared] Enter needs at least one creature you clicked in this picker; targets still set from before
@@ -11,7 +25,7 @@
 - **[declared] Each synthetic keyup "-" carries `pentarynSynthetic: true`** (`Object.defineProperty`), so
   other keyup listeners on `document` / `window` capture can tell it from a real key (argon.md).
 - **[declared] With `skipPickerGuide` off, the label stays Argon's own:** `pickerEnter` only takes its
-  snapshot and appends the "Enter: done" cue; it no longer moves the label to the pointer or writes the
+  snapshot and appends the full cue " · Enter: done · +/- count · right-click cancels"; it no longer moves the label to the pointer or writes the
   "Click a creature to target" starting text. Hints and README say so.
 - README: Argon is `enhancedcombathud` 5.1.0 (`-dnd5e` 5.2.3); the picker behaviour was verified against 5.1.0.
 - Tests: four new `picker-enter.test.mjs` cases (removal-only, translated label, the tag, the label left

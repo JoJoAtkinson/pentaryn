@@ -68,6 +68,7 @@ const enter = (init = {}) => doc.fire("keydown", { key: "Enter", ...init });
 
 test("required 3, picked 2: Enter sends one '-', Argon ends the pick, the key is consumed", async () => {
   const el = openPicker(3, 2);
+  assert.equal(el.classList.contains("pentaryn-combat-cue-wait"), false, "skipPickerGuide on: placed by us, no wait");
   const ev = await enter();
   assert.equal(minuses(), 1);
   assert.equal(el.isConnected, false);
@@ -246,15 +247,27 @@ test("round 2 #3: each synthetic keyup '-' carries pentarynSynthetic, so other k
   assert.deepEqual(seen, [true, true]);
 });
 
-test("Argon ignores '-': finishPicker gives up after 32, reports false, and Enter is not swallowed", async () => {
+test("Argon ignores '-': finishPicker sends exactly the gap (M−N), reports false, and Enter is not swallowed", async () => {
   const el = openPicker(3, 1);
   argon.label = null;   // the fake Argon stops listening: '-' does nothing
   const ev = await enter();
-  assert.equal(minuses(), 32);
+  assert.equal(minuses(), 2, "0.3.10: never more '-' than 3 − 1");
   assert.equal(el.isConnected, true);
   assert.equal(ev.defaultPrevented, false);
   assert.equal(ev.propagationStopped ?? false, false);
   el.remove();
+});
+
+test("0.3.10 (review round 3 nit): a gap over 32 ('1/40 Targets') sends no '-' at all, so Argon's count is never lowered short of done", async () => {
+  const el = openPicker(40, 1);
+  assert.equal(el.textContent, "1/40 Targets");
+  const ev = await enter();
+  assert.equal(minuses(), 0);
+  assert.equal(argon.max, 40);
+  assert.equal(el.isConnected, true);
+  assert.equal(ev.defaultPrevented, false);
+  el.remove();
+  argon.label = null;
 });
 
 /* ── review PR 8 #4: an IME composition's Enter commits the text, never the pick ── */
@@ -328,8 +341,18 @@ test("round 2 #4: skipPickerGuide off, pickerEnter on: the label keeps Argon's p
   assert.equal(el.textContent, "", "no PickerStart text");
   assert.equal(doc.body.classList.contains("pentaryn-combat-picker-cue"), true);
   assert.equal(doc.body.style["--pentaryn-combat-picker-cue"], JSON.stringify(LANG.PENTARYN_COMBAT.Hud.PickerCueEnter));
-  // the snapshot was still taken: a creature picked now finishes on Enter
+  // 0.3.10 (review round 3): the label is empty at (0,0) until Argon's first mousemove, so the cue
+  // waits (CSS hides ::after on the wait class) and is released once Argon has placed and filled it.
+  assert.equal(el.classList.contains("pentaryn-combat-cue-wait"), true, "the cue waits for Argon's first placement");
+  const watch = doc.observers.find(o => !o.disconnected && o.targets.some(t => t.target === el));
+  assert.ok(watch, "a label observer watches Argon's style writes");
+  el.style.left = "320px"; el.style.top = "400px";   // Argon's update(event)
   el.textContent = "0/3 Targets";
+  watch.cb([{ type: "attributes", attributeName: "style", target: el }]);
+  assert.equal(el.classList.contains("pentaryn-combat-cue-wait"), false, "placed by Argon: the cue shows");
+  assert.equal(watch.disconnected, true);
+  assert.equal(el.style.left, "320px", "Argon's position, untouched");
+  // the snapshot was still taken: a creature picked now finishes on Enter
   argon.label = el;
   argon.max = 3;
   target(tok("tok0"));

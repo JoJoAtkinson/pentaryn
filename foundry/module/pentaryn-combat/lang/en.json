@@ -179,7 +179,7 @@
       },
       "skipPickerGuide": {
         "Name": "Skip Argon's Target Picker Tutorial",
-        "Hint": "Nobody gets Argon's one-time Target Picker Tutorial on their first attack (it cost a Confirm click mid-combat); instead the '0/1 Targets' label at the cursor says 'right-click cancels'. Off: the label is Argon's own, where and what it shows (with 'Enter finishes Argon's target picker' on it only gains 'Enter: done'); a browser that has not yet seen the tutorial sees it once."
+        "Hint": "Nobody gets Argon's one-time Target Picker Tutorial on their first attack (it cost a Confirm click mid-combat); instead the '0/1 Targets' label at the cursor says 'right-click cancels'. Off: the label is Argon's own, where and what it shows (with 'Enter finishes Argon's target picker' on it gains ' · Enter: done · +/- count · right-click cancels' once Argon has placed it); a browser that has not yet seen the tutorial sees it once."
       },
       "specialActions": {
         "Name": "Dash, Disengage, Dodge and Hide do what they say",

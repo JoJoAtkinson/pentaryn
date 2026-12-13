@@ -82,11 +82,32 @@ const placeCue = (records) => {
     if (!document.body.classList.contains("pentaryn-combat-picker-cue")) continue;
     // 0.3.9 (review PR 8 round 2 #4): with skipPickerGuide off the label stays Argon's own (its
     // position and text); pickerEnter only adds the snapshot above and the "Enter: done" cue (CSS ::after).
-    if (!setting("skipPickerGuide")) continue;
+    // 0.3.10: Argon creates it empty at the page's top-left and moves it on the first mousemove, so the
+    // cue waits (a class, CSS hides ::after) until Argon has placed it, or it showed alone in the corner.
+    if (!setting("skipPickerGuide")) { holdCue(n); continue; }
     if (pointer && !n.style.left) { n.style.left = `${pointer.x + 20}px`; n.style.top = `${pointer.y}px`; }
     if (!n.textContent) n.textContent = _loc("PENTARYN_COMBAT.Hud.PickerStart");
   }
 };
+
+const CUE_WAIT = "pentaryn-combat-cue-wait";
+/** label → its observer, while the cue waits for Argon to place the label */
+const waiting = new Map();
+const argonPlaced = n => !!(n.style?.left && n.textContent?.trim());
+function releaseCue(n) {
+  waiting.get(n)?.disconnect();
+  waiting.delete(n);
+  n.classList.remove(CUE_WAIT);
+}
+/** Hide the cue on Argon's label until Argon sets its position and text (only our class is added). */
+function holdCue(n) {
+  for (const k of [...waiting.keys()]) if (!k.isConnected) releaseCue(k);   // cancelled before placed
+  if (argonPlaced(n)) return;
+  n.classList.add(CUE_WAIT);
+  const watch = new MutationObserver(() => { if (argonPlaced(n)) releaseCue(n); });
+  watch.observe(n, { attributes: true, attributeFilter: ["style"] });
+  waiting.set(n, watch);
+}
 
 /* ── Enter finishes the pick with fewer targets (feedback VsMNVh, setting pickerEnter) ── */
 // Argon's TargetPicker ends with success only when the targets picked reach its required count
@@ -108,7 +129,9 @@ const PICKER = ".ech-target-picker";
  * Argon's label text, set by TargetPicker.update: "N/M Targets" (enhancedcombathud 5.1.0). Only the
  * leading "N/M" is matched, so a translated "Targets" still counts (0.3.9, review round 2 #2).
  */
-const ARGON_LABEL = /^\s*\d+\s*\/\s*\d+/;
+const ARGON_LABEL = /^\s*(\d+)\s*\/\s*(\d+)/;
+/** At most this many "-" per Enter; a wider gap sends none, so a failure never lowers Argon's count. */
+const MAX_STEPS = 32;
 /** label element → the target ids when Argon opened it */
 const openedWith = new WeakMap();
 const tokenId = t => t?.document?.id ?? t?.id;
@@ -126,13 +149,17 @@ const EDITABLE = "input, textarea, select, [contenteditable=''], [contenteditabl
 /**
  * Finish an open Argon target pick with the targets already picked. False when no picker is open,
  * its label does not start with Argon's "N/M", no target was added since the picker opened (a target
- * kept from before the click was never picked here; removing one alone does not count), or Argon did
- * not close within 32 steps (an Argon update dropped "-").
+ * kept from before the click was never picked here; removing one alone does not count), the gap M−N
+ * is not 1..32 (nothing is sent then), or Argon did not close after exactly M−N "-" (an Argon update
+ * dropped "-"; 0.3.10: never more than the gap, so Argon's count is not lowered past the picked one).
  */
 export function finishPicker() {
   const el = document.querySelector(PICKER);
-  if (!el || !ARGON_LABEL.test(el.textContent ?? "") || !pickedHere(el)) return false;
-  for (let i = 0; i < 32 && el.isConnected; i++) {
+  const m = ARGON_LABEL.exec(el?.textContent ?? "");
+  if (!el || !m || !pickedHere(el)) return false;
+  const gap = Number(m[2]) - Number(m[1]);
+  if (gap < 1 || gap > MAX_STEPS) return false;
+  for (let i = 0; i < gap && el.isConnected; i++) {
     // Tagged so other keyup listeners on document / window capture can tell it from a real key (0.3.9)
     const ev = new KeyboardEvent("keyup", { key: "-", bubbles: false });
     Object.defineProperty(ev, "pentarynSynthetic", { value: true });
@@ -195,6 +222,7 @@ function cueListening(on) {
     observer.disconnect();
     observer = null;
   }
+  if (!on) for (const n of [...waiting.keys()]) releaseCue(n);
 }
 
 const PICKER_KEYS = new Set([`${MODULE}.skipPickerGuide`, `${MODULE}.pickerEnter`]);
