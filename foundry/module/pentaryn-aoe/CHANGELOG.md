@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- **0.9.3 (2026-12-13). PR 10 code review, round 2.**
+  - **[declared] A targeted buff is auto-applied only when every target is on the caster's side.**
+    Each target must be the caster itself or have exactly the caster's token disposition (FRIENDLY for
+    a friendly caster, the NPC caster's own otherwise). A neutral, secret or unknown-disposition target
+    now keeps the card in the Effects tray too (0.9.2 refused only a FRIENDLY ↔ HOSTILE pair, so a
+    neutral villager left targeted, or any target on a card with a blank count, still got the buff).
+    At the table: Bless with an ally and a neutral villager targeted stays in the tray, lit.
+  - **[declared] The caster's side comes from its token on the targets' scene first** (the speaker's
+    token, else the caster's token on the first target's scene), then FRIENDLY for an actor with a
+    player owner, and only then its prototype token. A PC cast from its sheet with an odd prototype
+    disposition still buffs its party.
+  - **[declared] No target at the Roll click keeps dnd5e's snapshot.** Targets cleared at the end of
+    the turn while the Attack Roll window was open no longer wipe the attack's targets and AC
+    (`core.retargetAttack` → `changed: false`). The retarget is now atomic: every new value is worked
+    out first and a throw leaves the card and the rolls as dnd5e made them. A caller that passes its
+    own `message.data.system.targets` must set `config.keepTargets` (documented, no behaviour change).
+  - The targeted check runs only for a one-effect `utility` card, before the scaled activity is built
+    (one less clone per render of every fresh card).
+  - Docs: the `autoApplyTargets` hint and aoe.md say "targets creatures on your side".
 - **0.9.2 (2026-12-13). PR 10 code review.**
   - **[declared] The upcast target cap no longer counts the slot twice.** `effects.applyReason` reads the
     affects count from the scaled activity, whose `@item.level` dnd5e already raised (PHB Bless is

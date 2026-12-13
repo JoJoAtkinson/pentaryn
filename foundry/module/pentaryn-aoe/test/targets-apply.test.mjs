@@ -23,7 +23,10 @@ const reset = () => { F.calls.length = 0; out.length = 0; };
 /* ── the pure rule ───────────────────────────────────────────────────── */
 
 test("targetsApplyReason over the card shapes", () => {
-  const r = over => targetsApplyReason({ casterUuid: "Actor.sab", targetUuids: ["Actor.mar", "Actor.baz", "Actor.sab"], affectsType: "creature", affectsCount: 3, activityType: "utility", effectCount: 1, ...over });
+  const r = over => {
+    const o = { casterUuid: "Actor.sab", targetUuids: ["Actor.mar", "Actor.baz", "Actor.sab"], affectsType: "creature", affectsCount: 3, activityType: "utility", effectCount: 1, ...over };
+    return targetsApplyReason({ targetDispositions: (o.targetUuids ?? []).map(() => 1), ...o });
+  };
   assert.equal(r({}), "targeted", "Bless: three targets including the caster, count 3");
   assert.equal(r({ targetUuids: ["Actor.mar", "Actor.baz"] }), "targeted", "two others");
   assert.equal(r({ targetUuids: ["Actor.mar", "Actor.mar", null] }), "targeted", "de-duplicated, blanks dropped");
@@ -48,18 +51,24 @@ test("targetsApplyReason over the card shapes", () => {
   assert.equal(targetsApplyReason(), null);
 });
 
-test("review PR 10: any target hostile to the caster refuses the auto-apply", () => {
-  const r = over => targetsApplyReason({ casterUuid: "Actor.sab", targetUuids: ["Actor.gob"], affectsType: "willing", affectsCount: 1, activityType: "utility", effectCount: 1, rangeUnits: "touch", ...over });
-  assert.equal(r({}), "targeted", "no dispositions known: as before");
+test("round 2 (0.9.3): every target must be the caster or exactly on its side; neutral, secret and unknown refuse", () => {
+  const r = over => targetsApplyReason({ casterUuid: "Actor.sab", targetUuids: ["Actor.gob"], affectsType: "willing", affectsCount: 1, activityType: "utility", effectCount: 1, rangeUnits: "touch", targetDispositions: [1], ...over });
+  assert.equal(r({}), "targeted", "a friendly target, an unknown caster counts as friendly");
+  assert.equal(r({ targetDispositions: [] }), null, "no dispositions known: refused (they must line up with the targets)");
   assert.equal(r({ casterDisposition: 1, targetDispositions: [-1] }), null, "Mage Armor at a stale goblin");
-  assert.equal(r({ casterDisposition: null, targetDispositions: [-1] }), null, "an unknown caster counts as friendly");
+  assert.equal(r({ casterDisposition: null, targetDispositions: [-1] }), null);
   assert.equal(r({ targetUuids: ["Actor.a", "Actor.b"], affectsCount: 3, casterDisposition: 1, targetDispositions: [1, -1] }), null, "one hostile among allies");
-  assert.equal(r({ casterDisposition: 1, targetDispositions: [1] }), "targeted", "a friendly target");
-  assert.equal(r({ casterDisposition: 1, targetDispositions: [0] }), "targeted", "a neutral target is not hostile");
-  assert.equal(r({ casterDisposition: 1, targetDispositions: [null] }), "targeted", "unknown target disposition");
+  assert.equal(r({ casterDisposition: 1, targetDispositions: [0] }), null, "a neutral target is not on your side");
+  assert.equal(r({ casterDisposition: 1, targetDispositions: [-2] }), null, "a secret target");
+  assert.equal(r({ casterDisposition: 1, targetDispositions: [null] }), null, "an unknown target disposition");
+  assert.equal(r({ affectsCount: "", casterDisposition: 1, targetDispositions: [0] }), null, "a blank count does not let a neutral in");
+  assert.equal(r({ affectsCount: null, targetUuids: ["Actor.a", "Actor.b", "Actor.c"], casterDisposition: 1, targetDispositions: [1, 1, 0] }), null, "no cap, one neutral");
   assert.equal(r({ casterDisposition: -1, targetDispositions: [1] }), null, "a hostile caster buffing a PC");
   assert.equal(r({ casterDisposition: -1, targetDispositions: [-1] }), "targeted", "a hostile caster buffing its own side");
-  assert.equal(r({ casterDisposition: 0, targetDispositions: [1, -1] }), "targeted", "a neutral caster has no enemies");
+  assert.equal(r({ casterDisposition: 0, targetDispositions: [0] }), "targeted", "a neutral NPC caster buffing a neutral: its own side");
+  assert.equal(r({ casterDisposition: 0, targetDispositions: [1] }), null, "a neutral caster buffing a friendly");
+  assert.equal(r({ targetUuids: ["Actor.mar", "Actor.sab"], affectsCount: 3, casterDisposition: 1, targetDispositions: [1, null] }), "targeted", "the caster itself needs no disposition");
+  assert.equal(r({ targetUuids: ["Actor.mar", "Actor.sab"], affectsCount: 3, casterDisposition: -1, targetDispositions: [-1, 1] }), "targeted", "the caster itself, whatever its prototype says");
 });
 
 /* ── the world ───────────────────────────────────────────────────────── */
@@ -187,7 +196,7 @@ test("too many targets for the slot, several effects, a save: nothing applied, t
 test("review PR 10: Bless (2 + @item.level) at level 2, four allies and a stale fifth target: cap 4, nothing applied", async () => {
   clearCopies();
   reset();
-  // A fifth creature with no known disposition, so only the cap can refuse it (the hostility rule is the next test's).
+  // A fifth creature with no known disposition (since 0.9.3 the side rule refuses it too; the cap answers first).
   const stranger = W.actor({ id: "actStranger00001", name: "Stranger", type: "npc", ownership: { default: 0 } });
   W.register(stranger.uuid, stranger);
   const m = card({ targets: [...BLESS_TARGETS, tg(talo, "Talo"), tg(stranger, "Stranger")], count: "2 + @item.level", scaling: 1 });
@@ -289,6 +298,52 @@ test("review PR 10: a stale enemy target and a one-effect, no-affects-type, Self
   assert.equal(await applied(selfCreature), null, "Self range with an affects type: still the user's");
   assert.deepEqual(ops("_prepareEffectData"), [], "no write anywhere");
   assert.equal(blessed(extra[0]) || blessed(extra[1]), false);
+});
+
+test("round 2 (0.9.3): a neutral creature among Bless's allies, with or without a count: nothing applied, the tray keeps it", async () => {
+  clearCopies();
+  reset();
+  const villager = W.actor({ id: "actVillager00001", name: "Villager", type: "npc", ownership: { default: 0 }, prototypeToken: { disposition: 0 } });
+  W.register(villager.uuid, villager);
+  for (const count of [3, "", null]) {
+    const m = card({ targets: [tg(marwen, "Marwen Ashcroft"), tg(villager, "Villager")], count });
+    assert.equal(await applied(m), null, `count ${JSON.stringify(count)}`);
+  }
+  assert.deepEqual(ops("_prepareEffectData"), [], "no write");
+  assert.equal(blessed(villager) || blessed(marwen), false);
+});
+
+test("round 2 (0.9.3): the caster's own token on the target's scene beats its prototype, with no speaker token", async () => {
+  clearCopies();
+  reset();
+  const sc = W.scene({ id: "DispScene0000002", tokens: [
+    { id: "tokSabHostile001", name: "Sabriel (charmed)", actorId: sabriel.id, actorLink: true, disposition: -1 },
+    { id: "tokMarwen0000002", name: "Marwen Ashcroft", actorId: marwen.id, actorLink: true, disposition: 1 },
+  ] });
+  const target = { actor: marwen.uuid, token: sc.tokens.get("tokMarwen0000002").uuid, name: "Marwen Ashcroft" };
+  assert.equal(await applied(card({ targets: [target] })), null, "the caster's token on that scene is hostile: Marwen is not its side");
+  assert.deepEqual(ops("_prepareEffectData"), []);
+});
+
+test("round 2 (0.9.3): a player-owned caster with no token on the scene is FRIENDLY before its prototype", async () => {
+  clearCopies();
+  reset();
+  const pc = W.actor({ id: "actPcHostProto01", name: "Odd Prototype", type: "character", hasPlayerOwner: true, ownership: { default: 0, [PLAYER_ID]: 3 }, prototypeToken: { disposition: -1 } });
+  W.register(pc.uuid, pc);
+  const m = card({ targets: [tg(marwen, "Marwen Ashcroft")] });
+  m.getAssociatedActor = () => pc;
+  const r = await applied(m);
+  assert.deepEqual(r?.actors, [marwen.uuid], "a PC buffs its party even with a hostile prototype token");
+});
+
+test("round 2 (0.9.3, perf): a save card or a several-effect card never builds the scaled activity", async () => {
+  for (const m of [card({ type: "save" }), card({ effects: [blessFx, otherFx] })]) {
+    const asked = [];
+    const base = m.getAssociatedActivity;
+    m.getAssociatedActivity = (o = {}) => { asked.push(!!o.scaled); return base(o); };
+    assert.equal(await E.applyReason(m, null, { self: false, targets: true }), null);
+    assert.equal(asked.includes(true), false);
+  }
 });
 
 /* ── no GM online ────────────────────────────────────────────────────── */

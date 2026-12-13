@@ -8,7 +8,7 @@
 export const MODULE = "pentaryn-aoe";
 export const SHORT = "aoe";
 export const NS = "aoe";
-export const VERSION = "0.9.2";                           // === module.json version (core.test pins it)
+export const VERSION = "0.9.3";                           // === module.json version (core.test pins it)
 export const CONTRACT = "pentaryn-aoe/api@1";            // bump the major on a published-shape change
 export const I18N = "PENTARYN_AOE";
 export const CSS = "pa-";
@@ -815,10 +815,13 @@ export function selfApplyReason({ casterUuid = null, targetUuids = [], affectsTy
  *     slot): dnd5e's scaled clone already raises `@item.level`, so `2 + @item.level` is 4 for Bless
  *     at level 2 and nothing more is added (0.9.2, review PR 10: adding the upcast levels again
  *     let a stale goblin into a level-2 Bless with four allies);
- *   - no target hostile to the caster (0.9.2, review PR 10): Shield of Faith or Mage Armor (count 1)
- *     cast with a goblin still targeted from the last fight is not protected by the cap. With
- *     `casterDisposition` and `targetDispositions` (TOKEN_DISPOSITIONS) any FRIENDLY ↔ HOSTILE pair
- *     refuses; an unknown caster disposition counts as FRIENDLY. The tray keeps the effect.
+ *   - every target on the caster's own side (0.9.3, review round 2; replaces 0.9.2's "no hostile
+ *     target" pair test): `targetDispositions` (TOKEN_DISPOSITIONS) runs index by index with
+ *     `targetUuids`; each target is the caster itself or has exactly the caster's disposition
+ *     (FRIENDLY for a friendly caster, the NPC caster's own otherwise; an unknown caster counts as
+ *     FRIENDLY). A neutral (0), secret (-2) or unknown target, or a disposition list that does not
+ *     line up with the targets, refuses: Shield of Faith or Mage Armor (count 1) cast with a goblin
+ *     still targeted from the last fight is not protected by the cap. The tray keeps the effect.
  */
 export function targetsApplyReason({ casterUuid = null, targetUuids = [], affectsType = null, affectsCount = null, activityType = null, effectCount = 0, rangeUnits = null, casterDisposition = null, targetDispositions = [] } = {}) {
   if (!casterUuid || effectCount !== 1) return null;
@@ -831,19 +834,24 @@ export function targetsApplyReason({ casterUuid = null, targetUuids = [], affect
   const count = Number(affectsCount);
   if (affectsCount !== null && affectsCount !== "" && Number.isFinite(count) && count > 0
     && unique.length > count) return null;
-  if (anyHostile(casterDisposition, targetDispositions)) return null;
+  if (!allOnSide(casterUuid, casterDisposition, targetUuids, targetDispositions)) return null;
   return "targeted";
 }
 
-/** TOKEN_DISPOSITIONS FRIENDLY and HOSTILE (core constants, kept pure here). */
-const FRIENDLY = 1, HOSTILE = -1;
+/** TOKEN_DISPOSITIONS FRIENDLY (core constant, kept pure here). */
+const FRIENDLY = 1;
 
-/** Is any target on the other side from the caster? FRIENDLY ↔ HOSTILE only; an unknown caster is FRIENDLY. */
-function anyHostile(casterDisposition, targetDispositions) {
-  const caster = (casterDisposition === null || casterDisposition === undefined) ? FRIENDLY : Number(casterDisposition);
-  const enemy = caster === FRIENDLY ? HOSTILE : caster === HOSTILE ? FRIENDLY : null;
-  if (enemy === null) return false;
-  return (targetDispositions ?? []).some(d => d !== null && d !== undefined && Number(d) === enemy);
+/** Is every target the caster or on its side (exactly its disposition)? Unknown, neutral or secret → no. */
+function allOnSide(casterUuid, casterDisposition, targetUuids, targetDispositions) {
+  const side = (casterDisposition === null || casterDisposition === undefined) ? FRIENDLY : Number(casterDisposition);
+  const uuids = targetUuids ?? [], dispositions = targetDispositions ?? [];
+  if (!Array.isArray(dispositions) || dispositions.length !== uuids.length) return false;
+  return uuids.every((uuid, i) => {
+    if (!uuid) return true;   // a blank recorded target (dropped above)
+    if (uuid === casterUuid) return true;
+    const d = dispositions[i];
+    return d !== null && d !== undefined && Number(d) === side;
+  });
 }
 
 /** The only affects types a targeted buff is applied for (dnd5e target.affects.type); none, self, space and enemy are refused. */
@@ -861,7 +869,7 @@ const targetKey = t => t?.token ?? t?.actor ?? t?.uuid ?? null;
  * (Activity#rollAttack) and never looks again, so retargeting while the dialog is open changed
  * nothing. This answers what the roll should use instead, given the snapshot and the targets at the
  * Roll click:
- *   - the same targets in any order → `{ changed: false }`;
+ *   - the same targets in any order, or no target at all at the Roll click (0.9.3) → `{ changed: false }`;
  *   - else `targets` = copies of `fresh`, and each roll target equal to the snapshot's single-target
  *     AC (dnd5e's own rule: one target → its AC, which is null in total cover; else undefined)
  *     becomes the fresh one's. A roll target with any other value was set on purpose by the caller
@@ -874,6 +882,9 @@ const targetKey = t => t?.token ?? t?.actor ?? t?.uuid ?? null;
 export function retargetAttack({ stale = [], fresh = [], rollTargets = [], configTarget = undefined } = {}) {
   stale = Array.isArray(stale) ? stale : [];
   fresh = Array.isArray(fresh) ? fresh : [];
+  // 0.9.3 (review round 2): no target at the Roll click keeps the snapshot — targets cleared when the
+  // turn ended while the window was open must not wipe the attack.
+  if (!fresh.length) return { changed: false };
   const keys = list => list.map(targetKey).map(String).sort();
   const a = keys(stale), b = keys(fresh);
   if (a.length === b.length && a.every((k, i) => k === b[i])) return { changed: false };

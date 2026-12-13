@@ -27,14 +27,17 @@ test("retargetAttack: the same targets in another order → no change", () => {
   assert.deepEqual(retargetAttack({ stale: [dummy], fresh: [{ ...dummy, ac: 99 }], rollTargets: [10] }), { changed: false }, "keyed by token, not by AC");
 });
 
-test("retargetAttack: 2 → 1 sets the dummy's AC; 1 → 2 clears it; 1 → 0 clears it", () => {
+test("retargetAttack: 2 → 1 sets the dummy's AC; 1 → 2 clears it", () => {
   const two = retargetAttack({ stale: [marwen, bazgar], fresh: [dummy], rollTargets: [undefined] });
   assert.deepEqual(two, { changed: true, targets: [dummy], rollTargets: [10], freshAC: 10, configTarget: 10 });
   assert.notEqual(two.targets[0], dummy, "copies, not the descriptors themselves");
   assert.deepEqual(retargetAttack({ stale: [dummy], fresh: [marwen, bazgar], rollTargets: [10], configTarget: 10 }),
     { changed: true, targets: [marwen, bazgar], rollTargets: [undefined], freshAC: undefined, configTarget: undefined });
-  assert.deepEqual(retargetAttack({ stale: [dummy], fresh: [], rollTargets: [10], configTarget: 10 }),
-    { changed: true, targets: [], rollTargets: [undefined], freshAC: undefined, configTarget: undefined });
+});
+
+test("round 2 (0.9.3): no target at the Roll click keeps dnd5e's snapshot", () => {
+  assert.deepEqual(retargetAttack({ stale: [dummy], fresh: [], rollTargets: [10], configTarget: 10 }), { changed: false });
+  assert.deepEqual(retargetAttack({ stale: [marwen, bazgar], fresh: [], rollTargets: [undefined] }), { changed: false });
 });
 
 test("retargetAttack: total cover keeps dnd5e's null AC, both ways", () => {
@@ -107,13 +110,13 @@ test("review PR 10: a config.target the caller set (not the snapshot's AC) survi
   assert.deepEqual([rolls[0].options.target, config.target], [15, 15], "the caller's 15 is kept on the roll and the config");
 });
 
-test("untarget everyone in the window: no targets, no AC", () => {
+test("round 2 (0.9.3): targets cleared by the end of the turn while the window was open: the snapshot stays", () => {
   aim();
   const rolls = [roll(10)];
   const config = { subject, target: 10 };
   const message = msgOf([dummy]);
   A.onPostAttackRollConfiguration(rolls, config, {}, message);
-  assert.deepEqual([message.data.system.targets, rolls[0].options.target, config.target], [[], undefined, undefined]);
+  assert.deepEqual([message.data.system.targets, rolls[0].options.target, rolls[0].d20.options.target, config.target], [[dummy], 10, 10, 10]);
 });
 
 test("untouched: setting off, a cancelled window (no rolls), not an attack, keepTargets, no recorded targets, the same targets", async () => {
@@ -145,7 +148,11 @@ test("a throw inside is logged by the pass-through guard and never vetoes the ro
   const message = msgOf([marwen]);
   const config = { subject };
   Object.defineProperty(config, "target", { set() { throw new Error("frozen"); }, get() { return 16; } });
-  const ret = F.fire("dnd5e.postAttackRollConfiguration", [roll(16)], config, {}, message);
+  const rolls = [roll(16)];
+  const ret = F.fire("dnd5e.postAttackRollConfiguration", rolls, config, {}, message);
   assert.notEqual(ret, false);
   assert.ok(lines().some(l => l.includes("postAttackRollConfiguration(retarget)")), lines().join("\n"));
+  // round 2 (0.9.3): atomic — the throw leaves the card and the rolls as dnd5e made them.
+  assert.deepEqual(message.data.system.targets, [marwen], "the card keeps the snapshot");
+  assert.deepEqual([rolls[0].options.target, rolls[0].d20.options.target], [16, 16], "the rolls keep the snapshot's AC");
 });

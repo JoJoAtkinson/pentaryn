@@ -34,7 +34,8 @@
  * at the Roll click on the message about to be created and the single-target AC on the rolls
  * (core.retargetAttack). Nothing is written: Hit/Miss, the auto damage above and pentaryn-reactions
  * then read the corrected card. A config.target the caller set is kept; `config.keepTargets === true`
- * opts a caller out.
+ * opts a caller out, and a caller that passes its own `message.data.system.targets` must set it. Since
+ * 0.9.3 no target at the Roll click (cleared at turn end) keeps dnd5e's snapshot.
  */
 
 import { MODULE, RECENT_MESSAGES, attackHitTargets, attackOutcome, autoDamageHasTarget, retargetAttack, shouldAutoDamage, shouldAutoDamageOnUse } from "./core.mjs";
@@ -57,24 +58,27 @@ export function onPostAttackRollConfiguration(rolls, config, dialog, message) {
   if (!setting("retargetAttacks") || !rolls?.length) return undefined;
   if (config?.subject?.type !== "attack" || config.keepTargets === true) return undefined;
   const stale = foundry.utils.getProperty(message ?? {}, "data.system.targets");
+  // A caller that passes its own message.data.system.targets must set config.keepTargets, or the
+  // targets at the Roll click replace them (the hook cannot tell them from dnd5e's snapshot).
   if (!Array.isArray(stale)) return undefined;
   const fresh = targetDescriptors(game.user?.targets ?? []);
   const out = retargetAttack({ stale, fresh, rollTargets: rolls.map(r => r?.options?.target), configTarget: config.target });
   if (!out.changed) return undefined;
-  foundry.utils.setProperty(message, "data.system.targets", out.targets);
-  rolls.forEach((roll, i) => {
-    if (!roll?.options) return;
-    const next = out.rollTargets[i];
-    roll.options.target = next;
-    // D20Roll#configureModifiers copied the old AC onto the d20 at construction (its tooltip colours).
-    const die = roll.d20?.options;
-    if (die) {
-      if (Number.isFinite(next)) die.target = next;
-      else delete die.target;
-    }
-  });
+  // 0.9.3 (review round 2): every new value first, the writes last, the caller's config first among
+  // them — a throw while working it out (or on the config) leaves the message and the rolls as dnd5e made them.
+  const plan = rolls.map((roll, i) => (roll?.options ? { roll, next: out.rollTargets[i], die: roll.d20?.options ?? null } : null));
   // Only the snapshot's AC follows the new targets; a config.target the caller set is kept (0.9.2).
   if (out.configTarget !== config.target) config.target = out.configTarget;
+  for (const p of plan) {
+    if (!p) continue;
+    p.roll.options.target = p.next;
+    // D20Roll#configureModifiers copied the old AC onto the d20 at construction (its tooltip colours).
+    if (p.die) {
+      if (Number.isFinite(p.next)) p.die.target = p.next;
+      else delete p.die.target;
+    }
+  }
+  foundry.utils.setProperty(message, "data.system.targets", out.targets);
   log.info("retarget", { from: stale.map(t => t?.name ?? t?.token ?? null), to: out.targets.map(t => t?.name ?? t?.token ?? null) });
   return undefined;
 }

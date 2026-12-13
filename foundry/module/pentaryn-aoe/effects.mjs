@@ -63,7 +63,7 @@ function targetEntries(message) {
     const { token, actor } = recordedTarget(tg);
     const a = token?.actor ?? (actor ? fromUuidSync(actor, { strict: false }) : null);
     // Never the actor's name: the card line is public and a token name may hide it (0.9.2, review PR 10).
-    return { actor: a, name: tg?.name || token?.name || "", disposition: tokenDisposition(token, a) };
+    return { actor: a, name: tg?.name || token?.name || "", disposition: tokenDisposition(token, a), token };
   }).filter(e => e.actor?.effects);
 }
 
@@ -73,11 +73,21 @@ function tokenDisposition(token, actor) {
   return Number.isFinite(d) ? d : null;
 }
 
-/** The caster's disposition: the speaker's token, else its own token, else its prototype token. */
-function casterDisposition(message, caster) {
+/**
+ * The caster's disposition (0.9.3, review round 2): its token on the targets' scene first — the
+ * speaker's token, else a token of the caster on the first target's scene — then FRIENDLY for an
+ * actor with a player owner (a PC cast from its sheet with no token on that scene), and only then
+ * its prototype token. null when none is known.
+ */
+function casterDisposition(message, caster, firstTarget = null) {
   const sp = message?.speaker ?? {};
-  const token = sp.token ? (game.scenes?.get(sp.scene) ?? canvas?.scene)?.tokens?.get(sp.token) ?? null : null;
-  return tokenDisposition(token, caster);
+  let token = sp.token ? (game.scenes?.get(sp.scene) ?? canvas?.scene)?.tokens?.get(sp.token) ?? null : null;
+  const scene = firstTarget?.parent ?? null;
+  if (!token && scene?.tokens) token = scene.tokens.find(t => t.actor === caster || (t.actor?.uuid && t.actor.uuid === caster?.uuid)) ?? null;
+  const d = token?.disposition;
+  if (Number.isFinite(d)) return d;
+  if (caster?.hasPlayerOwner) return 1;   // TOKEN_DISPOSITIONS.FRIENDLY
+  return tokenDisposition(null, caster);
 }
 
 /** The actors a usage card targeted (targetEntries without the names). */
@@ -201,19 +211,23 @@ async function applyReason(message, effects = null, { self = !!setting("autoAppl
     if (reason) return { reason, recipients: [{ actor: caster, name: alias }] };
   }
   if (!targets) return null;
+  // 0.9.3 (review round 2, perf): only a one-effect utility card can be "targeted"; answer before
+  // building the scaled activity (a clone per render of every fresh card).
+  if (effects.length !== 1 || (message.system?.activity?.type ?? message.getAssociatedActivity?.()?.type) !== "utility") return null;
   // The scaled activity: an upcast card's own target count (dnd5e re-prepares the formula with the
   // raised @item.level), so the upcast levels are already in it and are not added again.
   const activity = message.getAssociatedActivity?.({ scaled: true });
+  // The targets whose actor still resolves (a deleted one gets nothing), each with its disposition.
   const entries = targetEntries(message);
   const reason = targetsApplyReason({
     casterUuid: caster.uuid,
-    targetUuids: (message.system?.targets ?? []).map(targetActorUuid),
+    targetUuids: entries.map(e => e.actor.uuid),
     affectsType: activity?.target?.affects?.type ?? null,
     affectsCount: activity?.target?.affects?.count ?? null,
     activityType: activity?.type ?? message.system?.activity?.type ?? null,
     effectCount: effects.length,
     rangeUnits: activity?.range?.units ?? null,
-    casterDisposition: casterDisposition(message, caster),
+    casterDisposition: casterDisposition(message, caster, entries.find(e => e.token)?.token ?? null),
     targetDispositions: entries.map(e => e.disposition)
   });
   if (!reason) return null;

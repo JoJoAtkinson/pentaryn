@@ -98,15 +98,19 @@ dnd5e 6 only. Chat data is read from typed messages (`message.type` `usage` / `a
   the roller's client) puts the targets current at the Roll click on the attack message about to be
   created and the single-target AC on the rolls (`core.retargetAttack`), so the card, Hit/Miss, the
   auto damage and pentaryn-reactions follow a retarget made while the window was open. A
-  `config.target` the caller set is kept; `config.keepTargets === true` opts a caller out.
+  `config.target` the caller set is kept; `config.keepTargets === true` opts a caller out, and a caller
+  that passes its own `message.data.system.targets` must set it. Since 0.9.3 no target at the Roll
+  click (cleared when the turn ended) keeps dnd5e's snapshot, and a throw changes nothing.
 - **Part D — effects meant for you** (`effects.mjs`). A usage card's one effect goes on its caster
   when the caster is its only target, the activity affects only `self` (Shield), or a touch spell
   for one willing creature was cast at nobody. **Since 0.9.0 (feedback eapRrg, setting
   `autoApplyTargets`)** a one-effect `utility` spell (Bless, Shield of Faith, Longstrider) goes on every
   creature the card targeted, the caster too when targeted, as long as there are no more targets
   than the spell's count at the cast level (the scaled activity's, `2 + @item.level` = 4 for Bless at
-  level 2) and, since 0.9.2, no target is hostile to the caster (a goblin still targeted from the
-  last fight keeps Shield of Faith or Mage Armor in the tray) (`core.targetsApplyReason`). Since 0.9.1 it needs an
+  level 2) and, since 0.9.3, every target is the caster or on its side: exactly the caster's token
+  disposition (its token on the targets' scene, else FRIENDLY for a player-owned actor, else its
+  prototype). A hostile, neutral, secret or unknown target (a goblin still targeted from the last
+  fight) keeps Shield of Faith or Mage Armor in the tray (`core.targetsApplyReason`). Since 0.9.1 it needs an
   explicit affects type (`creature`, `ally`, `willing`, `any`) and a range other than Self, so a
   potion or self-buff feature with no affects type never lands on a stale target; the active GM's client
   writes it through dnd5e's own tray data, so it reaches creatures other players own and carries
@@ -268,7 +272,7 @@ live through `setting()`, so a change applies without a reload).
 | `applyFromCard` | on | I | Apply on a damage / healing card: unowned rows relayed to the active GM, late targets fill an untargeted card, a typed total per row |
 | `hitMissLabels` | on | C | D2: an attack card says Hit (blue) / Miss (orange) in its title (each pill with several targets), a "Miss — no damage" line on a miss, a blue title on the damage card after a hit; nothing while `dnd5e.attackRollVisibility` is `none` |
 | `spellWalls` | on | B2 | wall spells raise Wall documents (Stone, Ice: movement and sight; Force: movement; Fire: sight) and the GM gets a break control per section; off: the active GM removes the viewed scene's spell walls |
-| `autoApplyTargets` | on | D | 0.9.0: a one-effect utility spell (Bless) goes on every targeted creature, up to its target count at the cast level (0.9.2: none while a target is hostile to the caster); written by the active GM (no GM: only what the caster owns) |
+| `autoApplyTargets` | on | D | 0.9.0: a one-effect utility spell (Bless) goes on every targeted creature, up to its target count at the cast level (0.9.3: only when every target is the caster or on its side); written by the active GM (no GM: only what the caster owns) |
 | `retargetAttacks` | on | C | 0.9.0: an attack roll uses the targets at the Roll click, not when its window opened (card targets and the single-target AC) |
 | `showAppliedBy` | `owners` | I | G2: who reads "Applied by <user> → <token> (±n)" under a card's tray: `gm`, `owners` (the GM, the card's roller, the owners of a row's token) or `all`; a player never reads a monster's row |
 | `areaWalls` | `cover` | H | which walls clip an area: `cover` (block movement and sight), `move` (dnd5e: every movement wall), `none` |

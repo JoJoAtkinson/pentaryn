@@ -183,18 +183,20 @@ hidden from players' chat instead of showing as "privately rolled".
 **Effects meant for you.** A card whose only target is the caster (Mage Armor on yourself), or a
 spell that only affects its caster (Shield), puts its effect on the caster straight away. A touch
 spell for one willing creature cast with nothing targeted goes on the caster too. A card with
-several effects (Guidance's skills) is a choice and stays in the tray.
-**Bless only went on me (0.9.0, feedback eapRrg).** A spell with one effect that is not an attack,
-a save or a heal (Bless, Shield of Faith, Longstrider) goes on every creature you targeted, yourself
-included, as long as you targeted no more creatures than the spell allows (more for a higher slot)
-and none of them is hostile to you (0.9.2: a goblin left targeted keeps the buff in the tray).
+several effects (Guidance's skills) is a choice and stays in the tray. An Effects tray nobody has
+applied yet is outlined "Not applied yet" for an hour. The same spell's effect from another source
+replaces the old one instead of stacking.
+
+**Bless only went on me (0.9.0, feedback eapRrg).** A utility spell with one effect that targets
+creatures on your side (not Self range: Bless, Shield of Faith, Longstrider) goes on every creature
+you targeted, yourself included, as long as you targeted no more creatures than the spell allows
+(more for a higher slot) and every one of them is on your side (0.9.3: a goblin, a neutral villager
+or an unknown creature left targeted keeps the buff in the tray).
 The GM's client writes it, so it reaches the characters other players own, and the card says
 "Applied to Marwen Ashcroft, Bazgar of the Dakmar'nak, Sabriel: Bless". Ending concentration removes
 every copy. Too many targets leaves it in the tray (leftover targets never get a buff); with no GM
 online the caster's own client buffs only what it owns and the tray stays lit for the rest. Setting
-*Auto-apply buffs to targeted creatures*. An Effects tray nobody has
-applied yet is outlined "Not applied yet" for an hour. The same spell's effect from another source
-replaces the old one instead of stacking.
+*Auto-apply buffs to targeted creatures*.
 
 **Cancelling refunds the cast (Part F).** When an area placement is cancelled before any shape was
 placed (Escape, or right-clicking a one-shape area), the slot, charge or uses it spent come back, the concentration it began ends, and its
