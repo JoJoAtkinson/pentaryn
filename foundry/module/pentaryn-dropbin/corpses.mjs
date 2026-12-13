@@ -392,6 +392,10 @@ function unqueue(actor) {
 }
 
 function onActorHp(actor, changes) {
+  // Unticking Important on a 0-HP NPC makes it dead by the rule with no hp change: sync it now, as
+  // fade.mjs does, so the pile and the Dead overlay do not wait for the next hit (review, PR 6).
+  if (foundry.utils.hasProperty(changes, "system.traits.important")
+    && !foundry.utils.hasProperty(changes, "system.attributes.hp")) { queue(actor); return; }
   if (!foundry.utils.hasProperty(changes, "system.attributes.hp")) return;
   // Healing a corpse above 0 HP is a revival: the Dead mark we put on it must go too, or the
   // "dead status counts as dead" rule keeps it lootable forever (found at the table: 65 HP and

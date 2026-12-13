@@ -652,14 +652,17 @@ test("0.4.0 [declared]: an Important NPC at 0 HP is dying, not a loot pile; with
   assert.equal(tok.flags[MOD]?.corpse, undefined, "revived");
 });
 
-test("0.4.0: unticking Important on a 0-HP NPC makes it dead by the rule, and the next sync corpses it", async () => {
+test("0.4.0: unticking Important on a 0-HP NPC makes it dead by the rule, and the updateActor hook corpses it", async () => {
   const tok = goblin(null);
   tok.actor.system.traits = { important: true };
   await corpses.sync(tok.actor);
   assert.equal(tok.flags[MOD]?.corpse, undefined);
+  // the GM unticks Important: no hp change, only the trait (as Foundry's updateActor diff carries it)
   tok.actor.system.traits.important = false;
-  await corpses.sync(tok.actor);
-  assert.equal(tok.flags[MOD]?.corpse, true);
+  Hooks.callAll("updateActor", tok.actor, { system: { traits: { important: false } } }, {}, game.user.id);
+  mock.timers.tick(200);
+  for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r));
+  assert.equal(tok.flags[MOD]?.corpse, true, "the hook queued the sync; no hp change needed");
   assert.equal(tok.actor.statuses.has("dead"), true, "Dead as the overlay, as for any corpse");
 });
 

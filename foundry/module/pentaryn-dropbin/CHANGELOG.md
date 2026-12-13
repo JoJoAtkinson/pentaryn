@@ -13,6 +13,10 @@ Declared changes:
   `dead: true`; corpses never touched PCs). pentaryn-movement carries the twin predicate with the same
   case table (no module reads the other's code or flags, plan §3.4). Signature unchanged; the
   describe doc of `corpses.isDead` says the new rule.
+- **Unticking Important syncs at once (review, PR 6).** The corpse sync's `updateActor` listener also
+  queues on a `system.traits.important` change, not only on hp: unticking Important on a 0-HP NPC turns
+  it into a pile with Dead within the 150 ms debounce, as fade already does, instead of waiting for the
+  next hp or ActiveEffect change. To see it: an Important NPC at 0 HP, untick Important on its sheet.
 - **The skull and the eye fade under the living (plan §3.3.6, D5).** New feature `fade.mjs`. A body's
   Dead overlay and loot eye live in its own Token placeable, which paints above every token mesh, so they
   covered a living creature standing on the body. While the drawn centre of a visible, living token on
