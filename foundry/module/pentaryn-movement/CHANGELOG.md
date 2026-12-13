@@ -34,6 +34,15 @@
 - Playground: scenarios `dead` on S02 and S04, `deadfight` on S16 (the reset kills ZZ tokens: dropbin noLoot first, HP
   0, the Dead status unless the 0-HP case); suite checks S02.k, S02.l, S04.h, S16.i, S16.j; the guards treat a body as
   walked over (inst.js v7).
+- **Live round (2026-12-13, BOSS, only the headless GM `Claude` online; the branch build installed by
+  `make foundry-movement-sync`, no Foundry restart).** `r11dead` (all 16 stations, state and GPU paths) on the 122 checks
+  that predate 0.11: 116 pass, 5 xfail (timing: S01.d and S07.k on the software-GL page, S11.a reported mud, S15.b and
+  S15.c on the GPU page; r7final had 4), and S01.j failed only because the server still reads `module.json` 0.10.3 until
+  its next restart (`status().version` is 0.11.0). Its five new checks failed there on a reset bug (the reset looked
+  for "ZZ" in a synthetic actor's name, which is the token's: no body was killed); fixed, `r11dead3`: S02.k, S02.l,
+  S04.h, S16.i, S16.j 5 pass (S16.j at 60 ft: a fight member's speed stops it short of a body 8 squares off).
+- `narrow.test` R9: the warm gate is the p95 (under 50 ms; the max under 150 ms). The max over 400 routes read 52-54 ms
+  in most full parallel runs on BOSS, main's 0.10.3 too (2 of 3), 28-29 ms alone, and blocked the sync.
 
 ## 0.10.3 — branch movement-0.9: the cleanup pass (no behaviour change)
 
