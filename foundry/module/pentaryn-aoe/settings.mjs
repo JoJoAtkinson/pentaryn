@@ -103,6 +103,12 @@ export const SETTINGS = Object.freeze([
     // spell-walls.mjs: the active GM's client adds or removes the walls of the viewed scene's wall spells.
     onChange: routed("spellWalls"),
     doc: "B2: Wall of Stone and Wall of Ice raise walls that block movement and sight, Wall of Force movement only, Wall of Fire sight only; the GM breaks a section with its map control. Off: the active GM's client removes them (the viewed scene now, any other when it is next viewed)." },
+  { key: "autoApplyTargets", scope: "world", config: true, type: Boolean, default: true,
+    name: "PENTARYN_AOE.Setting.autoApplyTargets.Name", hint: "PENTARYN_AOE.Setting.autoApplyTargets.Hint",
+    doc: "Part D (0.9.0, eapRrg): a utility spell's one effect (Bless, Shield of Faith, Heroism) goes on every creature the card targeted, up to the spell's target count plus upcast levels; the active GM's client writes it (with no GM online, the caster's client applies only to what it owns). Dropping concentration removes them all (dnd5e)." },
+  { key: "retargetAttacks", scope: "world", config: true, type: Boolean, default: true,
+    name: "PENTARYN_AOE.Setting.retargetAttacks.Name", hint: "PENTARYN_AOE.Setting.retargetAttacks.Hint",
+    doc: "Part C (0.9.0, uC5Rbf): an attack roll records the targets the roller has when Roll is clicked, not when the attack roll window opened (the card's targets and the single-target AC)." },
   { key: "showAppliedBy", scope: "world", config: true, type: String, default: "owners",
     name: "PENTARYN_AOE.Setting.showAppliedBy.Name", hint: "PENTARYN_AOE.Setting.showAppliedBy.Hint",
     choices: {

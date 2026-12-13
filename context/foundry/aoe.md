@@ -1,7 +1,7 @@
 ---
 title: "Spell areas, saves and damage (pentaryn-aoe)"
 status: active
-last_modified: 2026-11-22
+last_modified: 2026-12-13
 tags: [context, foundry, dnd5e, module]
 ---
 
@@ -9,7 +9,8 @@ tags: [context, foundry, dnd5e, module]
 
 **Read this when:** a spell circle/cone won't move or delete, "damage isn't being rolled", a
 save spell should roll the monsters' saves and apply full/half damage, a player's Apply did nothing
-for an ally, "heal doesn't let me target", or a player wants to type the total from real dice.
+for an ally, "heal doesn't let me target", a player wants to type the total from real dice, "Bless
+only went on me", or an attack went at the old targets after retargeting mid-cast.
 **Not this file:** how it was designed and why → [`../plans/aoe-circles.md`](../plans/aoe-circles.md) ·
 module internals → [`../../foundry/module/pentaryn-aoe/README.md`](../../foundry/module/pentaryn-aoe/README.md)
 
@@ -159,6 +160,12 @@ visibly moves on, and the damage roll after a hit has a blue title. With the vis
 `"none"` nothing is shown. Setting *Say Hit or Miss on attacks*; this module never changes dnd5e's
 visibility setting.
 
+**Retargeting while the Attack Roll window is open (0.9.0, feedback uC5Rbf).** dnd5e takes the
+targets when the window opens; the module swaps in the ones you have when you click Roll, so
+untargeting the allies and targeting the dummy mid-cast attacks the dummy (the card, Hit/Miss, the
+auto damage and the Shield reminders all follow). Untargeting everyone leaves no targets and no auto
+damage. Setting *Attacks use the targets at Roll*.
+
 **Careful Spell.** Metamagic is tracked, not forced onto a spell (Joe's ruling, 2026-10-12). When a
 sorcerer uses Careful Spell, a picker opens on their screen: the creatures on their scene by token
 name, with whatever they have targeted already ticked, up to their Charisma modifier (minimum one).
@@ -176,7 +183,15 @@ hidden from players' chat instead of showing as "privately rolled".
 **Effects meant for you.** A card whose only target is the caster (Mage Armor on yourself), or a
 spell that only affects its caster (Shield), puts its effect on the caster straight away. A touch
 spell for one willing creature cast with nothing targeted goes on the caster too. A card with
-several effects (Guidance's skills) is a choice and stays in the tray. An Effects tray nobody has
+several effects (Guidance's skills) is a choice and stays in the tray.
+**Bless only went on me (0.9.0, feedback eapRrg).** A spell with one effect that is not an attack,
+a save or a heal (Bless, Shield of Faith, Heroism) goes on every creature you targeted, yourself
+included, as long as you targeted no more creatures than the spell allows (more for a higher slot).
+The GM's client writes it, so it reaches the characters other players own, and the card says
+"Applied to Marwen Ashcroft, Bazgar of the Dakmar'nak, Sabriel: Bless". Ending concentration removes
+every copy. Too many targets leaves it in the tray (leftover targets never get a buff); with no GM
+online the caster's own client buffs only what it owns and the tray stays lit for the rest. Setting
+*Auto-apply buffs to targeted creatures*. An Effects tray nobody has
 applied yet is outlined "Not applied yet" for an hour. The same spell's effect from another source
 replaces the old one instead of stacking.
 
@@ -215,6 +230,8 @@ mouse and the wheel turns it.
 | Instantaneous areas stay where they were cast | on | Thunder Step's ring stays behind with a handle |
 | Say Hit or Miss on attacks | on | the labels and the miss line; nothing while dnd5e's attack roll visibility is None |
 | Who sees "Applied by" under a card | The GM, the card's roller and the owners of who took it | `gm` · `owners` · `all`; a player never sees a monster's row |
+| Auto-apply buffs to targeted creatures | on | 0.9.0: Bless and other one-effect utility spells go on every targeted creature (up to the spell's count); off: they wait in the tray |
+| Attacks use the targets at Roll | on | 0.9.0: retargeting while the Attack Roll window is open counts; off: dnd5e's targets at the window's opening |
 | Wall spells raise real walls | on | Stone and Ice block movement and sight, Force movement, Fire sight; the GM's break discs; off removes the viewed scene's spell walls |
 | Walls that stop a spell area | Total cover | `cover` · `move` (dnd5e's default) · `none`; Part H |
 

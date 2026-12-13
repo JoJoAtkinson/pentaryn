@@ -46,7 +46,7 @@ test("setup registers the feature hooks in Part order: sessions, areas, token ar
     "on dnd5e.createMeasuredTemplate", "on renderTokenHUD",
     "on dnd5e.postUseActivity", "on createChatMessage", "on preDeleteChatMessage", "on deleteChatMessage", "on updateChatMessage",
     "on dnd5e.renderChatMessage",
-    "on dnd5e.renderChatMessage", "on dnd5e.postRollAttack", "on dnd5e.postUseActivity",
+    "on dnd5e.renderChatMessage", "on dnd5e.postAttackRollConfiguration", "on dnd5e.postRollAttack", "on dnd5e.postUseActivity",
     "on createChatMessage", "on dnd5e.renderChatMessage", "on preCreateActiveEffect",
     "on dnd5e.postUseActivity",
     "on dnd5e.preCreateMeasuredTemplate",

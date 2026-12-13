@@ -1,0 +1,243 @@
+// 0.9.0 (feedback eapRrg): Sabriel targeted Marwen, Bazgar (each owned by another player) and herself
+// and cast Bless from her sheet: only "Concentrating: Bless" appeared, on her. dnd5e applies a card's
+// effect only from the tray's Apply, which skips actors the clicker does not own. A one-effect utility
+// spell now goes on every creature the card targeted (setting autoApplyTargets), written by the active
+// GM's client; with no GM online the caster's client applies only to what it owns.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { boot, advance, flush, lines, out, MODULE, GM_ID, PLAYER_ID } from "./fixtures/world.mjs";
+import { root } from "./fixtures/dom.mjs";
+import { seams } from "./fixtures/seams.mjs";
+import { targetsApplyReason } from "../core.mjs";
+
+const OTHER_ID = "plUser0000000002";
+const { F, W } = await boot({
+  entry: true, settings: { [`${MODULE}.autoApplyTargets`]: true },
+  users: [{ id: PLAYER_ID, name: "Sabriel's player", isGM: false }, { id: OTHER_ID, name: "Marwen's player", isGM: false }],
+});
+const S = await seams();
+const E = S.effects;
+const ops = (...names) => F.calls.filter(c => names.includes(c.op));
+const reset = () => { F.calls.length = 0; out.length = 0; };
+
+/* ── the pure rule ───────────────────────────────────────────────────── */
+
+test("targetsApplyReason over the card shapes", () => {
+  const r = over => targetsApplyReason({ casterUuid: "Actor.sab", targetUuids: ["Actor.mar", "Actor.baz", "Actor.sab"], affectsType: "creature", affectsCount: 3, scaling: 0, activityType: "utility", effectCount: 1, ...over });
+  assert.equal(r({}), "targeted", "Bless: three targets including the caster, count 3");
+  assert.equal(r({ targetUuids: ["Actor.mar", "Actor.baz"] }), "targeted", "two others");
+  assert.equal(r({ targetUuids: ["Actor.mar", "Actor.mar", null] }), "targeted", "de-duplicated, blanks dropped");
+  assert.equal(r({ targetUuids: ["Actor.sab"] }), null, "the caster alone is targeted-self's");
+  assert.equal(r({ targetUuids: ["Actor.a", "Actor.b", "Actor.c", "Actor.d"] }), null, "4 targets for a 3-target spell: leftover targets");
+  assert.equal(r({ targetUuids: ["Actor.a", "Actor.b", "Actor.c", "Actor.d"], scaling: 1 }), "targeted", "upcast one level: 4 allowed");
+  assert.equal(r({ targetUuids: ["Actor.a", "Actor.b", "Actor.c", "Actor.d"], affectsCount: null }), "targeted", "no numeric count: no cap");
+  assert.equal(r({ targetUuids: ["Actor.a", "Actor.b", "Actor.c", "Actor.d"], affectsCount: "" }), "targeted");
+  assert.equal(r({ targetUuids: ["Actor.a", "Actor.b", "Actor.c", "Actor.d"], affectsCount: "3" }), null, "a numeric string counts");
+  assert.equal(r({ effectCount: 2 }), null, "several effects are a choice (Guidance)");
+  assert.equal(r({ effectCount: 0 }), null);
+  for (const type of ["save", "attack", "enchant", "heal", null]) assert.equal(r({ activityType: type }), null, String(type));
+  for (const type of ["self", "space", "enemy"]) assert.equal(r({ affectsType: type }), null, type);
+  for (const type of ["ally", "willing", "any", null]) assert.equal(r({ affectsType: type }), "targeted", String(type));
+  assert.equal(r({ targetUuids: [] }), null, "no targets");
+  assert.equal(r({ casterUuid: null }), null);
+  assert.equal(targetsApplyReason(), null);
+});
+
+/* ── the world ───────────────────────────────────────────────────────── */
+
+const scene = W.scene({ id: "BlessScene000001" });
+const actor = (id, name, owner) => {
+  const a = W.actor({ id, name, type: "character", ownership: { default: 0, [owner]: 3 } });
+  W.register(a.uuid, a);
+  return a;
+};
+const sabriel = actor("actSabriel000001", "Sabriel Vane", PLAYER_ID);
+const marwen = actor("actMarwen0000001", "Marwen", OTHER_ID);
+const bazgar = actor("actBazgar0000001", "Bazgar", OTHER_ID);
+const extra = [actor("actExtraA0000001", "Goblin A", GM_ID), actor("actExtraB0000001", "Goblin B", GM_ID)];
+const bless = W.item({ id: "itemBless0000001", name: "Bless", system: { identifier: "bless" } }, sabriel);
+const fx = (item, id, name) => {
+  const e = W.effect(null, { id, name, type: "base" });
+  Object.defineProperty(e, "parent", { value: item });
+  W.register(e.uuid, e);
+  return e;
+};
+const blessFx = fx(bless, "effBless00000001", "Bless");
+const otherFx = fx(bless, "effBlessOther001", "Bless (other)");
+const tg = (a, name) => ({ actor: a.uuid, name });
+const BLESS_TARGETS = [tg(marwen, "Marwen Ashcroft"), tg(bazgar, "Bazgar of the Dakmar'nak"), tg(sabriel, "Sabriel")];
+
+function card({ targets = BLESS_TARGETS, effects = [blessFx], type = "utility", affects = "creature", count = 3, scaling = 0, timestamp = Date.now(), flags = {} } = {}) {
+  return W.message({
+    type: "usage", author: PLAYER_ID, timestamp, flags, speaker: { alias: "Sabriel" },
+    system: { effects: effects.map(e => e.uuid), targets, scaling, activity: { type }, getEffects: async () => [...effects] },
+    actor: sabriel, item: bless, activity: { type, target: { affects: { type: affects, count } }, range: { units: "ft" } },
+  });
+}
+const clearCopies = () => { for (const a of [sabriel, marwen, bazgar, ...extra]) for (const e of a.effects.contents) a.effects.delete(e.id); };
+const blessed = a => a.effects.some(e => e._stats?.duplicateSource === blessFx.uuid);
+/** selfApply through the GM's claim (its settle delay runs on the mocked clock). */
+async function applied(m, opts) {
+  const p = E.selfApply(m, opts);
+  await advance(800);
+  return p;
+}
+const TRAY = `<div class="chat-card">c</div><effect-application><ul></ul></effect-application>`;
+
+/* ── the GM applies to everyone ──────────────────────────────────────── */
+
+test("eapRrg: the active GM puts Bless on Marwen, Bazgar and Sabriel; the card records all three", async () => {
+  clearCopies();
+  reset();
+  const m = card();
+  F.fire("createChatMessage", m, {}, PLAYER_ID);
+  await advance(800);
+  await flush(8);
+  assert.deepEqual(ops("_prepareEffectData").map(c => c.actor), [marwen.uuid, bazgar.uuid, sabriel.uuid], "dnd5e's tray data for each (dependentOn, origin)");
+  assert.deepEqual([blessed(marwen), blessed(bazgar), blessed(sabriel)], [true, true, true]);
+  const flag = m.flags[MODULE].effectsApplied;
+  assert.deepEqual(flag, {
+    auto: true, reason: "targeted", actor: sabriel.uuid, actors: [marwen.uuid, bazgar.uuid, sabriel.uuid],
+    actorName: "Marwen Ashcroft, Bazgar of the Dakmar'nak, Sabriel", names: ["Bless"], ids: [blessFx.id],
+  });
+  assert.deepEqual(await E.pendingFor(m), [], "nothing waiting");
+});
+
+test("selfApply returns the actors; called twice it applies once", async () => {
+  clearCopies();
+  reset();
+  const m = card();
+  const r = await applied(m);
+  assert.deepEqual(r, { reason: "targeted", actor: sabriel.uuid, actors: [marwen.uuid, bazgar.uuid, sabriel.uuid], effects: [blessFx.id] });
+  assert.equal(await applied(m), null, "recorded: skipped");
+  assert.equal(ops("_prepareEffectData").length, 3);
+});
+
+test("the caster among the targets twice, and a target whose actor is gone: each creature once", async () => {
+  clearCopies();
+  reset();
+  const m = card({ targets: [tg(marwen, "Marwen Ashcroft"), tg(sabriel, "Sabriel"), tg(sabriel, "Sabriel"), { actor: "Actor.gone00000000001", name: "Gone" }] });
+  const r = await applied(m);
+  assert.deepEqual(r.actors, [marwen.uuid, sabriel.uuid]);
+  assert.equal(m.flags[MODULE].effectsApplied.actorName, "Marwen Ashcroft, Sabriel");
+});
+
+test("one actor failing is warned; the others still get Bless and the tray stays lit", async () => {
+  clearCopies();
+  reset();
+  const Base = F.elements.get("effect-application");
+  F.elements.set("effect-application", class extends Base {
+    async _prepareEffectData(e, a) {
+      if (a === marwen) throw new Error("refused");
+      return super._prepareEffectData(e, a);
+    }
+  });
+  try {
+    const m = card();
+    const r = await applied(m);
+    assert.deepEqual(r.actors, [bazgar.uuid, sabriel.uuid]);
+    assert.deepEqual([blessed(marwen), blessed(bazgar), blessed(sabriel)], [false, true, true]);
+    assert.deepEqual(lines(), [`warn: ${MODULE} | self-apply Bless → Marwen`]);
+    assert.equal(m.flags[MODULE].effectsApplied.actorName, "Bazgar of the Dakmar'nak, Sabriel");
+    assert.deepEqual(m.flags[MODULE].effectsApplied.ids, [], "not recorded as applied: Marwen still waits");
+    assert.deepEqual(await E.pendingFor(m), [blessFx.id]);
+  } finally { F.elements.set("effect-application", Base); }
+});
+
+test("too many targets for the slot, several effects, a save: nothing applied, the tray keeps them", async () => {
+  clearCopies();
+  reset();
+  assert.equal(await applied(card({ targets: [...BLESS_TARGETS, ...extra.map(a => tg(a, a.name))] })), null, "5 targets at level 1");
+  assert.equal(await applied(card({ effects: [blessFx, otherFx] })), null, "Guidance-like");
+  assert.equal(await applied(card({ type: "save" })), null, "Bane");
+  assert.equal(await applied(card({ type: "attack" })), null);
+  assert.deepEqual(ops("_prepareEffectData"), []);
+  const up = await applied(card({ targets: [...BLESS_TARGETS, tg(extra[0], "Goblin A")], scaling: 1 }));
+  assert.equal(up.actors.length, 4, "upcast at level 2: four targets");
+});
+
+test("autoApplyTargets off: only the self reasons fire", async () => {
+  clearCopies();
+  reset();
+  await game.settings.set(MODULE, "autoApplyTargets", false);
+  try {
+    assert.equal(await applied(card()), null);
+    const self = await applied(card({ targets: [tg(sabriel, "Sabriel")] }));
+    assert.deepEqual(self, { reason: "targeted-self", actor: sabriel.uuid, effects: [blessFx.id] }, "no actors key on a self reason");
+    assert.deepEqual(ops("_prepareEffectData").map(c => c.actor), [sabriel.uuid]);
+    reset();
+    F.fire("createChatMessage", card(), {}, PLAYER_ID);
+    await advance(800);
+    assert.deepEqual(ops("_prepareEffectData"), []);
+  } finally { await game.settings.set(MODULE, "autoApplyTargets", true); }
+});
+
+test("autoApplySelf off and autoApplyTargets on: the createChatMessage gate still runs the targeted apply", async () => {
+  clearCopies();
+  reset();
+  await game.settings.set(MODULE, "autoApplySelf", false);
+  try {
+    const m = card();
+    F.fire("createChatMessage", m, {}, PLAYER_ID);
+    await advance(800);
+    await flush(8);
+    assert.equal(m.flags[MODULE]?.effectsApplied?.reason, "targeted");
+    assert.equal(await applied(card({ targets: [tg(sabriel, "Sabriel")] })), null, "but not the self reason");
+  } finally { await game.settings.set(MODULE, "autoApplySelf", true); }
+});
+
+/* ── no GM online ────────────────────────────────────────────────────── */
+
+test("no GM online: the caster's client applies only to Sabriel; Marwen and Bazgar keep the tray lit", async () => {
+  clearCopies();
+  reset();
+  game.users.get(GM_ID).active = false;
+  F.become({ userId: PLAYER_ID });
+  try {
+    assert.equal(E.isApplier(PLAYER_ID), true);
+    const m = card();
+    m.ownership = { default: 0, [PLAYER_ID]: 3 };   // core: the author may update their own message
+    F.fire("createChatMessage", m, {}, PLAYER_ID);
+    await advance(800);
+    await flush(8);
+    assert.deepEqual(ops("_prepareEffectData").map(c => c.actor), [sabriel.uuid], "only what this client owns");
+    assert.deepEqual(lines().filter(l => l.startsWith("warn") || l.startsWith("error")), [], "never throws for the rest");
+    const flag = m.flags[MODULE].effectsApplied;
+    assert.deepEqual([flag.auto, flag.actors, flag.actorName, flag.ids], [true, [sabriel.uuid], "Sabriel", []]);
+    assert.deepEqual(await E.pendingFor(m), [blessFx.id], "still pending for Marwen and Bazgar");
+    const none = card({ targets: [tg(marwen, "Marwen Ashcroft"), tg(bazgar, "Bazgar")] });
+    assert.equal(await applied(none), null, "nothing owned: nothing applied");
+  } finally {
+    F.become({ userId: GM_ID });
+    game.users.get(GM_ID).active = true;
+  }
+});
+
+/* ── the card ────────────────────────────────────────────────────────── */
+
+test("the card names everyone it went on", () => {
+  const m = card({ flags: { [MODULE]: { effectsApplied: { auto: true, reason: "targeted", actorName: "Marwen Ashcroft, Bazgar of the Dakmar'nak, Sabriel", names: ["Bless"] } } } });
+  const host = root(TRAY);
+  F.fire("dnd5e.renderChatMessage", m, host);
+  const line = host.querySelector(".pentaryn-aoe-applied");
+  // The apostrophe is escaped (foundry.utils.escapeHTML); the rest reads as the design's card line.
+  assert.match(line.innerHTML, /Applied to Marwen Ashcroft, Bazgar of the Dakmar(&#x27;|&#39;|')nak, Sabriel: Bless$/);
+});
+
+test("a fresh three-target Bless card does not flash as unapplied (autoSoon); five targets light up at once", async () => {
+  clearCopies();
+  const fresh = card();
+  const host = root(TRAY);
+  F.fire("dnd5e.renderChatMessage", fresh, host);
+  await flush(8);
+  const tray = host.querySelector("effect-application");
+  assert.equal(tray.className, "", "the GM's write is due");
+  assert.ok(await E.applyReason(fresh), "applyReason answers for it");
+  const five = card({ targets: [...BLESS_TARGETS, ...extra.map(a => tg(a, a.name))] });
+  const h5 = root(TRAY);
+  F.fire("dnd5e.renderChatMessage", five, h5);
+  await flush(8);
+  assert.equal(h5.querySelector("effect-application").className, "pentaryn-aoe-unapplied");
+  assert.equal(await E.applyReason(five), null);
+  await advance(16000);   // let the grace re-check of the first card run out before the next file
+});

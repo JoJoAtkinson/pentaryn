@@ -26,11 +26,57 @@
  * never a new ChatMessage (every client renders; a posted line would come once per client). The damage
  * card after a hit gets a blue title. Render-only, idempotent on a re-render; nothing while the
  * visibility is "none" (core.attackOutcome).
+ *
+ * 0.9.0 (feedback uC5Rbf): dnd5e snapshots the roller's targets when the Attack Roll window OPENS
+ * (Activity#rollAttack) and never looks again, so untargeting the allies and targeting the dummy while
+ * the window was open still attacked the allies. With retargetAttacks on, dnd5e.postAttackRollConfiguration
+ * (after the window, before the roll is evaluated, on the roller's client only) puts the targets current
+ * at the Roll click on the message about to be created and the single-target AC on the rolls
+ * (core.retargetAttack). Nothing is written: Hit/Miss, the auto damage above and pentaryn-reactions
+ * then read the corrected card. A config.target the caller set is kept; `config.keepTargets === true`
+ * opts a caller out.
  */
 
-import { RECENT_MESSAGES, attackHitTargets, attackOutcome, autoDamageHasTarget, shouldAutoDamage, shouldAutoDamageOnUse } from "./core.mjs";
+import { MODULE, RECENT_MESSAGES, attackHitTargets, attackOutcome, autoDamageHasTarget, retargetAttack, shouldAutoDamage, shouldAutoDamageOnUse } from "./core.mjs";
 import { setting, dnd5eAttackVisibility } from "./settings.mjs";
-import { activityOf } from "./messages-adapter.mjs";
+import { activityOf, targetDescriptors } from "./messages-adapter.mjs";
+import { makeLog } from "./lib/log.mjs";
+
+let log = makeLog(MODULE);   // the entry's ctx.log once installed
+
+/**
+ * 0.9.0 (uC5Rbf): dnd5e.postAttackRollConfiguration — SYNC (a Hooks.call: a literal false would veto
+ * the roll) and always returns undefined. Refreshes the not-yet-created attack message's targets and
+ * the rolls' target AC from the roller's targets at the Roll click (core.retargetAttack).
+ * @param {object[]} rolls   the configured, unevaluated rolls ([] when the window was cancelled)
+ * @param {object} config    the roll process config (subject = the activity, target = the single-target AC)
+ * @param {object} dialog
+ * @param {object} message   the message config (`data.system.targets` = dnd5e's snapshot)
+ */
+export function onPostAttackRollConfiguration(rolls, config, dialog, message) {
+  if (!setting("retargetAttacks") || !rolls?.length) return undefined;
+  if (config?.subject?.type !== "attack" || config.keepTargets === true) return undefined;
+  const stale = foundry.utils.getProperty(message ?? {}, "data.system.targets");
+  if (!Array.isArray(stale)) return undefined;
+  const fresh = targetDescriptors(game.user?.targets ?? []);
+  const out = retargetAttack({ stale, fresh, rollTargets: rolls.map(r => r?.options?.target) });
+  if (!out.changed) return undefined;
+  foundry.utils.setProperty(message, "data.system.targets", out.targets);
+  rolls.forEach((roll, i) => {
+    if (!roll?.options) return;
+    const next = out.rollTargets[i];
+    roll.options.target = next;
+    // D20Roll#configureModifiers copied the old AC onto the d20 at construction (its tooltip colours).
+    const die = roll.d20?.options;
+    if (die) {
+      if (Number.isFinite(next)) die.target = next;
+      else delete die.target;
+    }
+  });
+  config.target = out.freshAC;
+  log.info("retarget", { from: stale.map(t => t?.name ?? t?.token ?? null), to: out.targets.map(t => t?.name ?? t?.token ?? null) });
+  return undefined;
+}
 
 export async function onPostRollAttack(rolls, { subject } = {}) {
   if (!setting("autoDamageOnHit") || subject?.type !== "attack") return;
@@ -181,8 +227,11 @@ export function onRenderChatMessage(message, html) {
   return null;
 }
 
-export function install(reg) {
+export function install(reg, ctx) {
+  if (ctx?.log) log = ctx.log;
   reg.on("dnd5e.renderChatMessage", reg.guardSwallowAsync("renderChatMessage(hit-miss)", onRenderChatMessage), { guard: false, label: "renderChatMessage(hit-miss)" });
+  // Before postRollAttack (golden/hooks.json): the attack card's targets are settled before anything reads them.
+  reg.on("dnd5e.postAttackRollConfiguration", reg.guard("postAttackRollConfiguration(retarget)", onPostAttackRollConfiguration), { guard: false, label: "postAttackRollConfiguration(retarget)" });
   reg.on("dnd5e.postRollAttack", reg.guardSwallowAsync("postRollAttack", onPostRollAttack), { guard: false, label: "postRollAttack" });
   reg.on("dnd5e.postUseActivity", reg.guardSwallowAsync("postUseActivity(save)", onPostUseActivity), { guard: false, label: "postUseActivity(save)" });
 }

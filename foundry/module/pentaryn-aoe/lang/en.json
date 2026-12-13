@@ -144,6 +144,14 @@
       "spellWalls": {
         "Name": "Wall spells raise real walls",
         "Hint": "Wall of Stone and Wall of Ice block movement and sight, Wall of Force blocks movement only (it is invisible), Wall of Fire blocks sight only. The GM knocks a section down with the small break control on each section (right-click one: put the whole wall back). Blade Barrier and Wind Wall raise none. Off: no walls, and the viewed scene's are removed."
+      },
+      "autoApplyTargets": {
+        "Name": "Auto-apply buffs to targeted creatures",
+        "Hint": "A spell with one effect that is not an attack or a save (Bless, Shield of Faith, Heroism) goes on every creature you targeted, up to the spell's number of targets (more for a higher slot). The GM's client writes it, so it reaches creatures other players own. Dropping concentration removes them all. Too many targets, or a card with several effects (Guidance), stays in the Effects tray."
+      },
+      "retargetAttacks": {
+        "Name": "Attacks use the targets at Roll",
+        "Hint": "Attack rolls use the targets you have when you click Roll, not when the roll window opened. Untarget and retarget while the Attack Roll window is open, and the card, Hit/Miss and the damage follow the new targets."
       }
     },
     "Keybinding": {

@@ -57,7 +57,7 @@ test("settings register at init in BOOLS order, then showAppliedBy and npcSaveRo
     "handleTokens", "removeAreaButton", "instantCleanup", "concentrationCleanup", "resolveSaves", "autoApplyNpc",
     "promptPlayers", "autoDamageOnHit", "autoApplySelf", "highlightUnapplied", "carefulSpell", "refundCancelledArea",
     "playerStatus", "untargetedSelf", "noSpellStacking", "aimSelfAreas", "stationaryInstantAreas", "autoDamageOnSave",
-    "applyFromCard", "hitMissLabels", "spellWalls", "showAppliedBy", "npcSaveRollMode", "areaWalls",
+    "applyFromCard", "hitMissLabels", "spellWalls", "autoApplyTargets", "retargetAttacks", "showAppliedBy", "npcSaveRollMode", "areaWalls",
   ]);
 });
 
@@ -70,13 +70,13 @@ test("the Escape keybinding registers once at init: PRIORITY, editable Escape, l
       editable: [{ key: "Escape" }], precedence: CONST.KEYBINDING_PRECEDENCE.PRIORITY, onDown: "function" });
 });
 
-test("-13 BOOLS is the literal 21-name list; DEFAULTS has 24 keys; showAppliedBy, npcSaveRollMode and areaWalls stay out of BOOLS", () => {
+test("-13 BOOLS is the literal 23-name list; DEFAULTS has 26 keys; showAppliedBy, npcSaveRollMode and areaWalls stay out of BOOLS", () => {
   const { BOOLS, DEFAULTS } = S.settings;
   assert.deepEqual(BOOLS, [
     "handleTokens", "removeAreaButton", "instantCleanup", "concentrationCleanup", "resolveSaves", "autoApplyNpc",
     "promptPlayers", "autoDamageOnHit", "autoApplySelf", "highlightUnapplied", "carefulSpell", "refundCancelledArea",
     "playerStatus", "untargetedSelf", "noSpellStacking", "aimSelfAreas", "stationaryInstantAreas", "autoDamageOnSave", "applyFromCard",
-    "hitMissLabels", "spellWalls",
+    "hitMissLabels", "spellWalls", "autoApplyTargets", "retargetAttacks",
   ]);
   assert.equal(typeof DEFAULTS.npcSaveRollMode, "string");
   assert.deepEqual({ ...DEFAULTS }, {
@@ -84,7 +84,7 @@ test("-13 BOOLS is the literal 21-name list; DEFAULTS has 24 keys; showAppliedBy
     npcSaveRollMode: "gm", autoApplyNpc: false, promptPlayers: true, autoDamageOnHit: true, autoApplySelf: true,
     highlightUnapplied: true, carefulSpell: true, refundCancelledArea: true, playerStatus: true, untargetedSelf: true,
     noSpellStacking: true, aimSelfAreas: true, stationaryInstantAreas: true, autoDamageOnSave: true, applyFromCard: true, areaWalls: "cover",
-    showAppliedBy: "owners", hitMissLabels: true, spellWalls: true,
+    showAppliedBy: "owners", hitMissLabels: true, spellWalls: true, autoApplyTargets: true, retargetAttacks: true,
   });
   assert.deepEqual(S.settings.LEGACY_ROLL_MODES, ["gmroll", "blindroll", "publicroll"]);
 });

@@ -8,7 +8,7 @@
 export const MODULE = "pentaryn-aoe";
 export const SHORT = "aoe";
 export const NS = "aoe";
-export const VERSION = "0.8.10";                          // === module.json version (core.test pins it)
+export const VERSION = "0.9.0";                           // === module.json version (core.test pins it)
 export const CONTRACT = "pentaryn-aoe/api@1";            // bump the major on a published-shape change
 export const I18N = "PENTARYN_AOE";
 export const CSS = "pa-";
@@ -796,6 +796,71 @@ export function selfApplyReason({ casterUuid = null, targetUuids = [], affectsTy
   }
   if (unique.length !== 1 || unique[0] !== casterUuid) return null;
   return "targeted-self";
+}
+
+/**
+ * 0.9.0 (feedback eapRrg): should a usage card's one effect go onto the creatures it targeted?
+ * Returns "targeted" or null. Bless cast at Marwen, Bazgar and herself left the effect in the tray,
+ * and a player cannot apply an effect to an actor she does not own; the active GM's client applies it.
+ *   - exactly one effect (several are a choice: Guidance) and a `utility` activity (an attack, save or
+ *     enchant activity's effect is for the creature it hits, a heal card is not a buff);
+ *   - not an activity that affects only its user (selfApplyReason's "self-only"), a space or enemies;
+ *   - at least one target that is not just the caster ("targeted-self" covers [caster]);
+ *   - stale-target cap: with a numeric affects count, no more unique targets than that count plus
+ *     the upcast levels (`scaling`), so leftover targets never get a buff by accident.
+ */
+export function targetsApplyReason({ casterUuid = null, targetUuids = [], affectsType = null, affectsCount = null, scaling = 0, activityType = null, effectCount = 0 } = {}) {
+  if (!casterUuid || effectCount !== 1) return null;
+  if (activityType !== "utility") return null;
+  if (TARGETS_REFUSED.has(affectsType)) return null;
+  const unique = [...new Set((targetUuids ?? []).filter(Boolean))];
+  if (!unique.length) return null;
+  if (unique.length === 1 && unique[0] === casterUuid) return null;
+  const count = Number(affectsCount);
+  if (affectsCount !== null && affectsCount !== "" && Number.isFinite(count) && count > 0
+    && unique.length > count + Math.max(0, Number(scaling) || 0)) return null;
+  return "targeted";
+}
+
+/** Affects types a targeted buff is never applied for (dnd5e target.affects.type). */
+const TARGETS_REFUSED = new Set(["self", "space", "enemy"]);
+
+/* -------------------------------------------- */
+/*  Part C — the targets at Roll time           */
+/* -------------------------------------------- */
+
+/** A target descriptor's identity: its token uuid, else its actor uuid. */
+const targetKey = t => t?.token ?? t?.actor ?? t?.uuid ?? null;
+
+/**
+ * 0.9.0 (feedback uC5Rbf): dnd5e snapshots the user's targets when the attack roll dialog OPENS
+ * (Activity#rollAttack) and never looks again, so retargeting while the dialog is open changed
+ * nothing. This answers what the roll should use instead, given the snapshot and the targets at the
+ * Roll click:
+ *   - the same targets in any order → `{ changed: false }`;
+ *   - else `targets` = copies of `fresh`, and each roll target equal to the snapshot's single-target
+ *     AC (dnd5e's own rule: one target → its AC, which is null in total cover; else undefined)
+ *     becomes the fresh one's. A roll target with any other value was set on purpose by the caller
+ *     (config.target) and is kept. null and undefined count as the same only when the old AC was
+ *     nullish.
+ * @param {{stale: object[], fresh: object[], rollTargets?: Array<number|null|undefined>}} o
+ * @returns {{changed: boolean, targets?: object[], rollTargets?: Array<number|null|undefined>, freshAC?: number|null|undefined}}
+ */
+export function retargetAttack({ stale = [], fresh = [], rollTargets = [] } = {}) {
+  stale = Array.isArray(stale) ? stale : [];
+  fresh = Array.isArray(fresh) ? fresh : [];
+  const keys = list => list.map(targetKey).map(String).sort();
+  const a = keys(stale), b = keys(fresh);
+  if (a.length === b.length && a.every((k, i) => k === b[i])) return { changed: false };
+  const staleAC = stale.length === 1 ? stale[0]?.ac : undefined;
+  const freshAC = fresh.length === 1 ? fresh[0]?.ac : undefined;
+  const wasStale = v => (staleAC === null || staleAC === undefined) ? (v === null || v === undefined) : v === staleAC;
+  return {
+    changed: true,
+    targets: fresh.map(t => ({ ...t })),
+    rollTargets: (rollTargets ?? []).map(v => (wasStale(v) ? freshAC : v)),
+    freshAC,
+  };
 }
 
 /** Who an untargeted touch spell may default to the caster for (dnd5e target.affects.type). */

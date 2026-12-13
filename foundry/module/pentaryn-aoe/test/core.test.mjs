@@ -414,10 +414,11 @@ check("player status line: waiting, applied, superseded, nothing to say",
 // 0.8.4 (2026-11-22): live play-test round 4 (wall panels keep the last placed panel's rotation; the hint says the wheel rotates).
 // 0.8.5 (2026-11-22): live play-test round 5 (the wall panel hint names Shift+wheel).
 // 0.8.10 (2026-11-23): FR2-02 (the Wall of Stone concentration line names the caster's token).
+// 0.9.0 (2026-12-13): eapRrg (a targeted buff goes on its targets) and uC5Rbf (attacks use the targets at Roll).
 test("module.json is pentaryn-aoe 0.8.7", () => {
   const manifest = manifestOf(ROOT);
   assert.equal(manifest.id, core.MODULE);
-  assert.equal(manifest.version, "0.8.10");
+  assert.equal(manifest.version, "0.9.0");
 });
 
 test("VERSION === module.json version", () => {
