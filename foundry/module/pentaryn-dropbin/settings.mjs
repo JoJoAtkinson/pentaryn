@@ -119,3 +119,16 @@ export function clearLog() {
   batch = null;
   return queue().add(() => game.settings.set(MODULE, "log", []));
 }
+
+/**
+ * dnd5e's "Auto-Apply Downed" world setting ("none" | "npcs" | "deadOnly" | "all"), read, never
+ * written (deadmark.mjs, 0.4.1). dnd5e's own `dnd5e.settings` first (what its updateDowned reads),
+ * then the registered setting; unreadable (no dnd5e, not registered yet) is "none": nothing is marked.
+ */
+export function autoApplyDowned() {
+  try {
+    return globalThis.dnd5e?.settings?.autoApplyDowned ?? game.settings.get("dnd5e", "autoApplyDowned") ?? "none";
+  } catch {
+    return "none";
+  }
+}

@@ -26,7 +26,7 @@ export {
 
 export const SHORT = "dropbin";
 export const NS = "dropbin";
-export const VERSION = "0.4.0";                         // === module.json version (a test pins it)
+export const VERSION = "0.4.1";                        // === module.json version (a test pins it)
 export const CONTRACT = "pentaryn-dropbin/api@1";
 export const I18N = "PENTARYN_DROPBIN";
 export const CSS = "pd-";
@@ -135,6 +135,49 @@ export function isDeadActor(actor, defeated = "dead") {
   if (actor.type !== "npc" || actor.system?.traits?.important) return false;
   const hp = actor.system?.attributes?.hp;
   return !!hp && Number.isFinite(hp.value) && hp.max > 0 && hp.value <= 0;   // the rule, before the write
+}
+
+/* ------------------------------------------------ Dead for the combatants dnd5e missed (0.4.1) */
+
+/**
+ * Whether the active GM should add dnd5e's own Dead (deadmark.mjs): the hp half of `isDeadActor`
+ * (an NPC not ticked Important, hp.max > 0, hp ≤ 0), not yet carrying the defeated status, while it
+ * is a combatant in ANY combat and dnd5e's Auto-Apply Downed is on. dnd5e writes it only on the
+ * hp-changing client and only when that client views the combat (`Actor#inCombat` reads
+ * `game.combat`), so a combatant killed from elsewhere kept its turn (plan dead-creatures-2026-12 §3.1).
+ * `autoApply` is dnd5e's setting ("none" | "npcs" | "deadOnly" | "all"); "none" is the GM's off switch.
+ */
+export function needsDeadMark(actor, { defeated = "dead", autoApply, inCombat } = {}) {
+  if (!actor || autoApply === "none" || !inCombat) return false;
+  if (actor.statuses?.has?.(defeated ?? "dead")) return false;
+  if (actor.type !== "npc" || actor.system?.traits?.important) return false;
+  const hp = actor.system?.attributes?.hp;
+  return !!hp && Number.isFinite(hp.value) && hp.max > 0 && hp.value <= 0;
+}
+
+/**
+ * A combatant in any of `combats` (a Collection, Map or array of Combats), not only the viewed one.
+ * `Combat#getCombatantsByActor` matches an unlinked token's synthetic actor through its token.
+ */
+export function inAnyCombat(actor, combats) {
+  if (!actor || typeof combats?.values !== "function") return false;
+  for (const c of combats.values()) if (c?.getCombatantsByActor?.(actor)?.length) return true;
+  return false;
+}
+
+/** The ids of the actor's Dead effects that dnd5e's Auto-Apply Downed wrote (`flags.dnd5e.autoDowned`). */
+export const autoDownedDeadIds = actor => (Array.from(actor?.effects ?? []))
+  .filter(e => e?.statuses?.has?.("dead") && e.getFlag?.("dnd5e", "autoDowned")).map(e => e.id);
+
+/**
+ * Whether a healed actor still carries an auto-applied Dead that nobody will take away: dnd5e removes
+ * its autoDowned effects on any heal, except when Auto-Apply Downed is "none" (switched off after the
+ * mark went on). Only then does deadmark.mjs delete it.
+ */
+export function needsDeadClear(actor, { autoApply } = {}) {
+  if (!actor || autoApply !== "none") return false;
+  if (!((actor.system?.attributes?.hp?.value ?? 0) > 0)) return false;
+  return autoDownedDeadIds(actor).length > 0;
 }
 
 /* ------------------------------------------------ the fade under the living (0.4.0, plan §3.3.6) */

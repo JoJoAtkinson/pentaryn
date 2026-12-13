@@ -1,5 +1,35 @@
 # Changelog — Pentaryn Drop Bin (`pentaryn-dropbin`)
 
+## 0.4.1 — 2026-12-13 (dead creatures residual gap; plan `context/plans/dead-creatures-2026-12.md` §3.1, §6)
+
+Declared changes:
+
+- **A 0-HP NPC combatant dnd5e missed gets Dead, so its turn is skipped [declared].** New feature
+  `deadmark.mjs`. dnd5e's Auto-Apply Downed writes Dead only on the client that changed the HP and only
+  when that client views the combat (`Actor#inCombat` reads `game.combat`); dropbin's corpse sync adds
+  Dead only when it makes a pile. So a noLoot NPC, a summon, or any NPC with Item Piles off, killed from
+  a GM tab on another scene, by the headless GM or by a player not viewing the fight, kept its turn. Now
+  the active GM, 400 ms after the change (after dnd5e's write and the corpse sync's 150 ms), adds Dead
+  exactly as dnd5e builds it (static id `dnd5edead0000000`, `flags.dnd5e.autoDowned`,
+  `flags.core.overlay`, `keepId`) to an NPC not ticked Important at 0 HP or below (`hp.max > 0`) that is
+  a combatant in **any** combat, while Auto-Apply Downed is not `none`. Also on `createCombatant` (an
+  NPC killed out of a fight, added later at 0 HP) and a `ready` sweep of every combat. dnd5e removes the
+  effect itself on a heal; dropbin's revive already leaves an autoDowned Dead to dnd5e. Under `none`
+  nothing new is marked, and only a healed creature's leftover autoDowned Dead is removed (dnd5e no
+  longer does). Never writes `combatant.defeated`. Documents only, so the headless GM runs it; with no
+  active GM connected nothing happens. To see it: Auto-Apply Downed `npcs`, Skip Defeated on, a noLoot
+  NPC combatant in a combat the GM tab is not viewing, damage it to 0: the skull appears within about
+  half a second and Next Turn skips it.
+- **A Dead that lands first no longer fails the corpse.** The corpse's own Dead and dnd5e's (or
+  deadmark's) share one static id: when theirs is created while dropbin's add is in flight, dropbin's
+  is refused with `already exists`; `deadAsOverlay` now promotes the Dead that is there to the overlay
+  (one debug line) instead of a `corpse sync failed` warning.
+- Pure exports of `dropbin-core.mjs`: `needsDeadMark`, `inAnyCombat`, `needsDeadClear`,
+  `autoDownedDeadIds`; `settings.mjs` gains `autoApplyDowned()` (a read of dnd5e's setting, never
+  written). No API, setting or flag added.
+- Hooks golden: three load-time registrations (deadmark: `updateActor`, `createCombatant`, `ready`)
+  between corpses and fade, 49 → 52; the describe golden's `hooks` list follows.
+
 ## 0.4.0 — 2026-12-13 (dead creatures, feedback `DyTSYC` / `UsK0VE`; plan `context/plans/dead-creatures-2026-12.md` PR-1)
 
 Declared changes:

@@ -11,6 +11,7 @@
  *   piles.mjs            ADAPTER: every game.itempiles touch (API, drop hook, Svelte store)
  *   socketlib-adapter.mjs ADAPTER: the player → GM ledger relay
  *   corpses.mjs          FEATURE: dead NPCs become lootable piles, the drawn eye, the GM HUD
+ *   deadmark.mjs         FEATURE: dnd5e's Dead on a 0-HP NPC combatant dnd5e missed (any combat, 0.4.1)
  *   fade.mjs             FEATURE: a body's Dead overlay and eye fade while a living token stands on it
  *   loot.mjs             FEATURE: the Loot all button
  *   noloot.mjs           FEATURE: the GM's "Never loot this" on an item (pile menu, sheet header, API)
@@ -19,10 +20,10 @@
  *   itempiles.mjs        FEATURE: attunement repair, container locks, directory filters, in-view rule
  *   lib/*.mjs            vendored kit — never edited here (scripts/foundry/blueprint/vendor.py)
  *
- * Lifecycle: module body → corpses, fade, loot, noloot and the shim install; the `init` listener (settings) is
+ * Lifecycle: module body → corpses, deadmark, fade, loot, noloot and the shim install; the `init` listener (settings) is
  * registered; then the ledger and the Item Piles patches install — all synchronously, in this
  * order, so every listener keeps its place against other modules (golden/hooks.json). ready, in
- * registration order: the corpse eye migration; the ledger (capture hooks, then the API is built
+ * registration order: the corpse eye migration, base release and filter check; the deadmark sweep; the ledger (capture hooks, then the API is built
  * and published on module.api and game.pentaryn.dropbin, D2); then the Item Piles patches
  * (attunement repair, then locks and the GM backfills).
  *
@@ -37,6 +38,7 @@ import { hookRegistry } from "./lib/hooks.mjs";
 import { makeLog } from "./lib/log.mjs";
 import { publishNamespace } from "./lib/publish.mjs";
 import * as corpses from "./corpses.mjs";
+import * as deadmark from "./deadmark.mjs";
 import * as fade from "./fade.mjs";
 import * as loot from "./loot.mjs";
 import * as noloot from "./noloot.mjs";
@@ -45,7 +47,7 @@ import * as ledger from "./ledger.mjs";
 import * as itempiles from "./itempiles.mjs";
 
 /** Features in load order; `init` registers between the shim and the ledger. */
-const BEFORE_INIT = [corpses, fade, loot, noloot, shim];
+const BEFORE_INIT = [corpses, deadmark, fade, loot, noloot, shim];
 const AFTER_INIT = [ledger, itempiles];
 
 const log = makeLog(MODULE);

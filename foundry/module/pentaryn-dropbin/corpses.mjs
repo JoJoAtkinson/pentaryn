@@ -268,11 +268,21 @@ async function releaseOrphanBases() {
   await releaseBases(Array.from(game.actors ?? []).filter(a => ourCorpse(a)));
 }
 
-/** Make sure the actor carries Dead as the big overlay (adding it, or promoting a corner icon). */
+/**
+ * Make sure the actor carries Dead as the big overlay (adding it, or promoting a corner icon). Our add
+ * and dnd5e's (or deadmark's) share one static id: when theirs lands while ours is in flight, ours is
+ * refused with "already exists", and theirs is promoted instead of failing the corpse (0.4.1).
+ */
 async function deadAsOverlay(actor) {
   if (!actor) return;
-  const dead = actor.effects.filter(e => e.statuses?.has("dead"));
-  if (!dead.length) { await actor.toggleStatusEffect("dead", { active: true, overlay: true }); return; }
+  let dead = actor.effects.filter(e => e.statuses?.has("dead"));
+  if (!dead.length) {
+    try { await actor.toggleStatusEffect("dead", { active: true, overlay: true }); return; } catch (err) {
+      if (!/already exists/i.test(String(err?.message ?? err))) throw err;
+      console.debug(`${MODULE} | corpse: Dead on ${actor.name} was added by another writer first`);
+      dead = actor.effects.filter(e => e.statuses?.has("dead"));
+    }
+  }
   const flat = dead.filter(e => !e.flags?.core?.overlay).map(e => ({ _id: e.id, "flags.core.overlay": true }));
   if (flat.length) await actor.updateEmbeddedDocuments("ActiveEffect", flat);
 }

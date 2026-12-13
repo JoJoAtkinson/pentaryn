@@ -594,7 +594,7 @@ test("dropbin-M5: isDead is always a boolean (manifest: returns boolean)", () =>
 /* ── 0.4.0: the shared definition of dead (plan dead-creatures-2026-12 §3.1) ───────────────────── */
 
 // TWIN TABLE: pentaryn-movement/test/core.test.mjs pins the same cases against its own isDeadActor
-// (movement-core.mjs). Change one, change both (plan §3.4).
+// (movement-core.mjs). Change one, change both (plan §3.4). needsDeadMark (0.4.1) is pinned here too.
 const DEAD_CASES = [
   ["null", null, false],
   ["undefined", undefined, false],
@@ -619,6 +619,40 @@ test("0.4.0 twin table: isDeadActor (dropbin-core) and corpses.isDead agree, cas
     assert.strictEqual(isDeadActor(actor), want, `isDeadActor: ${label}`);
     assert.strictEqual(corpses.isDead(actor), want, `corpses.isDead: ${label}`);
   }
+});
+
+// 0.4.1 deadmark: needsDeadMark is isDeadActor's hp half (the Dead status is what it writes, so a
+// carrier is never marked again). Same table, in combat with Auto-Apply Downed on.
+test("0.4.1 twin check: needsDeadMark agrees with isDeadActor on the hp half of the table; never on a Dead carrier", async () => {
+  const { isDeadActor, needsDeadMark } = await import("../dropbin-core.mjs");
+  for (const [label, actor] of DEAD_CASES) {
+    const carries = !!actor?.statuses?.has?.("dead");
+    const want = carries ? false : isDeadActor(actor);
+    assert.strictEqual(needsDeadMark(actor, { autoApply: "npcs", inCombat: true }), want, `needsDeadMark: ${label}`);
+  }
+});
+
+test("0.4.1: a Dead that lands while the corpse's own add is in flight is promoted, not a failed corpse", async () => {
+  const tok = goblin(null);
+  const theirs = { id: "dnd5edead0000000", statuses: new Set(["dead"]), flags: { dnd5e: { autoDowned: true } } };
+  const promoted = [];
+  tok.actor.toggleStatusEffect = async () => {
+    tok.actor.effects.push(theirs);
+    tok.actor.statuses.add("dead");
+    throw new Error("The _id [dnd5edead0000000] already exists within the ActiveEffect collection");
+  };
+  tok.actor.updateEmbeddedDocuments = async (type, updates) => { promoted.push(...updates); return updates; };
+  const warn = mock.method(console, "warn", () => {});
+  const debug = mock.method(console, "debug", () => {});
+  try {
+    await corpses.toCorpse(tok);
+    assert.equal(warn.mock.callCount(), 0, "no corpse failure");
+  } finally {
+    warn.mock.restore();
+    debug.mock.restore();
+  }
+  assert.equal(tok.flags[MOD]?.corpse, true);
+  assert.deepEqual(promoted, [{ _id: "dnd5edead0000000", "flags.core.overlay": true }], "theirs becomes the overlay");
 });
 
 test("0.4.0: isDeadActor reads the configured defeated status id", async () => {

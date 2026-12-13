@@ -1,0 +1,364 @@
+// 0.4.1 [declared] (plan dead-creatures-2026-12 §3.1, the residual gap): dnd5e writes Dead on a 0-HP
+// unimportant NPC only on the hp-changing client, and only when that client views the combat, so a
+// noLoot NPC, a summon or any NPC with Item Piles off killed from elsewhere kept its turn. The active
+// GM adds dnd5e's own Dead (same id, same flags) 400 ms later for a combatant of ANY combat.
+import { mock, test } from "node:test";
+import assert from "node:assert/strict";
+import { GM, PLAYER, addScene, dropbinWorld, makeActor } from "./fixtures/world.mjs";
+import { StubCollection } from "./kit/foundry-stub.mjs";
+import { needsDeadMark, inAnyCombat, needsDeadClear } from "../dropbin-core.mjs";
+
+mock.timers.enable({ apis: ["setTimeout"] });
+
+const MOD = "pentaryn-dropbin";
+const DEAD_ID = "dnd5edead0000000";
+const F = await dropbinWorld();
+globalThis.dnd5e = { settings: { autoApplyDowned: "npcs" } };
+
+/* ActiveEffect as dnd5e uses it: fromStatusEffect builds the static-id effect, create(…, {keepId}) writes it. */
+const creates = [];
+let createImpl = null;
+globalThis.ActiveEffect = { implementation: {
+  fromStatusEffect: async id => ({
+    id: DEAD_ID, _id: DEAD_ID, statuses: new Set([id]), flags: {},
+    updateSource(u) { foundry.utils.mergeObject(this.flags, u.flags ?? {}); },
+    getFlag(s, k) { return this.flags?.[s]?.[k]; },
+  }),
+  create: async (effect, options) => {
+    creates.push({ on: options.parent.name, id: effect.id, flags: F.plain(effect.flags), keepId: options.keepId });
+    if (createImpl) return createImpl(effect, options);
+    options.parent.effects.set(effect.id, effect);
+    options.parent.statuses.add("dead");
+    return effect;
+  },
+} };
+
+let seq = 0;
+/** A noLoot NPC (dropbin's corpse sync never touches it) at `hp`/`max`, world actor or a token's synthetic one. */
+function npc({ hp = 0, max = 10, type = "npc", important = false, name } = {}) {
+  const n = String(++seq).padStart(4, "0");
+  const actor = makeActor(F, { id: `actorNpc0000${n}`, name: name ?? `Npc ${n}`, type, flags: { [MOD]: { noLoot: true } },
+    system: { traits: { important }, attributes: { hp: { value: hp, max } } } });
+  Object.assign(actor, {
+    statuses: new Set(),
+    effects: new StubCollection(),
+    deleteEmbeddedDocuments: async (kind, ids) => {
+      F.calls.push({ op: "deleteEmbeddedDocuments", on: actor.name, kind, ids });
+      for (const id of ids) actor.effects.delete(id);
+      actor.statuses.delete("dead");
+      return ids;
+    },
+  });
+  return actor;
+}
+
+/** A Combat whose getCombatantsByActor matches as core's does (an unlinked synthetic actor by its token). */
+function combat(id, actors = []) {
+  const combatants = new StubCollection(actors.map((a, i) => ({ id: `${id}C${i}`, actorId: a.id, tokenId: a.token?.id ?? null, actor: a })));
+  const c = {
+    id, combatants,
+    getCombatantsByActor(actor) {
+      if (actor?.isToken) return combatants.filter(x => x.tokenId === actor.token.id);
+      return combatants.filter(x => x.actorId === (actor?.id ?? actor));
+    },
+    add(actor) {
+      const row = { id: `${id}C${combatants.size}`, actorId: actor.id, tokenId: actor.token?.id ?? null, actor };
+      combatants.set(row.id, row);
+      return row;
+    },
+  };
+  F.game.combats.set(id, c);
+  return c;
+}
+
+const flush = async () => { for (let i = 0; i < 10; i++) await new Promise(r => setImmediate(r)); };
+const hpTo = (actor, value) => {
+  actor.system.attributes.hp.value = value;
+  Hooks.callAll("updateActor", actor, { system: { attributes: { hp: { value } } } }, {}, game.user.id);
+};
+const since = n => creates.slice(n);
+
+// The viewed combat is another fight: dnd5e's Actor#inCombat would say no for every NPC below.
+const elsewhere = combat("combatViewed0001", []);
+F.game.combat = elsewhere;
+
+// Set up before ready: a 0-HP NPC already a combatant (it died while no GM was connected).
+const stale = npc({ name: "Stale" });
+combat("combatStale00001", [stale]);
+
+await import("../dropbin.mjs");
+const { DEADMARK_MS } = await import("../deadmark.mjs");
+const quiet = async fn => {
+  const keep = { log: console.log, debug: console.debug, warn: console.warn };
+  console.log = console.debug = console.warn = () => {};
+  try { return await fn(); } finally { Object.assign(console, keep); }
+};
+await quiet(async () => { F.fire("init"); F.fire("ready"); await flush(); });
+
+/* ── the pure rules ───────────────────────────────────────────────────────── */
+
+const on = { autoApply: "npcs", inCombat: true };
+test("needsDeadMark: the case table", () => {
+  const a = (o = {}) => ({ type: "npc", statuses: new Set(), system: { traits: { important: false }, attributes: { hp: { value: 0, max: 10 } } }, ...o });
+  const rows = [
+    ["unimportant NPC 0/10 in combat", a(), on, true],
+    ["Important", a({ system: { traits: { important: true }, attributes: { hp: { value: 0, max: 10 } } } }), on, false],
+    ["PC", a({ type: "character" }), on, false],
+    ["hp.max 0", a({ system: { attributes: { hp: { value: 0, max: 0 } } } }), on, false],
+    ["already Dead", a({ statuses: new Set(["dead"]) }), on, false],
+    ["autoApply none", a(), { autoApply: "none", inCombat: true }, false],
+    ["not in any combat", a(), { autoApply: "npcs", inCombat: false }, false],
+    ["hp -3", a({ system: { attributes: { hp: { value: -3, max: 10 } } } }), on, true],
+    ["hp NaN", a({ system: { attributes: { hp: { value: NaN, max: 10 } } } }), on, false],
+    ["deadOnly still marks the unimportant", a(), { autoApply: "deadOnly", inCombat: true }, true],
+    ["a configured defeated id", a({ statuses: new Set(["defeated"]) }), { ...on, defeated: "defeated" }, false],
+    ["null", null, on, false],
+  ];
+  for (const [label, actor, opts, want] of rows) assert.strictEqual(needsDeadMark(actor, opts), want, label);
+});
+
+test("inAnyCombat: any combat, not the viewed one; an unlinked actor through its token; none", () => {
+  const linked = { id: "actorA0000000001" };
+  const synthetic = { id: "actorA0000000001", isToken: true, token: { id: "tokSyn0000000001" } };
+  const mk = rows => ({ getCombatantsByActor: a => rows.filter(r => (a.isToken ? r.tokenId === a.token.id : r.actorId === a.id)) });
+  const viewed = mk([]), other = mk([{ actorId: "actorA0000000001", tokenId: null }]);
+  assert.equal(inAnyCombat(linked, new Map([["v", viewed], ["o", other]])), true, "only in the combat nobody views");
+  assert.equal(inAnyCombat(synthetic, [mk([{ actorId: "actorA0000000001", tokenId: "tokSyn0000000001" }])]), true, "matched by token");
+  assert.equal(inAnyCombat(synthetic, [other]), false, "another token of the same base actor is not this one");
+  assert.equal(inAnyCombat(linked, new Map()), false, "no combats");
+  assert.equal(inAnyCombat(linked, undefined), false);
+});
+
+test("needsDeadClear: only under 'none', healed, with dnd5e's autoDowned Dead", () => {
+  const dead = autoDowned => ({ id: DEAD_ID, statuses: new Set(["dead"]), getFlag: (s, k) => (s === "dnd5e" && k === "autoDowned" ? autoDowned : undefined) });
+  const a = (hp, eff) => ({ type: "npc", system: { attributes: { hp: { value: hp, max: 10 } } }, effects: [eff] });
+  assert.equal(needsDeadClear(a(5, dead(true)), { autoApply: "none" }), true);
+  assert.equal(needsDeadClear(a(5, dead(true)), { autoApply: "npcs" }), false, "dnd5e removes its own");
+  assert.equal(needsDeadClear(a(5, dead(undefined)), { autoApply: "none" }), false, "a GM's Dead is not ours");
+  assert.equal(needsDeadClear(a(0, dead(true)), { autoApply: "none" }), false, "still at 0");
+  assert.equal(DEADMARK_MS, 400, "after dnd5e's write and the corpse sync's 150 ms");
+});
+
+/* ── the feature ──────────────────────────────────────────────────────────── */
+
+test("ready sweep: a 0-HP combatant from before ready is marked", async () => {
+  const n = creates.length;
+  mock.timers.tick(400);
+  await flush();
+  assert.deepEqual(since(n).map(c => c.on), ["Stale"]);
+  assert.equal(stale.statuses.has("dead"), true);
+});
+
+test("active GM: a noLoot NPC to 0 in a combat nobody views gets exactly one dnd5e-shaped Dead after 400 ms", async () => {
+  const gob = npc();
+  combat("combatA000000001", [gob]);
+  const n = creates.length;
+  hpTo(gob, 0);
+  mock.timers.tick(399);
+  await flush();
+  assert.equal(since(n).length, 0, "nothing before 400 ms (dnd5e and the corpse sync go first)");
+  mock.timers.tick(1);
+  await flush();
+  assert.deepEqual(since(n), [{ on: gob.name, id: DEAD_ID, flags: { dnd5e: { autoDowned: true }, core: { overlay: true } }, keepId: true }]);
+  mock.timers.tick(2000);
+  await flush();
+  assert.equal(since(n).length, 1, "one create");
+});
+
+test("a non-GM client schedules nothing", async () => {
+  const gob = npc();
+  combat("combatB000000001", [gob]);
+  const n = creates.length;
+  F.become({ userId: PLAYER });
+  try {
+    hpTo(gob, 0);
+    mock.timers.tick(400);
+    await flush();
+  } finally {
+    F.become({ userId: GM });
+  }
+  mock.timers.tick(400);
+  await flush();
+  assert.equal(since(n).length, 0);
+});
+
+test("Dead already there at 100 ms (dnd5e on the viewing client): no create", async () => {
+  const gob = npc();
+  combat("combatC000000001", [gob]);
+  const n = creates.length;
+  hpTo(gob, 0);
+  mock.timers.tick(100);
+  gob.effects.set(DEAD_ID, { id: DEAD_ID, statuses: new Set(["dead"]) });
+  gob.statuses.add("dead");
+  mock.timers.tick(400);
+  await flush();
+  assert.equal(since(n).length, 0);
+});
+
+test("three hp updates inside 100 ms: one create", async () => {
+  const gob = npc({ hp: 9 });
+  combat("combatD000000001", [gob]);
+  const n = creates.length;
+  hpTo(gob, 4);
+  mock.timers.tick(40);
+  hpTo(gob, 1);
+  mock.timers.tick(40);
+  hpTo(gob, 0);
+  mock.timers.tick(400);
+  await flush();
+  assert.equal(since(n).length, 1);
+});
+
+test("not a combatant anywhere: not marked; added to a combat at 0 HP (createCombatant): marked", async () => {
+  const gob = npc({ hp: 5 });
+  const n = creates.length;
+  hpTo(gob, 0);
+  mock.timers.tick(400);
+  await flush();
+  assert.equal(since(n).length, 0, "out of combat stays unmarked, as dnd5e");
+  const fight = combat("combatE000000001", []);
+  Hooks.callAll("createCombatant", fight.add(gob), {}, game.user.id);
+  mock.timers.tick(400);
+  await flush();
+  assert.deepEqual(since(n).map(c => c.on), [gob.name]);
+});
+
+test("Important, a PC, a prop with hp.max 0: never marked; unticking Important on the 0-HP NPC marks it", async () => {
+  const boss = npc({ important: true });
+  const pc = npc({ type: "character" });
+  const prop = npc({ max: 0 });
+  combat("combatF000000001", [boss, pc, prop]);
+  const n = creates.length;
+  for (const a of [boss, pc, prop]) hpTo(a, 0);
+  mock.timers.tick(400);
+  await flush();
+  assert.equal(since(n).length, 0);
+  boss.system.traits.important = false;
+  Hooks.callAll("updateActor", boss, { system: { traits: { important: false } } }, {}, game.user.id);
+  mock.timers.tick(400);
+  await flush();
+  assert.deepEqual(since(n).map(c => c.on), [boss.name]);
+});
+
+test("an unlinked token's synthetic actor (its delta) is resolved by uuid and marked on itself", async () => {
+  const gob = npc();
+  gob.isToken = true;
+  const scene = addScene(F, { id: "sceneDeadmark001", tokens: [{ id: "tokDeadmark00001", name: gob.name, actorId: gob.id, actorLink: false, actor: gob }] });
+  const tok = scene.tokens.get("tokDeadmark00001");
+  Object.defineProperty(gob, "token", { value: tok, enumerable: false });
+  Object.defineProperty(gob, "parent", { value: tok, enumerable: false, writable: true });
+  F.game.actors.delete(gob.id);                     // only the token's synthetic actor exists
+  assert.equal(gob.uuid, `Scene.sceneDeadmark001.Token.tokDeadmark00001.Actor.${gob.id}`);
+  combat("combatSyn0000001", [gob]);
+  const n = creates.length;
+  hpTo(gob, 0);
+  mock.timers.tick(400);
+  await flush();
+  assert.deepEqual(since(n).map(c => c.on), [gob.name]);
+  assert.equal(gob.statuses.has("dead"), true);
+});
+
+test("a linked actor in two combats gets one mark", async () => {
+  const gob = npc();
+  combat("combatG000000001", [gob]);
+  combat("combatG000000002", [gob]);
+  const n = creates.length;
+  hpTo(gob, 0);
+  mock.timers.tick(400);
+  await flush();
+  assert.equal(since(n).length, 1);
+});
+
+test("Auto-Apply Downed 'none': nothing marked; a healed NPC's leftover autoDowned Dead is removed", async () => {
+  globalThis.dnd5e.settings.autoApplyDowned = "none";
+  try {
+    const gob = npc();
+    combat("combatH000000001", [gob]);
+    const n = creates.length;
+    hpTo(gob, 0);
+    mock.timers.tick(400);
+    await flush();
+    assert.equal(since(n).length, 0, "the GM switched the automation off");
+    gob.effects.set(DEAD_ID, { id: DEAD_ID, statuses: new Set(["dead"]), getFlag: (s, k) => (s === "dnd5e" && k === "autoDowned") || undefined });
+    gob.statuses.add("dead");
+    hpTo(gob, 6);
+    mock.timers.tick(400);
+    await flush();
+    assert.deepEqual(F.calls.filter(c => c.op === "deleteEmbeddedDocuments" && c.on === gob.name).map(c => c.ids), [[DEAD_ID]]);
+  } finally {
+    globalThis.dnd5e.settings.autoApplyDowned = "npcs";
+  }
+});
+
+test("under 'npcs' a heal is dnd5e's: deadmark deletes nothing", async () => {
+  const gob = npc();
+  combat("combatI000000001", [gob]);
+  hpTo(gob, 0);
+  mock.timers.tick(400);
+  await flush();
+  assert.equal(gob.statuses.has("dead"), true);
+  hpTo(gob, 6);
+  mock.timers.tick(400);
+  await flush();
+  assert.equal(F.calls.filter(c => c.op === "deleteEmbeddedDocuments" && c.on === gob.name).length, 0);
+});
+
+test("a create that loses the race ('already exists'): no throw, no warn, one debug line", async () => {
+  const gob = npc();
+  combat("combatJ000000001", [gob]);
+  createImpl = async () => { throw new Error(`The _id [${DEAD_ID}] already exists within the ActiveEffect collection`); };
+  const warn = mock.method(console, "warn", () => {});
+  const debug = mock.method(console, "debug", () => {});
+  try {
+    hpTo(gob, 0);
+    mock.timers.tick(400);
+    await flush();
+    assert.equal(warn.mock.callCount(), 0);
+    assert.equal(debug.mock.calls.filter(c => String(c.arguments[0]).startsWith(`${MOD} | deadmark:`)).length, 1);
+  } finally {
+    createImpl = null;
+    warn.mock.restore();
+    debug.mock.restore();
+  }
+});
+
+test("any other failure is one prefixed warning", async () => {
+  const gob = npc();
+  combat("combatK000000001", [gob]);
+  createImpl = async () => { throw new Error("permission denied"); };
+  const warn = mock.method(console, "warn", () => {});
+  try {
+    hpTo(gob, 0);
+    mock.timers.tick(400);
+    await flush();
+    assert.equal(warn.mock.callCount(), 1);
+    assert.match(String(warn.mock.calls[0].arguments[0]), /^pentaryn-dropbin \| deadmark: could not update Dead on /);
+  } finally {
+    createImpl = null;
+    warn.mock.restore();
+  }
+});
+
+test("the actor is gone when the timer fires (a summon riders removed): nothing", async () => {
+  const gob = npc();
+  combat("combatL000000001", [gob]);
+  const n = creates.length;
+  hpTo(gob, 0);
+  mock.timers.tick(100);
+  F.game.actors.delete(gob.id);
+  mock.timers.tick(400);
+  await flush();
+  assert.equal(since(n).length, 0);
+});
+
+test("uninstall() cancels a pending mark", async () => {
+  const { uninstall } = await import("../deadmark.mjs");
+  const gob = npc();
+  combat("combatM000000001", [gob]);
+  const n = creates.length;
+  hpTo(gob, 0);
+  uninstall();
+  mock.timers.tick(400);
+  await flush();
+  assert.equal(since(n).length, 0);
+});
