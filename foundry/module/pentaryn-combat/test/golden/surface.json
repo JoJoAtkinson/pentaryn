@@ -132,6 +132,7 @@
   "core.damageAtZero": "damageAtZero",
   "core.damageBonuses": "damageBonuses",
   "core.dashChanges": "dashChanges",
+  "core.deadSettingsOff": "deadSettingsOff",
   "core.defaultWeapon": "defaultWeapon",
   "core.deltasConsumed": "deltasConsumed",
   "core.dockRect": "dockRect",
