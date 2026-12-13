@@ -1,5 +1,124 @@
 # Changelog — Pentaryn Drop Bin (`pentaryn-dropbin`)
 
+## 0.4.5 — 2026-12-13 (PR #9 review, fourth round)
+
+Declared changes:
+
+- **The corpse sync adds no Dead to a creature healed while it waited [declared].** `deadAsOverlay`
+  waits up to 2 s for dnd5e's or deadmark's Dead, then its own 0–600 ms draw; it now re-reads the
+  actor before its own create and adds none unless the body is still dead by the shared rule
+  (`isDeadActor`). A creature healed or HUD-revived in that window used to keep dropbin's Dead: still a
+  pile, its turn skipped. Now the hp change's queued sync reverts the corpse. At the table: hit an
+  unimportant NPC in a fight to 0 and heal it within ~2 s; it stands up as a creature, no Dead.
+- **deadmark re-checks the whole rule after its draw [declared].** After the 0–600 ms jitter it
+  re-read the actor but checked only for someone else's Dead; it now re-runs `needsDeadMark` (hp ≤ 0,
+  not Important, a combatant of some combat, Auto-Apply Downed on). An NPC healed during the draw no
+  longer gets an autoDowned Dead that nothing clears.
+
+## 0.4.4 — 2026-12-13 (PR #9 review, third round)
+
+Declared changes:
+
+- **The Web Locks tab election is gone [declared].** 0.4.3's `tabs-adapter.mjs` let only the lock
+  holder run deadmark and the corpse sync, which broke more than it fixed: a second tab of the same GM
+  user (the one waiting in line) never wrote Dead, a tab that died without closing held the lock for
+  good, a handover lost the corpse conversion in flight, and a hot re-import re-queued. Every tab of
+  the active GM account runs them again, as in 0.4.2.
+- **Jitter, then re-read, before creating Dead [declared].** Instead, before deadmark creates Dead
+  (and before the corpse sync adds its own) each tab waits its own random 0–600 ms (`deadJitter`,
+  `DEAD_JITTER_MS` in the core) and re-reads the actor: a Dead another tab (or dnd5e) wrote meanwhile
+  is skipped (deadmark) or promoted to the overlay (corpse sync). Residual: two tabs of the same GM
+  account whose draws land within one round trip of each other can still both create, very rarely —
+  core's red "already exists" toast on one, one Dead on the actor.
+- **The corpse sync's wait for dnd5e's or deadmark's Dead is a 2 s wall-clock deadline [declared]**
+  (`Date.now()`), not 20 polls: a background tab's throttled timers stretched 0.4.3's wait to ~20 s.
+- **`inAnyCombat`: a combatant whose token is gone does not count [declared].** For a world actor only
+  a combatant whose token is linked (`c.token?.actorLink === true`) or that has no `tokenId` at all
+  counts; one with a `tokenId` whose token cannot be found (0.4.3 counted it) does not.
+
+Kept from 0.4.3: the `none`-mode heal clear, `dnd5eWritesHere` only when Auto-Apply Downed is not
+`none`, and the corpse sync waiting for dnd5e's or deadmark's Dead.
+
+## 0.4.3 — 2026-12-13 (PR #9 review, second round)
+
+Declared changes:
+
+- **One tab of the GM account writes [declared].** `users.activeGM.isSelf` is true in every tab of that
+  account, so two open GM tabs both ran deadmark (and the corpse sync), both created
+  `dnd5edead0000000` after the 1 s wait, and the server refused one: a red "The _id … already exists"
+  toast on that tab on every such kill. No create option avoids the toast (core's
+  `SocketInterface#handleError` runs before the rejection). New adapter `tabs-adapter.mjs`: at `init`
+  each tab asks the browser's Web Locks API for one lock per world and user; only the holder runs
+  deadmark and the corpse sync, and when it closes the next tab takes over and re-runs deadmark's
+  sweep. No document writes, no extra wait. Residual: the same GM account in two different browsers
+  or machines (two locks), and an origin without Web Locks (plain http other than localhost), where
+  every tab runs as before. To see it: two GM tabs on one combat in the same browser, kill a noLoot NPC
+  from a player's client: one skull, no red toast in either tab.
+- **Under Auto-Apply Downed `none`, the GM's own heal clears a leftover Dead again [declared].**
+  0.4.2 skipped the GM tab's own hp change on an NPC in the combat it views as "dnd5e's", but dnd5e's
+  `updateDowned` returns at once under `none`, so a leftover autoDowned Dead stayed on a healed
+  creature. `dnd5eWritesHere` now takes the setting (new pure `dnd5eWritesDowned` in the core).
+- **A sidebar actor is not "in combat" through its unlinked tokens [declared].** Core's
+  `getCombatantsByActor` matches a world actor by `actorId`, also through combatants whose token is
+  unlinked, so an hp change on the base actor put Dead on it and every later token inherited it.
+  `inAnyCombat` counts a world actor only through a linked or tokenless combatant.
+- **The corpse sync waits for dnd5e's or deadmark's Dead instead of racing it [declared].** On the
+  GM's own kill while viewing the fight, the corpse sync (150 ms after the hp change) created Dead
+  while dnd5e's own create was in flight: the same red toast. Now, for an unimportant 0-HP NPC in any
+  combat with Auto-Apply Downed on (exactly where dnd5e or deadmark writes it), `deadAsOverlay` waits up
+  to 2 s (`2 × DEADMARK_MS`) for that Dead, already the overlay, and adds its own only if none came.
+  Out of combat, under `none`, or an Important NPC with Dead, it adds or promotes at once as before.
+  The pile itself is not delayed. `DEADMARK_MS` moved to the core (deadmark re-exports it).
+
+## 0.4.2 — 2026-12-13 (PR #9 review)
+
+Declared changes:
+
+- **deadmark no longer races dnd5e on the GM's own hit [declared].** `users.activeGM` is the GM with
+  the highest role, so while Joe (Gamemaster) is connected deadmark runs on his tab. When he damaged an
+  NPC in the combat he was viewing, dnd5e's `onUpdateHP` wrote Dead there after two round trips
+  (`updateBloodied`, then the create) while deadmark's 400 ms timer ran from the same broadcast; over
+  the tunnel both creates of `dnd5edead0000000` could go out, and the loser showed a red error toast.
+  Now an hp change whose `userId` is this client's, on an actor that is `inCombat`, is skipped (dnd5e's
+  own predicate on the writing client, so dnd5e is certain to write). New export `dnd5eWritesHere`.
+- **`DEADMARK_MS` 400 → 1000 ms**, so a remote writer's two round trips land before deadmark reads.
+- **Docs corrected:** a refused create is not quiet. Core's `SocketInterface#handleError` runs
+  `console.error` and `ui.notifications.error` on the creating client before the promise rejects, so a
+  lost race (deadmark's or the corpse sync's `deadAsOverlay`) shows a red toast on that tab; the catch
+  only prevents the warning and the unhandled rejection. The 0.4.1 entry below said "one debug line".
+
+## 0.4.1 — 2026-12-13 (dead creatures residual gap; plan `context/plans/dead-creatures-2026-12.md` §3.1, §6)
+
+Declared changes:
+
+- **A 0-HP NPC combatant dnd5e missed gets Dead, so its turn is skipped [declared].** New feature
+  `deadmark.mjs`. dnd5e's Auto-Apply Downed writes Dead only on the client that changed the HP and only
+  when that client views the combat (`Actor#inCombat` reads `game.combat`); dropbin's corpse sync adds
+  Dead only when it makes a pile. So a noLoot NPC, a summon, or any NPC with Item Piles off, killed from
+  a GM tab on another scene, by the headless GM or by a player not viewing the fight, kept its turn. Now
+  the active GM, 400 ms after the change (after dnd5e's write and the corpse sync's 150 ms), adds Dead
+  exactly as dnd5e builds it (static id `dnd5edead0000000`, `flags.dnd5e.autoDowned`,
+  `flags.core.overlay`, `keepId`) to an NPC not ticked Important at 0 HP or below (`hp.max > 0`) that is
+  a combatant in **any** combat, while Auto-Apply Downed is not `none`. Also on `createCombatant` (an
+  NPC killed out of a fight, added later at 0 HP) and a `ready` sweep of every combat. dnd5e removes the
+  effect itself on a heal; dropbin's revive already leaves an autoDowned Dead to dnd5e. Under `none`
+  nothing new is marked, and only a healed creature's leftover autoDowned Dead is removed (dnd5e no
+  longer does). Never writes `combatant.defeated`. Documents only, so the headless GM runs it; with no
+  active GM connected nothing happens. To see it: Auto-Apply Downed `npcs`, Skip Defeated on, a noLoot
+  NPC combatant in a combat the GM tab is not viewing, damage it to 0: the skull appears within about
+  half a second and Next Turn skips it.
+- **A Dead that lands first no longer fails the corpse.** The corpse's own Dead and dnd5e's (or
+  deadmark's) share one static id: when theirs is created while dropbin's add is in flight, dropbin's
+  is refused with `already exists`; `deadAsOverlay` now promotes the Dead that is there to the overlay
+  (one debug line) instead of a `corpse sync failed` warning. (Correction, 0.4.2: core has already
+  shown a red error toast and a console.error on that client for the refused create; only the warning
+  is gone.)
+- Pure exports of `dropbin-core.mjs`: `needsDeadMark`, `inAnyCombat`, `needsDeadClear`,
+  `autoDownedDeadIds`; `settings.mjs` gains `autoApplyDowned()` (a read of dnd5e's setting, never
+  written). No API, setting or flag added.
+- Hooks golden: three load-time registrations (deadmark: `updateActor`, `createCombatant`, `ready`)
+  between corpses and fade, 49 → 52; the describe golden's `hooks` list follows.
+
 ## 0.4.0 — 2026-12-13 (dead creatures, feedback `DyTSYC` / `UsK0VE`; plan `context/plans/dead-creatures-2026-12.md` PR-1)
 
 Declared changes:

@@ -45,8 +45,10 @@
 
 import {
   MODULE, showEye, eyePlacement, needsRedraw, isActiveGMSelf, isOurCorpse as ourCorpse, hasNoLoot as noLoot, isPileFlagged,
-  isSummoned, corpseItemFilters, naturalFilterCheck, isDeadActor, EYE_KEY, fadeAlpha,
+  isSummoned, corpseItemFilters, naturalFilterCheck, isDeadActor, EYE_KEY, fadeAlpha, DEADMARK_MS, needsDeadMark, inAnyCombat,
+  deadJitter,
 } from "./dropbin-core.mjs";
+import { autoApplyDowned } from "./settings.mjs";
 import { api as itemPilesApi, isValidItemPile, isItemPileEmpty, turnTokensIntoItemPiles, revertTokensFromItemPiles, itemFilters } from "./piles.mjs";
 
 const OBSERVER = CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER;
@@ -268,11 +270,73 @@ async function releaseOrphanBases() {
   await releaseBases(Array.from(game.actors ?? []).filter(a => ourCorpse(a)));
 }
 
-/** Make sure the actor carries Dead as the big overlay (adding it, or promoting a corner icon). */
+/**
+ * Whether someone else is about to write dnd5e's Dead on this actor: dnd5e itself (on the client that
+ * changed the hp, when it views the combat) or deadmark (DEADMARK_MS after the change, on this tab).
+ * Both write it exactly when deadmark's rule holds: Auto-Apply Downed on, an unimportant 0-HP NPC, a
+ * combatant of some combat. Off that rule (not fighting, "none", a GM-placed Dead) nobody else adds
+ * it and the corpse sync adds its own at once.
+ */
+const othersMarkDead = actor => needsDeadMark(actor, {
+  defeated: CONFIG.specialStatusEffects?.DEFEATED ?? "dead", autoApply: autoApplyDowned(), inCombat: inAnyCombat(actor, game.combats),
+});
+
+/** How long the corpse sync waits for that Dead (deadmark's own delay twice over), and how often it looks. */
+const DEAD_WAIT_MS = 2 * DEADMARK_MS;
+const DEAD_POLL_MS = 100;
+const deadOn = actor => actor.effects.filter(e => e.statuses?.has("dead"));
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+/** The actor as it stands now (a world actor, or a token's synthetic one), else the one held. */
+const currentOf = actor => (actor?.uuid && globalThis.fromUuidSync?.(actor.uuid)) || actor;
+
+/**
+ * Wait until the actor carries a Dead effect, or `ms` of wall clock passed; its Dead effects either
+ * way. A deadline, not a count of polls (0.4.4): a background tab's throttled timers stretch every
+ * 100 ms poll to a second or more.
+ */
+async function deadLanded(actor, ms) {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    const dead = deadOn(actor);
+    if (dead.length) return dead;
+    await sleep(DEAD_POLL_MS);
+  }
+  return deadOn(actor);
+}
+
+/**
+ * Make sure the actor carries Dead as the big overlay (adding it, or promoting a corner icon). Our add
+ * and dnd5e's (or deadmark's) share one static id, and a refused create is not silent: core's
+ * SocketInterface shows a red error toast and a console.error on this client before the promise
+ * rejects. So when dnd5e or deadmark is about to write it (`othersMarkDead`), the sync waits for
+ * theirs (up to DEAD_WAIT_MS; it already carries the overlay) instead of racing it, and adds its own
+ * only if none came (0.4.3, PR 9 review). Every tab of the active GM account runs the sync, so before
+ * its own create each tab waits its own random 0–600 ms (`deadJitter`) and re-reads: another tab's
+ * Dead is promoted, not raced (0.4.4). A refusal that still happens is promoted instead of failing
+ * the corpse (0.4.1).
+ */
 async function deadAsOverlay(actor) {
   if (!actor) return;
-  const dead = actor.effects.filter(e => e.statuses?.has("dead"));
-  if (!dead.length) { await actor.toggleStatusEffect("dead", { active: true, overlay: true }); return; }
+  let dead = deadOn(actor);
+  if (!dead.length && othersMarkDead(actor)) dead = await deadLanded(actor, DEAD_WAIT_MS);
+  if (!dead.length) {
+    const ms = deadJitter();
+    if (ms > 0) await sleep(ms);
+    dead = deadOn(actor);
+  }
+  if (!dead.length) {
+    // Healed or revived during the wait (0.4.5, PR 9 review): no Dead. The hp change queued a sync,
+    // which runs after this conversion and reverts the corpse; a Dead here would keep it a pile.
+    const now = currentOf(actor);
+    if (!isDead(now)) return;
+    try { await actor.toggleStatusEffect("dead", { active: true, overlay: true }); return; } catch (err) {
+      if (!/already exists/i.test(String(err?.message ?? err))) throw err;
+      console.debug(`${MODULE} | corpse: Dead on ${actor.name} was added by another writer first`);
+      dead = deadOn(actor);
+    }
+  }
   const flat = dead.filter(e => !e.flags?.core?.overlay).map(e => ({ _id: e.id, "flags.core.overlay": true }));
   if (flat.length) await actor.updateEmbeddedDocuments("ActiveEffect", flat);
 }

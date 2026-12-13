@@ -51,6 +51,22 @@ locks, directory filters, the in-view rule, the dnd5e 6 rarity keys).
 - **Under the living** (0.4.0, `fade.mjs`): while a visible, living token on the same level has its
   centre on a body, the body's Dead overlay (its effect icons) and eye fade to 20 % and come back
   when it steps off, on every client for what that client sees. Any dead token fades, ours or not.
+- **Dead for the combatants dnd5e missed** (0.4.1, `deadmark.mjs`). dnd5e's Auto-Apply Downed gives a
+  0-HP NPC not ticked Important the Dead status only from the client that changed its HP, and only if
+  that client views the combat. The active GM fills the gap 1 s later (0.4.2; 400 ms in 0.4.1) for an NPC that is a combatant
+  in **any** combat: the same Dead dnd5e writes (its static id, `flags.dnd5e.autoDowned`, the skull
+  overlay), so core's *Skip Defeated* passes its turn and dnd5e removes it on a heal. It covers noLoot
+  NPCs, summons and Item Piles off, which never become corpses. Also when an NPC already at 0 HP is
+  added to the tracker, and once at `ready` for every combat. Nothing when Auto-Apply Downed is `none`
+  (then it only clears a leftover autoDowned Dead on a healed creature), for an Important NPC, a PC or
+  an `hp.max 0` prop, or for an NPC in no combat. Dead stays if the NPC leaves the combat, as dnd5e's.
+  Not for an hp change the GM's own tab made while it views that NPC's combat (0.4.2): dnd5e writes Dead
+  there itself, and a second create of the same id would be refused with a red error toast. Under
+  `none` dnd5e writes nothing, so that change is deadmark's again and a heal clears the leftover (0.4.3).
+  A world (sidebar) actor counts as fighting only through a linked combatant or one with no `tokenId`,
+  never through its unlinked tokens' (0.4.3), nor through a combatant whose token is gone (0.4.4): a
+  Dead on it would ride into every later token.
+  A Dead the GM removes by hand stays off until the next HP change. Never touches `combatant.defeated`.
 - **GM token HUD on a corpse:** *Open character sheet (GM)* (Item Piles otherwise takes over the
   double-click) and *Revive (1 HP)*. A Revive that fails leaves the HUD open with one warning toast
   (details in the console as `pentaryn-dropbin | revive failed for <token>`).
@@ -153,6 +169,7 @@ itemName, itemType, quantity, sceneId, sceneName, x, y, pileUuid, item}`.
 | linked NPC actor `flags.item-piles.data.enabled` (false), its Dead removed | when its last corpse token (or that scene) goes: the pile Item Piles wrote on the actor turned off, and Dead only if dropbin added it | active GM |
 | actor/token `flags.item-piles.data.lockedSound`; pile `sight.enabled`; Note `global` | ready backfills | active GM |
 | ActiveEffect Dead (`flags.core.overlay`) | the corpse overlay | active GM |
+| ActiveEffect Dead `dnd5edead0000000` (`flags.dnd5e.autoDowned`, `flags.core.overlay`) | a 0-HP unimportant NPC combatant dnd5e missed (deadmark); deleted only under Auto-Apply Downed `none` once healed | active GM |
 | `system.attunement` on items Item Piles creates | the repair (`preCreateItem`, in memory before the create) | the creating client |
 
 ## Flags other modules read
@@ -219,7 +236,28 @@ and the four patches above get their own rows (`adjustments-batch.md`, dropbin s
   row, and the tail dedupe (same item name and source `_id`, actor, quantity and pile within 2 s) catches the
   sequential case; a second, distinct same-named item lost within 2 s is its own entry (dropbin-EC-2).
 - **Corpses:** conversion, revival and the legacy migration run where `activeGM.isSelf` — every
-  tab of the active GM account (see the wave-2 report, W2-D1).
+  tab of the active GM account (see the wave-2 report, W2-D1). (0.4.3's Web Locks tab election is
+  gone in 0.4.4: a tab waiting in line never wrote Dead, a tab that died held the lock, a handover
+  lost a conversion.)
+- **Dead marks (deadmark):** the active GM user only, from document hooks (no canvas, no
+  `game.combat`), so the headless GM does it. The active GM is the one with the highest role, so while
+  Joe (Gamemaster) is connected it runs on his tab, not the headless Claude's. Its own hp writes on a
+  combat it views are left to dnd5e (0.4.2). A race with dnd5e's write on another client is not quiet:
+  whichever create loses, core shows a red `ui.notifications.error` ("The _id [dnd5edead0000000] already
+  exists…") and a `console.error` on the losing client before the promise rejects; the catch only stops
+  a warning or an unhandled rejection. The 1 s wait and the re-read before the create make that rare,
+  not impossible (a remote writer more than about 1 s late). The corpse sync's own Dead
+  (`deadAsOverlay`) no longer races either (0.4.3): for an unimportant 0-HP NPC in any combat with
+  Auto-Apply Downed on, where dnd5e or deadmark is about to write it, the sync waits up to 2 s of
+  wall clock (0.4.4: a deadline, not a poll count, so a throttled background tab does not wait 20 s)
+  for theirs (already the overlay) and adds its own only if none came; elsewhere it adds it at once.
+  **Two tabs of one GM account** (0.4.4): both run deadmark and the corpse sync, so before its own
+  create each tab waits its own random 0–600 ms (`deadJitter`) and re-reads the actor; the later one
+  finds the first one's Dead and skips (or promotes it). Residual: two tabs whose draws land within one
+  round trip of each other can still both create, very rarely — one red toast, one Dead.
+  After the wait and the draw both re-check that the creature is still dead (0.4.5): one healed or
+  revived meanwhile gets no Dead, and the corpse sync reverts it.
+  No active GM connected, no mark.
 - **Ready backfills** (lock sounds, in-view rule): the active GM user — every tab on that account
   (W2-D1); the writes are idempotent.
 - **Locks, directory filters, the eye and its fade, Loot all:** each client, for itself.
@@ -253,6 +291,8 @@ and the four patches above get their own rows (`adjustments-batch.md`, dropbin s
 - The item `noLoot` flag must be boolean `true`: Item Piles' filter compares `=== true` after reading
   `"true"` from its row. Unmarking deletes the key rather than writing `false`.
 - Never tick Important on an NPC with a dropbin older than 0.4.0: it corpsed any 0-HP NPC.
+- deadmark reads dnd5e's `autoApplyDowned` through `settings.mjs` (`dnd5e.settings` first): an
+  unreadable value counts as `none` and nothing is marked.
 - `selftest().ok` is false while the world's natural-weapon filter path is stale (A1); the check's
   `detail.fix` is the line to run in the GM console. The module never writes that setting.
 
@@ -265,7 +305,7 @@ and the four patches above get their own rows (`adjustments-batch.md`, dropbin s
 | `ledger-core.mjs`, `loot-core.mjs` | pure ledger rules; pure Loot all / eye rules (`MODULE` lives here) |
 | `settings.mjs` | SETTINGS store rows, readLog, the serialised appendLedger |
 | `piles.mjs`, `socketlib-adapter.mjs` | adapters: Item Piles, socketlib |
-| `ledger.mjs`, `itempiles.mjs`, `corpses.mjs`, `fade.mjs`, `loot.mjs`, `noloot.mjs`, `i18n-shim.mjs` | features (`noloot.mjs`: the GM's *Never loot this* surfaces; `fade.mjs`: a body's skull and eye under a living token) |
+| `ledger.mjs`, `itempiles.mjs`, `corpses.mjs`, `deadmark.mjs`, `fade.mjs`, `loot.mjs`, `noloot.mjs`, `i18n-shim.mjs` | features (`noloot.mjs`: the GM's *Never loot this* surfaces; `fade.mjs`: a body's skull and eye under a living token; `deadmark.mjs`: dnd5e's Dead on a combatant dnd5e missed) |
 | `api-manifest.mjs`, `api.mjs` | API rows; implementations, inspect, selftest |
 | `assets/icon-eye.webp` | the corpse eye badge's texture, shipped with the module |
 | `lang/en.json`, `lib/` | strings; vendored kit |
