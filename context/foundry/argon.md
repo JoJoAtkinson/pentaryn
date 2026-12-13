@@ -87,6 +87,7 @@ Read from `CONFIG.ARGON` at render time (Argon keeps its dnd5e classes closure-p
 | `_itemButtons` (**write**: `delete`) and `Hooks.off("argon-onSetChangeUpdateItem", …)` | combat `hud/bars.mjs` `forgetButtons` | before a bar re-renders, drop the old buttons, drawer panels and weapon-set slot hooks Argon never disposes (`argon-combat-rerender-cleanup`) |
 | `_hudState` (**write**: each saved panel's `visible = false`) | combat `argon.mjs` `closeDrawersOf` | at a turn boundary, forget the open drawers so Argon does not restore them on the next render (`argon-combat-drawer-turn-close`) |
 | a synthetic right-button `mouseup` | transform `argon.mjs` | cancel Argon's target picker before a form swap (`argon-target-picker-cancel`) |
+| synthetic non-bubbling `keyup` "-" on `document` (at most 32) | combat `hud/picker.mjs` `finishPicker` | Enter with at least one target picked finishes Argon's picker with fewer targets than the activity's count (Bless on 2 of 3); leans on the `.ech-target-picker` label and Argon's "-" key, so after an Argon update check both still exist (`argon-combat-picker-enter`, setting `pickerEnter`) |
 | `MovementHud.updateMovement` | combat `turnflow/movement.mjs` | redraw the movement readout after an effect or Speed change (`argon-combat-movement-redraw`) |
 
 The §1 listeners also carry these rows: combat `hud/bars.mjs` — the duplicate off-hand slot

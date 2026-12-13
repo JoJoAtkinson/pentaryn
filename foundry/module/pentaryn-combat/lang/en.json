@@ -17,6 +17,7 @@
       "NewTurnHint": "Out of combat there is no turn order: click to start a fresh turn (swings, Sneak Attack and follow-ups available again).",
       "PoleStrikeGated": "Pole Strike opens after you take the Attack action with a Quarterstaff, Spear or Heavy weapon with Reach.",
       "PickerCue": " · right-click cancels",
+      "PickerCueEnter": " · Enter: done · +/- count · right-click cancels",
       "WithNick": "{weapon}, then {nick} as the free Nick attack",
       "PlusNick": "{left}, + Nick: {weapon}",
       "PickerStart": "Click a creature to target"
@@ -255,6 +256,10 @@
       "hpMath": {
         "Name": "HP box arithmetic",
         "Hint": "Typing 50-10 into the Token HUD's bar box or a sheet's HP box gives 40 (rounded down). =40 sets, -10 subtracts and 50% work as before. Off: core's and dnd5e's own parsing, which drops an expression."
+      },
+      "pickerEnter": {
+        "Name": "Enter finishes Argon's target picker",
+        "Hint": "While Argon's '2/3 Targets' label is up, Enter carries on with the targets already picked (Bless on 2 creatures, Slow on fewer than 6), then the spell's usual window (slot, concentration). Needs at least one target; Enter in chat or a text box is left alone. Off: press - (minus) until the count matches, as in Argon."
       }
     },
     "HpMath": {

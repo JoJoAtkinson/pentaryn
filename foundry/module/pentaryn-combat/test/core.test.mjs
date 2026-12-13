@@ -65,8 +65,9 @@ test("object exports are frozen tables, rows and arrays included", () => {
 // 0.3.4 (2026-11-22): decision 4 — a Multiattack's per-swing picks are remembered for the rest of the combat.
 // 0.3.5 (2026-11-23): FR2-01 — the HUD's Full Attack button applies and remembers them too.
 // 0.3.6 (2026-12-13): the read-only ready-time warning when the dead-creature settings are off.
-test("module.json version is 0.3.6 (read-only warning when dead creatures would keep their turn)", () => {
-  assert.equal(manifest.version, "0.3.6");
+// 0.3.7 (2026-12-13): feedback VsMNVh — Enter finishes Argon's target picker with fewer targets (setting pickerEnter).
+test("module.json version is 0.3.7 (Enter finishes Argon's target picker with fewer targets)", () => {
+  assert.equal(manifest.version, "0.3.7");
   assert.equal(core.VERSION, manifest.version);
   assert.equal(manifest.id, core.MOD);
 });

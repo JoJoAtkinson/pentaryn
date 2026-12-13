@@ -1,6 +1,6 @@
 // Lifecycle characterisation on the active GM's client (guide S1, glue.test). Both entries load as
 // Foundry loads them; init / setup / ready fire; their effects are pinned:
-//   init   31 world settings in DEFAULTS order, option objects key by key (golden/settings-register.json)
+//   init   32 world settings in DEFAULTS order, option objects key by key (golden/settings-register.json)
 //   setup  hooks only (hooks.test pins them), no calls
 //   ready  the orphan-flag sweep, Argon's picker tutorial marked seen, the pip-settle and portrait
 //          patches; publish ONE TICK later, then the weapon-set seed (golden/ready-calls.json)
@@ -40,10 +40,10 @@ test("import alone: no calls, no publish, no settings; Argon's DOM untouched", (
   assert.deepEqual(lines, []);
 });
 
-test("init: 31 world settings in DEFAULTS order with literal label keys (golden/settings-register.json)", () => {
+test("init: 32 world settings in DEFAULTS order with literal label keys (golden/settings-register.json)", () => {
   F.fire("init");
   const keys = Object.keys(settingsMod.DEFAULTS);
-  assert.equal(keys.length, 31);
+  assert.equal(keys.length, 32);
   assert.deepEqual(F.calls, keys.map(k => ({ op: "settings.register", id: `${MODULE}.${k}` })));
   const rows = keys.map(k => {
     const raw = F.game.settings.settings.get(`${MODULE}.${k}`);
@@ -128,7 +128,7 @@ test("ready (active GM): sweep, picker tutorial, patches; publish and seed one t
   const afterTick = F.calls.splice(0);
   pinJSON("ready-calls", { atReady, afterTick, console: lines.splice(0) }, import.meta.url);
   assert.ok(doc.body.classList.contains("pentaryn-combat-picker-cue"));
-  assert.equal(doc.body.style["--pentaryn-combat-picker-cue"], JSON.stringify(F.game.i18n.localize("PENTARYN_COMBAT.Hud.PickerCue")));
+  assert.equal(doc.body.style["--pentaryn-combat-picker-cue"], JSON.stringify(F.game.i18n.localize("PENTARYN_COMBAT.Hud.PickerCueEnter")));
   assert.equal(F.game.settings.get("enhancedcombathud", "targetPickerGuideShown"), true);
   assert.equal(orphan.flags[MODULE].turn, undefined, "orphan turn flag swept");
   assert.equal(orphan.flags[MODULE].reaction, undefined, "orphan reaction flag swept");

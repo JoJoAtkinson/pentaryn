@@ -1,5 +1,19 @@
 # Changelog — Pentaryn Combat (`pentaryn-combat`)
 
+## 0.3.7 — 2026-12-13 (feedback VsMNVh: fewer targets than the spell's maximum)
+
+- **[declared] Enter finishes Argon's target picker with the targets already picked.** Argon's TargetPicker
+  ends a pick only when the targets picked reach the activity's count (Bless 3, Slow 6), and right-click
+  cancels the cast; its "-" key lowers the count, but nothing said so once the tutorial was skipped. With the
+  new world setting `pickerEnter` (default on), Enter with at least one creature picked sends Argon's own "-"
+  (a synthetic non-bubbling keyup on `document`, at most 32) until the count equals the targets picked, and
+  Argon ends the pick itself; the cast goes on to dnd5e's usage window (slot, concentration). Enter with no
+  target, with a modifier, on auto-repeat or typed in chat or any text box is left alone. The weapon Retarget
+  picker takes Enter too. The cursor cue reads "· Enter: done · +/- count · right-click cancels" (new lang key
+  `Hud.PickerCueEnter`; `PickerCue` when the setting is off). One more capture keydown listener on `document`
+  while the setting is on (`test/golden/document-listeners.json`). New adjustments row
+  `argon-combat-picker-enter`. See it: cast Bless from the HUD, click two allies, press Enter.
+
 ## 0.3.6 — 2026-12-13 (dead creatures skip their turn, plans/dead-creatures-2026-12.md PR-3)
 
 - **[declared] A read-only warning at ready when a dead creature would keep its turn.** On the active GM's client

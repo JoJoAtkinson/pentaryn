@@ -7,8 +7,7 @@ NPC / Wild Shape Multiattack or the Argon turn flow; or calling `game.pentaryn.c
 how the module was migrated → [`context/plans/addon-blueprint-2026-10/migrate-pentaryn-combat.md`](../../../context/plans/addon-blueprint-2026-10/migrate-pentaryn-combat.md) ·
 table use → [`context/foundry/melee.md`](../../../context/foundry/melee.md).
 
-dnd5e 6.0.6 (2024 rules), Foundry 14, Argon (`enhancedcombathud` 5.0.1 + `-dnd5e` 5.2.2). Argon's files
-are never edited: the bars are recomposed in `render*ArgonComponent` hooks.
+dnd5e 6.0.6 (2024 rules), Foundry 14, Argon (`enhancedcombathud` 5.0.1 + `-dnd5e` 5.2.2). Argon's files are never edited: the bars are recomposed in `render*ArgonComponent` hooks.
 
 ## What the player sees
 
@@ -22,6 +21,7 @@ are never edited: the bars are recomposed in `render*ArgonComponent` hooks.
 | Attack card in chat | **+ Sneak Attack 3d6** (also Frenzy — d6s equal to the Rage Damage bonus, not offered or spent without one — Colossus Slayer, Divine Strike) — roller and GM only, once per turn; tooltip shows advantage ✓ / ally beside the target ? / no disadvantage ✓ | one click → damage card, crit carried, weapon's damage type, no type picker |
 | Damage card in Auto mode | "+ Sneak Attack 3d6 [**Undo**]" (a button, 0.2.2) | Undo gives the once-per-turn back after a miss |
 | Any d20 roll window (attack, check, save) | **Roll manually**, a quieter fourth button after Advantage / Normal / Disadvantage (0.3.1; hidden without the `MANUAL_ROLLS` permission — roles 2–4 here) | rolls in Normal mode and opens core's Roll Resolution box for the d20: type the face you rolled at the table, a blank box is rolled by the computer. Advantage is the table's business: roll two, type the one the rule says — so the advantage-based Sneak Attack offer does not fire. Damage, Quick and blind rolls stay digital |
+| Argon's "2/3 Targets" cursor label (a spell or weapon clicked on the HUD) | "· Enter: done · +/- count · right-click cancels" (0.3.7, `pickerEnter`) | **Enter** with at least one creature picked carries on with those (Bless on 2 of 3, Slow on fewer than 6), then the spell's usual window (slot, concentration); Enter in chat or a text box is left alone; "+" adds one (upcast Bless) |
 | Token HUD bar box · sheet HP box | tooltip "=40 sets · -10 subtracts · 50-10 does the math" (0.3.1, `hpMath`) | type `50-10` → 40 (rounded down; `2*(3+4)` works too); `=40`, `-10`, `+5`, `50%` exactly as before |
 
 **Action Surge** (its feature used on your turn) adds a second Attack action's swings: the pips
@@ -48,9 +48,7 @@ Clicks per case (target budget from the plan):
 
 ## Settings
 
-Every behaviour is one **world setting, default on** (Configure Settings → Pentaryn Combat), a row of
-`SETTINGS` in `settings.mjs` with literal `PENTARYN_COMBAT.Setting.<key>.Name/Hint` keys; each is read
-live, so a change applies at the next HUD render. Off = the HUD as it was for that behaviour.
+Every behaviour is one **world setting, default on** (Configure Settings → Pentaryn Combat), a row of `SETTINGS` in `settings.mjs` with literal `PENTARYN_COMBAT.Setting.<key>.Name/Hint` keys; each is read live, so a change applies at the next HUD render. Off = the HUD as it was for that behaviour.
 
 | Setting key | What it changes | Off restores | Case |
 |---|---|---|---|
@@ -84,6 +82,7 @@ live, so a change applies at the next HUD render. Off = the HUD as it was for th
 | `quickenedSpell` | after Quickened Spell on your turn, the next 1-Action spell spends the Bonus pip (notice "Quickened: X is your Bonus Action") and the Action stays free | Quickened only spends points | U-5-9 |
 | `helperTokenControl` | when an area handle you dragged or a summon you had selected is deleted and nothing else is selected, your caster's token is selected again, so the HUD stays up | nothing selected, the HUD closes | U-5-10 |
 | `enterUses` | in a dnd5e usage window (Lay on Hands' points, any scaling amount), **Enter** in a number or text box takes the number and presses Use Ability (dnd5e's Use is not a submit button, so Enter only committed the number; 0.2.4) | Enter commits the number; click Use Ability | U-3-20 |
+| `pickerEnter` | **Enter** while Argon's target picker is open finishes the pick with the targets already picked: a synthetic keyup "-" on `document` (non-bubbling, at most 32) lowers Argon's required count until it equals the picked count, and Argon ends the pick itself. Needs one target at least; ignored with a modifier, on auto-repeat or in an input / textarea / select / contenteditable; the cue grows to "Enter: done · +/- count" (0.3.7) | press "-" until the count matches (Argon's own) | feedback `VsMNVh` |
 | `hpMath` | `50-10` typed into the Token HUD's bar box or an actor sheet's HP box is evaluated (`Roll.safeEval`, rounded down) and handed to core / dnd5e as `=40`; the boxes carry the tooltip (0.3.1). **Roll manually has no setting** (Joe, 2026-11-07: nothing to turn on or remember) | an expression is NaN and dropped, as core and dnd5e do | K `GaMIoP` |
 
 **Argon setting this module is tuned for:** *Target Picker - Clear Targets*
@@ -212,6 +211,7 @@ Strike) are here; damage/heal rule riders, rituals, concentration and Argon tidy
   live in Area 10; Argon's movement readout now follows the Dash effect, 0.2.2.)
 - **Dead creatures keep their turn** unless dnd5e Auto-Apply Downed is not None and Combat Tracker Skip Defeated is on; at ready the active GM gets one console warning when either is off (0.3.6, read-only, writes nothing).
 - **No Opportunity Attack prompt** when an enemy leaves reach: the player clicks the Reaction weapon.
+- **Enter on Argon's target picker** (`pickerEnter`) leans on Argon's `.ech-target-picker` label and its "-" key (row `argon-combat-picker-enter`); an Argon update that renames either makes Enter a quiet no-op (`finishPicker` gives up after 32 "-"), never a broken cast.
 - **Bladesinger / Valor Bard "replace one attack with a cantrip"** is not modelled: the cantrip counts
   as another Action and zeroes the remaining swings (clicking the weapon by hand still works).
 - **Rewinding the tracker.** The actor keeps one turn flag. Rewinding to a turn of the same actor with

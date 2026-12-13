@@ -1,6 +1,7 @@
 /**
  * Argon's target picker, reused for a Retarget through a hidden button, and its one-time tutorial
- * (feature; setting skipPickerGuide, U-R-2 and Area 2 A2). Registers with the runner
+ * (feature; setting skipPickerGuide, U-R-2 and Area 2 A2), and Enter to finish a pick with fewer
+ * targets than the spell's maximum (setting pickerEnter, feedback VsMNVh). Registers with the runner
  * (sequence.registerTargetPicker, test/graph-allow.json) while hud.mjs evaluates, as before.
  */
 
@@ -43,10 +44,13 @@ async function argonPicker(activity) {
 
 function applyPickerGuide() {
   const on = !!setting("skipPickerGuide");
+  const enter = !!setting("pickerEnter");
   cueListening(on);
+  enterListening(enter);
   try {
     document.body.classList.toggle("pentaryn-combat-picker-cue", on);
-    if (on) document.body.style.setProperty("--pentaryn-combat-picker-cue", JSON.stringify(_loc("PENTARYN_COMBAT.Hud.PickerCue")));
+    const cue = enter ? "PENTARYN_COMBAT.Hud.PickerCueEnter" : "PENTARYN_COMBAT.Hud.PickerCue";
+    if (on) document.body.style.setProperty("--pentaryn-combat-picker-cue", JSON.stringify(_loc(cue)));
   } catch (err) { log.debug("picker cue (no body yet)", err); }
   if (!on || !hasArgonSetting("targetPickerGuideShown")) return;
   const warn = err => log.warn("marking Argon's picker tutorial seen failed", err);
@@ -74,6 +78,59 @@ const placeCue = (records) => {
     if (!n.textContent) n.textContent = _loc("PENTARYN_COMBAT.Hud.PickerStart");
   }
 };
+
+/* ── Enter finishes the pick with fewer targets (feedback VsMNVh, setting pickerEnter) ── */
+// Argon's TargetPicker ends with success only when the targets picked reach its required count
+// (Bless 3, Slow 6); its keyup listener on `document` takes "+" and "-" to change that count, and
+// nothing else. The class and its live instance are private to Argon, so Enter drives Argon's own
+// public path: a synthetic, non-bubbling keyup "-" on `document` lowers the count by one until it
+// equals the picked count, and Argon then ends the pick itself and removes its label (as the
+// transform precedent cancels it with a synthetic right-button mouseup, context/foundry/argon.md).
+
+const PICKER = ".ech-target-picker";
+const EDITABLE = "input, textarea, select, [contenteditable=''], [contenteditable='true']";
+
+/**
+ * Finish an open Argon target pick with the targets already picked. False when no picker is open,
+ * no target is picked (Argon's count would be driven down to 1 by mistake), or Argon did not close
+ * within 32 steps (an Argon update renamed the label or dropped "-").
+ */
+export function finishPicker() {
+  const el = document.querySelector(PICKER);
+  if (!el || !(game.user?.targets?.size >= 1)) return false;
+  for (let i = 0; i < 32 && el.isConnected; i++) {
+    document.dispatchEvent(new KeyboardEvent("keyup", { key: "-", bubbles: false }));
+  }
+  return !el.isConnected;
+}
+
+function inEditable(target) {
+  if (!target || typeof target.closest !== "function") return false;
+  return !!(target.isContentEditable || target.closest(EDITABLE));
+}
+
+function onPickerKey(ev) {
+  if (ev.key !== "Enter" || ev.repeat || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+  if (inEditable(ev.target) || !document.querySelector(PICKER)) return;
+  // No target yet: leave the key alone (nothing to finish with; the picker stays open).
+  if (!(game.user?.targets?.size >= 1)) return log.debug("Enter on Argon's target picker with no target picked: ignored");
+  ev.preventDefault();
+  ev.stopPropagation();
+  if (!finishPicker()) log.debug("Enter on Argon's target picker: Argon did not close (label renamed or '-' dropped?)");
+}
+
+let entering = false;
+
+/** The keydown listener exists only while pickerEnter is on (default on at install, as cueListening). */
+function enterListening(on) {
+  if (on && !entering) {
+    document.addEventListener("keydown", onPickerKey, { capture: true });
+    entering = true;
+  } else if (!on && entering) {
+    document.removeEventListener("keydown", onPickerKey, { capture: true });
+    entering = false;
+  }
+}
 
 /* ── install ─────────────────────────────────────────────────────────────── */
 
@@ -106,22 +163,26 @@ function cueListening(on) {
   }
 }
 
+const PICKER_KEYS = new Set([`${MODULE}.skipPickerGuide`, `${MODULE}.pickerEnter`]);
+
 export function install(reg) {
   registerTargetPicker(argonPicker);
   reg.once("ready", applyPickerGuide, opts("Argon's picker tutorial: seen"));
   cueListening(!!setting("skipPickerGuide"));
+  enterListening(!!setting("pickerEnter"));
   reg.once("ready", () => {
     cueReady = true;
     cueListening(!!setting("skipPickerGuide"));
   }, opts("picker cue: place Argon's target label"));
   // The first change from the default creates the Setting document; later ones update it.
   for (const hook of ["createSetting", "updateSetting"]) {
-    reg.on(hook, (s) => { if (s?.key === `${MODULE}.skipPickerGuide`) applyPickerGuide(); }, opts("picker cue setting"));
+    reg.on(hook, (s) => { if (PICKER_KEYS.has(s?.key)) applyPickerGuide(); }, opts("picker cue setting"));
   }
 }
 
 export function uninstall() {
   registerTargetPicker(null);
   cueListening(false);
+  enterListening(false);
   cueReady = false;
 }

@@ -561,6 +561,17 @@ adjustments:
     retire_class: safe
     check: make foundry-combat-check
 
+  - id: argon-combat-picker-enter
+    packages: [enhancedcombathud]
+    modules: [pentaryn-combat]
+    files: [foundry/module/pentaryn-combat/hud/picker.mjs]
+    markers: ["finishPicker", "ech-target-picker"]
+    what: Enter while Argon's target picker is open (with at least one target picked) dispatches synthetic non-bubbling keyup "-" events on document until Argon's required count equals the picked count and Argon ends the pick itself (setting pickerEnter, feedback VsMNVh)
+    why: TargetPicker (private to Argon's bundle) ends with success only at the activity's full target count (Bless 3, Slow 6) and has no Enter/Done; "-" on document is its only public way to accept fewer
+    native_when: Argon's TargetPicker accepts Enter (or a Done control) to finish with fewer targets, or renames .ech-target-picker / drops the "-" key (then Enter is a quiet no-op until re-pointed)
+    retire_class: safe
+    check: make foundry-combat-check
+
   - id: argon-combat-tooltip-refresh
     packages: [enhancedcombathud]
     modules: [pentaryn-combat]
