@@ -513,3 +513,24 @@ test("inAnyCombat: a world actor's combatant with a tokenId but no findable toke
   assert.equal(inAnyCombat(base, [mk([{ actorId: base.id, tokenId: null, token: null }])]), true, "no tokenId: the world actor");
   assert.equal(inAnyCombat(base, [mk([{ actorId: base.id }])]), true, "no tokenId field");
 });
+
+/* ── 0.4.5 [declared] (PR 9 review round 3) ──────────────────────────────── */
+
+// Finding 2: after the jitter deadmark re-read the actor but checked only for someone else's Dead. A
+// creature healed during the draw got an autoDowned Dead that dnd5e never clears (no hp change follows).
+test("jitter then re-read: an NPC healed during this tab's draw is not marked", async () => {
+  const keep = Math.random;
+  Math.random = () => 0.5;                         // this tab draws 300 ms
+  try {
+    const gob = npc();
+    combat("combatS000000001", [gob]);
+    const n = creates.length;
+    Hooks.callAll("updateActor", gob, { system: { attributes: { hp: { value: 0 } } } }, {}, PLAYER);
+    mock.timers.tick(DEADMARK_MS);
+    await flush();
+    gob.system.attributes.hp.value = 5;            // healed meanwhile (its own timer is still 1 s away)
+    mock.timers.tick(300);
+    await flush();
+    assert.equal(since(n).length, 0, "the re-read actor no longer needs Dead");
+  } finally { Math.random = keep; }
+});

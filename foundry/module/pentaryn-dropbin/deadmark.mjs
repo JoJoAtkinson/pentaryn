@@ -74,6 +74,8 @@ async function fire(uuid) {
     if (ms > 0) await new Promise(resolve => setTimeout(resolve, ms));
     actor = fromUuidSync(uuid);
     if (!actor || hasDead(actor)) return;           // another tab, dnd5e or the corpse sync got there
+    // Healed, ticked Important or out of the fight during the draw (0.4.5, PR 9 review): the rule again.
+    if (!needsDeadMark(actor, { defeated: defeatedId(), autoApply: autoApplyDowned(), inCombat: inAnyCombat(actor, game.combats) })) return;
     const effect = await ActiveEffect.implementation.fromStatusEffect("dead");
     if (actor.effects?.has?.(effect.id) || hasDead(actor)) return;
     effect.updateSource({ flags: { dnd5e: { autoDowned: true }, core: { overlay: true } } });

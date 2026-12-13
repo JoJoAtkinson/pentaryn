@@ -887,3 +887,27 @@ test("0.4.4: jitter then re-read: another tab's Dead landing during this tab's d
     assert.deepEqual(updates, [{ _id: "dnd5edead0000000", "flags.core.overlay": true }], "the other tab's Dead is the overlay");
   } finally { Math.random = keep; }
 });
+
+/* ── 0.4.5 [declared] (PR 9 review round 3) ──────────────────────────────── */
+
+// Finding 1: deadAsOverlay created its own Dead after the wait for someone else's and its jitter without
+// asking whether the body was still dead. A creature healed (or HUD-revived) during that window kept
+// dropbin's Dead: still a pile, turn skipped. Now it adds none, and the queued sync revives it.
+test("0.4.5: healed during the wait for someone else's Dead: no Dead added, and the sync revives it", async () => {
+  const keep = Math.random;
+  Math.random = () => 0;                                       // no jitter: the wait alone
+  try {
+    await inFight(async (tok, toggles) => {
+      const run = corpses.toCorpse(tok);
+      await settle();
+      for (let t = 0; t < 1000; t += 100) { step(100); await settle(); }
+      tok.actor.system.attributes.hp.value = 5;                // healed mid-wait; nobody's Dead came
+      for (let t = 0; t < 1200; t += 100) { step(100); await settle(); }
+      await run;
+      assert.deepEqual(toggles, [], "no Dead on a living creature");
+      assert.equal(tok.actor.statuses.has("dead"), false);
+      await corpses.sync(tok.actor);                           // the hp change's queued sync
+      assert.equal(tok.flags[MOD]?.corpse, undefined, "a creature again");
+    });
+  } finally { Math.random = keep; }
+});

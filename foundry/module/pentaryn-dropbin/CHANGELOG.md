@@ -1,5 +1,20 @@
 # Changelog — Pentaryn Drop Bin (`pentaryn-dropbin`)
 
+## 0.4.5 — 2026-12-13 (PR #9 review, fourth round)
+
+Declared changes:
+
+- **The corpse sync adds no Dead to a creature healed while it waited [declared].** `deadAsOverlay`
+  waits up to 2 s for dnd5e's or deadmark's Dead, then its own 0–600 ms draw; it now re-reads the
+  actor before its own create and adds none unless the body is still dead by the shared rule
+  (`isDeadActor`). A creature healed or HUD-revived in that window used to keep dropbin's Dead: still a
+  pile, its turn skipped. Now the hp change's queued sync reverts the corpse. At the table: hit an
+  unimportant NPC in a fight to 0 and heal it within ~2 s; it stands up as a creature, no Dead.
+- **deadmark re-checks the whole rule after its draw [declared].** After the 0–600 ms jitter it
+  re-read the actor but checked only for someone else's Dead; it now re-runs `needsDeadMark` (hp ≤ 0,
+  not Important, a combatant of some combat, Auto-Apply Downed on). An NPC healed during the draw no
+  longer gets an autoDowned Dead that nothing clears.
+
 ## 0.4.4 — 2026-12-13 (PR #9 review, third round)
 
 Declared changes:

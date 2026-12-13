@@ -255,6 +255,8 @@ and the four patches above get their own rows (`adjustments-batch.md`, dropbin s
   create each tab waits its own random 0–600 ms (`deadJitter`) and re-reads the actor; the later one
   finds the first one's Dead and skips (or promotes it). Residual: two tabs whose draws land within one
   round trip of each other can still both create, very rarely — one red toast, one Dead.
+  After the wait and the draw both re-check that the creature is still dead (0.4.5): one healed or
+  revived meanwhile gets no Dead, and the corpse sync reverts it.
   No active GM connected, no mark.
 - **Ready backfills** (lock sounds, in-view rule): the active GM user — every tab on that account
   (W2-D1); the writes are idempotent.

@@ -288,6 +288,9 @@ const deadOn = actor => actor.effects.filter(e => e.statuses?.has("dead"));
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+/** The actor as it stands now (a world actor, or a token's synthetic one), else the one held. */
+const currentOf = actor => (actor?.uuid && globalThis.fromUuidSync?.(actor.uuid)) || actor;
+
 /**
  * Wait until the actor carries a Dead effect, or `ms` of wall clock passed; its Dead effects either
  * way. A deadline, not a count of polls (0.4.4): a background tab's throttled timers stretch every
@@ -324,6 +327,10 @@ async function deadAsOverlay(actor) {
     dead = deadOn(actor);
   }
   if (!dead.length) {
+    // Healed or revived during the wait (0.4.5, PR 9 review): no Dead. The hp change queued a sync,
+    // which runs after this conversion and reverts the corpse; a Dead here would keep it a pile.
+    const now = currentOf(actor);
+    if (!isDead(now)) return;
     try { await actor.toggleStatusEffect("dead", { active: true, overlay: true }); return; } catch (err) {
       if (!/already exists/i.test(String(err?.message ?? err))) throw err;
       console.debug(`${MODULE} | corpse: Dead on ${actor.name} was added by another writer first`);
