@@ -80,6 +80,9 @@ const placeCue = (records) => {
     // Enter's snapshot first, before anything else can change the targets (review PR 8 #1)
     if (entering) openedWith.set(n, targetIds());
     if (!document.body.classList.contains("pentaryn-combat-picker-cue")) continue;
+    // 0.3.9 (review PR 8 round 2 #4): with skipPickerGuide off the label stays Argon's own (its
+    // position and text); pickerEnter only adds the snapshot above and the "Enter: done" cue (CSS ::after).
+    if (!setting("skipPickerGuide")) continue;
     if (pointer && !n.style.left) { n.style.left = `${pointer.x + 20}px`; n.style.top = `${pointer.y}px`; }
     if (!n.textContent) n.textContent = _loc("PENTARYN_COMBAT.Hud.PickerStart");
   }
@@ -96,39 +99,44 @@ const placeCue = (records) => {
 // 0.3.8 (review PR 8 #1): the world keeps Argon's rangepickerclear off (U-R-1), so a target set
 // before the click is still targeted when the picker opens. Enter must not cast on it unpicked: the
 // observer that sees Argon's label snapshot the target ids, and Enter finishes only when the targets
-// differ from that snapshot (the player added or removed one in this picker) and are not empty. No
-// snapshot (pickerEnter switched on mid-pick) means no finish.
+// are not empty and at least one of them was added in this picker (not in the snapshot; 0.3.9,
+// review round 2 #1: removing a stale target alone does not unlock Enter). No snapshot (pickerEnter
+// switched on mid-pick) means no finish.
 
 const PICKER = ".ech-target-picker";
-/** Argon's label text, set by TargetPicker.update: "N/M Targets" (enhancedcombathud 5.1.0). */
-const ARGON_LABEL = /^\s*\d+\s*\/\s*\d+\s+Targets\s*$/;
+/**
+ * Argon's label text, set by TargetPicker.update: "N/M Targets" (enhancedcombathud 5.1.0). Only the
+ * leading "N/M" is matched, so a translated "Targets" still counts (0.3.9, review round 2 #2).
+ */
+const ARGON_LABEL = /^\s*\d+\s*\/\s*\d+/;
 /** label element → the target ids when Argon opened it */
 const openedWith = new WeakMap();
 const tokenId = t => t?.document?.id ?? t?.id;
 const targetIds = () => new Set([...(game.user?.targets ?? [])].map(tokenId));
 
-/** True when the targets now differ from the snapshot taken as this label opened, and are not empty. */
+/** True when at least one target now was added since the snapshot taken as this label opened. */
 function pickedHere(el) {
   const before = openedWith.get(el);
-  const now = targetIds();
-  if (!before || now.size < 1) return false;
-  if (now.size !== before.size) return true;
-  for (const id of now) if (!before.has(id)) return true;
+  if (!before) return false;
+  for (const id of targetIds()) if (!before.has(id)) return true;
   return false;
 }
 const EDITABLE = "input, textarea, select, [contenteditable=''], [contenteditable='true']";
 
 /**
  * Finish an open Argon target pick with the targets already picked. False when no picker is open,
- * its label is not Argon's "N/M Targets", the targets are empty or unchanged since the picker
- * opened (a target kept from before the click was never picked here), or Argon did not close within
- * 32 steps (an Argon update dropped "-").
+ * its label does not start with Argon's "N/M", no target was added since the picker opened (a target
+ * kept from before the click was never picked here; removing one alone does not count), or Argon did
+ * not close within 32 steps (an Argon update dropped "-").
  */
 export function finishPicker() {
   const el = document.querySelector(PICKER);
   if (!el || !ARGON_LABEL.test(el.textContent ?? "") || !pickedHere(el)) return false;
   for (let i = 0; i < 32 && el.isConnected; i++) {
-    document.dispatchEvent(new KeyboardEvent("keyup", { key: "-", bubbles: false }));
+    // Tagged so other keyup listeners on document / window capture can tell it from a real key (0.3.9)
+    const ev = new KeyboardEvent("keyup", { key: "-", bubbles: false });
+    Object.defineProperty(ev, "pentarynSynthetic", { value: true });
+    document.dispatchEvent(ev);
   }
   return !el.isConnected;
 }

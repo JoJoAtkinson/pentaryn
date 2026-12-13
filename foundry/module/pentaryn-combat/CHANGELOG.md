@@ -1,5 +1,22 @@
 # Changelog — Pentaryn Combat (`pentaryn-combat`)
 
+## 0.3.9 — 2026-12-13 (code review round 2 of PR 8: Enter on Argon's target picker)
+
+- **[declared] Enter needs at least one creature you clicked in this picker; targets still set from before
+  stay included, so check the highlighted rings.** Enter finishes only when at least one target id was
+  added since the observer's snapshot at open and the targets are not empty; removing a target alone (two
+  stale, one untargeted) no longer unlocks Enter.
+- **[declared] Argon's label is matched by its leading "N/M" only** (`/^\s*\d+\s*\/\s*\d+/`), so a
+  translated "Targets" still counts.
+- **[declared] Each synthetic keyup "-" carries `pentarynSynthetic: true`** (`Object.defineProperty`), so
+  other keyup listeners on `document` / `window` capture can tell it from a real key (argon.md).
+- **[declared] With `skipPickerGuide` off, the label stays Argon's own:** `pickerEnter` only takes its
+  snapshot and appends the "Enter: done" cue; it no longer moves the label to the pointer or writes the
+  "Click a creature to target" starting text. Hints and README say so.
+- README: Argon is `enhancedcombathud` 5.1.0 (`-dnd5e` 5.2.3); the picker behaviour was verified against 5.1.0.
+- Tests: four new `picker-enter.test.mjs` cases (removal-only, translated label, the tag, the label left
+  alone with `skipPickerGuide` off) all fail on 0.3.8.
+
 ## 0.3.8 — 2026-12-13 (code review of PR 8: Enter on Argon's target picker)
 
 - **[declared] Enter no longer casts on a target that was never picked in the picker.** The world keeps

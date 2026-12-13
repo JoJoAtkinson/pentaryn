@@ -174,6 +174,20 @@ test("the stale target removed and nothing picked: no finish (no targets)", asyn
   assert.equal(ev.defaultPrevented, false);
 });
 
+test("round 2 #1: one of two stale targets removed, nothing added: no finish (removal alone never unlocks Enter)", async () => {
+  const el = openPicker(3, 0, { stale: ["old", "older"] });
+  target(tok("older"), false);
+  assert.equal(el.textContent, "1/3 Targets");
+  const ev = await enter();
+  assert.equal(minuses(), 0);
+  assert.equal(el.isConnected, true);
+  assert.equal(ev.defaultPrevented, false);
+  assert.equal(picker.finishPicker(), false);
+  target(tok("new"));
+  await enter();
+  assert.equal(el.isConnected, false, "a creature added in this picker unlocks Enter");
+});
+
 test("a target toggled off and on again: the same set as at open, no finish", async () => {
   const el = openPicker(3, 0, { stale: ["old"] });
   target(tok("old"), false);
@@ -211,6 +225,25 @@ test("a .ech-target-picker that is not Argon's 'N/M Targets' label: nothing sent
   assert.equal(ev.defaultPrevented, false);
   el.remove();
   argon.label = null;
+});
+
+test("round 2 #2: a translated label ('1/3 Ziele') is still Argon's: only the leading N/M is matched", async () => {
+  const el = openPicker(3, 1);
+  el.textContent = "1/3 Ziele";
+  const ev = await enter();
+  assert.equal(minuses(), 2);
+  assert.equal(el.isConnected, false);
+  assert.equal(ev.defaultPrevented, true);
+});
+
+test("round 2 #3: each synthetic keyup '-' carries pentarynSynthetic, so other keyup listeners can tell it from a real key", async () => {
+  const seen = [];
+  const spy = ev => seen.push(ev.pentarynSynthetic);
+  doc.addEventListener("keyup", spy);
+  openPicker(3, 1);
+  await enter();
+  doc.removeEventListener("keyup", spy);
+  assert.deepEqual(seen, [true, true]);
 });
 
 test("Argon ignores '-': finishPicker gives up after 32, reports false, and Enter is not swallowed", async () => {
@@ -277,6 +310,33 @@ test("review PR 8 #3: skipPickerGuide off, pickerEnter on: the 'Enter: done' cue
   await F.game.settings.set(MODULE, "skipPickerGuide", true);
   F.Hooks.callAll("updateSetting", { key: `${MODULE}.pickerEnter` });
   assert.equal(cueClass(), true);
+});
+
+test("round 2 #4: skipPickerGuide off, pickerEnter on: the label keeps Argon's position and text; only the snapshot and the cue are added", async () => {
+  await F.game.settings.set(MODULE, "skipPickerGuide", false);
+  F.Hooks.callAll("updateSetting", { key: `${MODULE}.skipPickerGuide` });
+  await doc.fire("pointermove", { clientX: 300, clientY: 400 });
+  argon.label?.remove();
+  argon.label = null;
+  F.game.user.targets.clear();
+  const el = doc.createElement("div");
+  el.className = "ech-target-picker";
+  doc.body.append(el);
+  for (const o of doc.observers.filter(o => !o.disconnected)) o.cb([{ addedNodes: [el], removedNodes: [] }]);
+  assert.equal(el.style.left ?? "", "", "not moved to the pointer");
+  assert.equal(el.style.top ?? "", "");
+  assert.equal(el.textContent, "", "no PickerStart text");
+  assert.equal(doc.body.classList.contains("pentaryn-combat-picker-cue"), true);
+  assert.equal(doc.body.style["--pentaryn-combat-picker-cue"], JSON.stringify(LANG.PENTARYN_COMBAT.Hud.PickerCueEnter));
+  // the snapshot was still taken: a creature picked now finishes on Enter
+  el.textContent = "0/3 Targets";
+  argon.label = el;
+  argon.max = 3;
+  target(tok("tok0"));
+  await enter();
+  assert.equal(el.isConnected, false);
+  await F.game.settings.set(MODULE, "skipPickerGuide", true);
+  F.Hooks.callAll("updateSetting", { key: `${MODULE}.skipPickerGuide` });
 });
 
 test("the cue text: PickerCueEnter mentions Enter, +/- and right-click", () => {

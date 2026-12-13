@@ -67,8 +67,9 @@ test("object exports are frozen tables, rows and arrays included", () => {
 // 0.3.6 (2026-12-13): the read-only ready-time warning when the dead-creature settings are off.
 // 0.3.7 (2026-12-13): feedback VsMNVh — Enter finishes Argon's target picker with fewer targets (setting pickerEnter).
 // 0.3.8 (2026-12-13): review of PR 8 — Enter finishes only on targets picked in this picker.
-test("module.json version is 0.3.8 (Enter finishes Argon's picker only on targets picked in it)", () => {
-  assert.equal(manifest.version, "0.3.8");
+// 0.3.9 (2026-12-13): review round 2 of PR 8 — Enter needs a target added in this picker; label match, tag, cue.
+test("module.json version is 0.3.9 (Enter needs a creature added in this picker)", () => {
+  assert.equal(manifest.version, "0.3.9");
   assert.equal(core.VERSION, manifest.version);
   assert.equal(manifest.id, core.MOD);
 });

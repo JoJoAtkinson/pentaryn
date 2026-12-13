@@ -555,7 +555,7 @@ adjustments:
     modules: [pentaryn-combat]
     files: [foundry/module/pentaryn-combat/hud/picker.mjs]
     markers: ["ech-target-picker", "MutationObserver"]
-    what: places Argon's new "0/1 Targets" cursor label at the last pointer position with a starting text (setting skipPickerGuide)
+    what: places Argon's new "0/1 Targets" cursor label at the last pointer position with a starting text (setting skipPickerGuide; with it off the label is left alone, 0.3.9)
     why: Argon creates the label empty at the page's top-left and moves it only on the first mousemove, so the cue sat in the corner
     native_when: Argon's TargetPicker positions and fills its label in init()
     retire_class: safe
@@ -566,9 +566,9 @@ adjustments:
     modules: [pentaryn-combat]
     files: [foundry/module/pentaryn-combat/hud/picker.mjs]
     markers: ["finishPicker", "ech-target-picker"]
-    what: Enter while Argon's target picker is open (with at least one target picked in this picker, i.e. the targets differ from a snapshot the label's MutationObserver takes at open, 0.3.8; the label must read Argon's "N/M Targets") dispatches synthetic non-bubbling keyup "-" events on document until Argon's required count equals the picked count and Argon ends the pick itself (setting pickerEnter, feedback VsMNVh)
+    what: Enter while Argon's target picker is open (with at least one target added in this picker, i.e. not in a snapshot the label's MutationObserver takes at open, 0.3.8/0.3.9; the label must start with Argon's "N/M") dispatches synthetic non-bubbling keyup "-" events (tagged pentarynSynthetic) on document until Argon's required count equals the picked count and Argon ends the pick itself (setting pickerEnter, feedback VsMNVh)
     why: TargetPicker (private to Argon's bundle) ends with success only at the activity's full target count (Bless 3) and has no Enter/Done; "-" on document is its only public way to accept fewer
-    native_when: Argon's TargetPicker accepts Enter (or a Done control) to finish with fewer targets, or renames .ech-target-picker / changes its "N/M Targets" text / drops the "-" key (then Enter is a quiet no-op until re-pointed)
+    native_when: Argon's TargetPicker accepts Enter (or a Done control) to finish with fewer targets, or renames .ech-target-picker / drops the leading "N/M" from its text / drops the "-" key (then Enter is a quiet no-op until re-pointed)
     retire_class: safe
     check: make foundry-combat-check
 
