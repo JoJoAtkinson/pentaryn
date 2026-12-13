@@ -15,7 +15,9 @@ locks, directory filters, the in-view rule, the dnd5e 6 rarity keys).
 **Lootable corpses.**
 - **Only the dead can be looted.** An NPC at 0 HP, or carrying the Dead status, becomes a pile the
   players open with the usual double-click, from an adjacent square. Healing it above 0 turns it
-  back into a creature. Set `flags.pentaryn-dropbin.noLoot = true` on a token or actor to keep a
+  back into a creature. **An NPC ticked Important** (sheet → *Important*) at 0 HP is dying, not dead:
+  no pile until it carries Dead (dnd5e's three failed death saves, or the GM's skull). The rule is
+  `isDeadActor` in `dropbin-core.mjs`, twinned with pentaryn-movement's (0.4.0). Set `flags.pentaryn-dropbin.noLoot = true` on a token or actor to keep a
   0-HP NPC alive and unlootable (knocked out for questioning). A linked NPC's tokens on every
   scene convert, not only on the scene the GM is viewing (dropbin-EC-5).
 - **A summon is never a corpse.** Anything dnd5e's summoning placed (`flags.dnd5e.summon` on the
@@ -46,6 +48,9 @@ locks, directory filters, the in-view rule, the dnd5e 6 rarity keys).
   with the token (out of sight, under fog, GM-hidden). If the eye image fails to load, no eye shows
   and the console says `pentaryn-dropbin | eye texture …` once; it is tried again on the next scene
   load (canvasReady), not on every frame.
+- **Under the living** (0.4.0, `fade.mjs`): while a visible, living token on the same level has its
+  centre on a body, the body's Dead overlay (its effect icons) and eye fade to 20 % and come back
+  when it steps off, on every client for what that client sees. Any dead token fades, ours or not.
 - **GM token HUD on a corpse:** *Open character sheet (GM)* (Item Piles otherwise takes over the
   double-click) and *Revive (1 HP)*. A Revive that fails leaves the HUD open with one warning toast
   (details in the console as `pentaryn-dropbin | revive failed for <token>`).
@@ -217,7 +222,7 @@ and the four patches above get their own rows (`adjustments-batch.md`, dropbin s
   tab of the active GM account (see the wave-2 report, W2-D1).
 - **Ready backfills** (lock sounds, in-view rule): the active GM user — every tab on that account
   (W2-D1); the writes are idempotent.
-- **Locks, directory filters, the eye, Loot all:** each client, for itself.
+- **Locks, directory filters, the eye and its fade, Loot all:** each client, for itself.
 - **Never loot this:** the GM who clicks writes the item flag (and, on a pre-0.3.0 corpse, the pile's
   filters) from their own tab; the hide is Item Piles' filter, so every open loot window follows.
   The headless GM is not involved.
@@ -247,6 +252,7 @@ and the four patches above get their own rows (`adjustments-batch.md`, dropbin s
   reaches only corpses made after the change; the noLoot row is always there.
 - The item `noLoot` flag must be boolean `true`: Item Piles' filter compares `=== true` after reading
   `"true"` from its row. Unmarking deletes the key rather than writing `false`.
+- Never tick Important on an NPC with a dropbin older than 0.4.0: it corpsed any 0-HP NPC.
 - `selftest().ok` is false while the world's natural-weapon filter path is stale (A1); the check's
   `detail.fix` is the line to run in the GM console. The module never writes that setting.
 
@@ -259,7 +265,7 @@ and the four patches above get their own rows (`adjustments-batch.md`, dropbin s
 | `ledger-core.mjs`, `loot-core.mjs` | pure ledger rules; pure Loot all / eye rules (`MODULE` lives here) |
 | `settings.mjs` | SETTINGS store rows, readLog, the serialised appendLedger |
 | `piles.mjs`, `socketlib-adapter.mjs` | adapters: Item Piles, socketlib |
-| `ledger.mjs`, `itempiles.mjs`, `corpses.mjs`, `loot.mjs`, `noloot.mjs`, `i18n-shim.mjs` | features (`noloot.mjs`: the GM's *Never loot this* surfaces) |
+| `ledger.mjs`, `itempiles.mjs`, `corpses.mjs`, `fade.mjs`, `loot.mjs`, `noloot.mjs`, `i18n-shim.mjs` | features (`noloot.mjs`: the GM's *Never loot this* surfaces; `fade.mjs`: a body's skull and eye under a living token) |
 | `api-manifest.mjs`, `api.mjs` | API rows; implementations, inspect, selftest |
 | `assets/icon-eye.webp` | the corpse eye badge's texture, shipped with the module |
 | `lang/en.json`, `lib/` | strings; vendored kit |

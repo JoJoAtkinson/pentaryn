@@ -41,7 +41,7 @@ export const MANIFEST = Object.freeze({
       "Turn a corpse we made back into a creature: revert the pile, give back its sight and pre-death delta ownership (a linked token: its base actor's). Without Item Piles or given a non-TokenDocument, one console warning and nothing done.",
       { gm: true, writes: true, sideEffects: FROM_CORPSE_WRITES }),
     legacyRow("corpses.isDead", [ACTOR], "boolean",
-      "Dead by the corpse rule: hp 0 or below with hp.max > 0, or the dead status."),
+      "Dead by the shared rule (0.4.0): the Dead status, or an NPC not ticked Important at 0 HP or below with hp.max > 0. An Important NPC at 0 HP is dying, not dead; a PC is dead only with the status."),
     legacyRow("corpses.revive", [TOKEN_DOC], "Promise<void>",
       "The HUD's Revive: clear Dead, raise hp to 1, then sync (the pile reverts).",
       { gm: true, writes: true, sideEffects: ["ActiveEffect (Dead)", "system.attributes.hp.value", ...FROM_CORPSE_WRITES] }),

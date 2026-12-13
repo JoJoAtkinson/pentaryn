@@ -1,5 +1,46 @@
 # Changelog — Pentaryn Drop Bin (`pentaryn-dropbin`)
 
+## 0.4.0 — 2026-12-13 (dead creatures, feedback `DyTSYC` / `UsK0VE`; plan `context/plans/dead-creatures-2026-12.md` PR-1)
+
+Declared changes:
+
+- **The shared definition of dead (plan §3.1).** `isDeadActor` in `dropbin-core.mjs`: the Dead status
+  (core's `CONFIG.specialStatusEffects.DEFEATED`), or an NPC **not ticked Important** at 0 HP or below
+  with `hp.max > 0`. `corpses.isDead` (and so the corpse sync and `inspect`'s `dead`) uses it. An
+  Important NPC at 0 HP is dying, not dead: dnd5e's Auto-Apply Downed (`npcs`) makes it Unconscious and
+  rolls death saves, and dropbin no longer turns it into a pile with Dead 150 ms later. It becomes a
+  corpse once it carries Dead. A PC is dead only with the status (`inspect` used to report a 0-HP PC as
+  `dead: true`; corpses never touched PCs). pentaryn-movement carries the twin predicate with the same
+  case table (no module reads the other's code or flags, plan §3.4). Signature unchanged; the
+  describe doc of `corpses.isDead` says the new rule.
+- **Unticking Important syncs at once (review, PR 6).** The corpse sync's `updateActor` listener also
+  queues on a `system.traits.important` change, not only on hp: unticking Important on a 0-HP NPC turns
+  it into a pile with Dead within the 150 ms debounce, as fade already does, instead of waiting for the
+  next hp or ActiveEffect change. To see it: an Important NPC at 0 HP, untick Important on its sheet.
+- **Healing a creature dnd5e marked Dead no longer throws (GPU play-test).** With Auto-Apply Downed on,
+  dnd5e removes its own Dead (`flags.dnd5e.autoDowned`) when the creature is healed; the revive path
+  deleted the same effect first, and dnd5e's delete failed with `ActiveEffect "dnd5edead0000000" does
+  not exist!` on the healing GM's screen. Revive now clears only a Dead that dnd5e did not apply. To
+  see it: in combat, drop a Bloodied goblin to 0, then heal it — no error, Dead gone, pile reverted.
+- **The skull and the eye fade under the living (plan §3.3.6, D5).** New feature `fade.mjs`. A body's
+  Dead overlay and loot eye live in its own Token placeable, which paints above every token mesh, so they
+  covered a living creature standing on the body. While the drawn centre of a visible, living token on
+  the same level is inside a body's footprint, the body's `effects` container and its eye are drawn at
+  20 % alpha; when it steps off they are full again. Client-only, no document writes. "Living" excludes
+  Item Piles piles (a chest, a dropped pile), drag previews and tokens without an actor; "body" is any
+  dead token, ours or not. The whole effects container fades (the overlay and any corner status icons),
+  not the overlay sprite alone: core never sets that container's alpha and keeps it across an effects
+  redraw, where the overlay sprite is recreated at 0.8.
+- **Perf.** `refreshToken` (every animation frame) walks only a cached list of the viewed scene's bodies
+  with their footprints and repaints only a body the moving token entered or left; no Item Piles query,
+  no world iteration, no allocation unless membership changes. The list is rebuilt 50 ms after a token is
+  drawn, created, updated or deleted on the viewed scene, an actor with a token there changes hp or
+  Important, or an ActiveEffect on one comes, changes or goes; at once on `canvasReady`; dropped on
+  `canvasTearDown`. A body's own move reschedules the rebuild.
+- Hooks golden: twelve load-time registrations (fade) between corpses and loot, 37 → 49.
+- `EYE_KEY`, `FADE_ALPHA`, `footprintHolds`, `fadeAlpha` and `isDeadActor` are pure exports of
+  `dropbin-core.mjs`.
+
 ## 0.3.0 — 2026-11-07 (feedback triage A1, A2, E3)
 
 - **Never loot this (A2, reports `iXWG4o`, `S7Bc3j`).** The GM marks an item that must never be

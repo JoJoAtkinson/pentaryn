@@ -7,9 +7,11 @@
  * merely unconscious-and-saved) NPC is never a pile, and healing one back above 0 turns it back
  * into a creature.
  *
- * Dead means either:
- *   - hit points at 0 or below (monsters die at 0 in 5e unless the GM says otherwise), or
- *   - the `dead` status on the token (the GM's override, e.g. a coup de grâce on a sleeper).
+ * Dead means either (0.4.0: the shared rule, `isDeadActor` in dropbin-core.mjs):
+ *   - an NPC not ticked Important at 0 HP or below, hp.max > 0 (monsters die at 0 in 5e unless the
+ *     GM says otherwise); an Important NPC at 0 HP is dying (Unconscious, death saves), not dead, or
+ *   - the `dead` status on the token (the GM's override, e.g. a coup de grâce on a sleeper, or dnd5e's
+ *     Auto-Apply Downed after three failed death saves).
  * To keep a 0-HP NPC alive and unlootable (knocked out for questioning), set
  * `flags.pentaryn-dropbin.noLoot = true` on its token or actor; it is then never converted.
  * A dnd5e summon (`flags.dnd5e.summon` on the actor: spirits, familiars, anything the summon activity
@@ -43,7 +45,7 @@
 
 import {
   MODULE, showEye, eyePlacement, needsRedraw, isActiveGMSelf, isOurCorpse as ourCorpse, hasNoLoot as noLoot, isPileFlagged,
-  isSummoned, corpseItemFilters, naturalFilterCheck,
+  isSummoned, corpseItemFilters, naturalFilterCheck, isDeadActor, EYE_KEY, fadeAlpha,
 } from "./dropbin-core.mjs";
 import { api as itemPilesApi, isValidItemPile, isItemPileEmpty, turnTokensIntoItemPiles, revertTokensFromItemPiles, itemFilters } from "./piles.mjs";
 
@@ -64,9 +66,13 @@ function tokensOf(actor) {
   return actor.getDependentTokens({ concreteOnly: true });
 }
 
+/**
+ * Dead by the shared rule (0.4.0, plan dead-creatures-2026-12 §3.1; `isDeadActor` in dropbin-core.mjs):
+ * the Dead status, or an NPC not ticked Important at 0 HP (max > 0). An Important NPC at 0 HP is dying
+ * (dnd5e's Unconscious and death saves), not a loot pile. Always a boolean (dropbin-M5).
+ */
 function isDead(actor) {
-  const hp = actor?.system?.attributes?.hp;
-  return !!((hp && Number.isFinite(hp.value) && hp.max > 0 && hp.value <= 0) || actor?.statuses?.has("dead"));   // always a boolean (dropbin-M5)
+  return isDeadActor(actor, CONFIG.specialStatusEffects?.DEFEATED ?? "dead");
 }
 
 function eligible(tokenDoc) {
@@ -386,6 +392,10 @@ function unqueue(actor) {
 }
 
 function onActorHp(actor, changes) {
+  // Unticking Important on a 0-HP NPC makes it dead by the rule with no hp change: sync it now, as
+  // fade.mjs does, so the pile and the Dead overlay do not wait for the next hit (review, PR 6).
+  if (foundry.utils.hasProperty(changes, "system.traits.important")
+    && !foundry.utils.hasProperty(changes, "system.attributes.hp")) { queue(actor); return; }
   if (!foundry.utils.hasProperty(changes, "system.attributes.hp")) return;
   // Healing a corpse above 0 HP is a revival: the Dead mark we put on it must go too, or the
   // "dead status counts as dead" rule keeps it lootable forever (found at the table: 65 HP and
@@ -393,7 +403,10 @@ function onActorHp(actor, changes) {
   const hp = foundry.utils.getProperty(changes, "system.attributes.hp.value");
   if (isGMRunner() && typeof hp === "number" && hp > 0) {
     for (const t of tokensOf(actor)) {
-      if (ourCorpse(t) && t.actor?.statuses?.has("dead")) {
+      // dnd5e's Auto-Apply Downed removes its own Dead (flagged autoDowned) in the same update;
+      // deleting it here too made dnd5e's delete throw "ActiveEffect … does not exist" (GPU test).
+      const autoDowned = t.actor?.effects?.some(e => e.statuses?.has("dead") && e.getFlag?.("dnd5e", "autoDowned"));
+      if (ourCorpse(t) && t.actor?.statuses?.has("dead") && !autoDowned) {
         // not awaited (the hook stays synchronous); a failure is one warning, not an unhandled rejection
         Promise.resolve(t.actor.toggleStatusEffect("dead", { active: false }))
           .catch(err => console.warn(`${MODULE} | revive: could not clear Dead on ${t.name}`, err));
@@ -421,7 +434,6 @@ function onEffect(effect) {
  * by itself: there is no document to clean up. It lives on the Token, so it hides with the token
  * (vision, fog, GM-hidden) and goes away when the token is destroyed.
  */
-const EYE_KEY = "pdLootEye";
 // `failed` remembers a load that came back empty or rejected: no reload (and no warning) per paint
 // until canvasReady clears it (dropbin-R8).
 const eyeState = { tex: null, loading: null, failed: false };
@@ -493,6 +505,7 @@ function paintEye(token, { cached = false } = {}) {
     sprite.width = sprite.height = p.size;
     eye.position.set(p.x, p.y);
     eye.zIndex = (token.effects?.zIndex ?? 0) + 1;
+    eye.alpha = fadeAlpha(token._pdFaded === true);   // fade.mjs: a living token stands on the body
     eye.visible = true;
   } catch (err) {
     console.warn(`${MODULE} | eye paint failed`, err);

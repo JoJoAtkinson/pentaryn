@@ -580,7 +580,7 @@ test("DB-AC-4: a single-token sync still makes one call with that token", async 
 
 test("dropbin-M5: isDead is always a boolean (manifest: returns boolean)", () => {
   const { isDead } = corpses;
-  const hp = (value, max, statuses) => ({ system: { attributes: { hp: { value, max } } }, ...(statuses ? { statuses } : {}) });
+  const hp = (value, max, statuses) => ({ type: "npc", system: { attributes: { hp: { value, max } } }, ...(statuses ? { statuses } : {}) });
   assert.strictEqual(isDead(null), false, "a missing actor is not dead");
   assert.strictEqual(isDead(undefined), false);
   assert.strictEqual(isDead({}), false, "no hp, no statuses");
@@ -590,6 +590,101 @@ test("dropbin-M5: isDead is always a boolean (manifest: returns boolean)", () =>
   assert.strictEqual(isDead(hp(0, 7)), true);
   assert.strictEqual(isDead(hp(5, 10, new Set(["dead"]))), true, "the dead status");
 });
+
+/* ── 0.4.0: the shared definition of dead (plan dead-creatures-2026-12 §3.1) ───────────────────── */
+
+// TWIN TABLE: pentaryn-movement/test/core.test.mjs pins the same cases against its own isDeadActor
+// (movement-core.mjs). Change one, change both (plan §3.4).
+const DEAD_CASES = [
+  ["null", null, false],
+  ["undefined", undefined, false],
+  ["no hp, no statuses", {}, false],
+  ["Dead status on a PC", { type: "character", statuses: new Set(["dead"]), system: { attributes: { hp: { value: 12, max: 30 } } } }, true],
+  ["Dead status on an Important NPC at full HP", { type: "npc", statuses: new Set(["dead"]), system: { traits: { important: true }, attributes: { hp: { value: 40, max: 40 } } } }, true],
+  ["Dead status, no system data", { statuses: new Set(["dead"]) }, true],
+  ["unimportant NPC 0/67 (the Gargoyle)", { type: "npc", statuses: new Set(), system: { traits: { important: false }, attributes: { hp: { value: 0, max: 67 } } } }, true],
+  ["unimportant NPC below 0", { type: "npc", system: { attributes: { hp: { value: -3, max: 7 } } } }, true],
+  ["Important NPC at 0 HP (dying, not dead)", { type: "npc", statuses: new Set(["unconscious"]), system: { traits: { important: true }, attributes: { hp: { value: 0, max: 67 } } } }, false],
+  ["Important NPC at 0 HP with Dead", { type: "npc", statuses: new Set(["unconscious", "dead"]), system: { traits: { important: true }, attributes: { hp: { value: 0, max: 67 } } } }, true],
+  ["NPC with hp.max 0 (a crowd prop)", { type: "npc", statuses: new Set(), system: { attributes: { hp: { value: 0, max: 0 } } } }, false],
+  ["NPC with hp.value null", { type: "npc", system: { attributes: { hp: { value: null, max: 7 } } } }, false],
+  ["unimportant NPC alive", { type: "npc", system: { attributes: { hp: { value: 3, max: 7 } } } }, false],
+  ["PC at 0 HP (dying)", { type: "character", statuses: new Set(["unconscious"]), system: { attributes: { hp: { value: 0, max: 30 } } } }, false],
+  ["a pile container (type character) at 0/0", { type: "character", system: { attributes: { hp: { value: 0, max: 0 } } } }, false],
+];
+
+test("0.4.0 twin table: isDeadActor (dropbin-core) and corpses.isDead agree, case by case", async () => {
+  const { isDeadActor } = await import("../dropbin-core.mjs");
+  for (const [label, actor, want] of DEAD_CASES) {
+    assert.strictEqual(isDeadActor(actor), want, `isDeadActor: ${label}`);
+    assert.strictEqual(corpses.isDead(actor), want, `corpses.isDead: ${label}`);
+  }
+});
+
+test("0.4.0: isDeadActor reads the configured defeated status id", async () => {
+  const { isDeadActor } = await import("../dropbin-core.mjs");
+  const a = { type: "character", statuses: new Set(["defeated"]), system: { attributes: { hp: { value: 5, max: 9 } } } };
+  assert.equal(isDeadActor(a), false, "the default id is dead");
+  assert.equal(isDeadActor(a, "defeated"), true);
+  assert.equal(isDeadActor(a, null), false, "null falls back to dead");
+});
+
+test("0.4.0 [declared]: an Important NPC at 0 HP is dying, not a loot pile; with Dead it is a corpse", async () => {
+  const tok = goblin(null);
+  tok.actor.name = "Captain Vel";
+  tok.actor.system.traits = { important: true };
+  const piles = () => F.calls.filter(c => c.op === "turnTokensIntoItemPiles").length;
+  const before = piles();
+  await corpses.sync(tok.actor);
+  assert.equal(piles(), before, "no Item Piles call for a dying Important NPC");
+  assert.equal(tok.flags[MOD]?.corpse, undefined, "not our corpse");
+  assert.equal(tok.actor.statuses.has("dead"), false, "dropbin adds no Dead to a dying NPC");
+  assert.equal(game.pentaryn.dropbin.inspect(tok).dead, false, "inspect agrees");
+  // three failed death saves: dnd5e's Auto-Apply Downed writes Dead; now it is a body
+  tok.actor.statuses.add("dead");
+  await corpses.sync(tok.actor);
+  assert.equal(piles(), before + 1);
+  assert.equal(tok.flags[MOD]?.corpse, true, "a corpse once Dead");
+  // healed: Dead off and above 0, the revival is unchanged
+  tok.actor.statuses.delete("dead");
+  tok.actor.system.attributes.hp.value = 5;
+  await corpses.sync(tok.actor);
+  assert.equal(tok.flags[MOD]?.corpse, undefined, "revived");
+});
+
+test("0.4.0: unticking Important on a 0-HP NPC makes it dead by the rule, and the updateActor hook corpses it", async () => {
+  const tok = goblin(null);
+  tok.actor.system.traits = { important: true };
+  await corpses.sync(tok.actor);
+  assert.equal(tok.flags[MOD]?.corpse, undefined);
+  // the GM unticks Important: no hp change, only the trait (as Foundry's updateActor diff carries it)
+  tok.actor.system.traits.important = false;
+  Hooks.callAll("updateActor", tok.actor, { system: { traits: { important: false } } }, {}, game.user.id);
+  mock.timers.tick(200);
+  for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r));
+  assert.equal(tok.flags[MOD]?.corpse, true, "the hook queued the sync; no hp change needed");
+  assert.equal(tok.actor.statuses.has("dead"), true, "Dead as the overlay, as for any corpse");
+});
+
+// GPU play-test 2026-12-13: healing a corpse whose Dead came from dnd5e's Auto-Apply Downed threw
+// "ActiveEffect dnd5edead0000000 does not exist" — dropbin and dnd5e both deleted it. dnd5e removes
+// its own (flags.dnd5e.autoDowned); dropbin clears only a Dead it did not get from dnd5e.
+for (const autoDowned of [true, false]) {
+  test(`0.4.0: healing a corpse ${autoDowned ? "leaves dnd5e's autoDowned Dead to dnd5e" : "clears a plain Dead itself"}`, async () => {
+    const tok = goblin(null);
+    await corpses.sync(tok.actor);
+    assert.equal(tok.flags[MOD]?.corpse, true);
+    tok.actor.effects = [{ statuses: new Set(["dead"]), getFlag: (s, k) => (s === "dnd5e" && k === "autoDowned" ? autoDowned : undefined) }];
+    const cleared = [];
+    const toggle = tok.actor.toggleStatusEffect;
+    tok.actor.toggleStatusEffect = async (id, o = {}) => { if (id === "dead" && o.active === false) cleared.push(id); return toggle(id, o); };
+    tok.actor.system.attributes.hp.value = 5;
+    Hooks.callAll("updateActor", tok.actor, { system: { attributes: { hp: { value: 5 } } } }, {}, game.user.id);
+    assert.deepEqual(cleared, autoDowned ? [] : ["dead"]);
+    mock.timers.tick(200);
+    for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r));
+  });
+}
 
 /* ── 0.3.0: summons are never corpses (E3); corpse piles filter noLoot items (A2) ──────────────── */
 

@@ -290,3 +290,24 @@ test("A1: naturalFilterCheck — the dnd5e ≥ 5 preset passes, the 2.x preset n
   // both paths present (a world patched by hand): the dnd5e 6 one wins
   same(core.naturalFilterCheck([...v2, v5[1]]).ok, true);
 });
+
+test("0.4.0: isDeadActor — the shared rule, bare (the full twin table is in corpses.test)", () => {
+  const npc = (value, extra = {}) => ({ type: "npc", system: { attributes: { hp: { value, max: 67 } }, ...extra } });
+  assert.equal(core.isDeadActor(npc(0)), true, "unimportant NPC at 0");
+  assert.equal(core.isDeadActor(npc(0, { traits: { important: true } })), false, "Important NPC at 0 is dying");
+  assert.equal(core.isDeadActor({ ...npc(0, { traits: { important: true } }), statuses: new Set(["dead"]) }), true, "with Dead it is dead");
+  assert.equal(core.isDeadActor({ type: "character", statuses: new Set(), system: { attributes: { hp: { value: 0, max: 9 } } } }), false, "a PC at 0");
+  assert.equal(core.isDeadActor(null), false);
+});
+
+test("0.4.0: footprintHolds — left/top edges in, right/bottom out; fadeAlpha", () => {
+  const r = { x: 100, y: 200, w: 100, h: 100 };
+  assert.equal(core.footprintHolds(r, 100, 200), true);
+  assert.equal(core.footprintHolds(r, 150, 250), true);
+  assert.equal(core.footprintHolds(r, 200, 250), false, "right edge belongs to the next square");
+  assert.equal(core.footprintHolds(r, 150, 300), false, "bottom edge too");
+  assert.equal(core.footprintHolds(r, 99.9, 250), false);
+  assert.equal(core.footprintHolds(null, 150, 250), false);
+  assert.deepEqual([core.fadeAlpha(true), core.fadeAlpha(false), core.FADE_ALPHA], [0.2, 1, 0.2]);
+  assert.equal(core.EYE_KEY, "pdLootEye");
+});
