@@ -195,7 +195,8 @@ async function applyReason(message, effects = null, { self = !!setting("autoAppl
     affectsCount: activity?.target?.affects?.count ?? null,
     scaling: Number(message.system?.scaling) || 0,
     activityType: activity?.type ?? message.system?.activity?.type ?? null,
-    effectCount: effects.length
+    effectCount: effects.length,
+    rangeUnits: activity?.range?.units ?? null
   });
   if (!reason) return null;
   const seen = new Set();

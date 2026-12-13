@@ -36,8 +36,11 @@ test("targetsApplyReason over the card shapes", () => {
   assert.equal(r({ effectCount: 2 }), null, "several effects are a choice (Guidance)");
   assert.equal(r({ effectCount: 0 }), null);
   for (const type of ["save", "attack", "enchant", "heal", null]) assert.equal(r({ activityType: type }), null, String(type));
-  for (const type of ["self", "space", "enemy"]) assert.equal(r({ affectsType: type }), null, type);
-  for (const type of ["ally", "willing", "any", null]) assert.equal(r({ affectsType: type }), "targeted", String(type));
+  for (const type of ["self", "space", "enemy", null, undefined, ""]) assert.equal(r({ affectsType: type }), null, String(type));
+  for (const type of ["creature", "ally", "willing", "any"]) assert.equal(r({ affectsType: type }), "targeted", String(type));
+  assert.equal(r({ rangeUnits: "self" }), null, "a Self-range activity is its user's");
+  for (const units of ["touch", "ft", null]) assert.equal(r({ rangeUnits: units }), "targeted", String(units));
+  assert.equal(r({ affectsType: null, affectsCount: null, rangeUnits: "self", targetUuids: ["Actor.enemy"] }), null, "review PR 10: a potion with a stale enemy target");
   assert.equal(r({ targetUuids: [] }), null, "no targets");
   assert.equal(r({ casterUuid: null }), null);
   assert.equal(targetsApplyReason(), null);
@@ -67,11 +70,11 @@ const otherFx = fx(bless, "effBlessOther001", "Bless (other)");
 const tg = (a, name) => ({ actor: a.uuid, name });
 const BLESS_TARGETS = [tg(marwen, "Marwen Ashcroft"), tg(bazgar, "Bazgar of the Dakmar'nak"), tg(sabriel, "Sabriel")];
 
-function card({ targets = BLESS_TARGETS, effects = [blessFx], type = "utility", affects = "creature", count = 3, scaling = 0, timestamp = Date.now(), flags = {} } = {}) {
+function card({ targets = BLESS_TARGETS, effects = [blessFx], type = "utility", affects = "creature", count = 3, scaling = 0, range = "ft", timestamp = Date.now(), flags = {} } = {}) {
   return W.message({
     type: "usage", author: PLAYER_ID, timestamp, flags, speaker: { alias: "Sabriel" },
     system: { effects: effects.map(e => e.uuid), targets, scaling, activity: { type }, getEffects: async () => [...effects] },
-    actor: sabriel, item: bless, activity: { type, target: { affects: { type: affects, count } }, range: { units: "ft" } },
+    actor: sabriel, item: bless, activity: { type, target: { affects: { type: affects, count } }, range: { units: range } },
   });
 }
 const clearCopies = () => { for (const a of [sabriel, marwen, bazgar, ...extra]) for (const e of a.effects.contents) a.effects.delete(e.id); };
@@ -184,6 +187,26 @@ test("autoApplySelf off and autoApplyTargets on: the createChatMessage gate stil
     assert.equal(m.flags[MODULE]?.effectsApplied?.reason, "targeted");
     assert.equal(await applied(card({ targets: [tg(sabriel, "Sabriel")] })), null, "but not the self reason");
   } finally { await game.settings.set(MODULE, "autoApplySelf", true); }
+});
+
+test("review PR 10: a stale enemy target and a one-effect, no-affects-type, Self-range potion: the enemy gets nothing", async () => {
+  clearCopies();
+  reset();
+  const goblin = tg(extra[0], "Goblin A");
+  for (const range of ["self", "touch", "ft"]) {
+    const m = card({ targets: [goblin], affects: null, count: null, range });
+    F.fire("createChatMessage", m, {}, PLAYER_ID);
+    await advance(800);
+    await flush(8);
+    assert.equal(await E.applyReason(m), null, range);
+    assert.equal(m.flags[MODULE]?.effectsApplied, undefined, range);
+  }
+  const both = card({ targets: [goblin, tg(extra[1], "Goblin B")], affects: null, count: null, range: "self" });
+  assert.equal(await applied(both), null, "every leftover target: still nothing");
+  const selfCreature = card({ targets: [goblin], affects: "creature", count: 1, range: "self" });
+  assert.equal(await applied(selfCreature), null, "Self range with an affects type: still the user's");
+  assert.deepEqual(ops("_prepareEffectData"), [], "no write anywhere");
+  assert.equal(blessed(extra[0]) || blessed(extra[1]), false);
 });
 
 /* ── no GM online ────────────────────────────────────────────────────── */

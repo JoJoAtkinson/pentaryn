@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **0.9.1 (2026-12-13). PR 10 review.**
+  - **[declared] A targeted buff needs an explicit affects type and a range other than Self.**
+    `core.targetsApplyReason` now applies only for affects type `creature`, `ally`, `willing` or `any`
+    and refuses a Self-range activity. With no affects type dnd5e 6.1 sets `affects.count` null, so
+    0.9.0 had no stale-target cap there: a player still targeting an enemy from the last fight who
+    drank a one-effect potion (DDB utility activity, no affects type, Self range) had the buff written
+    onto the enemy, not the drinker. Such a card stays in the tray again, as before 0.9.0. Bless,
+    Shield of Faith and Heroism (affects `creature`/`ally`, touch or ranged) are unchanged.
 - **0.9.0 (2026-12-13). Feedback eapRrg and uC5Rbf.**
   - **[declared] A targeted buff goes on its targets (eapRrg, new world setting `autoApplyTargets`, on).**
     Sabriel targeted Marwen, Bazgar and herself and cast Bless: only "Concentrating: Bless" appeared, because

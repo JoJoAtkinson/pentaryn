@@ -8,7 +8,7 @@
 export const MODULE = "pentaryn-aoe";
 export const SHORT = "aoe";
 export const NS = "aoe";
-export const VERSION = "0.9.0";                           // === module.json version (core.test pins it)
+export const VERSION = "0.9.1";                           // === module.json version (core.test pins it)
 export const CONTRACT = "pentaryn-aoe/api@1";            // bump the major on a published-shape change
 export const I18N = "PENTARYN_AOE";
 export const CSS = "pa-";
@@ -804,15 +804,20 @@ export function selfApplyReason({ casterUuid = null, targetUuids = [], affectsTy
  * and a player cannot apply an effect to an actor she does not own; the active GM's client applies it.
  *   - exactly one effect (several are a choice: Guidance) and a `utility` activity (an attack, save or
  *     enchant activity's effect is for the creature it hits, a heal card is not a buff);
- *   - not an activity that affects only its user (selfApplyReason's "self-only"), a space or enemies;
+ *   - an explicit affects type for other creatures (`creature`, `ally`, `willing`, `any`). No affects
+ *     type is refused: dnd5e 6.1 then sets `affects.count` null, so there would be no stale-target
+ *     cap, and that is the shape of many DDB potions and self-buff features (review, PR 10: an enemy
+ *     still targeted from the last fight got the potion's buff instead of the drinker);
+ *   - not a Self-range activity (its effect is its user's; selfApplyReason covers it);
  *   - at least one target that is not just the caster ("targeted-self" covers [caster]);
  *   - stale-target cap: with a numeric affects count, no more unique targets than that count plus
  *     the upcast levels (`scaling`), so leftover targets never get a buff by accident.
  */
-export function targetsApplyReason({ casterUuid = null, targetUuids = [], affectsType = null, affectsCount = null, scaling = 0, activityType = null, effectCount = 0 } = {}) {
+export function targetsApplyReason({ casterUuid = null, targetUuids = [], affectsType = null, affectsCount = null, scaling = 0, activityType = null, effectCount = 0, rangeUnits = null } = {}) {
   if (!casterUuid || effectCount !== 1) return null;
   if (activityType !== "utility") return null;
-  if (TARGETS_REFUSED.has(affectsType)) return null;
+  if (!TARGETS_ALLOWED.has(affectsType)) return null;
+  if (rangeUnits === "self") return null;
   const unique = [...new Set((targetUuids ?? []).filter(Boolean))];
   if (!unique.length) return null;
   if (unique.length === 1 && unique[0] === casterUuid) return null;
@@ -822,8 +827,8 @@ export function targetsApplyReason({ casterUuid = null, targetUuids = [], affect
   return "targeted";
 }
 
-/** Affects types a targeted buff is never applied for (dnd5e target.affects.type). */
-const TARGETS_REFUSED = new Set(["self", "space", "enemy"]);
+/** The only affects types a targeted buff is applied for (dnd5e target.affects.type); none, self, space and enemy are refused. */
+const TARGETS_ALLOWED = new Set(["creature", "ally", "willing", "any"]);
 
 /* -------------------------------------------- */
 /*  Part C — the targets at Roll time           */

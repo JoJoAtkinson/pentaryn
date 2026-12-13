@@ -104,7 +104,9 @@ dnd5e 6 only. Chat data is read from typed messages (`message.type` `usage` / `a
   for one willing creature was cast at nobody. **Since 0.9.0 (feedback eapRrg, setting
   `autoApplyTargets`)** a one-effect `utility` spell (Bless, Shield of Faith, Heroism) goes on every
   creature the card targeted, the caster too when targeted, as long as there are no more targets
-  than the spell's count plus the upcast levels (`core.targetsApplyReason`); the active GM's client
+  than the spell's count plus the upcast levels (`core.targetsApplyReason`). Since 0.9.1 it needs an
+  explicit affects type (`creature`, `ally`, `willing`, `any`) and a range other than Self, so a
+  potion or self-buff feature with no affects type never lands on a stale target; the active GM's client
   writes it through dnd5e's own tray data, so it reaches creatures other players own and carries
   `flags.dnd5e.dependentOn`: ending concentration removes them all. With no GM online the caster's
   client applies only to what it owns and the tray stays lit for the rest. A card with several
