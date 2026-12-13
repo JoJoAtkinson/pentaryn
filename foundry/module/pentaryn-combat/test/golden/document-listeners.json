@@ -35,6 +35,12 @@
       "type": "pointerdown",
       "capture": true,
       "passive": true
+    },
+    {
+      "op": "add",
+      "type": "keydown",
+      "capture": true,
+      "passive": false
     }
   ],
   "afterReady": [
@@ -73,6 +79,12 @@
       "type": "pointerdown",
       "capture": true,
       "passive": true
+    },
+    {
+      "op": "add",
+      "type": "keydown",
+      "capture": true,
+      "passive": false
     }
   ],
   "observers": [
