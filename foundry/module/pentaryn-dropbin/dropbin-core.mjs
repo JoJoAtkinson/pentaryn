@@ -26,7 +26,7 @@ export {
 
 export const SHORT = "dropbin";
 export const NS = "dropbin";
-export const VERSION = "0.3.0";                          // === module.json version (a test pins it)
+export const VERSION = "0.4.0";                         // === module.json version (a test pins it)
 export const CONTRACT = "pentaryn-dropbin/api@1";
 export const I18N = "PENTARYN_DROPBIN";
 export const CSS = "pd-";
@@ -115,6 +115,41 @@ export const isSummoned = actor => {
   const stamp = actor?.flags?.dnd5e?.summon;
   return !!stamp && typeof stamp === "object";
 };
+
+/* ------------------------------------------------ who is dead (0.4.0, plan dead-creatures-2026-12 §3.1) */
+
+/**
+ * The shared definition of dead: the Dead status (core's `CONFIG.specialStatusEffects.DEFEATED`, passed in
+ * as `defeated` so this file touches no Foundry global), or an NPC NOT ticked Important at 0 HP with
+ * `hp.max > 0`. An Important NPC at 0 HP is dying, not dead: dnd5e's Auto-Apply Downed (`npcs`) makes it
+ * Unconscious and rolls death saves, and it is Dead only once it carries the status. A PC is dead only
+ * with the status. Always a boolean (dropbin-M5).
+ *
+ * TWIN: pentaryn-movement/movement-core.mjs `isDeadActor`, the same rule and the same case table
+ * (test/corpses.test.mjs here, test/core.test.mjs there). No module reads the other's code or flags
+ * (plan §3.4); change both together.
+ */
+export function isDeadActor(actor, defeated = "dead") {
+  if (!actor) return false;
+  if (actor.statuses?.has?.(defeated ?? "dead")) return true;                 // the persisted form
+  if (actor.type !== "npc" || actor.system?.traits?.important) return false;
+  const hp = actor.system?.attributes?.hp;
+  return !!hp && Number.isFinite(hp.value) && hp.max > 0 && hp.value <= 0;   // the rule, before the write
+}
+
+/* ------------------------------------------------ the fade under the living (0.4.0, plan §3.3.6) */
+
+/** The Token property that holds a corpse's drawn loot eye (corpses.mjs paints it, fade.mjs fades it). */
+export const EYE_KEY = "pdLootEye";
+
+/** The alpha of a body's Dead overlay (its effects) and loot eye while a living token stands on it. */
+export const FADE_ALPHA = 0.2;
+
+/** Whether a body's footprint `{x, y, w, h}` holds the point; edges: left/top in, right/bottom out. */
+export const footprintHolds = (r, px, py) => !!r && px >= r.x && px < r.x + r.w && py >= r.y && py < r.y + r.h;
+
+/** The alpha for a body's overlay and eye: faded while anything living stands on it. */
+export const fadeAlpha = faded => (faded ? FADE_ALPHA : 1);
 
 /* ------------------------------------------------ the world's natural-weapon filter (A1) */
 

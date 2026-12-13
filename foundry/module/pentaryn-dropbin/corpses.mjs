@@ -7,9 +7,11 @@
  * merely unconscious-and-saved) NPC is never a pile, and healing one back above 0 turns it back
  * into a creature.
  *
- * Dead means either:
- *   - hit points at 0 or below (monsters die at 0 in 5e unless the GM says otherwise), or
- *   - the `dead` status on the token (the GM's override, e.g. a coup de grâce on a sleeper).
+ * Dead means either (0.4.0: the shared rule, `isDeadActor` in dropbin-core.mjs):
+ *   - an NPC not ticked Important at 0 HP or below, hp.max > 0 (monsters die at 0 in 5e unless the
+ *     GM says otherwise); an Important NPC at 0 HP is dying (Unconscious, death saves), not dead, or
+ *   - the `dead` status on the token (the GM's override, e.g. a coup de grâce on a sleeper, or dnd5e's
+ *     Auto-Apply Downed after three failed death saves).
  * To keep a 0-HP NPC alive and unlootable (knocked out for questioning), set
  * `flags.pentaryn-dropbin.noLoot = true` on its token or actor; it is then never converted.
  * A dnd5e summon (`flags.dnd5e.summon` on the actor: spirits, familiars, anything the summon activity
@@ -43,7 +45,7 @@
 
 import {
   MODULE, showEye, eyePlacement, needsRedraw, isActiveGMSelf, isOurCorpse as ourCorpse, hasNoLoot as noLoot, isPileFlagged,
-  isSummoned, corpseItemFilters, naturalFilterCheck,
+  isSummoned, corpseItemFilters, naturalFilterCheck, isDeadActor, EYE_KEY, fadeAlpha,
 } from "./dropbin-core.mjs";
 import { api as itemPilesApi, isValidItemPile, isItemPileEmpty, turnTokensIntoItemPiles, revertTokensFromItemPiles, itemFilters } from "./piles.mjs";
 
@@ -64,9 +66,13 @@ function tokensOf(actor) {
   return actor.getDependentTokens({ concreteOnly: true });
 }
 
+/**
+ * Dead by the shared rule (0.4.0, plan dead-creatures-2026-12 §3.1; `isDeadActor` in dropbin-core.mjs):
+ * the Dead status, or an NPC not ticked Important at 0 HP (max > 0). An Important NPC at 0 HP is dying
+ * (dnd5e's Unconscious and death saves), not a loot pile. Always a boolean (dropbin-M5).
+ */
 function isDead(actor) {
-  const hp = actor?.system?.attributes?.hp;
-  return !!((hp && Number.isFinite(hp.value) && hp.max > 0 && hp.value <= 0) || actor?.statuses?.has("dead"));   // always a boolean (dropbin-M5)
+  return isDeadActor(actor, CONFIG.specialStatusEffects?.DEFEATED ?? "dead");
 }
 
 function eligible(tokenDoc) {
@@ -421,7 +427,6 @@ function onEffect(effect) {
  * by itself: there is no document to clean up. It lives on the Token, so it hides with the token
  * (vision, fog, GM-hidden) and goes away when the token is destroyed.
  */
-const EYE_KEY = "pdLootEye";
 // `failed` remembers a load that came back empty or rejected: no reload (and no warning) per paint
 // until canvasReady clears it (dropbin-R8).
 const eyeState = { tex: null, loading: null, failed: false };
@@ -493,6 +498,7 @@ function paintEye(token, { cached = false } = {}) {
     sprite.width = sprite.height = p.size;
     eye.position.set(p.x, p.y);
     eye.zIndex = (token.effects?.zIndex ?? 0) + 1;
+    eye.alpha = fadeAlpha(token._pdFaded === true);   // fade.mjs: a living token stands on the body
     eye.visible = true;
   } catch (err) {
     console.warn(`${MODULE} | eye paint failed`, err);
