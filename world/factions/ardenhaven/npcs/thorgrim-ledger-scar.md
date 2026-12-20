@@ -1,6 +1,6 @@
 ---
 created: 2025-12-31
-last_modified: 2025-12-31
+last_modified: 2026-11-29
 tags: ["npc", "ardenhaven", "ardenford", "garhammer", "dwarf", "tavern-keeper"]
 status: complete
 ---
@@ -42,7 +42,9 @@ status: complete
 
 ### Traits
 
-**Complex Loyalties.** Thorgrim left Garhammer after the war ended (⋈0, ᛏ270), seeking distance from his homeland without fully rejecting it. He supports his people in principle but finds their rigid traditions suffocating. He won't speak ill of Garhammer, but he won't return either.
+**Complex Loyalties.** Thorgrim left Garhammer after the war ended (⋈0, ᛏ270), seeking distance from his homeland without fully rejecting it. He supports his people in principle but finds the League's everything-is-a-contract ruthlessness suffocating. He won't speak ill of Garhammer, but he won't return either.
+
+**Unwell, by Garhammar's Measure.** To his own people, Thorgrim is sick. He is not cold enough, not interested enough in money, and doesn't think in contracts the way a healthy Garhammar dwarf does. His kin speak of him the way you'd speak of a cousin with a long illness. Any sign of him acting like a proper dwarf again, such as a cold, well-priced contract, reads to them as recovery.
 
 **Controlled Chaos.** Thorgrim keeps the center of the common room oddly open—a deliberate choice. When patrons need to "work out their feelings," they can do so without breaking furniture. He views fist fights as just another form of conversation, provided no weapons are drawn and business continues uninterrupted.
 
@@ -94,5 +96,6 @@ If the party earns his trust (or discovers the ledger), he could become a bridge
 
 - **Torren Ashvale** (if Torren exists in your version): Fellow tavern keeper, mutual respect, occasional quiet information exchange
 - **Garhammer Trade League:** Officially expatriate, unofficially still connected
+- **Dug** (surname to be decided): his cousin, of Garhammar. Thorgrim hired Dug to secretly protect Bazgar, Marwen and Sabriel for one year: 1,500 gp paid up front, 10,000 gp at the end of the term less deductions. Dug reads the contract as a sign that Thorgrim is getting well.
 - **Ardenford Veterans:** Knows many by name, keeps their business private
 - **Adventurer Regulars:** Maintains a mental ledger of who's trustworthy, who owes tabs, who's likely to cause real trouble

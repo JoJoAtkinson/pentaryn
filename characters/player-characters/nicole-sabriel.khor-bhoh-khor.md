@@ -14,14 +14,14 @@ A scene built around one line. Sabriel runs into [[naelith-the-unmoored-seer|Nae
 >
 > **Naelith:** "The deepest shrine in the Dulgarum. Oh — it hasn't happened yet."
 
-**She's been working on the name.** Across her drifts, Naelith has been chasing the right pronunciation of Khôr-Bhog-Khôr for a long time — practicing it from the chest, fighting the nose. The line above is the version where she finally has it, and she's coming up to Sabriel to *test it on her.* That's why she's excited.
+**She's been working on the name.** Across her drifts, Naelith has been chasing the right pronunciation of Khôr-Bhog-Khôr for a long time — practicing it from the chest, fighting the nose. The line above is the version where she finally has it, and she's coming up to Sabriel to *test it on them.* That's why she's excited.
 
 If she has slipped earlier in her own work, the opener changes:
 
 - **Mid-work (still butchering it):** *"Oh — did you find the shrine to Khor-Mog-Khor? …closer. I keep losing it."*
 - **Before she had it (hasn't met you yet, from her side):** *"Oh — your god. (she searches your face) …have I asked you yet? What's his name? I'll need it later."*
 
-The recursion is the point: in one of these timelines, she learns the name *from Sabriel.* Then carries it forward through her own drift until she finally gets to greet her with it.
+The recursion is the point: in one of these timelines, she learns the name *from Sabriel.* Then carries it forward through her own drift until she finally gets to greet them with it.
 
 Played well, Sabriel can extract: the god, the location, the guardian, the cost, and the consequence. Played impatiently, Naelith slips and the scene is gone.
 
@@ -32,15 +32,15 @@ Played well, Sabriel can extract: the god, the location, the guardian, the cost,
 She does not announce which she is in. **Roll 1d4 at the start.** She drifts when pressed too hard or held too long.
 
 1. **Past** — the shrine's last living worshipper. Who built it, who the god was, why it was sealed. Elegiac. Past tense for things Sabriel hasn't lived yet.
-2. **Near-future** — Sabriel kneeling in the deep. What guards it, what she'll choose. Hesitant, surprised. *"Oh — it hasn't happened yet."*
+2. **Near-future** — Sabriel kneeling in the deep. What guards it, what they'll choose. Hesitant, surprised. *"Oh — it hasn't happened yet."*
 3. **Far-future** — after the rite. The cost, who survived, what Elaerith felt. Quiet. Sometimes mournful.
-4. **Sideways** — a Sabriel who refused. What the world looks like if she walks away. Confused. *"But you said you would — oh."*
+4. **Sideways** — a Sabriel who refused. What the world looks like if they walk away. Confused. *"But you said you would — oh."*
 
 ---
 
 ## The Slip Mechanic
 
-Each beat of conversation = one **anchor check**. Sabriel picks her approach:
+Each beat of conversation = one **anchor check**. Sabriel picks their approach:
 
 - **Persuasion** — keep her present
 - **Insight** — read which anchor she's in and meet her there
@@ -111,7 +111,7 @@ Pick as needed. Not ordered. Not exhaustive — write more for your table.
 ### Past
 
 - "He had no name. Names came later. They called him with their hands on the stone."
-- "The first ones who knelt there were not dwarves. The dwarves came after and built doors over what was left."
+- "The first ones who knelt there still had stone dust on them. Their children built doors over it and forgot why."
 - "It was sealed because something was *answered*, not because something was asked."
 - "There were three doors. Two are remembered. The third you will find by smell."
 - "The shrine was older than the deeps. The Dulgarum forgot they were standing on a roof."

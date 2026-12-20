@@ -214,6 +214,28 @@ When generating **world** content (files in the `world/` folder), follow these c
    - `Aeraldur` (elven vowel pairs)
    - `Kharwickford` (human geography suffixes)
    - `Kharael` (soft elven ending)
+
+   **Dwarven Surnames (settled at the table 2026-11-26)**
+
+   The rules above are for given names and places. Surnames follow the people, and the two dwarven peoples do it in opposite ways on purpose. Background: [[world/threads/dwarves|Dwarves — the two peoples]].
+
+   *Dulgarum Oathholds: clan names.*
+
+   - Every Oathhold dwarf carries their clan name. It's inherited, never changed, never earned.
+   - Deliberately plain and consistent. Stone and mountain themes suit it.
+   - Each clan name commemorates an event from the golden age of the dwarves, so long ago that most clans no longer know what their name remembers.
+   - Never from the Schism or anything after it.
+   - Never the "Clan of the ___ Mountain" geography form. That's how the orcs name tribes (`Dakmar'nak` = Tribe of the Blackmarsh), and a dwarf clan name must never match an orc tribe's translation.
+   - The rule should be stricter than a shared theme: something inflexible that *every* Oathhold name follows. **Exact rule still open.** So is whether clan names are in Common (Jeff's lean, so the rule is visible at the table) or Dwarvish.
+   - Canon example: `Thar'kar` (THAR-kar), the clan of Khorin and his father.
+
+   *Garhammar Trade League: monikers.*
+
+   - No clan name. The founders shed theirs along with everything else tying them to the Holds.
+   - The surname is a moniker in Common, earned or descriptive, like a Viking byname. It describes the person, not the family.
+   - Every individual wants a striking name of their own, so there's lots of variety. Two Garhammar dwarves with the same moniker is rare and a little embarrassing.
+   - Canon example: `Thorgrim Ledger-Scar`, named for a scar from a ledger dispute that turned violent.
+
 5. **Orc Names**
 
    - Tone: raw, short, aggressive.

@@ -1,9 +1,11 @@
-# Dulgarum — The Oathbound Holds
+---
+created: 2025-12-07
+last_modified: 2026-11-29
+status: active
+tags: [faction, organization, government, dwarves, dulgarum-oathholds]
+---
 
-**Tags:** `#faction` `#organization` `#government` `#dwarves`  
-**Created:** 2025-12-07  
-**Last Modified:** 2025-12-07  
-**Status:** Active
+# Dulgarum — The Oathbound Holds
 
 ## Overview
 
@@ -40,7 +42,9 @@ Established when the great clans swore the Binding of Oaths—a terrible pact to
 ### Major Events
 - **The Binding of Oaths (Year TBD):** The foundational pact sealed in blood and stone.
 - **The Sealing of the Ninth Gate (Year TBD):** A catastrophic breach was contained; an entire clan was lost.
-- **The Whispered Schism (Year TBD):** Dissidents who questioned the oaths were exiled; they founded the Garhammar Trade League.
+- **The Whispered Schism (Year TBD):** Dissidents who questioned the oaths were exiled; they founded the Garhammar Trade League. No Oathhold dwarf speaks of it, and no clan takes a name from it — see [[world/threads/dwarves|Dwarves]].
+
+Beyond these, the Oathholds' own history is so old that it blurs into fairy tale. The stone dwarves outside their halls stand for people nobody can name anymore.
 
 ### Current Situation
 Prosperous on the surface: strong forges, disciplined clans, cultural pride. Beneath: mounting casualties in the Deep Watch, whispers that the oaths bind them not only to oppose the horror but perhaps *to* it, and growing fear that the secret war is unwinnable.
@@ -106,7 +110,7 @@ Obey the Binding Oaths, serve in the Deep Watch (rotation basis), report heresy 
 
 ### Political
 - **Influence:** Strong among dwarven diaspora; respected for craftsmanship
-- **Alliances:** Uneasy trade with Garhammar; mutual defense pacts with surface realms (though they hide the reason)
+- **Alliances:** Mutual defense pacts with surface realms (though they hide the reason). With Garhammar, none: the Oathholds do not acknowledge it as dwarven.
 
 ## Locations
 
@@ -124,8 +128,8 @@ Mountain holds, mining networks, and fortified passes.
 ### Allies
 - Surface realms (unknowingly protected by the Dulgaric defense)
 
-### Rivals
-- **[[world/factions/garhammar-trade-league/_overview|Garhammar Trade League]]:** Seen as oath-breakers who abandoned duty for profit
+### Unacknowledged
+- **[[world/factions/garhammar-trade-league/_overview|Garhammar Trade League]]:** Not a rival, because a rival would have to be acknowledged. The Oathholds know Garhammar exists, but to them its people are simply not dwarves. They would sooner work with an elf they despise. Ask the way there and you get: *"Why?"*, *"We don't maintain those roads."*, *"Dwarves? No, we don't have a sentiment that way."* When anyone admits the kinship, it's in the past tense and rarely: *"They were once like us."* There are no Garhammar dwarves in the halls of the Oathholds.
 
 ### Enemies
 - The entity/entities in the deep; insurgents seeking to expose or end the oaths
@@ -159,6 +163,10 @@ Reinforcing breachgates after recent pressure; investigating whether supply trai
 
 ### Related Quests
 - A clan seeks to amend an oath that's bleeding its heirs dry; the High King refuses.
+
+## Names
+
+Every Oathhold dwarf carries a **clan name**. It's inherited, unchanging, and deliberately plain, with stone and mountain themes. Each one commemorates an event from the golden age of the dwarves, so long ago that most clans no longer know what their name remembers. Example: **Thar'kar** (THAR-kar), the clan of Khorin and his father. Rules: `world/naming_conventions/primary-factions.md` (Dwarven Surnames).
 
 ## Player Faction Reputation
 
@@ -194,3 +202,4 @@ A catastrophic breach forces the truth into the open; a faction seeks to end the
 
 - [[khargun-dur|Headquarters — Khargun-dur]]
 - [[world/factions/garhammar-trade-league/_overview|Garhammar Trade League]]
+- [[world/threads/dwarves|Dwarves — the two peoples]]

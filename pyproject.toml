@@ -23,6 +23,7 @@ dependencies = [
   # chromadb transitive; removing the `vector` extra dropped it and broke the
   # roller's tests, so it is declared.
   "httpx>=0.27",
+  "websocket-client>=1.8",
 ]
 
 # Notes on native text layout (RAQM):

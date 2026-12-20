@@ -1,6 +1,6 @@
 ---
 created: 2025-12-29
-last_modified: 2025-12-29
+last_modified: 2026-11-29
 tags: ["world", "factions", "lore", "handout"]
 status: complete
 ---
@@ -58,7 +58,7 @@ To most non-dwarves, the mistake is understandable. Dwarves from both nations ca
 
 And yet, for all the shared surface, outsiders rarely learn how—or why—one people became two nations. Ask a dwarf and you'll get a look that says you shouldn't have asked. They'll speak of kin, of the People, of old obligations, and then—carefully—make it clear that Dulgarum and Garhammar are not the same and not ruled the same.
 
-From the outside, the best way to understand it is as a family split by belief. They still sit at the same tables in neutral halls, still trade when the rules demand it, and you won't often hear a dwarf spit the other nation's name in public. But the tension is obvious, always present, and never spoken aloud. Push for details and both sides go quiet.
+From the outside, the best way to understand it is as a family split by belief, the kind of split where neither side admits it happened. You won't hear a dwarf spit the other nation's name, because you rarely hear them say it at all. Ask an Oathhold dwarf the road to Garhammar and you get questions back. "Why?" "We don't maintain those roads." Call the people there dwarves and the answer is flat: "Dwarves? No, we don't have a sentiment that way." Push for details and both sides go quiet.
 
 That's about all most outsiders know for certain. Dulgarum keeps to itself.
 
@@ -84,7 +84,7 @@ There's a story told at firesides in villages near the dark woods. Parents whisp
 
 If Dulgarum is tradition and honor, Garhammar is profit and pragmatism. Garhammar is rich. Spectacularly, unapologetically rich. They sell weapons, machines, arbitration services, and banking to anyone who can pay. During the Seven-Year War between Ardenhaven and Calderon, Garhammar sold arms to both sides and profited massively. They call it "neutrality through economic indispensability." Critics call it opportunism. Either way, it works. Garhammar's guild-ruled society operates on charter law: policy is decided by votes weighted by capital, meaning the richest guildmasters control the League's direction.
 
-The dwarven people are split between Garhammar and Dulgarum, but you won’t often hear a dwarf speak ill of the other nation in front of outsiders. Mention the League to a Oathbound dwarf and the conversation gets careful; ask a Garhammar dwarf about the Oathbound and you’ll get formal answers with sharp edges. Outsiders reduce it to a simple story—tradition versus profit—but 
+The dwarven people are split between Garhammar and Dulgarum, but you won’t often hear a dwarf speak ill of the other nation in front of outsiders. Mention the League to a Oathbound dwarf and the conversation gets careful; ask a Garhammar dwarf about the Oathbound and you’ll get formal answers with sharp edges. Outsiders reduce it to a simple story—tradition versus profit—but that misses how complete the break is. Each side holds that the other are not really dwarves, and you can hear it in their names. An Oathhold dwarf carries a clan name older than anyone can explain. A Garhammar dwarf carries a name they earned, or chose, or had hung on them, and no two are alike.
 
 One thing outsiders notice: Garhammar employs a lot of non-dwarf labor. Humans, half-orcs, even goblins work the mines and forges, often in exploitative conditions. The League insists this is efficient economics. Labor organizers call it abuse. Either way, Garhammar keeps making money, and the guilds keep expanding.
 

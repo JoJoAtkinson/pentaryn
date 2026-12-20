@@ -301,3 +301,8 @@
 {"ts": "2026-11-29T07:00:42Z", "cmd": "cloud-upload", "host": "boss", "state": "uploading", "snapshot": "world-2026-11-29-070039-fvtt14.370-boss.tar.gz", "reason": "shutdown", "bytes": 98034786}
 {"ts": "2026-11-29T07:03:30Z", "cmd": "cloud-upload", "host": "boss", "state": "done", "snapshot": "world-2026-11-29-070039-fvtt14.370-boss.tar.gz", "reason": "shutdown", "bytes": 98034786, "seconds": 167.9}
 {"ts": "2026-11-29T07:03:35Z", "cmd": "boot", "host": "boss", "action": "local", "snapshot": null, "why": "FROM=local", "from": "local", "interactive": false}
+{"ts": "2026-11-30T07:01:04Z", "cmd": "cloud-upload", "host": "boss", "state": "uploading", "snapshot": "world-2026-11-30-070101-fvtt14.370-boss.tar.gz", "reason": "shutdown", "bytes": 98099040}
+{"ts": "2026-11-30T07:03:00Z", "cmd": "cloud-upload", "host": "boss", "state": "done", "snapshot": "world-2026-11-30-070101-fvtt14.370-boss.tar.gz", "reason": "shutdown", "bytes": 98099040, "seconds": 115.5}
+{"ts": "2026-11-30T07:03:06Z", "cmd": "boot", "host": "boss", "action": "local", "snapshot": null, "why": "FROM=local", "from": "local", "interactive": false}
+{"ts": "2026-11-30T07:04:51Z", "cmd": "cloud-upload", "host": "boss", "state": "uploading", "snapshot": "world-2026-11-30-070448-fvtt14.370-boss.tar.gz", "reason": "auto-update", "bytes": 97761043}
+{"ts": "2026-11-30T07:06:34Z", "cmd": "cloud-upload", "host": "boss", "state": "done", "snapshot": "world-2026-11-30-070448-fvtt14.370-boss.tar.gz", "reason": "auto-update", "bytes": 97761043, "seconds": 102.1}

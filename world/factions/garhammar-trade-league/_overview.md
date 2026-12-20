@@ -1,9 +1,11 @@
-# Garhammar Trade League — The Free Guild-League
+---
+created: 2025-12-07
+last_modified: 2026-11-29
+status: active
+tags: [faction, organization, government, dwarves, garhammar-trade-league]
+---
 
-**Tags:** `#faction` `#organization` `#government` `#dwarves`  
-**Created:** 2025-12-07  
-**Last Modified:** 2025-12-07  
-**Status:** Active
+# Garhammar Trade League — The Free Guild-League
 
 ## Overview
 
@@ -36,6 +38,8 @@ Charter law (all policy decided by guild votes weighted by capital), arbitration
 
 ### Foundation
 Born from the Whispered Schism: dwarves who refused the Binding of Oaths fled Dulgarum and established a kingless society ruled by guild charters.
+
+It was the kind of family breakup where one side moves far away, changes its number, and legally changes its name. The founders dropped their clan names and everything else that tied them to their roots. Neither side acknowledges the split, and each holds that the other are not really dwarves. Garhammar wants above all to be clearly nothing like its cousins.
 
 ### Major Events
 - **The Charter Revolt (Year TBD):** Founding exodus from Dulgarum; first charters signed.
@@ -127,7 +131,7 @@ Mining colonies, trade ports, and arbitration halls scattered across regions.
 - **All factions** (as paying clients)
 
 ### Rivals
-- **[[world/factions/dulgarum-oathholds/_overview|Dulgarum]]:** Ideological and cultural tension; seen as oath-breakers
+- **[[world/factions/dulgarum-oathholds/_overview|Dulgarum]]:** Never spoken of. To Garhammar the Oathholds are not dwarves in any sense that matters, and the Oathholds return the favor. See [[world/threads/dwarves|Dwarves]].
 
 ### Enemies
 - Factions threatening free trade; insurgents targeting exploited labor
@@ -162,6 +166,10 @@ Expanding arbitration monopoly; testing arcano-industrial war machines; managing
 ### Related Quests
 - Arbitrate a contract dispute threatening to spark war between clients.
 
+## Names
+
+A Garhammar dwarf has no clan name. Their surname is a **moniker**: a title or byname in Common, earned or descriptive, a bit like a Viking name. Every individual wants a striking name of their own, so no two are alike. A people who don't keep oaths don't keep a clan name for a thousand years, and keeping one would tie them to the Holds. Example: [[thorgrim-ledger-scar|Thorgrim Ledger-Scar]]. Rules: `world/naming_conventions/primary-factions.md` (Dwarven Surnames).
+
 ## Player Faction Reputation
 
 | Character | Rank | Reputation | Notes |
@@ -188,7 +196,7 @@ Some guild charters are influenced by infernal counsel (similar to Merrowgate's 
 Garhammar is capitalism without brakes. NPCs range from earnest innovators to ruthless profiteers. Show both the innovation they enable and the exploitation they cause. Let players benefit from their services while facing moral costs.
 
 ### Future Plans
-A labor uprising threatens production; a client state defaults and Garhammar seizes it militarily; Dulgarum demands recompense for betrayed oaths.
+A labor uprising threatens production; a client state defaults and Garhammar seizes it militarily; a Garhammar venture breaks into an old Oathhold tunnel, and neither side can admit whose it was.
 
 ---
 
@@ -196,5 +204,6 @@ A labor uprising threatens production; a client state defaults and Garhammar sei
 
 - [[garhammar|Headquarters — Garhammar]]
 - [[world/factions/dulgarum-oathholds/_overview|Dulgarum-Oathholds]]
+- [[world/threads/dwarves|Dwarves — the two peoples]]
 - [[world/factions/calderon-imperium/_overview|Calderon Imperium]]
 - [[world/factions/merrowgate/_overview|Merrowgate]]

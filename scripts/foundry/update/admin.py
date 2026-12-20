@@ -376,6 +376,11 @@ class FoundryAdmin:
             self.status()
         q = {"EIO": "4", "transport": "polling"}
         r = self.session.get(f"{self.base_url}/socket.io/", params=q, timeout=self.timeout)
+        if r.status_code == 400 and "Transport unknown" in (getattr(r, "text", "") or ""):
+            # 14.371 serves socket.io over websocket only: polling answers
+            # 400 {"code":0,"message":"Transport unknown"}. Seen 2026-12-02, when the
+            # headless bot could no longer mint its login cookie.
+            return self._socket_call_ws(event, timeout)
         r.raise_for_status()
         # Engine.IO frames are a single-digit packet type followed by the payload.
         sid = json.loads(r.text[1:].split("\x1e", 1)[0])["sid"]
@@ -399,6 +404,42 @@ class FoundryAdmin:
             if ack is not None:
                 return ack
         raise FoundryError(f"{event} returned no ack payload: {seen[:200]!r}")
+
+    def _socket_call_ws(self, event: str, timeout: float | None = None) -> dict:
+        """``_socket_call`` over the websocket transport, for servers that refuse polling.
+
+        Same Engine.IO/Socket.IO framing, one packet per frame: open (``0{…}``),
+        CONNECT (``40``), emit with ack id 1, then read until the ``431[...]`` ack.
+        The session cookie rides on the upgrade request, as it does for polling.
+        """
+        import websocket  # websocket-client; imported here so polling-only callers need not have it
+
+        jar = getattr(self.session, "cookies", None)
+        cookie = "; ".join(f"{k}={v}" for k, v in jar.items()) if jar is not None else ""
+        url = self.base_url.replace("http", "ws", 1) + "/socket.io/?EIO=4&transport=websocket"
+        # No Origin header: 14.371 checks a present Origin against the configured
+        # hostname/proxyPort (vtt.atjoseph.com:443), which a local client never matches,
+        # and skips the check when the header is absent, as for any non-browser client.
+        ws = websocket.create_connection(
+            url, header=[f"Cookie: {cookie}"], suppress_origin=True,
+            timeout=self.timeout)
+        try:
+            ws.recv()                                            # Engine.IO open
+            ws.send("40")
+            ws.send(f"421[{json.dumps(event)}]")
+            deadline = time.monotonic() + (timeout or self.timeout)
+            seen = ""
+            while time.monotonic() < deadline:
+                seen = ws.recv()
+                if seen == "2":                                  # Engine.IO ping
+                    ws.send("3")
+                    continue
+                ack = parse_ack(seen, ack_id=1)
+                if ack is not None:
+                    return ack
+            raise FoundryError(f"{event} returned no ack payload: {seen[:200]!r}")
+        finally:
+            ws.close()
 
     def reauthenticate(self) -> None:
         """Force a fresh admin handshake.

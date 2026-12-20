@@ -5,7 +5,7 @@ type: location
 tags: ["world", "location", "dulgarum-oathholds", "sealed", "forbidden", "deep"]
 status: draft
 created: 2026-04-26
-last_modified: 2026-04-26
+last_modified: 2026-12-20
 ---
 
 # Thrulm — The Sealed Hollow
@@ -46,7 +46,7 @@ The air tastes of copper and deep earth. In the deepest part of the chamber, whe
 ### The Chamber Itself
 - **The Main Vault:** Vast. Natural columns of stone rise from floor to ceiling. Shadows pool in corners that torchlight can't quite reach.
 - **The Altar (Central Point):** A formation of stone shaped like a table or a throne. This is where the thing *rests*. When it's here, the stone around it seems to *listen*.
-- **The Sealed Shrine:** A collapsed structure in one corner, older than the chamber itself. Whoever built it did not build like dwarves. Some of the stones have writing that hurts to look at.
+- **The Sealed Shrine:** A collapsed structure in one corner, older than the chamber itself. Dwarves built it, in a style so old that no living mason would recognize it. Some of the stones have writing that hurts to look at.
 - **Clay Deposits:** Large veins of pale, malleable clay run through the chamber walls and floor. The beholder has gathered these into shallow pits and work-areas. Fresh clay is still damp; older deposits are dried and cracked. This is where the beholder *shapes* its derro.
 - **The Deeper Shaft:** Beyond the main chamber, a second descent continues downward. It has never been fully explored. Something moves in that darkness.
 
@@ -85,9 +85,9 @@ The party does not face the beholder immediately. Thrulm reveals itself in stage
 
 ## The Sealed Shrine
 
-Before Thrulm was sealed, it contained a shrine to something dwarves no longer speak of. The shrine was desecrated or destroyed—records are unclear. What remains is:
+Before Thrulm was sealed, it contained a shrine to [Khôr-Bhog-Khôr](../../../lore/khorbhogkhor.md). Dwarves still speak his name, and his statues stand in the capital. What almost nobody knows is that he was sealed away here. The shrine was desecrated or destroyed—records are unclear. What remains is:
 
-- Fragments of stone carved with non-dwarven runes
+- Fragments of stone carved with dwarven runes too old for anyone to read
 - A sensation of *wrongness* when approaching—the body resists, the mind recoils
 - The beholder's fascination with it; the creature circles the ruins as if reading something invisible
 
