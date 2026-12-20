@@ -1,0 +1,175 @@
+{
+ "_comment": "Maps exported from the Roll20 'Pantaryn' campaign (20820308). Grid size is derived from the Roll20 page geometry: the main map-layer image's placed width in 70px units / snapping_increment = square count, then exported image width / squares = px per square. Source images are Roll20 'original' uploads (the dump only held 512px 'med' copies). Files live in the Foundry user data dir, not the repo.",
+ "source": "https://app.roll20.net/editor/ \u2014 campaign 'Pantaryn' (20820308)",
+ "exported": "2026-12-04",
+ "assetDir": "assets/maps/pentaryn/roll20",
+ "maps": [
+  {
+   "slug": "pantaryn-region-map",
+   "roll20Page": "Start",
+   "roll20PageId": "-Oi3jc96co5b6RV-5Q_p",
+   "file": "assets/maps/pentaryn/roll20/pantaryn-region-map.webp",
+   "width": 1950,
+   "height": 1456,
+   "gridSize": null,
+   "squares": [
+    27.9,
+    20.8
+   ],
+   "bytes": 254588,
+   "overlayTiles": 0,
+   "notes": null
+  },
+  {
+   "slug": "deep-fall-cavern-network",
+   "roll20Page": "deep-fall",
+   "roll20PageId": "-OkIe6VGu6Ht-OpnMJ0m",
+   "file": "assets/maps/pentaryn/roll20/deep-fall-cavern-network.webp",
+   "width": 8192,
+   "height": 4094,
+   "gridSize": null,
+   "squares": [
+    821.0,
+    410.0
+   ],
+   "bytes": 1199980,
+   "overlayTiles": 0,
+   "notes": [
+    "downscaled to fit 8192 px (GPU texture limit)"
+   ]
+  },
+  {
+   "slug": "ruined-shrine-halls",
+   "roll20Page": "ruins1",
+   "roll20PageId": "-OkK8cyNCQX1oz4huQ5y",
+   "file": "assets/maps/pentaryn/roll20/ruined-shrine-halls.webp",
+   "width": 4200,
+   "height": 4200,
+   "gridSize": 168.0,
+   "squares": [
+    25.0,
+    25.0
+   ],
+   "bytes": 4652540,
+   "overlayTiles": 0,
+   "notes": null
+  },
+  {
+   "slug": "red-shroom-temple",
+   "roll20Page": "red shoorms",
+   "roll20PageId": "-Om-ePL6ffpWxy-ANy-0",
+   "file": "assets/maps/pentaryn/roll20/red-shroom-temple.webp",
+   "width": 1856,
+   "height": 2464,
+   "gridSize": 70.0,
+   "squares": [
+    26.5,
+    35.2
+   ],
+   "bytes": 722996,
+   "overlayTiles": 42,
+   "notes": null
+  },
+  {
+   "slug": "cavern-overview",
+   "roll20Page": "New Page 1",
+   "roll20PageId": "-Or8qaH5Sti2yafHoqzK",
+   "file": "assets/maps/pentaryn/roll20/cavern-overview.webp",
+   "width": 8192,
+   "height": 4094,
+   "gridSize": null,
+   "squares": [
+    142.9,
+    71.4
+   ],
+   "bytes": 534504,
+   "overlayTiles": 0,
+   "notes": [
+    "downscaled to fit 8192 px (GPU texture limit)"
+   ]
+  },
+  {
+   "slug": "forest-tent-camp",
+   "roll20Page": "New Page 2",
+   "roll20PageId": "-Or8qeaOPwuIXBe9_BG7",
+   "file": "assets/maps/pentaryn/roll20/forest-tent-camp.webp",
+   "width": 1750,
+   "height": 1750,
+   "gridSize": 70.0,
+   "squares": [
+    25.0,
+    25.0
+   ],
+   "bytes": 630492,
+   "overlayTiles": 0,
+   "notes": [
+    "upscaled from 1000x1000 (native 40.0px squares) to Roll20's placed size, 70px squares"
+   ]
+  },
+  {
+   "slug": "forest-river-bridge",
+   "roll20Page": "New Page 3",
+   "roll20PageId": "-OsBwPtmtJvO2pRJySQM",
+   "file": "assets/maps/pentaryn/roll20/forest-river-bridge.webp",
+   "width": 1750,
+   "height": 1750,
+   "gridSize": 70.0,
+   "squares": [
+    25.0,
+    25.0
+   ],
+   "bytes": 558540,
+   "overlayTiles": 4,
+   "notes": [
+    "upscaled from 1000x1000 (native 40.0px squares) to Roll20's placed size, 70px squares"
+   ]
+  },
+  {
+   "slug": "ruined-courtyard",
+   "roll20Page": "New Page 4",
+   "roll20PageId": "-OsC-I40JvhWfE0AOo5x",
+   "file": "assets/maps/pentaryn/roll20/ruined-courtyard.webp",
+   "width": 7000,
+   "height": 7000,
+   "gridSize": 70.0,
+   "squares": [
+    100.0,
+    100.0
+   ],
+   "bytes": 3944408,
+   "overlayTiles": 0,
+   "notes": [
+    "upscaled from 2048x2048 (native 20.5px squares) to Roll20's placed size, 70px squares"
+   ]
+  },
+  {
+   "slug": "badlands-clearing",
+   "roll20Page": "New Page 1",
+   "roll20PageId": "-OsC5vT3FgrA0GYgM-N-",
+   "file": "assets/maps/pentaryn/roll20/badlands-clearing.webp",
+   "width": 3290,
+   "height": 1610,
+   "gridSize": 70.0,
+   "squares": [
+    47.0,
+    23.0
+   ],
+   "bytes": 636114,
+   "overlayTiles": 0,
+   "notes": [
+    "upscaled from 1000x750 (native 21.3px squares) to Roll20's placed size, 70px squares",
+    "Roll20 stretched it to 3290x1610; exported at that aspect"
+   ]
+  }
+ ],
+ "skipped": [
+  {
+   "roll20Page": "My Dungeon Scrawl 1",
+   "reason": "Blank page: no graphics, paths or text."
+  },
+  {
+   "roll20Page": "mount_top",
+   "reason": "No map image: hand-drawn in Roll20 with 58 map-layer path lines (55 blue freehand strokes, 2 ellipses, 1 rectangle) plus 1 foreground rectangle. Could be rasterized from the paths on request."
+  }
+ ]
+}
