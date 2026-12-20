@@ -68,7 +68,24 @@ const wired = new WeakSet();
  * user switched it back — flipping that element would undo their choice.
  */
 const flipped = new Set();
+const seeded = new Set();   // message ids whose tray mode was set before their elements connected
 let scheduleFollow = null;
+/** > 0 while another feature retargets for the user (pick.mjs): late targets must not follow it. */
+let quiet = 0;
+
+/**
+ * Run `fn` (a synchronous retarget, core's setTargets fires targetToken inside it) without late
+ * targets following it (0.10.0 review): "Who gets it?" targets the picked allies, and an older
+ * untargeted damage or healing card of the caster must not take them as its rows. A follow already
+ * scheduled is dropped too: it would read the picked targets when it ran.
+ */
+function quietTargets(fn) {
+  quiet++;
+  try { return fn(); } finally {
+    quiet--;
+    scheduleFollow?.cancel?.();
+  }
+}
 
 const userIdOf = author => author?.id ?? (typeof author === "string" ? author : null);
 const isMine = message => message?.isAuthor === true || userIdOf(message?.author) === game.user?.id;
@@ -89,7 +106,7 @@ const fmtLanding = n => (n === 0 ? "0" : n > 0 ? `-${n}` : `+${-n}`);
  * does not bubble). Players and GMs alike.
  */
 function decorate(message, html) {
-  if (isApplyCard(message?.type)) renderAppliedBy(message, html);
+  if (isApplyCard(message?.type)) { seedTargeted(message); renderAppliedBy(message, html); }
   if (!setting("applyFromCard") || !isApplyCard(message?.type)) return;
   const el = html?.querySelector?.("damage-application");
   if (!el || wired.has(el)) return;
@@ -99,6 +116,21 @@ function decorate(message, html) {
   el.addEventListener("input", listenerGuard("card amount", ev => onAmountInput(ev, el, message)));
   addAmountInputs(el, message);
 }
+
+/**
+ * A card the module filled (late targets, an area, a "Who gets it?" pick) starts on its recorded
+ * targets. dnd5e reads `_targetState.mode` when each <recorded-targets> connects, and one card has two
+ * (the pop-up and the chat log): flipping on the build event reached only the first, so with the chat
+ * closed the log's copy still applied to the selected token. Once per message, so a user's own switch
+ * back to "selected" is kept.
+ */
+function seedTargeted(message) {
+  if (!message?.id || seeded.has(message.id) || !message._targetState || !message.system?.targets?.length || !isFilled(message)) return;
+  seeded.add(message.id);
+  message._targetState.mode = "targeted";
+}
+
+const isFilled = message => moduleFilledTargets(aoeFlags(message)) || !!aoeFlags(message?.getOriginatingMessage?.()).picked;
 
 /**
  * G2: "Applied by <user> → <token> (±n)" under the card's tray, one line per Apply press
@@ -145,7 +177,9 @@ function renderAppliedBy(message, html) {
 function onRowsBuilt(ev, el, message) {
   const recorded = ev.target;
   const id = message?.id;
-  if (recorded && id && !flipped.has(id) && moduleFilledTargets(aoeFlags(message)) && message.system?.targets?.length
+  // A "Who gets it?" pick is on the usage card, and the healing card inherits that card's "selected"
+  // mode (it was first drawn with no targets), so Apply would hit the caster's controlled token.
+  if (recorded && id && !flipped.has(id) && isFilled(message) && message.system?.targets?.length
     && recorded.targetingMode === "selected") {
     flipped.add(id);
     recorded.targetingMode = "targeted";   // rebuilds the rows; this handler runs again for them
@@ -476,7 +510,7 @@ export async function followTargets() {
 }
 
 function onTargetToken(user) {
-  if (!user?.isSelf || !setting("applyFromCard")) return;
+  if (!user?.isSelf || !setting("applyFromCard") || quiet > 0) return;
   scheduleFollow?.();
 }
 
@@ -614,6 +648,7 @@ function handedRows(handed, sender) {
 export function install(reg, ctx) {
   log = ctx.log;
   context = ctx;
+  ctx.expose({ quietTargets });
   scheduleFollow = foundry.utils.debounce(() => followTargets().catch(err => log.warn("late targets", err)), FOLLOW_DEBOUNCE_MS);
   // G1: synchronous and never false (a pre-hook's false would veto the card).
   reg.on("preCreateChatMessage", reg.guardSwallowAsync("preCreateChatMessage(self)", onPreCreate), { guard: false, label: "preCreateChatMessage(self)" });

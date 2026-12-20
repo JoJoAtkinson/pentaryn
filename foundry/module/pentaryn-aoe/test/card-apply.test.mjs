@@ -414,6 +414,25 @@ test("0.6.4 area targets: a save spell's card the GM resolved off an area flips 
   assert.equal(c3.recorded.targetingMode, "selected");
 });
 
+test("0.10.0: a healing card whose usage card has a \"Who gets it?\" pick flips dnd5e's inherited 'selected' to the picked rows", () => {
+  const msg = healCard("healCard00000041", { targets: [desc(tokCv, ctx.caven)] });
+  msg.getOriginatingMessage = () => ({ flags: { [MODULE]: { picked: true } } });
+  const c = card(msg, [CV], { mode: "selected", bare: [CV] });
+  c.built();
+  assert.equal(c.recorded.targetingMode, "targeted", "Apply goes to the picked allies, not the caster's token");
+});
+
+test("0.10.1: a filled card's tray mode is set on the message before any element connects (pop-up and log copies)", () => {
+  const msg = healCard("healCard00000042", { targets: [desc(tokCv, ctx.caven)] });
+  msg.getOriginatingMessage = () => ({ flags: { [MODULE]: { picked: true } } });
+  msg._targetState = { mode: "selected" };
+  card(msg, [CV], { mode: "selected", bare: [CV] });
+  assert.equal(msg._targetState.mode, "targeted");
+  msg._targetState.mode = "selected";   // the user's own switch back
+  card(msg, [CV], { mode: "selected", bare: [CV] });
+  assert.equal(msg._targetState.mode, "selected", "once per message");
+});
+
 test("late targets as they are targeted: the player's newest own card with no targets is filled, once per burst; the card is left alone once applied", async () => {
   const older = healCard("healCard00000007", { targets: [], at: Date.now() - 11 * 60_000 });   // outside the window
   const msg = healCard("healCard00000008", { targets: [], at: Date.now() - 1000 });

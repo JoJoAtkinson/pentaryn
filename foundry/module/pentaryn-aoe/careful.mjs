@@ -158,7 +158,8 @@ async function carefulFor(caster, { usage = null, onSave = "half", rows = [] } =
 export function install(reg, ctx) {
   log = ctx.log;
   // resolve.mjs (another feature) calls this through ctx.exposed, never by importing this file.
-  ctx.expose({ carefulFor });
+  // pick.mjs ("Who gets it?") lists the same creatures from the caster's token (0.10.0).
+  ctx.expose({ carefulFor, creatureChoices: choicesOn, ownToken });
   reg.on("dnd5e.postUseActivity", reg.guardSwallowAsync("postUseActivity(careful)", activity => onCarefulUsed(activity)), { guard: false, label: "postUseActivity(careful)" });
 }
 

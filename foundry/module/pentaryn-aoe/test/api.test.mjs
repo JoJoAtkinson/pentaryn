@@ -62,7 +62,8 @@ test("every pre-migration row is legacy with resolve: false params; the -10 read
 test("the flags contract: what aoe writes, what it reads", () => {
   const { flags } = api.describe();
   assert.ok(flags.writes.includes("flags.pentaryn-aoe.handle") && flags.writes.includes("flags.pentaryn-aoe.resolution"));
-  assert.equal(flags.writes.length, 23);   // 0.8.0: + the seven B2 spell-wall flags
+  assert.equal(flags.writes.length, 24);   // 0.8.0: + the seven B2 spell-wall flags; 0.10.0: + picked
+  assert.ok(flags.writes.includes("flags.pentaryn-aoe.picked"), "0.10.0: \"Who gets it?\" marks the card it filled");
   for (const f of ["regionId", "panel", "section", "spell", "clipsAreas", "wallOriginal", "wallBroken"]) assert.ok(flags.writes.includes(`flags.pentaryn-aoe.${f}`), f);
   for (const f of ["flags.pentaryn-aoe.lateTargets", "flags.pentaryn-aoe.areaTargets", "flags.pentaryn-aoe.recordedTargets", "flags.pentaryn-aoe.applied", "flags.pentaryn-aoe.appliedLog"]) assert.ok(flags.writes.includes(f), f);
   assert.deepEqual(flags.reads, ["flags.dnd5e.*", "flags.core.MeasuredTemplate", "flags.item-piles.data.enabled", "flags.pentaryn-riders.empowered"]);
@@ -172,7 +173,8 @@ test("inspect(…, { as: a player }): no tray summary; Careful Spell only on an 
 
 test("settings() is every SETTINGS row's live value", () => {
   const s = api.settings();
-  assert.equal(Object.keys(s).length, 26);
+  assert.equal(Object.keys(s).length, 27);
+  assert.equal(s.pickBuffTargets, true, "0.10.0 I2i1Ba: on by default");
   assert.equal(s.retargetAttacks, true, "0.9.0 uC5Rbf: on by default");
   assert.equal(typeof s.autoApplyTargets, "boolean", "0.9.0 eapRrg (stored off in the test worlds, on by default)");
   assert.equal(s.hitMissLabels, true);

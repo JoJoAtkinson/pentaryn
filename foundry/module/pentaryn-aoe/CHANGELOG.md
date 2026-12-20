@@ -2,6 +2,56 @@
 
 ## Unreleased
 
+- **0.10.2 (2026-12-20). [declared]** A one-target touch spell cast at nobody (Mage Armor, Invisibility, Longstrider…) asks "Who gets it?" with the caster ticked instead of going straight onto the caster; without a caster token it does as before.
+- **0.10.1 (2026-12-20).** The healing card after a pick (or late targets, or an area) is set to its recorded targets before dnd5e draws it, so the chat-log copy is right with the sidebar closed too (found live: Apply healed the caster).
+- **0.10.0 (2026-12-20). Buffs on chosen creatures: "Who gets it?" and Aid (feedback I2i1Ba, RZN3MH,
+  Bi4L9A; plan `context/plans/aoe-buff-picker-2026-12.md`, phase 1).**
+  - **[declared] A buff cast with nothing targeted asks "Who gets it?"** (new `pick.mjs`, new world
+    setting `pickBuffTargets`, on, read live). The healing card after a pick opens on its recorded
+    targets (dnd5e hands it the usage card's "selected" mode, so Apply healed the caster; found live). On the caster's client, a cast that the new pure
+    `core.buffPromptReason` calls a buff — one effect on a `utility` or `heal` card, affects `creature`,
+    `ally`, `willing` or `any`, not Self range, no area template, not Hex / Hunter's Mark / Power Word
+    Stun / Blindness/Deafness (`core.BUFF_EXCLUDED`, by `system.identifier`) — with no recorded and no
+    current target opens a DialogV2 picker of the creatures on the caster's scene with the caster's token
+    disposition (its own token always; Careful Spell's visibility rules, through `ctx.exposed`), none
+    ticked, at most the scaled activity's affects count (`core.pickLimit`: blank or 0 = no limit). OK
+    sets the user's targets (`canvas.tokens.setTargets`, when that scene is on screen) and writes the
+    card's `system.targets` (dnd5e descriptors) with the new `flags.pentaryn-aoe.picked = { at, by,
+    tokens }`. Skip or close writes nothing. At the table: Bless at nobody → the picker → Marwen and
+    Sabriel ticked → "Applied to Sabriel, Marwen Ashcroft: Bless".
+  - **[declared] The picked card is auto-applied.** effects.mjs listens to `updateChatMessage`: an
+    update carrying `flags.pentaryn-aoe.picked` runs `selfApply` on the applier's client (the active
+    GM's, else the picker's own), so the GM writes the buff onto creatures the player does not own.
+  - **[declared] A heal activity's automatic healing roll waits for the pick.** For a `heal` cast that
+    asks, the use's `subsequentActions` is set false in `dnd5e.postUseActivity` (dnd5e reads it right
+    after the hook) and the roll is made when the picker closes, from the card's scaled activity with
+    the usage card as origin, as the card's Healing button does it, with the picked targets (none
+    given on Skip: dnd5e's own). A caller that already turned subsequent actions off is respected.
+  - **[declared] A `heal` card with one effect is a targeted buff too** (`core.targetsApplyReason`,
+    effects.mjs `applyReason`): Aid and Heroism now go on their targets like Bless (they were left in
+    the tray). dnd5e 6.1.1 puts on the card only the effects whose `level.min`/`max` hold the cast level
+    (`Activity#applicableEffects`), so a corrected Aid (pentaryn-importer 1.4.0 `activity-effect-levels`)
+    carries one effect and lands at the cast, before the healing Apply. The excluded identifiers are
+    refused here too.
+  - **[declared] The same spell at another level keeps the stronger effect** (`noSpellStacking`, new
+    pure `core.strongerSpellVariant`): Aid's effects are named per level, so sameSpellEffect never saw
+    them. When the incoming copy and an enabled copy of the same spell under another name both add
+    plain numbers to exactly the same keys, a weaker incoming one is refused (`preCreateActiveEffect`
+    returns `false`, a console info line) and weaker-or-equal existing ones are deleted. Only effects
+    whose changes match the incoming keys have their spell looked up (aoe-perf-2 holds).
+  - Review round: (1) the take-the-stronger rule only compares a level ladder, names identical apart
+    from "Level N" (`core.levelLadderKey`), so Mirror Image's "Duplicate A/B/C" (+1 each to the same
+    flag) all stay; (2) only a returned document counts as landed: a weaker Aid vetoed under a stronger
+    one is not named on "Applied to …" but counts as reached, so its tray does not light (any other
+    empty create stays pending); a refresh `update` that resolves nothing still counts; (3) the
+    picker's retarget runs inside apply.mjs's new `quietTargets` (through `ctx.exposed`), so Part I's
+    late targets never write the picked allies onto an older untargeted damage or healing card, and a
+    follow already scheduled is dropped; (4) the held heal roll gets the pick's target descriptors even
+    when the card update throws.
+  - Untargeted touch spells for one willing creature (Mage Armor, Fly, Darkvision) keep `untargetedSelf`:
+    no prompt while it is on (plan item 2, open for Joe).
+  - New test `test/buff-picker.test.mjs`; goldens `describe.json` (setting, flag), `hooks.json`
+    (`updateChatMessage(picked)`, `postUseActivity(pick)`), `settings-register.json` re-pinned.
 - **0.9.3 (2026-12-13). PR 10 code review, round 2.**
   - **[declared] A targeted buff is auto-applied only when every target is on the caster's side.**
     Each target must be the caster itself or have exactly the caster's token disposition (FRIENDLY for

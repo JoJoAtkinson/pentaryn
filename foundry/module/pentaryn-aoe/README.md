@@ -116,10 +116,31 @@ dnd5e 6 only. Chat data is read from typed messages (`message.type` `usage` / `a
   writes it through dnd5e's own tray data, so it reaches creatures other players own and carries
   `flags.dnd5e.dependentOn`: ending concentration removes them all. With no GM online the caster's
   client applies only to what it owns and the tray stays lit for the rest. A card with several
-  effects (Guidance), and an attack, save, heal or enchant card, stays in the tray. The card says
+  effects (Guidance), and an attack, save or enchant card, stays in the tray. **Since 0.10.0
+  (Bi4L9A)** a `heal` card counts as a buff too (Aid, Heroism): dnd5e puts on the card only the effects
+  whose level range holds the cast level, so Aid with its importer correction carries one effect and it
+  lands at cast, before the healing Apply. Hex, Hunter's Mark, Power Word Stun and Blindness/Deafness
+  (`system.identifier`) never go on targets this way. The card says
   "Applied to X, Y, Z: Bless" (the token names the card shows). An Effects tray nobody has applied
   yet is outlined (cards under an hour old). The same spell's effect from another source replaces,
-  never stacks.
+  never stacks; since 0.10.0 the same spell at another level (Aid's "Level 2" / "Level 3" effects,
+  different names) keeps only the stronger: on a level ladder (names identical apart from "Level N";
+  Mirror Image's Duplicate A/B/C are not one) when both add plain numbers to the same keys, a weaker
+  incoming one is refused (`preCreateActiveEffect` returns `false`) and a weaker or equal existing one
+  is replaced (`core.strongerSpellVariant`).
+- **Part D2 — "Who gets it?"** (`pick.mjs`, 0.10.0, feedback I2i1Ba / RZN3MH, setting
+  `pickBuffTargets`). On the caster's client, a cast that `core.buffPromptReason` calls a buff (one
+  effect on a `utility` or `heal` card, affects `creature`/`ally`/`willing`/`any`, not Self range, no
+  area, not an excluded spell) with nothing targeted opens a picker: the creatures on the caster's
+  scene with the caster's token disposition (its own token always), by token name, up to the scaled
+  target count (blank = no limit). OK makes them the user's targets (when that scene is on screen) and
+  the card's `system.targets`, with `flags.pentaryn-aoe.picked` in the same update (the retarget runs
+  inside apply.mjs's `quietTargets`, so late targets never copy it onto an older card); the applier's
+  client (the active GM, else the picker's) runs Part D again on that update. A `heal` activity's
+  automatic healing roll is held while the picker is open (`subsequentActions` false) and rolled after
+  it from the card's scaled activity with the picked targets, as the card's Healing button would.
+  Skip or close writes nothing; the held heal still rolls. A touch spell for one willing
+  creature (Mage Armor) opens with the caster ticked while `untargetedSelf` is on.
 - **Part E — Escape** (`escape.mjs`) cancels an area placement on the first press, even with the
   sheet open (core's own Escape closes every window first).
 - **Part F — refund** (`refund.mjs`). A cancelled placement gives back the slot, charge or uses it
@@ -274,6 +295,7 @@ live through `setting()`, so a change applies without a reload).
 | `spellWalls` | on | B2 | wall spells raise Wall documents (Stone, Ice: movement and sight; Force: movement; Fire: sight) and the GM gets a break control per section; off: the active GM removes the viewed scene's spell walls |
 | `autoApplyTargets` | on | D | 0.9.0: a one-effect utility spell (Bless) goes on every targeted creature, up to its target count at the cast level (0.9.3: only when every target is the caster or on its side); written by the active GM (no GM: only what the caster owns) |
 | `retargetAttacks` | on | C | 0.9.0: an attack roll uses the targets at the Roll click, not when its window opened (card targets and the single-target AC) |
+| `pickBuffTargets` | on | D2 | 0.10.0: a one-effect utility or heal buff cast at nobody asks "Who gets it?" (the caster's side, up to its target count); the pick becomes the user's and the card's targets |
 | `showAppliedBy` | `owners` | I | G2: who reads "Applied by <user> → <token> (±n)" under a card's tray: `gm`, `owners` (the GM, the card's roller, the owners of a row's token) or `all`; a player never reads a monster's row |
 | `areaWalls` | `cover` | H | which walls clip an area: `cover` (block movement and sight), `move` (dnd5e: every movement wall), `none` |
 
@@ -329,6 +351,7 @@ row with its params, returns and null cases (`api-manifest.mjs`). Kit members: `
 | `flags.pentaryn-aoe.effectsApplied` | the usage card | `{ ids, auto, reason, actor, actors?, actorName, names }`: `actor` the caster; `actors` (0.9.0, reason `targeted` only) every actor it went on; `actorName` their card names joined with ", "; `ids` only the effects that reached every creature the card meant |
 | `flags.pentaryn-aoe.npcSave` | a monster save message | `true` |
 | `flags.pentaryn-aoe.damageMessage` | the request card | the damage message id |
+| `flags.pentaryn-aoe.picked` | the usage card | `{ at, by, tokens }` (0.10.0): "Who gets it?" filled `system.targets` with these token ids; its update re-runs Part D on the applier |
 | `flags.pentaryn-aoe.careful` | the caster actor | `{ at, scene, tokens, names }`: the picked token ids and names, until a save tray uses them |
 | `flags.pentaryn-aoe.handle`, `.region` | a handle token | `true`, the region id |
 | `flags.pentaryn-aoe.handle` | a template region | its handle token's id (plus core's `attachment.token`) |
@@ -474,7 +497,7 @@ feature's function is reached through `ctx.exposed`, never an import.
 | `settings.mjs` | SETTINGS, `setting()`, the roll-mode migration |
 | `api-manifest.mjs`, `api.mjs` | API rows; own implementations, `inspect`, `buildApiFor` |
 | `scene-adapter.mjs`, `messages-adapter.mjs`, `argon.mjs` | adapters: scenes/regions/Item Piles, dnd5e messages, Argon |
-| `areas.mjs`, `token-areas.mjs`, `careful.mjs`, `resolve.mjs`, `tray.mjs`, `attacks.mjs`, `effects.mjs`, `refund.mjs`, `aim.mjs`, `escape.mjs`, `walls.mjs`, `wall-spells.mjs`, `spell-walls.mjs`, `apply.mjs` | features (Parts A–I; `wall-spells.mjs` is B1, wall spells drawn visible; `spell-walls.mjs` is B2, real breakable walls) |
+| `areas.mjs`, `token-areas.mjs`, `careful.mjs`, `resolve.mjs`, `tray.mjs`, `attacks.mjs`, `effects.mjs`, `pick.mjs`, `refund.mjs`, `aim.mjs`, `escape.mjs`, `walls.mjs`, `wall-spells.mjs`, `spell-walls.mjs`, `apply.mjs` | features (Parts A–I; `wall-spells.mjs` is B1, wall spells drawn visible; `spell-walls.mjs` is B2, real breakable walls) |
 | `styles/aoe.css`, `lang/en.json`, `lib/` | styles; strings; vendored kit |
 | `test/` | node:test suites, goldens, fixtures (`seams.mjs` maps the checkpoint names) |
 

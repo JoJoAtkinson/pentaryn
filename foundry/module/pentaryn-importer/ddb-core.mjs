@@ -577,11 +577,95 @@ const largeFormSize = {
 };
 
 /* -------------------------------------------------------------------------------------------- */
+/*  Rule 8 — a spell's per-level effects offered at every level                                   */
+/* -------------------------------------------------------------------------------------------- */
+
+/** "Aid: Level 3 Max HP Bonus" → 3; null when the name names no spell level 1–9. */
+export function levelOfEffectName(name) {
+  const m = /\blevel\s+([1-9])\b/i.exec(String(name ?? ""));
+  return m ? Number(m[1]) : null;
+}
+
+const unset = v => v === undefined || v === null || v === "";
+
+/**
+ * The activities of a spell that list one effect per slot level with no level range on any entry:
+ * `[{ id, entries: [{ entry, level }] }]`. Every listed entry must have a blank `level.min` and
+ * `level.max`, name an effect on the item whose name carries "Level N" (1–9), and the levels must
+ * differ; two entries at least. Anything else (a range already set on one entry, an effect without a
+ * level in its name, two for the same level) is not this shape and is left alone.
+ */
+export function unlevelledEffectSets(item) {
+  if (item?.type !== "spell") return [];
+  const byId = new Map((item.effects ?? []).map(e => [e._id, e]));
+  const out = [];
+  for (const [id, a] of Object.entries(get(item, "system.activities") ?? {})) {
+    const list = Array.isArray(a?.effects) ? a.effects : [];
+    if (list.length < 2) continue;
+    const entries = list.map(entry => ({ entry, level: levelOfEffectName(byId.get(entry?._id)?.name) }));
+    if (entries.some(({ entry, level }) => level === null || !unset(entry?.level?.min) || !unset(entry?.level?.max))) continue;
+    if (new Set(entries.map(e => e.level)).size !== entries.length) continue;
+    out.push({ id: a?._id ?? id, key: id, entries });
+  }
+  return out;
+}
+
+const activityEffectLevels = {
+  id: "activity-effect-levels",
+  label: "A spell's per-level effects offered at every level",
+  doc: "D&D Beyond's Aid arrives with one heal activity listing eight effects, \"Aid: Level 2 Max HP Bonus\" "
+    + "to \"Aid: Level 9 …\", each with no level range (min and max blank), so dnd5e puts all eight on the card "
+    + "at any slot and the bonus is never auto-applied (feedback Bi4L9A). Each entry gets the level its "
+    + "effect's name carries as both min and max, so the card offers the one for the slot used. Matches a "
+    + "spell activity listing two or more effects whose names each say \"Level N\" (1–9, all different), "
+    + "none with a level range yet; the effects themselves are not touched.",
+  match: (actor, item) => unlevelledEffectSets(item).length > 0,
+  plan(actor, item) {
+    return {
+      changes: unlevelledEffectSets(item).map(({ key, entries }) => ({
+        op: "updateItem", itemId: item._id,
+        data: { [`system.activities.${key}.effects`]: entries.map(({ entry, level }) => ({ ...clone(entry), level: { ...(clone(entry.level) ?? {}), min: level, max: level } })) },
+        summary: `${item.name}: each of ${entries.length} effects now applies only at its own slot level (${entries.map(e => e.level).join(", ")})`,
+      })),
+      notes: [],
+    };
+  },
+};
+
+/** 2024 spells D&D Beyond sends with a fixed target count, although each higher slot adds a target (PHB 2024). */
+const UPCAST_TARGETS = Object.freeze({
+  bless: { from: "3", to: "2 + @item.level" },
+  "enhance-ability": { from: "1", to: "@item.level - 1" },
+});
+
+const upcastRow = item => (item?.type === "spell" && item.system?.source?.rules === "2024"
+  && String(item.system?.target?.affects?.count ?? "") === UPCAST_TARGETS[item.system?.identifier]?.from)
+  ? UPCAST_TARGETS[item.system.identifier] : null;
+
+const upcastTargetCounts = {
+  id: "upcast-target-counts",
+  label: "A spell whose target count does not grow with the slot",
+  doc: "D&D Beyond's Bless says 3 targets and Enhance Ability 1 at every slot; the PHB's count rises with the slot, so "
+    + "\"Who gets it?\" and the auto-apply held an upcast spell to the base number. Matches a 2024 spell by identifier "
+    + "still carrying that fixed count and writes the PHB formula.",
+  match: (actor, item) => !!upcastRow(item),
+  plan(actor, item) {
+    const row = upcastRow(item);
+    return {
+      changes: [{ op: "updateItem", itemId: item._id, data: { "system.target.affects.count": row.to },
+        summary: `${item.name}: the target count now grows with the slot (${row.to})` }],
+      notes: [],
+    };
+  },
+};
+
+/* -------------------------------------------------------------------------------------------- */
 /*  The rule table and the planner                                                                */
 /* -------------------------------------------------------------------------------------------- */
 
 /** Every rule, in the order it runs. A new rule is a row here plus a table in test/ddb-core.test.mjs. */
-export const RULES = Object.freeze([apparelAsEquipment, freeCastInnate, castSelfUses, staleCastCache, transmutersStone, reactionExpiry, largeFormSize]);
+export const RULES = Object.freeze([apparelAsEquipment, freeCastInnate, castSelfUses, staleCastCache, transmutersStone, reactionExpiry, largeFormSize,
+  activityEffectLevels, upcastTargetCounts]);
 
 /**
  * Plan the corrections for one snapshot. Pure: never mutates its inputs.

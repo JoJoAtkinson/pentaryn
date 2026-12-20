@@ -40,7 +40,10 @@ test("targetsApplyReason over the card shapes", () => {
   assert.equal(r({ targetUuids: ["Actor.a", "Actor.b", "Actor.c", "Actor.d"], affectsCount: "3" }), null, "a numeric string counts");
   assert.equal(r({ effectCount: 2 }), null, "several effects are a choice (Guidance)");
   assert.equal(r({ effectCount: 0 }), null);
-  for (const type of ["save", "attack", "enchant", "heal", null]) assert.equal(r({ activityType: type }), null, String(type));
+  for (const type of ["save", "attack", "enchant", null]) assert.equal(r({ activityType: type }), null, String(type));
+  assert.equal(r({ activityType: "heal" }), "targeted", "[declared] 0.10.0 Bi4L9A: a heal activity's one level-matching effect (Aid)");
+  for (const identifier of ["hex", "hunters-mark", "power-word-stun", "blindness-deafness"]) assert.equal(r({ identifier }), null, identifier);
+  assert.equal(r({ identifier: "bless" }), "targeted");
   for (const type of ["self", "space", "enemy", null, undefined, ""]) assert.equal(r({ affectsType: type }), null, String(type));
   for (const type of ["creature", "ally", "willing", "any"]) assert.equal(r({ affectsType: type }), "targeted", String(type));
   assert.equal(r({ rangeUnits: "self" }), null, "a Self-range activity is its user's");

@@ -109,6 +109,9 @@ export const SETTINGS = Object.freeze([
   { key: "retargetAttacks", scope: "world", config: true, type: Boolean, default: true,
     name: "PENTARYN_AOE.Setting.retargetAttacks.Name", hint: "PENTARYN_AOE.Setting.retargetAttacks.Hint",
     doc: "Part C (0.9.0, uC5Rbf): an attack roll records the targets the roller has when Roll is clicked, not when the attack roll window opened (the card's targets and the single-target AC)." },
+  { key: "pickBuffTargets", scope: "world", config: true, type: Boolean, default: true,
+    name: "PENTARYN_AOE.Setting.pickBuffTargets.Name", hint: "PENTARYN_AOE.Setting.pickBuffTargets.Hint",
+    doc: "Part D (0.10.0, I2i1Ba/RZN3MH): a one-effect utility or heal spell for other creatures (not Self range, no area, not Hex / Hunter's Mark / Power Word Stun / Blindness/Deafness) cast with nothing targeted opens \"Who gets it?\" on the caster's client: the creatures on the caster's side on its scene, up to the scaled target count (blank = no limit). The picked tokens become the user's targets and the card's, so autoApply and the healing roll reach them; Skip leaves today's behaviour. A touch spell for one willing creature opens with the caster ticked while untargetedSelf is on (no caster token on the map: untargetedSelf applies it as before). Read live." },
   { key: "showAppliedBy", scope: "world", config: true, type: String, default: "owners",
     name: "PENTARYN_AOE.Setting.showAppliedBy.Name", hint: "PENTARYN_AOE.Setting.showAppliedBy.Hint",
     choices: {

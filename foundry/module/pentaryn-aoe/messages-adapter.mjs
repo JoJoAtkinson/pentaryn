@@ -132,3 +132,9 @@ export async function logApplied(message, rows, { user = game.user, log = null }
     return null;
   }
 }
+
+/** Did this card's speaker have a token? Read from the card, so every client answers alike. */
+export function hasSpeakerToken(message) {
+  const sp = message?.speaker;
+  return !!(sp?.token && game.scenes?.get(sp.scene)?.tokens?.get(sp.token));
+}

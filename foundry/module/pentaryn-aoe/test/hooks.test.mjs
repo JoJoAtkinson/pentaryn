@@ -38,7 +38,7 @@ test("registration manifest (init + setup + ready as the active GM) equals golde
   pinJSON("hooks", golden, import.meta.url);
 });
 
-test("setup registers the feature hooks in Part order: sessions, areas, token areas, resolve, tray, attacks, effects, refund, aim, escape, walls, wall spells, spell walls, apply", () => {
+test("setup registers the feature hooks in Part order: sessions, areas, token areas, resolve, tray, attacks, effects, pick, refund, aim, escape, walls, wall spells, spell walls, apply", () => {
   assert.deepEqual(atSetup.map(h => `${h.kind} ${h.name}`), [
     "once ready", "on userConnected",
     "on preCreateRegion", "on createRegion", "on deleteRegion", "on preCreateCombatant", "on targetToken", "on preMoveToken",
@@ -47,7 +47,8 @@ test("setup registers the feature hooks in Part order: sessions, areas, token ar
     "on dnd5e.postUseActivity", "on createChatMessage", "on preDeleteChatMessage", "on deleteChatMessage", "on updateChatMessage",
     "on dnd5e.renderChatMessage",
     "on dnd5e.renderChatMessage", "on dnd5e.postAttackRollConfiguration", "on dnd5e.postRollAttack", "on dnd5e.postUseActivity",
-    "on createChatMessage", "on dnd5e.renderChatMessage", "on preCreateActiveEffect",
+    "on createChatMessage", "on updateChatMessage", "on dnd5e.renderChatMessage", "on preCreateActiveEffect",
+    "on dnd5e.postUseActivity",
     "on dnd5e.postUseActivity",
     "on dnd5e.preCreateMeasuredTemplate",
     "on refreshRegion",
@@ -67,13 +68,13 @@ test("after the lifecycle, every on() listener is live once", () => {
   for (const name of ["init", "setup", "ready"]) assert.equal(live[name], undefined, name);
   assert.equal(live["dnd5e.renderChatMessage"], 5);
   assert.equal(live.createChatMessage, 2);
-  assert.equal(live["dnd5e.postUseActivity"], 3);
+  assert.equal(live["dnd5e.postUseActivity"], 4, "careful, attacks (J1), pick (0.10.0), refund");
   assert.equal(live.targetToken, 2);
 });
 
-test("the Careful arm runs before refund's veto on dnd5e.postUseActivity; J1's damage roll sits between them", () => {
+test("the Careful arm runs before refund's veto on dnd5e.postUseActivity; J1's damage roll and (0.10.0) the buff picker sit between them", () => {
   const ids = S.hooks.hookIds().filter(h => h.name === "dnd5e.postUseActivity").map(h => h.id);
-  assert.equal(ids.length, 3);
-  assert.ok(ids[0] < ids[1] && ids[1] < ids[2]);
+  assert.equal(ids.length, 4);
+  assert.ok(ids[0] < ids[1] && ids[1] < ids[2] && ids[2] < ids[3]);
   assert.equal(MODULE, "pentaryn-aoe");
 });

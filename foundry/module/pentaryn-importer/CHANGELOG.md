@@ -1,5 +1,19 @@
 # Changelog — Pentaryn Importer (`pentaryn-importer`)
 
+## 1.4.0 — 2026-12-20 — Aid's level effects (feedback Bi4L9A)
+
+- **1.4.1 (2026-12-20).** Rule `upcast-target-counts`: a DDB Bless or Enhance Ability with a fixed target count gets the PHB formula.
+- **[declared] New rule `activity-effect-levels`.** D&D Beyond's Aid arrives with one heal activity
+  listing eight effects, "Aid: Level 2 Max HP Bonus" … "Aid: Level 9 …", every entry with
+  `level: { min: null, max: null }`, so dnd5e offered all eight on the card at any slot and
+  pentaryn-aoe (a one-effect rule) never applied the bonus. Each listed entry now gets the level its
+  effect's name says as both `min` and `max` (an `updateItem` of `system.activities.<id>.effects`), so
+  the card carries the one for the slot used. Generic: any spell activity listing two or more effects
+  whose names each say "Level N" (1–9, all different) with no range on any entry; a range already set,
+  a name with no level, a duplicate level, a non-spell or a frozen item is left alone; the effects
+  themselves are untouched. The version bump re-runs the corrections once on every DDB character at the
+  next GM login (`needsCorrection`). At the table: Aid at level 3 shows only "Aid: Level 3 Max HP Bonus".
+
 ## 1.3.1 — 2026-11-20 — retarget to dnd5e 6.1
 
 - **[declared] Target dnd5e 6.1** (verified 6.1.1): `module.json` `flags.pentaryn.targetSystemVersion`

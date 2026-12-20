@@ -75,6 +75,9 @@ effect-application.pentaryn-aoe-unapplied > .card-tray > label::after {
 .pentaryn-aoe-tray a.pa-protect.on { opacity: 1; color: var(--color-level-success, #18520b); }
 .pa-careful-picks { display: flex; flex-direction: column; gap: 2px; margin: 4px 0; }
 .pa-careful-picks .pa-careful-pick { display: flex; align-items: center; gap: 6px; }
+/* Part D2 (0.10.0) — "Who gets it?", the same list. */
+.pa-buff-picks { display: flex; flex-direction: column; gap: 2px; margin: 4px 0; }
+.pa-buff-picks .pa-buff-pick { display: flex; align-items: center; gap: 6px; }
 .chat-message .pa-status { margin: 4px 0 0; font-size: var(--font-size-12, 12px); font-style: italic; opacity: 0.85; }
 .chat-message .pa-status i { margin-right: 4px; }
 

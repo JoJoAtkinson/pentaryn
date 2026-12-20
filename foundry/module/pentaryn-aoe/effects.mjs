@@ -28,12 +28,12 @@
  * not duplicated, so a later press of the tray's own Apply refreshes the same effect.
  */
 
-import { MODULE, aoeFlags, selfApplyReason, targetsApplyReason, pendingEffects, sameSpellEffect } from "./core.mjs";
+import { MODULE, aoeFlags, buffPromptReason, selfApplyReason, targetsApplyReason, pendingEffects, sameSpellEffect, strongerSpellVariant, addSignature, levelLadderKey } from "./core.mjs";
 import { setting } from "./settings.mjs";
 import { claimMessage } from "./lib/election.mjs";
 import { makeLog } from "./lib/log.mjs";
 import { FEATURE_ROWS } from "./api-manifest.mjs";
-import { cardEffects, messageFrom, recordedTarget, spellOf } from "./messages-adapter.mjs";
+import { cardEffects, messageFrom, recordedTarget, spellOf, hasSpeakerToken } from "./messages-adapter.mjs";
 
 const esc = s => foundry.utils.escapeHTML(String(s ?? ""));
 
@@ -140,7 +140,12 @@ async function applyEffect(message, effect, actor) {
   const tray = new Tray();
   tray.chatMessage = message;
   const { action, data } = await tray._prepareEffectData(effect, actor);
-  if (action === "update") return actor.effects.get(data._id)?.update(data);
+  if (action === "update") {
+    // A refresh with nothing new to write resolves undefined in core; the effect is still on.
+    const existing = actor.effects.get(data._id);
+    return existing ? ((await existing.update(data)) ?? existing) : null;
+  }
+  // undefined when a preCreateActiveEffect listener vetoed it (the no-stacking rule's stronger Aid).
   return ActiveEffect.implementation.create(data, { parent: actor });
 }
 
@@ -163,7 +168,42 @@ function onPreCreateEffect(effect) {
     actor.effects.filter(e => e.id !== effect.id && !e.disabled && e.name === effect.name)
       .map(e => ({ id: e.id, name: e.name, disabled: e.disabled, spell: spellOf(e) })));
   if (old) actor.effects.get(old)?.delete().catch(err => log.warn(`replace ${effect.name}`, err));
+  // 0.10.0 (Bi4L9A): the same spell at another level (Aid's "Level N" effects have different names)
+  // keeps the stronger one. Cheap tests first (aoe-perf-2): only an enabled, differently named copy
+  // whose changes add plain numbers to exactly the incoming effect's keys has its spell looked up.
+  const ladder = levelLadderKey(effect.name);
+  const mine = ladder ? addSignature(changesOf(effect)) : null;
+  if (!mine) return;
+  const others = actor.effects.filter(e => e.id !== effect.id && !e.disabled && e.name !== effect.name && e._stats?.duplicateSource
+    && levelLadderKey(e.name) === ladder && addSignature(changesOf(e))?.keys === mine.keys);
+  if (!others.length) return;
+  const { replace, refuse } = strongerSpellVariant({ name: effect.name, spell, changes: changesOf(effect) },
+    others.map(e => ({ id: e.id, name: e.name, disabled: e.disabled, changes: changesOf(e), spell: spellOf(e) })));
+  if (refuse) {
+    log.info(`${actor.name}: ${effect.name} not added, a stronger effect of the same spell is on`);
+    return false;   // a synchronous veto: the weaker casting changes nothing (PHB, Combining Magical Effects)
+  }
+  for (const id of replace) actor.effects.get(id)?.delete().catch(err => log.warn(`replace ${effect.name}`, err));
 }
+
+/**
+ * Does `actor` hold a stronger effect of the card's spell on the same level ladder, so the
+ * no-stacking veto refused this one (core.strongerSpellVariant → refuse)?
+ */
+function keptStronger(message, effect, actor) {
+  if (!setting("noSpellStacking")) return false;
+  const item = effect?.parent?.documentName === "Item" ? effect.parent : message.getAssociatedItem?.();
+  if (item?.type !== "spell") return false;
+  const spell = item.system?.identifier || item.name;
+  const others = actor.effects.filter(e => !e.disabled && e.name !== effect.name && e._stats?.duplicateSource
+    && levelLadderKey(e.name) === levelLadderKey(effect.name));
+  if (!others.length) return false;
+  return strongerSpellVariant({ name: effect.name, spell, changes: changesOf(effect) },
+    others.map(e => ({ id: e.id, name: e.name, disabled: e.disabled, changes: changesOf(e), spell: spellOf(e) }))).refuse;
+}
+
+/** An effect's changes: core 14's `system.changes`, else the legacy top-level array. */
+const changesOf = e => e?.system?.changes ?? e?.changes ?? [];
 
 /** Record applied effect ids on the message (if this user may), and locally either way. */
 async function markApplied(message, ids, extra = {}) {
@@ -173,6 +213,15 @@ async function markApplied(message, ids, extra = {}) {
   localApplied.set(live.id, new Set([...(localApplied.get(live.id) ?? []), ...ids]));
   if (!live.canUserModify(game.user, "update")) return;
   await live.update({ [`flags.${MODULE}.effectsApplied`]: { ...prev, ...extra, ids: all } });
+}
+
+/** Will the caster's client ask "Who gets it?" for this card? Then the caster is not assumed (pick.mjs ticks them). */
+function willAsk(message, activity, effectCount) {
+  return !!setting("pickBuffTargets") && hasSpeakerToken(message) && buffPromptReason({
+    activityType: activity?.type ?? null, affectsType: activity?.target?.affects?.type ?? null,
+    rangeUnits: activity?.range?.units ?? null, templateType: activity?.target?.template?.type || null,
+    effectCount, identifier: message.getAssociatedItem?.()?.system?.identifier || null
+  }) === "prompt";
 }
 
 /** Why this card's effects belong on its caster (core.selfApplyReason), or null. */
@@ -188,7 +237,7 @@ async function selfReason(message, effects = null) {
     activityType: activity?.type ?? message.system?.activity?.type ?? null,
     effectCount: effects.length,
     rangeUnits: activity?.range?.units ?? null,
-    untargeted: !!setting("untargetedSelf")
+    untargeted: !!setting("untargetedSelf") && !willAsk(message, activity, effects.length)
   });
 }
 
@@ -211,9 +260,9 @@ async function applyReason(message, effects = null, { self = !!setting("autoAppl
     if (reason) return { reason, recipients: [{ actor: caster, name: alias }] };
   }
   if (!targets) return null;
-  // 0.9.3 (review round 2, perf): only a one-effect utility card can be "targeted"; answer before
-  // building the scaled activity (a clone per render of every fresh card).
-  if (effects.length !== 1 || (message.system?.activity?.type ?? message.getAssociatedActivity?.()?.type) !== "utility") return null;
+  // 0.9.3 (review round 2, perf): only a one-effect utility (0.10.0: or heal) card can be "targeted";
+  // answer before building the scaled activity (a clone per render of every fresh card).
+  if (effects.length !== 1 || !TARGETED_TYPES.has(message.system?.activity?.type ?? message.getAssociatedActivity?.()?.type)) return null;
   // The scaled activity: an upcast card's own target count (dnd5e re-prepares the formula with the
   // raised @item.level), so the upcast levels are already in it and are not added again.
   const activity = message.getAssociatedActivity?.({ scaled: true });
@@ -228,7 +277,8 @@ async function applyReason(message, effects = null, { self = !!setting("autoAppl
     effectCount: effects.length,
     rangeUnits: activity?.range?.units ?? null,
     casterDisposition: casterDisposition(message, caster, entries.find(e => e.token)?.token ?? null),
-    targetDispositions: entries.map(e => e.disposition)
+    targetDispositions: entries.map(e => e.disposition),
+    identifier: message.getAssociatedItem?.()?.system?.identifier ?? null
   });
   if (!reason) return null;
   const seen = new Set();
@@ -240,6 +290,9 @@ async function applyReason(message, effects = null, { self = !!setting("autoAppl
   }
   return recipients.length ? { reason, recipients } : null;
 }
+
+/** The activity types whose one-effect card may go on its targets (core.targetsApplyReason answers the rest). */
+const TARGETED_TYPES = new Set(["utility", "heal"]);
 
 /** A recorded target's actor uuid (the token's actor when the token still exists, else the stored actor). */
 function targetActorUuid(tg) {
@@ -293,9 +346,14 @@ export async function selfApply(message, { force = false } = {}) {
       let any = false;
       for (const effect of effects) {
         try {
-          await applyEffect(message, effect, r.actor);
+          const doc = await applyEffect(message, effect, r.actor);
+          // Review (0.10.0): only a returned document landed. A create the no-stacking veto refused
+          // (a weaker Aid under a stronger one) returns nothing: that creature already has the
+          // stronger effect, so it counts as reached (the tray does not light for it) but is not
+          // named on the "Applied to" line. Anything else that returned nothing stays pending.
+          if (doc) any = true;
+          else if (!keptStronger(message, effect, r.actor)) continue;
           reached.set(effect.id, (reached.get(effect.id) ?? 0) + 1);
-          any = true;
         } catch (err) {
           log.warn(`self-apply ${effect.name} → ${r.actor.name}`, err);
         }
@@ -407,6 +465,14 @@ export function install(reg, ctx) {
     if (!(setting("autoApplySelf") || setting("autoApplyTargets")) || !isApplier(userId)) return;
     await selfApply(message);
   }), { guard: false, label: "createChatMessage(selfApply)" });
+  // 0.10.0 (I2i1Ba): "Who gets it?" (pick.mjs) fills the card's targets after it was created, so the
+  // createChatMessage pass above found nobody. The update that carries flags.pentaryn-aoe.picked runs
+  // the same apply, on the same client (the active GM's, else the picker's own).
+  reg.on("updateChatMessage", reg.guardSwallowAsync("updateChatMessage(picked)", async (message, changes, options, userId) => {
+    if (!foundry.utils.hasProperty(changes ?? {}, `flags.${MODULE}.picked`)) return;
+    if (!(setting("autoApplySelf") || setting("autoApplyTargets")) || !isApplier(userId)) return;
+    await selfApply(message);
+  }), { guard: false, label: "updateChatMessage(picked)" });
   reg.on("dnd5e.renderChatMessage", reg.guardSwallowAsync("renderChatMessage(effects)", decorate), { guard: false, label: "renderChatMessage(effects)" });
   reg.on("preCreateActiveEffect", reg.guardSwallowAsync("preCreateActiveEffect(noStacking)", onPreCreateEffect), { guard: false, label: "preCreateActiveEffect(noStacking)" });
 

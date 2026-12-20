@@ -109,11 +109,19 @@
   },
   {
     "kind": "on",
+    "name": "updateChatMessage"
+  },
+  {
+    "kind": "on",
     "name": "dnd5e.renderChatMessage"
   },
   {
     "kind": "on",
     "name": "preCreateActiveEffect"
+  },
+  {
+    "kind": "on",
+    "name": "dnd5e.postUseActivity"
   },
   {
     "kind": "on",

@@ -231,6 +231,16 @@
   },
   {
     "ns": "pentaryn-aoe",
+    "key": "pickBuffTargets",
+    "name": "PENTARYN_AOE.Setting.pickBuffTargets.Name",
+    "hint": "PENTARYN_AOE.Setting.pickBuffTargets.Hint",
+    "scope": "world",
+    "config": true,
+    "type": "Boolean",
+    "default": true
+  },
+  {
+    "ns": "pentaryn-aoe",
     "key": "showAppliedBy",
     "name": "PENTARYN_AOE.Setting.showAppliedBy.Name",
     "hint": "PENTARYN_AOE.Setting.showAppliedBy.Hint",

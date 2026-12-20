@@ -52,7 +52,7 @@ function applyToSnapshot(snap, plan) {
 
 test("the rule table: ids in run order, each with label and doc", () => {
   assert.deepEqual(RULES.map(r => r.id), ["apparel-as-equipment", "freecast-innate", "cast-self-uses", "stale-cast-cache", "transmuters-stone",
-    "reaction-expiry", "large-form-size"]);
+    "reaction-expiry", "large-form-size", "activity-effect-levels", "upcast-target-counts"]);
   for (const r of RULES) {
     assert.equal(typeof r.match, "function", r.id);
     assert.equal(typeof r.plan, "function", r.id);
@@ -537,4 +537,65 @@ test("a multiclass without originalClass: CON kept on the safe side, with a note
   assert.ok(plan.notes.some(n => /no starting class recorded/.test(n.note)));
   snap.system.details = { originalClass: "wiz" };
   assert.ok(!planCorrections(snap, lookups()).notes.some(n => /no starting class recorded/.test(n.note)), "recorded: no note");
+});
+
+/* activity-effect-levels — feedback Bi4L9A (Sabriel's Aid offered all eight level effects at every slot) */
+
+/** A DDB Aid as the live world had it (2026-12-20): one heal activity, eight "Level N" effects, no ranges. */
+function aidActor({ ranges = null, names = null } = {}) {
+  const levels = [2, 3, 4, 5, 6, 7, 8, 9];
+  const effects = levels.map((n, i) => ({ _id: `aidLevel${n}eff00000`.slice(0, 16), name: names?.[i] ?? `Aid: Level ${n} Max HP Bonus`, disabled: false, transfer: false,
+    duration: {}, changes: [{ key: "system.attributes.hp.tempmax", type: "add", value: String(5 * (n - 1)) }], flags: {}, keys: ["system.attributes.hp.tempmax"] }));
+  const entries = effects.map((e, i) => ({ _id: e._id, level: { min: ranges?.[i]?.min ?? null, max: ranges?.[i]?.max ?? null } }));
+  return {
+    id: "actSabriel000001", name: "Sabriel", ddb: true, importId: "x", stamp: null, system: {},
+    items: [
+      { _id: "ddbAid124IIIIIII", name: "Aid", type: "spell", flags: {}, source: null,
+        system: { level: 2, identifier: "aid", activities: { healAid000000001: { _id: "healAid000000001", type: "heal", effects: entries } } }, effects },
+      { _id: "blessSpell000001", name: "Bless", type: "spell", flags: {}, source: null,
+        system: { level: 1, identifier: "bless", activities: { util: { _id: "util", type: "utility", effects: [{ _id: "blessEff00000001", level: { min: null, max: null } }] } } },
+        effects: [{ _id: "blessEff00000001", name: "Bless", changes: [] }] },
+    ],
+  };
+}
+
+test("activity-effect-levels: Aid's eight effects each get their own slot level as min and max", () => {
+  const snap = aidActor();
+  const got = byRule(planCorrections(snap, lookups()), "activity-effect-levels");
+  assert.deepEqual(got.map(c => [c.op, c.itemId]), [["updateItem", "ddbAid124IIIIIII"]]);
+  const list = got[0].data["system.activities.healAid000000001.effects"];
+  assert.deepEqual(list.map(e => [e._id, e.level.min, e.level.max]), snap.items[0].effects.map((e, i) => [e._id, i + 2, i + 2]));
+  assert.match(got[0].summary, /^Aid: each of 8 effects now applies only at its own slot level \(2, 3, 4, 5, 6, 7, 8, 9\)$/);
+  assert.equal(snap.items[0].system.activities.healAid000000001.effects[0].level.min, null, "pure: the snapshot is not mutated");
+  const after = applyToSnapshot(snap, planCorrections(snap, lookups()));
+  assert.deepEqual(byRule(planCorrections(after, lookups()), "activity-effect-levels"), [], "idempotent");
+});
+
+test("activity-effect-levels leaves alone: one effect, a range already set, a name with no level, two at one level, a non-spell", () => {
+  const one = aidActor();
+  assert.deepEqual(byRule(planCorrections(one, lookups()), "activity-effect-levels").map(c => c.itemId), ["ddbAid124IIIIIII"], "Bless (one effect) is never touched");
+  const ranged = aidActor({ ranges: [{ min: 2, max: 2 }] });
+  assert.deepEqual(byRule(planCorrections(ranged, lookups()), "activity-effect-levels"), [], "a range already set on one entry: not this shape");
+  const unnamed = aidActor({ names: ["Aid: Max HP Bonus"] });
+  assert.deepEqual(byRule(planCorrections(unnamed, lookups()), "activity-effect-levels"), []);
+  const dup = aidActor({ names: ["Aid: Level 3 Max HP Bonus"] });
+  assert.deepEqual(byRule(planCorrections(dup, lookups()), "activity-effect-levels"), [], "two effects for level 3");
+  const feat = aidActor();
+  feat.items[0].type = "feat";
+  assert.deepEqual(byRule(planCorrections(feat, lookups()), "activity-effect-levels"), []);
+  const frozen = aidActor();
+  frozen.items[0].flags = { ddbimporter: { ignoreItemImport: true } };
+  assert.deepEqual(byRule(planCorrections(frozen, lookups()), "activity-effect-levels"), [], "a frozen item");
+  assert.deepEqual(["Aid: Level 9 Max HP Bonus", "level 1", "Level 10", "Levels 3", null].map(core.levelOfEffectName), [9, 1, null, null, null]);
+});
+
+test("upcast-target-counts: a DDB Bless with a fixed 3 gets the PHB formula; other counts, 2014 and other spells are left alone", () => {
+  const snap = aidActor();
+  const spell = (count, rules = "2024", identifier = "bless") => ({ _id: "ddbBless124IIIII", name: "Bless", type: "spell", flags: {},
+    system: { identifier, source: { rules }, target: { affects: { count } }, activities: {} } });
+  const got = item => byRule(planCorrections({ ...snap, items: [item] }, lookups()), "upcast-target-counts");
+  assert.deepEqual(got(spell("3")).map(c => c.data), [{ "system.target.affects.count": "2 + @item.level" }]);
+  assert.deepEqual(got(spell("2 + @item.level")), [], "idempotent");
+  assert.deepEqual(got(spell("3", "2014")), []);
+  assert.deepEqual(got(spell("3", "2024", "aid")), []);
 });

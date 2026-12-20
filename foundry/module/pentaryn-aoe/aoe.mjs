@@ -10,6 +10,7 @@
  *   tray.mjs     Part B  the GM-only tray on the damage message (resolve's actions via ctx.exposed)
  *   attacks.mjs  Part C  auto damage on hit
  *   effects.mjs  Part D  a spell's effects go on you when you are its only target; unapplied trays light up
+ *   pick.mjs     Part D2 a buff cast at nobody asks "Who gets it?" and fills the card's targets
  *   refund.mjs   Part F  a cancelled placement gives back the slot / charge it spent
  *   aim.mjs      Part G  a Self cone or line starts at its caster and points at the mouse
  *   escape.mjs   Part E  Escape cancels a spell-area placement on the first press, even with a sheet open
@@ -46,6 +47,7 @@ import * as resolvePart from "./resolve.mjs";
 import * as tray from "./tray.mjs";
 import * as attacks from "./attacks.mjs";
 import * as effects from "./effects.mjs";
+import * as pick from "./pick.mjs";
 import * as refund from "./refund.mjs";
 import * as aim from "./aim.mjs";
 import * as escape from "./escape.mjs";
@@ -55,7 +57,7 @@ import * as spellWalls from "./spell-walls.mjs";
 import * as apply from "./apply.mjs";
 
 /** Features in load order: their hooks register in this order, and order within a hook name is behaviour. */
-const FEATURES = [sessions, areas, tokenAreas, careful, resolvePart, tray, attacks, effects, refund, aim, escape, walls, wallSpells, spellWalls, apply];
+const FEATURES = [sessions, areas, tokenAreas, careful, resolvePart, tray, attacks, effects, pick, refund, aim, escape, walls, wallSpells, spellWalls, apply];
 
 const log = makeLog(MODULE);
 const reg = hookRegistry(MODULE, log);

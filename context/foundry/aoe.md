@@ -1,7 +1,7 @@
 ---
 title: "Spell areas, saves and damage (pentaryn-aoe)"
 status: active
-last_modified: 2026-12-13
+last_modified: 2026-12-20
 tags: [context, foundry, dnd5e, module]
 ---
 
@@ -10,7 +10,8 @@ tags: [context, foundry, dnd5e, module]
 **Read this when:** a spell circle/cone won't move or delete, "damage isn't being rolled", a
 save spell should roll the monsters' saves and apply full/half damage, a player's Apply did nothing
 for an ally, "heal doesn't let me target", a player wants to type the total from real dice, "Bless
-only went on me", or an attack went at the old targets after retargeting mid-cast.
+only went on me", "Bless gave no target prompt" / "Who gets it?", Aid's max HP not applied, or an
+attack went at the old targets after retargeting mid-cast.
 **Not this file:** how it was designed and why → [`../plans/aoe-circles.md`](../plans/aoe-circles.md) ·
 module internals → [`../../foundry/module/pentaryn-aoe/README.md`](../../foundry/module/pentaryn-aoe/README.md)
 
@@ -182,7 +183,8 @@ hidden from players' chat instead of showing as "privately rolled".
 
 **Effects meant for you.** A card whose only target is the caster (Mage Armor on yourself), or a
 spell that only affects its caster (Shield), puts its effect on the caster straight away. A touch
-spell for one willing creature cast with nothing targeted goes on the caster too. A card with
+spell for one willing creature cast with nothing targeted asks, with the caster ticked (below); with no
+caster token on the map it goes on the caster. A card with
 several effects (Guidance's skills) is a choice and stays in the tray. An Effects tray nobody has
 applied yet is outlined "Not applied yet" for an hour. The same spell's effect from another source
 replaces the old one instead of stacking.
@@ -197,6 +199,24 @@ The GM's client writes it, so it reaches the characters other players own, and t
 every copy. Too many targets leaves it in the tray (leftover targets never get a buff); with no GM
 online the caster's own client buffs only what it owns and the tray stays lit for the rest. Setting
 *Auto-apply buffs to targeted creatures*.
+
+**"Who gets it?" — a buff cast with nothing targeted (0.10.0, feedback I2i1Ba, RZN3MH).** Cast Bless,
+Aid or Shield of Faith with nobody targeted and a picker opens on the caster's screen: the creatures
+on your side on your scene (your own token included), by token name, up to the spell's number of
+targets at the slot you used. Tick them and press *Cast on them*: they become your targets and the
+card's, the buff goes on them as above (the GM's client writes it for characters you do not own), and
+Aid's healing roll, which waits while the picker is open, comes after with them as its targets.
+*Skip* leaves the card as it was (the healing still rolls). For a touch spell for one creature (Mage Armor,
+Invisibility, Longstrider) the caster starts ticked (0.10.2). Spells with a choice of effects
+(Guidance, Resistance, Enhance Ability), Barkskin, and Hex / Hunter's Mark / Power Word Stun /
+Blindness/Deafness never ask. Setting *Ask who gets a buff cast with no target*.
+
+**Aid (0.10.0, feedback Bi4L9A).** Aid is a healing activity: since 0.10.0 a heal card with one
+effect is a buff too, so Aid's max-HP bonus lands at the cast, before anyone presses Apply on the
+healing, and the healing is not capped by the old maximum. A D&D Beyond Aid offers all eight
+"Aid: Level N" effects at once; the importer's `activity-effect-levels` correction ties each to its
+slot level, so the card carries the one for the slot you used. Aid cast twice keeps the higher bonus
+only: a weaker one is refused, a stronger one replaces the old.
 
 **Cancelling refunds the cast (Part F).** When an area placement is cancelled before any shape was
 placed (Escape, or right-clicking a one-shape area), the slot, charge or uses it spent come back, the concentration it began ends, and its
@@ -233,7 +253,8 @@ mouse and the wheel turns it.
 | Instantaneous areas stay where they were cast | on | Thunder Step's ring stays behind with a handle |
 | Say Hit or Miss on attacks | on | the labels and the miss line; nothing while dnd5e's attack roll visibility is None |
 | Who sees "Applied by" under a card | The GM, the card's roller and the owners of who took it | `gm` · `owners` · `all`; a player never sees a monster's row |
-| Auto-apply buffs to targeted creatures | on | 0.9.0: Bless and other one-effect utility spells go on every targeted creature (up to the spell's count); off: they wait in the tray |
+| Auto-apply buffs to targeted creatures | on | 0.9.0: Bless and other one-effect utility spells (0.10.0: and heal spells, Aid) go on every targeted creature (up to the spell's count); off: they wait in the tray |
+| Ask who gets a buff cast with no target | on | 0.10.0: a one-effect buff (Bless, Aid) cast at nobody opens "Who gets it?"; off: as before, nothing goes on anyone |
 | Attacks use the targets at Roll | on | 0.9.0: retargeting while the Attack Roll window is open counts; off: dnd5e's targets at the window's opening |
 | Wall spells raise real walls | on | Stone and Ice block movement and sight, Force movement, Fire sight; the GM's break discs; off removes the viewed scene's spell walls |
 | Walls that stop a spell area | Total cover | `cover` · `move` (dnd5e's default) · `none`; Part H |

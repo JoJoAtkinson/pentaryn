@@ -8,7 +8,7 @@
 export const MODULE = "pentaryn-aoe";
 export const SHORT = "aoe";
 export const NS = "aoe";
-export const VERSION = "0.9.3";                           // === module.json version (core.test pins it)
+export const VERSION = "0.10.2";                           // === module.json version (core.test pins it)
 export const CONTRACT = "pentaryn-aoe/api@1";            // bump the major on a published-shape change
 export const I18N = "PENTARYN_AOE";
 export const CSS = "pa-";
@@ -802,8 +802,9 @@ export function selfApplyReason({ casterUuid = null, targetUuids = [], affectsTy
  * 0.9.0 (feedback eapRrg): should a usage card's one effect go onto the creatures it targeted?
  * Returns "targeted" or null. Bless cast at Marwen, Bazgar and herself left the effect in the tray,
  * and a player cannot apply an effect to an actor she does not own; the active GM's client applies it.
- *   - exactly one effect (several are a choice: Guidance) and a `utility` activity (an attack, save or
- *     enchant activity's effect is for the creature it hits, a heal card is not a buff);
+ *   - exactly one effect (several are a choice: Guidance) and a `utility` or (0.10.0) `heal` activity
+ *     (an attack, save or enchant activity's effect is for the creature it hits); not an excluded
+ *     spell (BUFF_EXCLUDED: Hex, Hunter's Mark, … by `identifier`);
  *   - an explicit affects type for other creatures (`creature`, `ally`, `willing`, `any`). No affects
  *     type is refused: dnd5e 6.1 then sets `affects.count` null, so there would be no stale-target
  *     cap, and that is the shape of many DDB potions and self-buff features (review, PR 10: an enemy
@@ -823,9 +824,12 @@ export function selfApplyReason({ casterUuid = null, targetUuids = [], affectsTy
  *     line up with the targets, refuses: Shield of Faith or Mage Armor (count 1) cast with a goblin
  *     still targeted from the last fight is not protected by the cap. The tray keeps the effect.
  */
-export function targetsApplyReason({ casterUuid = null, targetUuids = [], affectsType = null, affectsCount = null, activityType = null, effectCount = 0, rangeUnits = null, casterDisposition = null, targetDispositions = [] } = {}) {
+export function targetsApplyReason({ casterUuid = null, targetUuids = [], affectsType = null, affectsCount = null, activityType = null, effectCount = 0, rangeUnits = null, casterDisposition = null, targetDispositions = [], identifier = null } = {}) {
   if (!casterUuid || effectCount !== 1) return null;
-  if (activityType !== "utility") return null;
+  // 0.10.0 (Bi4L9A): a `heal` activity too (Aid, Heroism). dnd5e puts on the card only the effects
+  // whose level range holds the cast level, so `effectCount` is already the level-matching count.
+  if (!BUFF_ACTIVITIES.has(activityType)) return null;
+  if (identifier && BUFF_EXCLUDED.has(identifier)) return null;
   if (!TARGETS_ALLOWED.has(affectsType)) return null;
   if (rangeUnits === "self") return null;
   const unique = [...new Set((targetUuids ?? []).filter(Boolean))];
@@ -856,6 +860,46 @@ function allOnSide(casterUuid, casterDisposition, targetUuids, targetDisposition
 
 /** The only affects types a targeted buff is applied for (dnd5e target.affects.type); none, self, space and enemy are refused. */
 const TARGETS_ALLOWED = new Set(["creature", "ally", "willing", "any"]);
+
+/** The activity types a buff is cast with (0.10.0: `heal` joins `utility` — Aid, Heroism). */
+const BUFF_ACTIVITIES = new Set(["utility", "heal"]);
+
+/**
+ * Spells whose data looks like a buff (utility, affects a creature, one effect) but which are cast at
+ * a foe (0.10.0, plan aoe-buff-picker-2026-12): matched by `system.identifier`, never offered the
+ * picker nor applied as a targeted buff.
+ */
+export const BUFF_EXCLUDED = Object.freeze(new Set(["hex", "hunters-mark", "power-word-stun", "blindness-deafness"]));
+
+/**
+ * 0.10.0 (feedback I2i1Ba, RZN3MH): should the caster's client ask "Who gets it?" after this cast?
+ * Returns "prompt" or null. Bless cast with nothing targeted gave no prompt and no effect.
+ *   - a `utility` or `heal` activity with exactly one effect on its card (several are a choice, left
+ *     to the tray as before; phase 1 of the plan);
+ *   - an explicit affects type for other creatures (`creature`, `ally`, `willing`, `any`);
+ *   - not a Self range, no area template, not an excluded spell (BUFF_EXCLUDED, by identifier);
+ *   - nothing targeted (`targetCount` 0: the card's recorded targets and the user's current ones).
+ */
+export function buffPromptReason({ activityType = null, affectsType = null, rangeUnits = null, templateType = null, effectCount = 0, identifier = null, targetCount = 0 } = {}) {
+  if (!BUFF_ACTIVITIES.has(activityType) || effectCount !== 1) return null;
+  if (!TARGETS_ALLOWED.has(affectsType)) return null;
+  if (rangeUnits === "self" || templateType) return null;
+  if (identifier && BUFF_EXCLUDED.has(identifier)) return null;
+  if (Number(targetCount) > 0) return null;
+  return "prompt";
+}
+
+/** A touch (or self-range) spell for one willing creature: cast at nobody, it means the caster by default. */
+export function defaultsToCaster({ affectsType = null, rangeUnits = null } = {}) {
+  return UNTARGETED_AFFECTS.has(affectsType) && UNTARGETED_RANGES.has(rangeUnits);
+}
+
+/** The picker's limit: a positive whole affects count, else null (blank or 0 = no limit). */
+export function pickLimit(affectsCount) {
+  if (affectsCount === null || affectsCount === undefined || affectsCount === "") return null;
+  const n = Math.floor(Number(affectsCount));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
 
 /* -------------------------------------------- */
 /*  Part C — the targets at Roll time           */
@@ -918,6 +962,68 @@ export function sameSpellEffect(incoming, existing = []) {
   if (!incoming?.spell || !incoming.name) return null;
   const hit = (existing ?? []).find(e => e && !e.disabled && e.spell === incoming.spell && e.name === incoming.name);
   return hit?.id ?? null;
+}
+
+/** "Level N" in an effect name (Aid: Level 3 Max HP Bonus). */
+const LEVEL_IN_NAME = /\blevel\s+\d+\b/i;
+
+/**
+ * An effect name's place on a level ladder: the name with its "Level N" replaced, lower-cased
+ * ("aid: level # max hp bonus"), or null when the name names no level. Two names with the same key
+ * differ only in their level.
+ */
+export function levelLadderKey(name) {
+  const s = String(name ?? "");
+  return LEVEL_IN_NAME.test(s) ? s.replace(LEVEL_IN_NAME, "level #").trim().toLowerCase() : null;
+}
+
+/** ADD in core's ActiveEffect modes (v14 `type: "add"`, the older numeric `mode: 2`). */
+const isAddChange = c => c?.type === "add" || (c?.type === undefined && Number(c?.mode) === 2);
+
+/**
+ * The "add n to the same keys" signature of an effect's changes: `{ keys, total }` when every change
+ * adds a plain number (Aid's tempmax +5/+10/…), else null (a formula, an override, no changes).
+ */
+export function addSignature(changes) {
+  if (!Array.isArray(changes) || !changes.length) return null;
+  let total = 0;
+  for (const c of changes) {
+    if (!c?.key || !isAddChange(c)) return null;
+    const raw = typeof c.value === "string" ? c.value.trim() : c.value;
+    if (raw === "" || raw === null || raw === undefined) return null;
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return null;
+    total += n;
+  }
+  return { keys: [...new Set(changes.map(c => c.key))].sort().join("|"), total };
+}
+
+/**
+ * 0.10.0 (feedback Bi4L9A, Aid): the same spell cast at another level brings an effect of ANOTHER
+ * name ("Aid: Level 3 Max HP Bonus" after "Aid: Level 2 …"), which sameSpellEffect does not see. The
+ * PHB keeps only the most potent. Compared only on a level ladder — names identical apart from
+ * "Level N" (levelLadderKey; review: Mirror Image's "Duplicate A/B/C" each add 1 to the same flag and
+ * must all stay) — and when both effects add plain numbers to exactly the same keys (a same-name
+ * effect is sameSpellEffect's):
+ *   - an enabled one with a HIGHER total stays and the incoming effect is refused (`refuse: true`);
+ *   - every one with a lower or equal total is replaced (`replace`: their ids).
+ * Anything else (a formula, an override, other keys, another spell) → nothing (`{ replace: [], refuse: false }`).
+ * @param {{name: string, spell: string|null, changes: object[]}} incoming
+ * @param {{id: string, name: string, spell: string|null, disabled?: boolean, changes: object[]}[]} existing
+ * @returns {{replace: string[], refuse: boolean}}
+ */
+export function strongerSpellVariant(incoming, existing = []) {
+  const none = { replace: [], refuse: false };
+  if (!incoming?.spell || !incoming.name) return none;
+  const ladder = levelLadderKey(incoming.name);
+  const mine = addSignature(incoming.changes);
+  if (!ladder || !mine) return none;
+  const variants = (existing ?? []).filter(e => e && !e.disabled && e.spell === incoming.spell && e.name !== incoming.name
+      && levelLadderKey(e.name) === ladder)
+    .map(e => ({ id: e.id, sig: addSignature(e.changes) }))
+    .filter(e => e.sig && e.sig.keys === mine.keys);
+  if (variants.some(e => e.sig.total > mine.total)) return { replace: [], refuse: true };
+  return { replace: variants.map(e => e.id), refuse: false };
 }
 
 /**

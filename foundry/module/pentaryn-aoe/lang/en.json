@@ -153,6 +153,10 @@
       "retargetAttacks": {
         "Name": "Attacks use the targets at Roll",
         "Hint": "Attack rolls use the targets you have when you click Roll, not when the roll window opened. Untarget and retarget while the Attack Roll window is open, and the card, Hit/Miss and the damage follow the new targets."
+      },
+      "pickBuffTargets": {
+        "Name": "Ask who gets a buff cast with no target",
+        "Hint": "A buff spell with one effect cast with nothing targeted (Bless, Aid, Shield of Faith; not Self range, no area) asks the caster \"Who gets it?\": creatures on their side on the caster's scene, up to the spell's number of targets. The chosen creatures become your targets and the card's, so the buff goes on them and a healing roll (Aid) reaches them. Skip leaves the card as it was. A touch spell for one creature (Mage Armor) still goes on the caster while \"A touch spell cast at nobody goes on the caster\" is on. Hex, Hunter's Mark, Power Word Stun and Blindness/Deafness never ask."
       }
     },
     "Keybinding": {
@@ -173,6 +177,13 @@
       "Row": "protected",
       "RowTip": "Careful Spell: an automatic success, and no damage where a success halves it.",
       "Head": "Careful Spell protects: {names}"
+    },
+    "Pick": {
+      "Title": "Who gets it?",
+      "Hint": "Choose who {spell} goes on (up to {n}). Skip to leave the card as it is.",
+      "HintNoLimit": "Choose who {spell} goes on. Skip to leave the card as it is.",
+      "Ok": "Cast on them",
+      "Skip": "Skip"
     },
     "Status": {
       "waiting": "Saves are in. Waiting for the GM to apply the damage.",

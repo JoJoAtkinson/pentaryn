@@ -827,6 +827,13 @@
       "doc": "Part C (0.9.0, uC5Rbf): an attack roll records the targets the roller has when Roll is clicked, not when the attack roll window opened (the card's targets and the single-target AC)."
     },
     {
+      "key": "pickBuffTargets",
+      "scope": "world",
+      "type": "Boolean",
+      "default": true,
+      "doc": "Part D (0.10.0, I2i1Ba/RZN3MH): a one-effect utility or heal spell for other creatures (not Self range, no area, not Hex / Hunter's Mark / Power Word Stun / Blindness/Deafness) cast with nothing targeted opens \"Who gets it?\" on the caster's client: the creatures on the caster's side on its scene, up to the scaled target count (blank = no limit). The picked tokens become the user's targets and the card's, so autoApply and the healing roll reach them; Skip leaves today's behaviour. A touch spell for one willing creature opens with the caster ticked while untargetedSelf is on (no caster token on the map: untargetedSelf applies it as before). Read live."
+    },
+    {
       "key": "showAppliedBy",
       "scope": "world",
       "type": "String",
@@ -947,12 +954,20 @@
       "label": "createChatMessage(selfApply)"
     },
     {
+      "name": "updateChatMessage",
+      "label": "updateChatMessage(picked)"
+    },
+    {
       "name": "dnd5e.renderChatMessage",
       "label": "renderChatMessage(effects)"
     },
     {
       "name": "preCreateActiveEffect",
       "label": "preCreateActiveEffect(noStacking)"
+    },
+    {
+      "name": "dnd5e.postUseActivity",
+      "label": "postUseActivity(pick)"
     },
     {
       "name": "dnd5e.postUseActivity",
@@ -1057,6 +1072,7 @@
       "flags.pentaryn-aoe.recordedTargets",
       "flags.pentaryn-aoe.applied",
       "flags.pentaryn-aoe.appliedLog",
+      "flags.pentaryn-aoe.picked",
       "flags.pentaryn-aoe.regionId",
       "flags.pentaryn-aoe.panel",
       "flags.pentaryn-aoe.section",

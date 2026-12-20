@@ -78,7 +78,7 @@ export const MANIFEST = Object.freeze({
       "flags.pentaryn-aoe.resolution", "flags.pentaryn-aoe.claims", "flags.pentaryn-aoe.effectsApplied",
       "flags.pentaryn-aoe.damageMessage", "flags.pentaryn-aoe.careful", "flags.pentaryn-aoe.npcSave",
       "flags.pentaryn-aoe.lateTargets", "flags.pentaryn-aoe.areaTargets", "flags.pentaryn-aoe.recordedTargets",
-      "flags.pentaryn-aoe.applied", "flags.pentaryn-aoe.appliedLog",
+      "flags.pentaryn-aoe.applied", "flags.pentaryn-aoe.appliedLog", "flags.pentaryn-aoe.picked",
       // B2: on the Wall documents a wall spell raises, and on its region once a section is broken
       "flags.pentaryn-aoe.regionId", "flags.pentaryn-aoe.panel", "flags.pentaryn-aoe.section",
       "flags.pentaryn-aoe.spell", "flags.pentaryn-aoe.clipsAreas",
