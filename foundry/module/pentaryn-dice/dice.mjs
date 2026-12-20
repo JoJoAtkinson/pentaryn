@@ -64,7 +64,7 @@ function uninstall() {
 }
 
 function onInit() {
-  registerSettings({ log, onChange: sidebar.onEnabledChange, onSelectAll: sidebar.onSelectAllKey });
+  registerSettings({ log, onChange: sidebar.onEnabledChange, onSelectAll: sidebar.onSelectAllKey, onReload: sidebar.onReloadKey });
 }
 
 function onSetup() {

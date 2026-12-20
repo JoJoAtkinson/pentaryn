@@ -7,7 +7,7 @@
 import { HOOKS, NS, bindingLabel, clampCount, spawnGroups, statusOf } from "./dice-core.mjs";
 import { MANIFEST } from "./api-manifest.mjs";
 import { SETTINGS, selectAllBinding, setting, settingsSnapshot } from "./settings.mjs";
-import { clearSelection, dice3d, internals, listDice, ready, selectMine, selectedIds, spawn as spawnDice } from "./dsn-adapter.mjs";
+import { clearSelection, dice3d, internals, listDice, ready, rebuild, selectMine, selectedIds, spawn as spawnDice } from "./dsn-adapter.mjs";
 import { buildApi } from "./lib/api.mjs";
 import { fail, ok } from "./lib/errors.mjs";
 import { publishedOf } from "./lib/publish.mjs";
@@ -43,6 +43,10 @@ export function buildApiFor(ctx) {
     spawn,
     selectMine: (opts = {}) => selectMine({ userId: userId(), type: opts?.type ?? null }),
     clearSelection: () => clearSelection(),
+    reload: async () => {
+      const out = await rebuild();
+      return out.ok ? ok({ how: out.how }) : fail("NOT_READY", out.reason);
+    },
     status,
     selftest: () => internals(),
   }, {

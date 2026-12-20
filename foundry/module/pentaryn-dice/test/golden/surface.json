@@ -2,6 +2,7 @@
   "clearSelection": "clearSelection",
   "contract": "string",
   "describe": "function",
+  "reload": "reload",
   "selectMine": "selectMine",
   "selftest": "selftest",
   "settings": "settings",

@@ -103,6 +103,29 @@ export async function spawn({ type, count = 1, g = globalThis } = {}) {
   return { requested: groups.length, spawned, stopped: false };
 }
 
+/**
+ * Rebuild Dice So Nice's dice canvas on THIS client only: the same call Dice So Nice makes itself
+ * after a window resize (debounced 1 s), run now. Fixes dice that stop rendering after the browser
+ * window moved to another screen. Touches no world data, no setting and no other client.
+ * @returns {Promise<{ ok: boolean, how?: string, reason?: string }>}
+ */
+export async function rebuild({ g = globalThis } = {}) {
+  const d = dice3d({ g });
+  if (!d) return { ok: false, reason: "Dice So Nice is not active or not built yet" };
+  if (d.box && d.box.initialized === false) return { ok: false, reason: "Dice So Nice's dice box is not initialised" };
+  try {
+    await d.queue?.idle?.();           // never rebuild under a roll that is mid-animation
+    if (typeof d.resizeAndRebuild === "function") {
+      d.resizeAndRebuild();
+      return { ok: true, how: "resizeAndRebuild" };
+    }
+    g.dispatchEvent?.(new g.Event("resize"));   // Dice So Nice's own resize handler does the same, 1 s later
+    return { ok: true, how: "resize-event" };
+  } catch (err) {
+    return { ok: false, reason: String(err?.message ?? err) };
+  }
+}
+
 /** Re-render Dice So Nice's sidebar tab, when it is open. */
 export function rerenderTab({ g = globalThis } = {}) {
   const tab = g.ui?.[DSN];

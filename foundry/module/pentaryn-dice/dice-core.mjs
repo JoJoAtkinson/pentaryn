@@ -12,7 +12,7 @@
 export const MODULE = "pentaryn-dice";
 export const SHORT = "dice";
 export const NS = "dice";
-export const VERSION = "0.1.0";                       // === module.json version (core.test pins it)
+export const VERSION = "0.2.0";                       // === module.json version (core.test pins it)
 export const CONTRACT = "pentaryn-dice/api@1";   // bump the major on a published-shape change
 export const I18N = "PENTARYN_DICE";
 export const CSS = "pdi-";
@@ -33,6 +33,9 @@ export const MAX_COUNT = 30;
  * and in every module installed here (checked 2026-11-21). Players can rebind it in Configure Controls.
  */
 export const DEFAULT_SELECT_KEY = Object.freeze({ key: "KeyA", modifiers: Object.freeze(["Alt"]) });
+
+/** The default "reload my dice" shortcut: Alt+D (free in core and the installed modules). Rebindable. */
+export const DEFAULT_RELOAD_KEY = Object.freeze({ key: "KeyD", modifiers: Object.freeze(["Alt"]) });
 
 /**
  * Dice So Nice's compound dice (DiceNotation.js COMPOUND_DICE, 6.4.5): a d100 is a linked pair,

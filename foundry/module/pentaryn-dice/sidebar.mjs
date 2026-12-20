@@ -13,7 +13,7 @@
 
 import { CSS, MAX_COUNT, bindingLabel, clampCount, idsToSelect } from "./dice-core.mjs";
 import { selectAllBinding } from "./settings.mjs";
-import { clearSelection, listDice, ready, rerenderTab, selectMine, spawn } from "./dsn-adapter.mjs";
+import { clearSelection, listDice, ready, rebuild, rerenderTab, selectMine, spawn } from "./dsn-adapter.mjs";
 import { htmlRoot } from "./lib/api.mjs";
 
 /** Session state: the last count typed per die type, so a re-render keeps it. Never persisted. */
@@ -142,6 +142,19 @@ export function onSelectAllKey() {
   if (!installed || !ctxRef?.setting("enabled") || !ready()) return false;
   if (!idsToSelect(listDice(), { userId: userId() }).length) return false;
   selectMine({ userId: userId() });
+  return true;
+}
+
+/**
+ * The "reload my dice" shortcut: rebuild Dice So Nice's canvas on this client. Works whether or not
+ * the tab helpers are on (it is a repair, not a helper). Consumes the key; says so when it cannot.
+ */
+export async function onReloadKey() {
+  if (!installed) return false;
+  const out = await rebuild();
+  const t = globalThis.ui?.notifications;
+  if (out.ok) t?.info?.(globalThis.game?.i18n?.localize?.("PENTARYN_DICE.Notify.reloaded") ?? "Dice reloaded");
+  else t?.warn?.(`${globalThis.game?.i18n?.localize?.("PENTARYN_DICE.Notify.reloadFailed") ?? "Dice reload failed"}: ${out.reason}`);
   return true;
 }
 

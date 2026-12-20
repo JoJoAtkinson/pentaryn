@@ -1,7 +1,7 @@
 ---
 title: Pentaryn Dice
 status: active
-last_modified: 2026-11-21
+last_modified: 2026-12-20
 tags: [foundry, module, pentaryn-dice, dice-so-nice]
 ---
 
@@ -17,6 +17,8 @@ Dice So Nice's **persistent dice** are dice you put on the table, pick up and th
 2. **Select them.** **Select all mine** (above *Clear my dice*) selects every die of yours; the button at the end of a row selects all of yours of that type. Selecting adds to what is selected, so D6 then D8 selects both. **Alt+A** does the same as Select all mine. Other players' dice are never selected.
 3. **Throw.** Grab any one selected die and swirl: they all go together. **Delete** removes the selected dice. **Clear selection** deselects.
 4. **One by one** still works: Ctrl+click a die. The tab now says so without opening Help.
+
+5. **Dice vanish after moving the window to another screen?** Press **Alt+D** (*Reload my dice*). It rebuilds your own dice canvas, nothing else: no reload of the page, nothing changes for other players. Or `await game.pentaryn.dice.reload()`.
 
 A click-drag on empty board still goes to Foundry (it starts a token box-select). A dice-board box select was left out of 0.1.0 (plan M3).
 
@@ -43,6 +45,7 @@ game.pentaryn.dice.status()                    // setting, DSN on, your dice cou
 await game.pentaryn.dice.spawn({ type: "d6", count: 8 })   // as the calling user; dryRun: true previews
 game.pentaryn.dice.selectMine({ type: "d6" })  // → how many are selected now
 game.pentaryn.dice.clearSelection()
+await game.pentaryn.dice.reload()              // rebuild Dice So Nice's canvas on this browser only (Alt+D)
 ```
 
 Every call acts for the browser it runs in, so from the GM's tab it spawns and selects the GM's dice.

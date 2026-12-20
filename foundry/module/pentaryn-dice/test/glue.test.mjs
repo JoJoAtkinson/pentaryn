@@ -61,6 +61,17 @@ test("the shortcut passes the key on (false) with no dice of yours out, and sele
   D.manager.clearPersistentSelection();
 });
 
+test("the reload shortcut is Alt+D, rebuilds this client's dice canvas and consumes the key", async () => {
+  const action = game.keybindings.actions.get(`${MODULE}.reload`);
+  assert.deepEqual(action.editable, [{ key: "KeyD", modifiers: ["Alt"] }]);
+  const before = D.calls.filter(c => c === "rebuild").length;
+  assert.equal(await action.onDown(), true);
+  assert.equal(D.calls.filter(c => c === "rebuild").length, before + 1);
+  const out = await game.pentaryn[NS].reload();
+  assert.equal(out.ok, true);
+  assert.equal(out.how, "resizeAndRebuild");
+});
+
 test("a throw inside our own handler is logged with the module prefix and never reaches Foundry", () => {
   consoleLines.length = 0;
   const caught = F.hookErrors.length;

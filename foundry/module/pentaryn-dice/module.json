@@ -2,7 +2,7 @@
   "id": "pentaryn-dice",
   "title": "Pentaryn Dice",
   "description": "Dice So Nice persistent dice, made easier for big physical-style rolls: a count box on each die in the Dice So Nice tab (\"+ ×8\" puts 8d6 on the table in one click), Select all mine, Select all of one type, Clear selection, the Ctrl+click hint shown inline, and Alt+A to select all your dice (rebindable; not Ctrl+A, which selects tokens). Per-client; drives Dice So Nice's own persistent-dice state and writes nothing of its own. Exposes game.pentaryn.dice.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "compatibility": {
     "minimum": "14",
     "verified": "14.370"

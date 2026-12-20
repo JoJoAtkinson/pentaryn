@@ -7,6 +7,10 @@
       }
     },
     "Keybind": {
+      "reload": {
+        "Name": "Reload my dice",
+        "Hint": "Rebuild the 3D dice layer on this browser only, for when dice stop showing after you move the window to another screen. Nothing is reset for anyone else."
+      },
       "selectAll": {
         "Name": "Select all my dice",
         "Hint": "Select every persistent die of yours on the table, so you can pick them up and throw them together. Does nothing (and passes the key on) when you have no dice out."
@@ -23,6 +27,8 @@
       "hintNoKey": "Ctrl+click a die to select it. Grab one selected die to move and throw them all; Delete removes them."
     },
     "Notify": {
+      "reloaded": "Dice reloaded.",
+      "reloadFailed": "Dice reload failed",
       "stopped": "Added {spawned} of {requested} {type}: Dice So Nice's dice limit was reached."
     }
   }

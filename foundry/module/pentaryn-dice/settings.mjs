@@ -4,7 +4,7 @@
  * Rows carry LITERAL `name` and `hint` keys so the i18n gate sees a definite reference.
  */
 
-import { DEFAULT_SELECT_KEY, I18N, MODULE } from "./dice-core.mjs";
+import { DEFAULT_RELOAD_KEY, DEFAULT_SELECT_KEY, I18N, MODULE } from "./dice-core.mjs";
 import { defineKeybindings, defineSettings, settingReader, settingsSnapshot as snapshot } from "./lib/settings.mjs";
 
 /** @type {import("./lib/settings.mjs").SettingRow[]} */
@@ -28,17 +28,26 @@ export const KEYBINDINGS = Object.freeze([
     doc: "Select all of your own persistent dice. Not Ctrl+A (core's select-all tokens). Passes the key "
       + "on (returns false) when you have no dice on the table.",
   },
+  {
+    key: "reload",
+    name: "PENTARYN_DICE.Keybind.reload.Name",
+    hint: "PENTARYN_DICE.Keybind.reload.Hint",
+    editable: [{ key: DEFAULT_RELOAD_KEY.key, modifiers: [...DEFAULT_RELOAD_KEY.modifiers] }],
+    doc: "Rebuild Dice So Nice's dice canvas on this browser only (after moving the window to another "
+      + "screen the dice stop drawing). Same as Dice So Nice's own window-resize rebuild, run on demand.",
+  },
 ]);
 
 /**
  * Called from the entry's `init` handler (and again by a hot patch; the kit skips rows that exist).
  * `onChange` is the feature's reaction to `enabled`; `onSelectAll` the shortcut's handler.
  */
-export function registerSettings({ log, onChange, onSelectAll } = {}) {
+export function registerSettings({ log, onChange, onSelectAll, onReload } = {}) {
   const rows = SETTINGS.map(row => (row.key === "enabled" && onChange ? { ...row, onChange } : row));
   defineSettings(MODULE, rows, { i18nRoot: I18N, log });
-  const binds = KEYBINDINGS.map(row => (row.key === "selectAll" && onSelectAll
-    ? { ...row, onDown: onSelectAll, precedence: globalThis.CONST?.KEYBINDING_PRECEDENCE?.NORMAL ?? 1 }
+  const handlers = { selectAll: onSelectAll, reload: onReload };
+  const binds = KEYBINDINGS.map(row => (handlers[row.key]
+    ? { ...row, onDown: handlers[row.key], precedence: globalThis.CONST?.KEYBINDING_PRECEDENCE?.NORMAL ?? 1 }
     : row));
   defineKeybindings(MODULE, binds, { i18nRoot: I18N, log });
 }

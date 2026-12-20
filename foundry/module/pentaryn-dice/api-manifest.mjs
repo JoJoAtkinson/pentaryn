@@ -42,6 +42,15 @@ export const MANIFEST = Object.freeze({
       doc: "Clear Dice So Nice's persistent-dice selection on this client. Returns how many were selected.",
     },
     {
+      path: "reload",
+      params: [],
+      returns: "{ ok, how } | { ok: false, code, reason }",
+      gm: false, writes: false,
+      doc: "Rebuild Dice So Nice's dice canvas on THIS client only (what Dice So Nice does itself after a "
+        + "window resize, run now). For dice that stop drawing after the window moved to another screen. "
+        + "Writes nothing and touches no other client. Also on the Alt+D shortcut.",
+    },
+    {
       path: "status",
       params: [],
       returns: "{ enabled, dsnActive, persistentDice, mine, selected, shortcut, internals }",

@@ -11,6 +11,7 @@ In the Dice So Nice sidebar tab (only while Dice So Nice's *Persistent dice* set
 - **On every die row** (D4 … D20, D100, and the extras behind "Show more"): a count box, a **+ ×** button that puts that many dice on the table in one click (type 8 on the D6 row → 8d6), and a select button that selects all of *your* dice of that type. A D100 spawns and selects as its linked tens + units pair, as Dice So Nice's own **+** does.
 - **Above "Clear my dice"**: **Select all mine**, **Clear selection**, and the hint Dice So Nice keeps behind its Help toggle: Ctrl+click selects one die; the shortcut selects all of yours; grabbing one selected die moves and throws them all; Delete removes them.
 - **Alt+A** (Configure Controls → Pentaryn Dice → *Select all my dice*) selects all your dice. With none of your dice out it does nothing and passes the key on. Not Ctrl+A: that is Foundry's select-all-tokens.
+- **Alt+D** (*Reload my dice*) rebuilds Dice So Nice's dice canvas on your browser only, for dice that stop drawing after the window moves to another screen. Nothing is reset for anyone else.
 
 Selecting adds to the selection (Select all D6, then Select all D8 selects both). Other players' dice are never selected, nor a die Dice So Nice holds for someone's pending interactive throw.
 
@@ -20,7 +21,7 @@ Selecting adds to the selection (Select all D6, then Select all D8 selects both)
 |---|---|---|---|
 | `enabled` | client | on | the count boxes, buttons, hint and shortcut in this browser. Read live; the tab redraws on change |
 
-Keybinding: `selectAll`, default Alt+A, rebindable per user.
+Keybindings: `selectAll`, default Alt+A, and `reload` (Reload my dice), default Alt+D, both rebindable per user.
 
 ## API — game.pentaryn.dice
 

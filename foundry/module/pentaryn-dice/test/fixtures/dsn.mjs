@@ -79,7 +79,7 @@ export function fakeDsn({ userId = IDS.gm, maxDice = 100 } = {}) {
       return make(type, opts);
     },
   };
-  return { dice3d: { box: { persistentDiceManager: manager }, persistent }, list, selected, calls, manager, make };
+  return { dice3d: { box: { initialized: true, persistentDiceManager: manager }, persistent, queue: { idle: async () => {} }, resizeAndRebuild: () => { calls.push("rebuild"); } }, list, selected, calls, manager, make };
 }
 
 /** The dice list part of DSN's sidebar tab, for `types`, followed by the "Clear my dice" section. */
