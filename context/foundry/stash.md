@@ -18,6 +18,7 @@ The stash is a **view, not a box**. A shared item stays on whoever carries it, w
 - **Share something:** right-click the item on the sheet → *Share with party*, or press the small icon on its row (a bag has it on its picture, above the rows). *Make private* takes it back; only the carrier (or you) can. Equipped or attuned things must come off first.
 - **Take something:** *I'll carry it* on its row. A stack asks how many. It stays shared. Going over the carrying limit is allowed, with a warning.
 - **A shared bag** is one row that opens. Taking one thing out of it moves only that thing.
+- **The strip at the top** shows how loaded everybody is: yourself, those in reach, the party together, then the rest as small grey faces. The order is made when the window opens and stays while it is open.
 - **Reach is line of sight, passed along:** whoever you see, whoever they see, and so on. Walls and closed doors break it. Distance and darkness do not, nor does the map a player happens to be looking at: only where the pinned tokens stand counts. Out of reach is grey with the reason, and rows never move.
 - **You know about an item only if you were in reach when it was shared, or somebody told you.** A thing a character does not know is not in their window at all. A line at the top says when somebody in reach does not know some of yours; *Tell them* tells everyone in reach all you know.
 - **In a fight** a player's claim is refused ("In a fight, ask the GM"). Only the people in that fight are held back.
@@ -33,6 +34,8 @@ Three buttons stand in the loot window where *Loot all* and *Split* were, and in
 | **Share the load** | yes | everyone connected to the looter, by weight | split evenly, the odd ones to the looter |
 | **I'll carry it** | yes | the looter | into a Party Purse on the looter |
 | **Keep it** | no | the looter | into the looter's own purse |
+
+Dragging a row from the loot window onto a sheet or a bag does not take it: a toast points to *Take…*. (Before dropbin 0.5.0 such a drag copied the thing and left it in the pile as well.) You, the GM, can still copy that way.
 
 *Share the load* gives heavy things (over 2 lb) to whoever has the most room, heaviest first. Light things (potions, scrolls, wands, gems) are drawn at random and lean toward whoever already carries that kind, up to 6 to 1. Nobody goes over their limit; what fits nobody stays in the pile and is named. It does not work while the looter, or anybody connected who would get a share, is in a fight; the other two buttons do. A single item brings no coins.
 
@@ -78,7 +81,10 @@ Start with `game.pentaryn.stash.selftest()` in the GM's console: every line shou
 | Her stack does not come back after a sync, though D&D Beyond lists it | She gave part of it away and used up the rest: the stack D&D Beyond still counts is partly with somebody else. Take it off on D&D Beyond, or add new ones there as a new row. |
 | A changed item on D&D Beyond does not update | It is frozen since it was shared. Edit it in Foundry. |
 | The loot window still has *Loot all* and *Split* | The stash is not active, or `pentaryn-dropbin` is older than 0.5.0. |
-| A thing looted by dragging it onto a sheet is private | A drag is Item Piles' own transfer and skips the stash. Share it on the sheet. If the party had shared it before it was dropped, it should come up still shared, known to those who knew it then (from the code, not tried live). |
+| "Dragging does not take it" | On purpose: such a drag used to double the thing. Press *Take…* on its row. A thing dropped straight onto a character's token on the map is still given by Item Piles, skips the stash and is private unless it was shared before. |
+| "Somebody already took that", and the thing is still in the window | The GM's client that answered has no such item in that pile. If it happens again on the same pile, that client is probably behind (a tab that was loading when the pile was made): reload it (the headless GM: `make foundry-headless-restart`). |
+| No share icon on a sheet | The character is not pinned to a player who owns it, pinning is off, or it is the sheet of a wild-shaped form. The icons come back by themselves. |
+| The same potion stands there twice for one person | Two stacks that different people know of. They stay two rows after *Tell them* as well; the numbers are right. |
 
 ## API quick calls
 

@@ -16,11 +16,11 @@ The stash is a view, not a container: a shared item stays on whoever carries it,
 
 **Opening it:** the sack button on the token toolbar, the sack button in a character sheet's header (as that character), or Alt+S. A player sees it as their pinned character; a GM from the toolbar or the key sees every shared item.
 
-**The window:** the load strip (green, orange from 80 %, red over the limit, with "Marwen is 12 lb over"; people out of reach greyed and left out of the party bar), the "don't know about N of these · Tell them" line, the Stash and History tabs, one search box (name, code, carrier, group, what is in a bag), the By kind / By carrier switch (remembered per user), then the rows. A row: icon, name, quantity, weight, carrier, New pill, crossed-out eye, *I'll carry it* (asks how many for a stack), and why it cannot be pressed. A bag opens in place. A click reads about the item in a small card, never the owner's sheet. Right-click: *Move to…*, and *Make private* for the carrier. The Party Purse row has *Put in* and *Take out*. The GM drags a row onto a portrait in the strip, or onto a carrier's header, to move it.
+**The window:** the load strip (green, orange from 80 %, red over the limit, with "Marwen is 12 lb over"; the reader first, then those in reach, the party's bar, then the rest as small grey faces without a load), the "don't know about N of these · Tell them" line, the Stash and History tabs, one search box (name, code, carrier, group, what is in a bag), the By kind / By carrier switch (remembered per user), then the rows. A row: icon, name, quantity, weight, carrier, New pill, crossed-out eye, *I'll carry it* (asks how many for a stack; a second press brings the open question back instead of asking twice), and why it cannot be pressed. A bag opens in place. A click reads about the item in a small card, never the owner's sheet. Right-click: *Move to…*, and *Make private* for the carrier. The Party Purse row has *Put in* and *Take out*. The GM drags a row onto a portrait in the strip, or onto a carrier's header, to move it.
 
 **On the character sheet** (owners, `character` actors): *Share with party* / *Make private* in an item's right-click menu, and a small icon on each inventory row and on each bag's picture above the rows (faint: private; lit: shared; a press changes it).
 
-**Nothing moves when reach changes:** the order is fixed, and every row and every line under the strip has a fixed height.
+**Nothing moves when reach changes:** the order is fixed (the strip's is made when the window opens), and every row and every line under the strip has a fixed height.
 
 ## Settings
 
@@ -138,7 +138,7 @@ That makes ONE move safe to repeat. It does not make two different moves safe to
 - A request on the GM is whatever the sender typed into their console: take a character, pile or item only as a string and look it up here. An object that says it is a Token brings its own items, place and uuid.
 - A request id becomes a flag key and the seed of new item ids. `isRequestId` refuses names every object has, and the desk refuses an id nobody has a record of but whose copy or stamp is there already.
 - Only the pin of a player who owns the character counts (`partyCut`): Foundry lets a player write their own User flags, the pin among them.
-- What comes off a pile is known to those in reach now; an old `knownBy` on it (somebody dropped a shared thing) is not used. Item Piles' own drag copies the flags as they are.
+- What comes off a pile is known to those in reach now; an old `knownBy` on it (somebody dropped a shared thing) is not used. A row dragged onto a sheet is refused by `pentaryn-dropbin`; Item Piles' own drag onto a token copies the flags as they are.
 - Joining two stacks keeps one of them: what only the other had is lost. Whatever makes a thing special goes into `signature` in `core/item.mjs` (effects, a find's code, light, an attunement bond).
 - `modifyBatch` does not throw when the server refuses, it shows a toast: look at the world again, never at the return value.
 - The three loot buttons take a pile the GM hides (`token.hidden`) for no pile at all, for a player.

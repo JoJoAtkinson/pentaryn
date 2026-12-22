@@ -197,6 +197,28 @@ adjustments:
     retire_class: guarded
     check: make foundry-stash-check
 
+  - id: bridge-stash-dialog-footer
+    packages: [foundry-mcp-bridge]
+    modules: [pentaryn-stash]
+    files: [foundry/module/pentaryn-stash/styles/stash.css]
+    markers: [".pentaryn-stash.pst-ask .form-footer"]
+    what: the stash's questions take back the padding, border and near-black background that the bridge's unscoped `.form-footer` rules put on every dialog's footer (its styles/enhanced-creature-index.css and styles/module.css)
+    why: in the light theme the buttons' words are near-black too, so OK, Yes and No could not be read (seen live 2026-12-22 on core dialogs as well; every other dialog still has it)
+    native_when: the bridge fork scopes `.form-footer` to its own windows; then drop this rule
+    retire_class: safe
+    check: live, light theme, press I'll carry it on a stack, OK is dark words on a light button
+
+  - id: dnd5e-stash-whisper-line
+    packages: [dnd5e, core]
+    modules: [pentaryn-stash]
+    files: [foundry/module/pentaryn-stash/styles/stash.css, foundry/module/pentaryn-stash/text-adapter.mjs]
+    markers: [".chat-message:has(.pst-chat)", "name-stacked", "whisper-to"]
+    what: on the stash's own chat lines CSS hides the list of who they were whispered to, core's `.whisper-to`, which dnd5e 6 moves into `.name-stacked .subtitle`
+    why: the list names every receiver and every GM account and is longer than the line itself
+    native_when: core or dnd5e shortens a long whisper list
+    retire_class: safe
+    check: live, take something from the stash, the card has no "To:" line
+
   - id: dnd5e-stash-sheet-rows
     packages: [dnd5e]
     modules: [pentaryn-stash]
@@ -1785,12 +1807,23 @@ adjustments:
     packages: [item-piles]
     modules: [pentaryn-dropbin]
     files: [foundry/module/pentaryn-dropbin/stash-ui.mjs, foundry/module/pentaryn-dropbin/piles.mjs, foundry/module/pentaryn-dropbin/noloot.mjs, foundry/module/pentaryn-dropbin/styles/dropbin.css]
-    markers: ["pd-stash-window", "pd-stash-rows", "fa-handshake", "item-piles-item-take-button", "item-piles-quantity-container", "item-piles-renderPileItem"]
-    what: with pentaryn-stash active, dropbin puts the stash's three buttons in the loot window's footer and a Take… button in every item row (item-piles-renderPileItem), and hides Item Piles' own Split (i.fa-handshake), Take All (i.fa-fist-raised), row Take and quantity box, and its "your share is gone" grey, by CSS under two classes on the window; nothing of Item Piles' is removed or patched, and without the classes nothing matches
+    markers: ["pd-stash-window", "pd-stash-rows", "fa-handshake", "item-piles-item-take-button", "item-piles-quantity-container", "item-piles-renderPileItem", "fa-save", "fa-plus"]
+    what: with pentaryn-stash active, dropbin puts the stash's three buttons in the loot window's footer and a Take… button in every item row (item-piles-renderPileItem), and hides Item Piles' own Split (i.fa-handshake), Take All (i.fa-fist-raised), row Take and quantity box, Config Update (i.fa-save), Add currency on a pile that is no chest (i.fa-plus), and its "your share is gone" grey, by CSS under two classes on the window; nothing of Item Piles' is removed or patched, and without the classes nothing matches
     why: Item Piles' own buttons give to one actor by its share records, past the party stash's rules, and it has no option to hide the row Take (read in 3.3.4 item-pile-inventory-shell.svelte and ListEntry.svelte, 2026-12-21)
     native_when: Item Piles lets a module replace the loot window's actions, or renames these classes and icons
     retire_class: guarded
     check: make foundry-dropbin-check; live, with the stash on open a pile as a player, three buttons and no Split or Take
+
+  - id: itempiles-dropbin-drag-doubles
+    packages: [item-piles, dnd5e]
+    modules: [pentaryn-dropbin]
+    files: [foundry/module/pentaryn-dropbin/loot.mjs]
+    markers: ["dropActorSheetData", "dnd5e.dropItemSheetData", "refuseDrag"]
+    what: a player's drop of an item out of any Item Piles actor onto an actor sheet or a container sheet is vetoed (dropActorSheetData, dnd5e.dropItemSheetData) with a toast on how to take it
+    why: Item Piles 3.3.4 makes its loot rows draggable with the item's uuid and handles only drops on the canvas; dnd5e 6.1.1's sheet copies an item of another actor, so the thing was doubled (seen live 2026-12-22, also without pentaryn-stash)
+    native_when: Item Piles handles a drop of its rows on a sheet as a transfer, or stops making them draggable for players
+    retire_class: guarded
+    check: make foundry-dropbin-check; live, as a player drag a row from a pile onto your sheet, a toast and nothing copied
 
   - id: itempiles-dropbin-corpse-item-filters
     packages: [item-piles]

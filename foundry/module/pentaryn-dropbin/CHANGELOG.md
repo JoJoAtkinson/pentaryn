@@ -9,6 +9,9 @@ Only with `pentaryn-stash` active; without it nothing changes, on screen or in w
 - **The ledger skips stash moves [declared].** A delete whose options carry `pentarynStash` is an item on its way to another sheet (or a copy a D&D Beyond sync put back), not a loss: restoring it would double it.
 - Corpse, lock and range rules are unchanged: the stash reads the pile through Item Piles' own filters.
 - **Fixed: *Never loot this* on a thing in a chest did nothing [declared].** The menu entry was there and set the item's flag, but only our corpses carry the filter that reads it, so the thing stayed in the window for anybody to take. Marking now writes that filter on any pile or container that lacks it, after the pile's own filter rows.
+- **Fixed: a row dragged from a pile's window onto a character sheet or into a bag doubled the thing [declared].** Item Piles leaves such a drop to the sheet, and dnd5e copies what comes from another actor: the player had it and the pile still did. This is older than the stash and happened without it. A player's drop is now refused with a word on how to take it, for every Item Piles type (a shop's wares came free that way); the GM may still copy.
+- *Take…* stands at the end of its item's line, not on a line of its own; a long name wraps. It has no tooltip: core showed it again over the menu the press opens.
+- Hidden for a player while ours show: Item Piles' *Config Update*, which it shows everybody by mistake, and on a pile that is no chest *Add currency*.
 - New: `stash-adapter.mjs`, `stash-ui.mjs`, `styles/dropbin.css`. `module.json` changed (a stylesheet, a recommendation), so this version needs a restart.
 
 ## 0.4.5 — 2026-12-13 (PR #9 review, fourth round)

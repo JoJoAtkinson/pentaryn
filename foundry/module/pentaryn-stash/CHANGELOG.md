@@ -12,3 +12,12 @@ First version. Generated from the Pentaryn addon blueprint (tier `full`, kit ven
 - **On the character sheet:** Share with party / Make private in the item menu, on the inventory row and on a bag's picture.
 - **From the first runs in Chrome:** the window's templates are fetched at load, so the first opening waits for no server; the load strip shows everybody and the party's bar without scrolling; its red line leaves out who is out of reach, like the bar; *Never loot this* holds in a chest too, not only on a corpse.
 - A stack taken off a monster joins the same stack of a character (dnd5e's "gear" mark does not keep them apart).
+- **From a player tester and a visual review (2026-12-22):**
+  - A double press asked twice and did the thing twice (*I'll carry it* on a stack, *Put in*, *Take out*, *Tell them*). A question is open once per thing; a second press brings it to the front, with the keyboard in it. The sheet's share icon takes one press at a time and does not undo itself on a double click, nor claim that nobody is in reach.
+  - The number in a question is marked, so typing replaces it. OK over a number that cannot be keeps the question open and says why, where it used to close as if nothing had been asked.
+  - The prompts' buttons can be read in the light theme: foundry-mcp-bridge paints every dialog's footer black with an unscoped rule, which ours take off again.
+  - The load strip shows the reader, those in reach, the party, then the rest as small faces without a load; the order is made when the window opens and kept. Red words are lighter on the dark theme.
+  - A long name gives way to its code and its number; a reason that names the carrier says the name once; your own fight is said once at the top. One line less above the tabs, none on History. The purse's two buttons no longer push its portrait out of line. The window is at least 480 px wide.
+  - "There is only 1 left", "There is none left", "Somebody already took that" (new code `ALREADY_LOOTED`), "Told Sol about 2 things".
+  - No share icon or menu entry on an unpinned character's sheet or a wild-shaped form's, where a press could only be refused; they come and go on an open sheet.
+  - Our whispered chat lines no longer list everybody they went to.

@@ -107,8 +107,10 @@ native *Take All* is already there. **Needs a GM online.**
 **With `pentaryn-stash` active, three buttons instead** (0.5.0): *Share the load*, *I'll carry it* and *Keep it*, for the character Loot all would have used. What each does is the stash's business → [its README](../pentaryn-stash/README.md).
 - In the footer they take everything, coins too. For one item (its whole stack, no coins): right-click its row, or press the row's *Take…*. A GM finds *Never loot this* in the same menu.
 - Grey ones say why, in the stash's words: in a fight, too far away, locked, not pinned, empty. A press that is refused after all, and anything left behind, is a toast, and so is *Keep it* putting them over their carrying limit; who got what is the stash's whisper.
-- Item Piles' Split, Take All, Take and quantity boxes are hidden while ours show. Coins alone, or part of a stack, therefore have no button; dragging an item from the window onto a sheet is still Item Piles' own transfer and leaves it private.
+- Item Piles' Split, Take All, Take and quantity boxes are hidden while ours show. So are its *Config Update* (which 3.3.4 shows everybody by mistake) and, on a pile that is no chest, *Add currency*. Coins alone, or part of a stack, therefore have no button.
 - Not shown, with Item Piles' own controls back: merchants, vaults, a GM with no character, a GM at a locked or closed chest, and a stash that cannot answer (one console warning).
+
+**A row dragged onto a sheet is refused** (0.5.0, with and without the stash): Item Piles puts the item's uuid on the drag and leaves the drop to the sheet, and dnd5e copies whatever comes from another actor, so the player had the thing and the pile still did. `loot.mjs` vetoes `dropActorSheetData` and `dnd5e.dropItemSheetData` for a player when the item's actor is any kind of pile, and a toast says how to take it. The GM may copy. A drag onto the canvas or onto a token is Item Piles' own transfer and stays.
 
 **Locked containers** stay shut from every door: canvas, Actors sidebar, API and Ctrl-click. A
 player hears the lock and reads "<name> is locked." and a floating *Locked* over the chest they
