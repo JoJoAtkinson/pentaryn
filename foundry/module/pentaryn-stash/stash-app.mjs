@@ -54,7 +54,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     id: "pentaryn-stash-window",
     classes: ["pentaryn-stash", "pst-window"],
     tag: "div",
-    window: { title: "PENTARYN_STASH.Window.Title", icon: "fa-solid fa-sack-dollar", resizable: true },
+    window: { title: "PENTARYN_STASH.Window.Title", icon: "pst-tug", resizable: true },
     position: { width: 620, height: 680 },
     actions: {
       pane: StashApp.#onPane,
