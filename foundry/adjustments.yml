@@ -178,11 +178,22 @@ adjustments:
   - id: ddb-importer-stash-freeze
     packages: [ddb-importer]
     modules: [pentaryn-stash]
-    files: [foundry/module/pentaryn-stash/core/item.mjs, foundry/module/pentaryn-stash/core/move.mjs, foundry/module/pentaryn-stash/core/markers.mjs, foundry/module/pentaryn-stash/party-adapter.mjs]
+    files: [foundry/module/pentaryn-stash/core/item.mjs, foundry/module/pentaryn-stash/core/move.mjs, foundry/module/pentaryn-stash/core/markers.mjs, foundry/module/pentaryn-stash/party-adapter.mjs, foundry/module/pentaryn-stash/write-adapter.mjs]
     markers: ["ignoreItemImport", "ddbimporter", "customItems", "activeUpdate"]
     what: the party stash sets ddb-importer's per-item freeze `flags.ddbimporter.ignoreItemImport` on every item it shares or moves, reads `flags.ddbimporter.id` / `definitionId` / `action` to leave a marker on the character an item left, reads the inventory a finished sync hands over (`ddbCharacter.source.ddb.character.inventory[].id` and `customItems[].id`) to know when a marker may go, and its selftest reports an actor with `flags.ddbimporter.activeUpdate` on
     why: a sync deletes found loot it does not list, puts back an item that was given away and refills a stack that was divided, and strips our flags from an item it re-creates; the freeze does not stop the live sync from pushing (checked in ddb-importer 7.5.9 dist/main.mjs, 2026-12-21)
     native_when: ddb-importer keeps items and flags it did not create and offers a per-item "given away" state, or renames the freeze flag, the item ids or the sync payload
+    retire_class: guarded
+    check: make foundry-stash-check
+
+  - id: itempiles-stash-own-transfer
+    packages: [item-piles]
+    modules: [pentaryn-stash]
+    files: [foundry/module/pentaryn-stash/pile-adapter.mjs, foundry/module/pentaryn-stash/core/pile.mjs, foundry/module/pentaryn-stash/moves.mjs, foundry/module/pentaryn-stash/settings.mjs]
+    markers: ["itempiles", "flags.item-piles.sharing", "deleteWhenEmpty", "deleteEmptyPiles"]
+    what: the party stash's loot buttons read a pile through Item Piles' API (isValidItemPile, getActorFlagData, isItemPileLocked/Closed, getActorItems, getActorCurrencies, ITEM_SIMILARITIES) and do the transfer themselves; they keep its share records (`flags.item-piles.sharing`, items by similarity, coins by path) and delete an emptied pile's token by its own deleteWhenEmpty and the world's deleteEmptyPiles
+    why: Item Piles gives to one actor at a time, takes from the pile before it creates on the receiver, merges stacks by name and type (which would mix shared and private potions), and deletes an empty pile only on a client that draws it, never on the headless GM (read in 3.3.4 private-api.js, pile-utilities.js and sharing-utilities.js, 2026-12-21)
+    native_when: Item Piles splits by weight over several actors with a merge the caller decides, and deletes empty piles without a canvas; or it renames the API methods, the sharing shape or the two delete settings
     retire_class: guarded
     check: make foundry-stash-check
 

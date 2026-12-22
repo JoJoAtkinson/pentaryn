@@ -2,7 +2,7 @@
 
 **Read this when:** a shared item does not show, shows to the wrong player or will not move, loot was shared out oddly, a D&D Beyond sync brought something back, or you are changing or calling `pentaryn-stash`. **Not this file:** corpses, locks, the loot window's footer and the ledger → [`pentaryn-dropbin`](../pentaryn-dropbin/README.md) · D&D Beyond corrections → `context/foundry/importer.md` · why it is built this way → `context/plans/party-stash-2026-12.md` · how every addon is built → `context/foundry/addon-blueprint.md`
 
-**State: slice S1.** The rules (`core/`), the contract (`api-manifest.mjs`) and the routing are here. The GM's writes and the party reading (S2) and the window (S3) are not: their API rows answer `NOT_BUILT`. Nothing below reaches a player yet.
+**State: slice S2.** The rules, the contract, the party reading and every write on the GM are here. The window (S3) is not: `open()` answers `NOT_BUILT`.
 
 ## What the player sees
 
@@ -13,6 +13,8 @@ The stash is a view, not a container: a shared item stays on whoever carries it,
 - **Share the load** splits coins evenly, gives heavy things to whoever has the most room, and lets light things lean toward whoever already carries their kind. Nobody goes over their limit; what fits nobody stays and is named.
 - **New** shows for nine real days after the party got a thing, by the clock.
 - **In a fight** a player's claim is refused; the GM may move anything.
+- **One whispered chat line** after a claim or a loot, to the players whose characters know the things and to the GMs; it says who is now over their limit. *Keep it* tells only the GMs.
+- **Unpinning** somebody with shared things on them whispers the GMs what leaves the stash with them.
 
 ## Settings
 
@@ -30,19 +32,19 @@ Canonical: `game.modules.get("pentaryn-stash").api`. The full contract, row by r
 
 | Method | Does | Built |
 |---|---|---|
-| `view({ actor })` | everything the window shows, in its order | with S2 |
-| `reach({ actor })` | who is connected, and why the rest are not | with S2 |
-| `canLoot({ pile, actor })` | the three loot buttons, each with why it is grey | with S2 |
-| `history({ actor, limit })` | the History tab for one reader | with S2 |
+| `view({ actor })` | everything the window shows, in its order | yes |
+| `reach({ actor })` | who is connected, and why the rest are not | yes |
+| `canLoot({ pile, actor })` | the three loot buttons, each with why it is grey | yes |
+| `history({ actor, limit })` | the History tab for one reader | yes |
 | `item(ref)` | one item's stash state, cheap enough for a sheet row | yes |
 | `inspect(ref, { as })` | one actor's shared items and markers | yes |
 | `markers.plan(ref, { ddbCharacter })` | which copies a D&D Beyond sync put back, which markers to drop | yes |
 | `open({ actor, tab, toggle })` | the window | with S3 |
-| `share` `unshare` `tell` `claim` `loot` `setGroup` `purse.put` `purse.take` | the writes, relayed to the active GM | with S2 |
-| `resume({ dryRun })` | GM: finish or undo what a reload cut off | with S2 |
+| `share` `unshare` `tell` `claim` `loot` `setGroup` `purse.put` `purse.take` | the writes, relayed to the active GM | yes |
+| `resume({ dryRun })` | GM: finish or undo what a reload cut off | yes |
 | `selftest()` | live checks | yes |
 
-Every write returns `{ ok: true, … }` or `{ ok: false, code, reason, data }` and never throws; `reason` is the sentence to show. Every write takes `dryRun`. `requestId` and `at` are filled in on the asking client; the same `requestId` gives the same answer and moves nothing twice. In `inspect`, `markers` is only there for an owner of the actor, and `shared` leaves out what the `as` user's characters do not know.
+Every write returns `{ ok: true, … }` or `{ ok: false, code, reason, data }` and never throws; `reason` is the sentence to show. Every write takes `dryRun`: the answer the move would give, with `dryRun: true`, and nothing written. `requestId` and `at` are filled in on the asking client; the same `requestId` gives the same answer and moves nothing twice. In `inspect`, `markers` is only there for an owner of the actor, and `shared` leaves out what the `as` user's characters do not know.
 
 ## Data written
 
@@ -55,11 +57,13 @@ Every write returns `{ ok: true, … }` or `{ ok: false, code, reason, data }` a
 | Item `flags.pentaryn-stash.purse` | `true` on a Party Purse |
 | Item and Actor `flags.pentaryn-stash.stamp` | the request id of the last move that wrote this quantity or these coins |
 | Actor `flags.pentaryn-stash.markers` | D&D Beyond items that left this character, by D&D Beyond id |
-| User `flags.pentaryn-stash.intents` | on GM users only: moves in progress and recently done (`core/move.mjs` `Intent`) |
+| User `flags.pentaryn-stash.intents` | on GM users only: moves in progress and done in the last ten minutes (`core/settle.mjs`: an `Intent` with its flag rows, History lines, chat line and answer; names as players see them) |
 | User `flags.pentaryn-stash.layout` | `{ by: "kind"\|"carrier" }`, the window's switch |
 | Item `flags.ddbimporter.ignoreItemImport` | `true` from the moment an item is shared or given: a sync leaves it alone. Never taken off |
+| Pile actor `flags.item-piles.sharing` | Item Piles' own share records, in its shape, when the pile shares items or coins |
+| ChatMessage | the whispered lines; the id comes from the request, so none is posted twice |
 
-Things inside a shared bag carry no flag of their own; the bag's counts for them. Every create, update and delete of a move carries the operation option `pentarynStash: "<request id>"`.
+Things inside a shared bag carry no flag of their own; the bag's counts for them. Put into one on a D&D Beyond character's sheet, they are frozen half a second later. Every create, update and delete of a move, the emptied pile's token included, carries the operation option `pentarynStash: "<request id>"`.
 
 ## Flags other modules read
 
@@ -77,40 +81,39 @@ The marker rows both sides test against: `test/fixtures/markers.json`.
 | `pentaryn-stash.changed` | `({ kinds })`, any of `items` `load` `reach` `party` `combat` `history` | on every client, 80 ms after the first change of a burst; re-read `view()` |
 | `pentaryn-stash.ready` | `(api)` | the API is published |
 
-Listens to the item, token, wall, user, combat, actor and setting hooks in `watch.mjs` (pinned in `test/golden/hooks.json`).
+Listens to the item, token, wall, user, combat, actor and setting hooks in `watch.mjs`, and on the active GM to `userConnected` (a GM's tab that goes may leave a move open), `updateUser`/`deleteUser` (unpinned) and `deleteItem`/`updateItem` (used up; put into a shared bag, with `createItem`) (pinned in `test/golden/hooks.json`).
 
 ## Patches and adjustments
 
-Patches nothing. `ddb-importer-stash-freeze` in `foundry/adjustments.yml` covers the freeze flag, the ids it reads and the inventory a finished sync hands over.
+Patches nothing. `ddb-importer-stash-freeze` in `foundry/adjustments.yml` covers the freeze flag, the ids it reads and the inventory a finished sync hands over; `itempiles-stash-own-transfer` the pile reads, the share records and deleting an emptied pile.
 
 ## Two sessions / who writes
 
 Only the active GM writes. A query reaches every tab of that user, so nothing relies on one tab remembering: a move is an `Intent`, stored before its first write; `decideIntent` reads off the world what is still missing; new ids come from the request id; numbers are absolute and stamped.
 
-That makes ONE move safe to repeat. It does not make two different moves safe to write at once: an absolute number sent late by a slow tab undoes what the next move wrote, and a stamp remembers only the last move. So every relayed write (the flag-only ones too: their answer and their History line need it) goes through these steps:
+That makes ONE move safe to repeat. It does not make two different moves safe to write at once: an absolute number sent late by a slow tab undoes what the next move wrote, and a stamp remembers only the last move. So every relayed write (the flag-only ones too: their answer and their History line need it) goes through these steps, all in `desk-adapter.mjs`:
 
 1. One queue per tab. `resume` is the first thing in it; requests follow in the order they came, which is the same in every tab.
 2. Look for the request in `flags.pentaryn-stash.intents` of every GM user. Done: answer its `result`. Open: another tab has it, wait until it is done.
 3. Any other open record: wait for that too. One still open after 4 s has lost its tab: write your own `game.socket.id` into its `tab` and finish it with `decideIntent(intent, seen)`, which undoes a move of which nothing arrived. `resume` waits in the same way before it touches anything: the other tab may be in the middle of it.
 4. Read the party, `check…`, `planMove`; a dry run stops here. Store the record with `tab: game.socket.id`, wait 250 ms, read it back: only the tab still named in it writes, the other goes to step 2.
+   Two different requests staked at the same moment in two tabs: the older record goes on, the other is withdrawn and starts again. Then the plan is made once more from the world as it is now, and refused or stored again when it changed.
 5. `decideIntent(intent, seen, { start: true })`, write its creates, raises and "in" coins; ask again (without `start`), write the rest: markers, reduces, deletes, "out" coins. `foundry.documents.modifyBatch` sends each half as one round trip, and tries all of it before it writes any of it.
-6. The server refuses a create whose id exists and a delete whose item is gone, the whole batch with it. That is not a failure: ask `decideIntent` again.
+6. The server refuses a create whose id exists and a delete whose item is gone, the whole batch with it. That is not a failure: ask `decideIntent` again. When a write changed nothing at all, another module vetoes it: that receiver is passed over and its part stays with the giver, so an open record cannot block the desk. The second half runs with `noHook`: once the copy has arrived nobody may keep the original.
 7. History, then `state: "done"` with the `result`, all within the 10 s the asking client waits. Drop done records after ten minutes.
 
 `create` rows are written with `copyData` (`purseData` when `source` is null) and `keepId`, `raise` rows and `reduce` rows with something left with `stackData`, coins with `coinData`. The property tests run two tabs over 5,000 random piles, cut off anywhere, and a third party meddling between the writes of 3,000 more.
 
-`changed` is local to each client and writes nothing.
+`changed` is local to each client and writes nothing. The two notices (`notices.mjs`) run on the active GM; their ids are made from what happened, so a second tab adds nothing.
 
 ## Extending
 
 1. A rule → its file in `core/` with a fixture row; export it from `stash-core.mjs`.
 2. A refusal → `REFUSALS` in `core/refusals.mjs` and its sentence in `lang/en.json`.
-3. **S2** exposes, from its features' `install`:
-   - `partyCut()` → `PartyCut` (typedef in `core/claim.mjs`): items through `itemCuts(actor)` from `party-adapter.mjs`; `scenes[id]` may be the SceneDocument itself.
-   - `pileCut(ref, rootId)` → `PileCut`, or `null` when it is not a pile (never `undefined`: that reads as not built).
-   - `moves`: `{ share, unshare, tell, claim, loot, setGroup, "purse.put", "purse.take" }`, each `(request, { sender, now })` → `yes({...})` or `no(CODE, data)`; and `resume({ dryRun })`. The request is what the caller passed, documents turned into uuids: `actor` may be a uuid, an id, an exact name, a wild-shaped form, or missing (the sender's own pinned character); `items` one uuid or a list.
+3. A move → a `plan(request, { sender, now })` in `moves.mjs`: read `partyCut()`, run its check, return `{ answer }` when there is nothing to write, else `{ record }` with `events`, `chat` and `answer`. No `await` in it: it runs again when the stake stands. Add it to `makeMoves`, to `MOVES` in `test/desk.test.mjs`, and a manifest row.
    - Give `planMove` the giving member's `id` in `from` (none for a pile): they go on knowing what they gave away.
-4. **S3** exposes `window: { open(opts) }`. To build it before S2, expose `partyCut: () => party()` from `test/fixtures/party.mjs`.
+   - A flag on an item that stays goes in as a flag row, never as an update of its own.
+4. **S3** exposes `window: { open(opts) }`. For a test without documents, expose `partyCut: () => party()` from `test/fixtures/party.mjs`.
 5. A row → `api-manifest.mjs` + `api.mjs`, then `GOLDEN_UPDATE=1 node --test test/api.test.mjs` and read the diff.
 
 ## Pitfalls
@@ -120,6 +123,10 @@ That makes ONE move safe to repeat. It does not make two different moves safe to
 - Taking a thing out of a shared bag on the sheet makes it private: it had no flag of its own.
 - Never pass `inventory` to `markers.plan` outside the sync's own hook: it would drop markers still needed.
 - `core/sight.mjs` is a copy of pentaryn-prompts' ray test. Fix both.
+- The active GM is usually the headless bot, on another scene or none: no `canvas`, no `token.object`, and never `token.actor` for a party member's token (it builds a synthetic actor); positions come from the token's source.
+- Item Piles reads take the pile's own actor (`Scene.…Token.…Actor.…`), not the world actor behind it.
+- `modifyBatch` does not throw when the server refuses, it shows a toast: look at the world again, never at the return value.
+- The three loot buttons take a pile the GM hides (`token.hidden`) for no pile at all, for a player.
 - `module.json` is read at Foundry startup: any change to it needs a restart, not a reload.
 
 ## Files
@@ -133,10 +140,13 @@ That makes ONE move safe to repeat. It does not make two different moves safe to
 | `core/known.mjs`, `core/history.mjs`, `core/view.mjs` | who knows, New, load; the event list; the window's rows and search |
 | `core/claim.mjs`, `core/refusals.mjs` | may this go ahead; every no and its lang key |
 | `core/split.mjs`, `core/ids.mjs`, `core/move.mjs` | Share the load; ids and seeded draws; exactly-once moves |
-| `core/markers.mjs` | D&D Beyond markers |
+| `core/markers.mjs`, `core/pile.mjs` | D&D Beyond markers; range, emptiness and share records of a pile |
+| `core/settle.mjs` | the whole record of a request, and what of it is still to be written |
 | `api-manifest.mjs`, `api.mjs` | the contract; the routing |
-| `settings.mjs`, `watch.mjs` | settings and key; the `changed` event |
-| `party-adapter.mjs`, `text-adapter.mjs` | documents → plain data; codes → sentences |
+| `settings.mjs`, `watch.mjs` | settings, key and the History store; the `changed` event |
+| `moves.mjs`, `notices.mjs` | every write, as plans; unpinned, used up, put into a shared bag |
+| `desk-adapter.mjs`, `write-adapter.mjs` | one request at a time, once; what a move writes and reads back |
+| `party-adapter.mjs`, `pile-adapter.mjs`, `text-adapter.mjs` | documents → plain data; Item Piles; codes and answers → sentences and chat lines |
 | `lib/`, `test/` | vendored kit; suites, goldens, fixtures |
 
 ## Tests
@@ -147,7 +157,7 @@ FOUNDRY_APP_ROOT=/home/joe/foundry/app/current/resources/app node test/run.mjs
 ./.venv/bin/python scripts/foundry/blueprint/conformance.py --module stash
 ```
 
-`test/fixtures/carried.mjs` is what the party really carried on 2026-12-21, names and types only.
+`test/fixtures/table.mjs` is a small server with tabs that each have their own copy of the world, and a virtual clock: `desk.test.mjs` cuts every move off after each single write, runs two tabs with every latency, and counts every unit and coin at the end. `test/fixtures/carried.mjs` is what the party really carried on 2026-12-21, names and types only.
 
 ## Sync
 
