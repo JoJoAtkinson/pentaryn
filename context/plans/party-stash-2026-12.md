@@ -221,7 +221,8 @@ Per [`../foundry/browser-testing.md`](../foundry/browser-testing.md): one browse
 
 ## 11. Live testing, 2026-12-22
 
-TESTED
+- **On the final code:** two full runs of the Chrome suite in a row, 32 of 32 cases each (L4 with 50 true same-instant claims; the window with 200 items opened in 34 to 76 ms under 300 ms latency), 788 offline tests over the three modules, conformance 100 % each.
+- **Not tested on the final code:** the real moment without any GM (L11). Another job's GM page was online all night, so only the simulated part ran; the real one passed earlier that day on the build before these fixes. Never tested: a real D&D Beyond sync, on purpose.
 
 - **Found by the first runs and fixed:** no share icon on bags, the first opening waited for its templates, strangers in the red line, a strip that scrolled the party's bar away, *Never loot this* without effect in a chest.
 - **Found by a player tester and a visual review and fixed:** a double press did the thing twice; a row dragged from the loot window onto a sheet doubled the item (older than the stash, also without it); prompts unreadable in the light theme (the bridge's unscoped CSS); a wrong number closed the question without a word; *Take…* on a line of its own; tooltips over open menus; cut-off reasons, counts and codes; the strip's order and the red of people nobody can help; a narrow window; share icons where a press could only be refused; sentences that did not fit. Each has an offline test or a suite case (L17 to L22), most have both.
