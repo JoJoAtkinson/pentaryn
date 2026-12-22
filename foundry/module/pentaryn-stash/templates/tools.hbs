@@ -1,0 +1,9 @@
+<div class="pst-tools{{#if onHistory}} pst-on-history{{/if}}">
+  <button type="button" class="pst-tab" data-action="pane" data-tab="stash" aria-selected="{{#if onHistory}}false{{else}}true{{/if}}">{{labels.stash}}</button>
+  <button type="button" class="pst-tab" data-action="pane" data-tab="history" aria-selected="{{#if onHistory}}true{{else}}false{{/if}}">{{labels.history}}</button>
+  <input type="search" name="q" class="pst-search" value="{{query}}" placeholder="{{labels.search}}" aria-label="{{labels.search}}" autocomplete="off" spellcheck="false">
+  <span class="pst-switch" role="radiogroup">
+    <label><input type="radio" name="by" value="kind"{{#if byKind}} checked{{/if}}><span>{{labels.byKind}}</span></label>
+    <label><input type="radio" name="by" value="carrier"{{#if byCarrier}} checked{{/if}}><span>{{labels.byCarrier}}</span></label>
+  </span>
+</div>

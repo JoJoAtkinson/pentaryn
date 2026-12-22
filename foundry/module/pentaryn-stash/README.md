@@ -2,7 +2,6 @@
 
 **Read this when:** a shared item does not show, shows to the wrong player or will not move, loot was shared out oddly, a D&D Beyond sync brought something back, or you are changing or calling `pentaryn-stash`. **Not this file:** corpses, locks, the loot window's footer and the ledger → [`pentaryn-dropbin`](../pentaryn-dropbin/README.md) · D&D Beyond corrections → `context/foundry/importer.md` · why it is built this way → `context/plans/party-stash-2026-12.md` · how every addon is built → `context/foundry/addon-blueprint.md`
 
-**State: slice S2.** The rules, the contract, the party reading and every write on the GM are here. The window (S3) is not: `open()` answers `NOT_BUILT`.
 
 ## What the player sees
 
@@ -15,6 +14,14 @@ The stash is a view, not a container: a shared item stays on whoever carries it,
 - **In a fight** a player's claim is refused; the GM may move anything.
 - **One whispered chat line** after a claim or a loot, to the players whose characters know the things and to the GMs; it says who is now over their limit. *Keep it* tells only the GMs.
 - **Unpinning** somebody with shared things on them whispers the GMs what leaves the stash with them.
+
+**Opening it:** the sack button on the token toolbar, the sack button in a character sheet's header (as that character), or Alt+S. A player sees it as their pinned character; a GM from the toolbar or the key sees every shared item.
+
+**The window:** the load strip (green, orange from 80 %, red over the limit, with "Marwen is 12 lb over"; people out of reach greyed and left out of the party bar), the "don't know about N of these · Tell them" line, the Stash and History tabs, one search box (name, code, carrier, group, what is in a bag), the By kind / By carrier switch (remembered per user), then the rows. A row: icon, name, quantity, weight, carrier, New pill, crossed-out eye, *I'll carry it* (asks how many for a stack), and why it cannot be pressed. A bag opens in place. A click reads about the item in a small card, never the owner's sheet. Right-click: *Move to…*, and *Make private* for the carrier. The Party Purse row has *Put in* and *Take out*. The GM drags a row onto a portrait in the strip, or onto a carrier's header, to move it.
+
+**On the character sheet** (owners, `character` actors): *Share with party* / *Make private* in an item's right-click menu, and a small icon on each inventory row (faint: private; lit: shared; a press changes it).
+
+**Nothing moves when reach changes:** the order is fixed, and every row and every line under the strip has a fixed height.
 
 ## Settings
 
@@ -39,7 +46,7 @@ Canonical: `game.modules.get("pentaryn-stash").api`. The full contract, row by r
 | `item(ref)` | one item's stash state, cheap enough for a sheet row | yes |
 | `inspect(ref, { as })` | one actor's shared items and markers | yes |
 | `markers.plan(ref, { ddbCharacter })` | which copies a D&D Beyond sync put back, which markers to drop | yes |
-| `open({ actor, tab, toggle })` | the window | with S3 |
+| `open({ actor, tab, toggle })` | the window; Alt+S passes `toggle` | — |
 | `share` `unshare` `tell` `claim` `loot` `setGroup` `purse.put` `purse.take` | the writes, relayed to the active GM | yes |
 | `resume({ dryRun })` | GM: finish or undo what a reload cut off | yes |
 | `selftest()` | live checks | yes |
@@ -81,11 +88,11 @@ The marker rows both sides test against: `test/fixtures/markers.json`.
 | `pentaryn-stash.changed` | `({ kinds })`, any of `items` `load` `reach` `party` `combat` `history` | on every client, 80 ms after the first change of a burst; re-read `view()` |
 | `pentaryn-stash.ready` | `(api)` | the API is published |
 
-Listens to the item, token, wall, user, combat, actor and setting hooks in `watch.mjs`, and on the active GM to `userConnected` (a GM's tab that goes may leave a move open), `updateUser`/`deleteUser` (unpinned) and `deleteItem`/`updateItem` (used up; put into a shared bag, with `createItem`) (pinned in `test/golden/hooks.json`).
+Listens to the item, token, wall, user, combat, actor and setting hooks in `watch.mjs`; on the active GM to `userConnected` (a GM's tab that goes may leave a move open), `updateUser`/`deleteUser` (unpinned) and `deleteItem`/`updateItem` (used up; put into a shared bag, with `createItem`) in `moves.mjs` and `notices.mjs`; `getSceneControlButtons` and its own `changed` (`window.mjs`); `renderBaseActorSheet` and `dnd5e.getItemContextOptions` (`sheet.mjs`). Order pinned in `test/golden/hooks.json`.
 
 ## Patches and adjustments
 
-Patches nothing. `ddb-importer-stash-freeze` in `foundry/adjustments.yml` covers the freeze flag, the ids it reads and the inventory a finished sync hands over; `itempiles-stash-own-transfer` the pile reads, the share records and deleting an emptied pile.
+Patches nothing. In `foundry/adjustments.yml`: `ddb-importer-stash-freeze` covers the freeze flag, the ids it reads and the inventory a finished sync hands over; `itempiles-stash-own-transfer` the pile reads, the share records and deleting an emptied pile; `dnd5e-stash-sheet-rows` the button on dnd5e's inventory rows and its item menu hook.
 
 ## Two sessions / who writes
 
@@ -113,14 +120,18 @@ That makes ONE move safe to repeat. It does not make two different moves safe to
 3. A move → a `plan(request, { sender, now })` in `moves.mjs`: read `partyCut()`, run its check, return `{ answer }` when there is nothing to write, else `{ record }` with `events`, `chat` and `answer`. No `await` in it: it runs again when the stake stands. Add it to `makeMoves`, to `MOVES` in `test/desk.test.mjs`, and a manifest row.
    - Give `planMove` the giving member's `id` in `from` (none for a pile): they go on knowing what they gave away.
    - A flag on an item that stays goes in as a flag row, never as an update of its own.
-4. **S3** exposes `window: { open(opts) }`. For a test without documents, expose `partyCut: () => party()` from `test/fixtures/party.mjs`.
-5. A row → `api-manifest.mjs` + `api.mjs`, then `GOLDEN_UPDATE=1 node --test test/api.test.mjs` and read the diff.
+4. The window draws `view()` through `core/panel.mjs` (`listModel`, `loadModel`, `historyModel`) and only calls API writes. A new state goes into `core/panel.mjs` with a row in `test/panel.test.mjs`; its words into `lang/en.json`. It takes the api, the log, the questions and the card through `configureStashApp()`: a ui file imports no other ui file. The tests run the real templates against `test/fixtures/party.mjs` (`test/fixtures/window.mjs`).
+5. History lines: `fund` reads as put when `from === by`, as taken when `to` includes `by`; `from` is a root actor id or a pile's own name.
+6. A row → `api-manifest.mjs` + `api.mjs`, then `GOLDEN_UPDATE=1 node --test test/api.test.mjs` and read the diff.
 
 ## Pitfalls
 
 - An unidentified item's real name is in its source data. Show only what `itemOf`/`cutOf` return, and never log an item document.
 - `itemOf(…, { sig: true })` needs source data (`toObject()`); without a signature nothing merges.
 - Taking a thing out of a shared bag on the sheet makes it private: it had no flag of its own.
+- The search box stays through a change because a change re-renders the `load` and `list` parts only. Do not add `tools` to `refresh()`.
+- Templates get finished sentences from `stash-app.mjs`: keys built or read in a `.hbs` are invisible to the i18n gate. The only `{{{ }}}` is the card's cleaned, enriched description.
+- What is inside a shared bag has no `claim` in `view()`: the window greys its button by the bag's reach, the fight and its own use; the GM checks again.
 - Never pass `inventory` to `markers.plan` outside the sync's own hook: it would drop markers still needed.
 - `core/sight.mjs` is a copy of pentaryn-prompts' ray test. Fix both.
 - The active GM is usually the headless bot, on another scene or none: no `canvas`, no `token.object`, and never `token.actor` for a party member's token (it builds a synthetic actor); positions come from the token's source.
@@ -150,6 +161,11 @@ That makes ONE move safe to repeat. It does not make two different moves safe to
 | `moves.mjs`, `notices.mjs` | every write, as plans; unpinned, used up, put into a shared bag |
 | `desk-adapter.mjs`, `write-adapter.mjs` | one request at a time, once; what a move writes and reads back |
 | `party-adapter.mjs`, `pile-adapter.mjs`, `text-adapter.mjs` | documents → plain data; Item Piles; codes and answers → sentences and chat lines |
+| `core/panel.mjs` | what the window draws from a view |
+| `window.mjs`, `sheet.mjs` | features: open, toolbar, refresh; sheet button, row icon, item menu |
+| `stash-app.mjs`, `card-app.mjs`, `ask-dialog.mjs` | the window; the description card; the four questions |
+| `templates/`, `styles/stash.css` | the window's parts and the card; theme-neutral styles |
+| `card-adapter.mjs` | the card's description |
 | `lib/`, `test/` | vendored kit; suites, goldens, fixtures |
 
 ## Tests

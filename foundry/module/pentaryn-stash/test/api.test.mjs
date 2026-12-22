@@ -188,7 +188,7 @@ test("the key opens the window", () => {
 
 test("selftest names exactly what is missing, and a live D&D Beyond sync", () => {
   const failing = out => out.checks.filter(c => !c.ok).map(c => c.label);
-  assert.deepEqual(failing(api.selftest()), ["pentaryn-pins is there", "the window is built", "item-piles can be read"]);
+  assert.deepEqual(failing(api.selftest()), ["pentaryn-pins is there", "item-piles can be read"]);
   game.actors.get(IDS.mira).flags.ddbimporter.activeUpdate = true;
   const sync = api.selftest().checks.at(-1);
   assert.deepEqual([sync.ok, sync.detail], [false, "Mira"]);

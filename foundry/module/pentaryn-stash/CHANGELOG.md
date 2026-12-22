@@ -8,3 +8,4 @@
 - The GMs are told what leaves when somebody with shared things is unpinned, and History notes a shared thing that is used up.
 - A stack taken off a monster joins the same stack of a character (dnd5e's "gear" mark no longer keeps them apart).
 - Generated from the Pentaryn addon blueprint (tier `full`, kit vendored in `lib/`).
+- Window (slice S3): the stash window (load strip, Tell them, six groups, search, by kind / by carrier, bags, New, crossed-out eye, I'll carry it, description card, Move to… and Make private, Party Purse buttons, History, GM drag onto a carrier), openers (token toolbar, sheet header button, Alt+S toggles), Share with party in the item menu and on the inventory row.

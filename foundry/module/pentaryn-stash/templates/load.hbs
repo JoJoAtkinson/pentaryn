@@ -1,0 +1,25 @@
+<section class="pst-top">
+  {{#if message}}
+  <p class="pst-message">{{message}}</p>
+  {{else}}
+  {{#with strip}}
+  <div class="pst-strip">
+    {{#each members}}
+    <div class="pst-member{{#unless inReach}} pst-out{{/unless}}" data-drop-actor="{{id}}" data-tooltip-text="{{tip}}">
+      <img class="pst-face" src="{{img}}" alt="" draggable="false">
+      <span class="pst-who">{{name}}</span>
+      <span class="pst-bar pst-{{state}}"><span style="width: {{width}}%"></span></span>
+    </div>
+    {{/each}}
+    <div class="pst-member pst-party" data-tooltip-text="{{party.tip}}">
+      <i class="pst-face fa-solid fa-users" inert></i>
+      <span class="pst-who">{{@root.labels.party}}</span>
+      <span class="pst-bar pst-{{party.state}}"><span style="width: {{party.width}}%"></span></span>
+    </div>
+  </div>
+  <p class="pst-line pst-overs" data-tooltip-text="{{overs}}">{{overs}}</p>
+  {{/with}}
+  <div class="pst-line pst-tell">{{#if tell}}<span class="pst-tell-text" data-tooltip-text="{{tell}}">{{tell}}</span> · <button type="button" data-action="tell">{{labels.tell}}</button>{{/if}}</div>
+  <p class="pst-line pst-status" data-tooltip-text="{{status}}">{{status}}</p>
+  {{/if}}
+</section>
