@@ -11,6 +11,7 @@
  *   watch.mjs          a feature: `pentaryn-stash.changed` on this client
  *   moves.mjs          a feature: every write, on the active GM
  *   notices.mjs        a feature: somebody unpinned with shared things, a shared thing used up
+ *   met.mjs            a feature: who has met whom, recorded by the active GM
  *   window.mjs         a feature: the window (stash-app, card-app, ask-dialog), its toolbar button
  *   sheet.mjs          a feature: the sheet button, Share with party in the item menu and on the row
  *   lib/*.mjs          vendored kit — never edited here (scripts/foundry/blueprint/vendor.py)
@@ -39,11 +40,12 @@ import { buildApiFor } from "./api.mjs";
 import * as watch from "./watch.mjs";
 import * as moves from "./moves.mjs";
 import * as notices from "./notices.mjs";
+import * as met from "./met.mjs";
 import * as windowFeature from "./window.mjs";
 import * as sheet from "./sheet.mjs";
 
 /** Features in load order. */
-const FEATURES = [watch, moves, notices, windowFeature, sheet];
+const FEATURES = [watch, moves, notices, met, windowFeature, sheet];
 
 const log = makeLog(MODULE);
 const reg = hookRegistry(MODULE, log);

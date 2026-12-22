@@ -2,13 +2,15 @@
  * pentaryn-stash core — what the window shows (plan 2.4), as plain data. PURE.
  *
  * One list of rows in the fixed order; the window groups it by `row.group` or by `row.carrier.id`.
- * Reach only changes how a row looks, never where it is.
+ * Reach only changes how a row looks, never where it is. `carriers` leaves out who the viewer has not met;
+ * a GM gets everybody, to drag things onto.
  */
 
 import { byId, contentsOf, inUse, totalWeight } from "./item.mjs";
 import { GROUPS, groupOf } from "./groups.mjs";
 import { checkClaim } from "./claim.mjs";
 import { isNew, loadStrip, rowsFor, tellBar } from "./known.mjs";
+import { metWith } from "./met.mjs";
 import { reachOf } from "./reach.mjs";
 
 const byText = (a, b) => a.localeCompare(b, "en", { sensitivity: "base", numeric: true });
@@ -70,6 +72,7 @@ export function buildView(cut, { viewer, sender, now, newDays }) {
     };
   }).sort(compareRows);
 
+  const met = viewer === null ? null : metWith(cut.members, viewer, { inReach: reach.inReach, rows: known });
   const strip = loadStrip(cut.members, reach.inReach);
   const named = id => ({ id, name: members.get(id).name });
   return {
@@ -78,7 +81,7 @@ export function buildView(cut, { viewer, sender, now, newDays }) {
     self: reach.code,
     inCombat: member?.inCombat === true,
     rows,
-    carriers: cut.members.map(m => ({ id: m.id, name: m.name, img: m.img, inReach: reach.inReach.includes(m.id),
+    carriers: cut.members.filter(m => sender.isGM || met.has(m.id)).map(m => ({ id: m.id, name: m.name, img: m.img, met: met?.has(m.id) ?? true, inReach: reach.inReach.includes(m.id),
       reach: reach.out[m.id] ?? null, load: withoutId(strip.members.find(b => b.id === m.id)), rows: rows.filter(r => r.carrier.id === m.id).length })),
     load: strip.party,
     bar: { count: bar.count, who: bar.who.map(named) },

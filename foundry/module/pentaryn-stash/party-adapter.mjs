@@ -6,7 +6,7 @@
  * another scene or none.
  */
 
-import { MODULE, PHYSICAL, coinsOf, itemOf, markerList } from "./stash-core.mjs";
+import { MODULE, PHYSICAL, coinsOf, itemOf, markerList, metList } from "./stash-core.mjs";
 import { readFlag } from "./lib/flags.mjs";
 import { apiOf } from "./lib/publish.mjs";
 import { resolveRef } from "./lib/resolve.mjs";
@@ -79,6 +79,9 @@ export function itemAt(ref) {
 /** A character ddb-importer brought in. */
 export const isDdb = actor => readFlag(actor, "ddbimporter") !== undefined;
 
+/** Root ids this character has met. */
+const metOf = actor => metList(readFlag(actor, MODULE, "met"));
+
 /** An actor as a MemberCut (core/claim.mjs), whoever it is; the party's own fields left empty. */
 export function actorCut(actor) {
   const { value, max } = actor.system.attributes?.encumbrance ?? {};
@@ -88,7 +91,7 @@ export function actorCut(actor) {
     online: false, inCombat: false, ddb: isDdb(actor), tokens: [],
     load: { carried: Number(value) || 0, limit: Number.isFinite(max) ? max : null },
     coins: coinsOf(actor.system.currency), items: itemCuts(actor),
-    markers: markerList(readFlag(actor, MODULE, "markers")),
+    markers: markerList(readFlag(actor, MODULE, "markers")), met: metOf(actor),
   };
 }
 
@@ -105,29 +108,42 @@ function fighters() {
 const isOwningPlayer = (user, actor) => !!user && !user.isGM && actor?.testUserPermission(user, "OWNER") === true;
 
 /**
- * The party now (core/claim.mjs PartyCut): every character pinned to a player, by name, so every
- * client and every GM tab has the same order. Pinning off or absent: nobody. A player may write their own
- * User flags, the pin among them: only the pin of somebody who owns the character counts.
+ * Every character pinned to a player, with their users and token documents; null when pinning is off or absent. A
+ * player may write their own User flags, the pin among them: only the pin of somebody who owns the character counts.
  */
-export function partyCut() {
+function pinnedMembers() {
   const pins = apiOf(PINS);
-  if (pins?.settings?.().pinning !== true) return { enabled: false, members: [], scenes: {} };
-  const members = new Map(), scenes = {};
-  const fighting = fighters();
+  if (pins?.settings?.().pinning !== true) return null;
+  const members = new Map();
   for (const { user, actor, tokens } of pins.pins()) {
     const player = game.users.get(user.id), doc = game.actors.get(actor?.id);
     if (!isOwningPlayer(player, doc)) continue;
-    let m = members.get(doc.id);
-    if (!m) {
-      const docs = tokens.map(t => game.scenes.get(t.scene)?.tokens.get(t.id)).filter(Boolean);
-      for (const t of docs) scenes[t.parent.id] = t.parent;
-      m = { ...actorCut(doc), inCombat: fighting.has(doc.id), tokens: docs.map(tokenCut) };
-      members.set(doc.id, m);
-    }
+    const m = members.get(doc.id) ?? { doc, users: [], online: false, tokens: tokens.map(t => game.scenes.get(t.scene)?.tokens.get(t.id)).filter(Boolean) };
     m.users.push(player.id);
     m.online ||= player.active === true;
+    members.set(doc.id, m);
   }
-  return { enabled: true, scenes, members: [...members.values()].sort((a, b) => a.name.localeCompare(b.name, "en") || (a.id < b.id ? -1 : 1)) };
+  return [...members.values()];
+}
+
+const scenesOf = members => Object.fromEntries(members.flatMap(m => m.tokens.map(t => [t.parent.id, t.parent])));
+
+/**
+ * The party now (core/claim.mjs PartyCut), by name, so every client and every GM tab has the same order.
+ * Pinning off or absent: nobody.
+ */
+export function partyCut() {
+  const pinned = pinnedMembers();
+  if (!pinned) return { enabled: false, members: [], scenes: {} };
+  const fighting = fighters();
+  const members = pinned.map(({ doc, users, online, tokens }) => ({ ...actorCut(doc), users, online, inCombat: fighting.has(doc.id), tokens: tokens.map(tokenCut) }));
+  return { enabled: true, scenes: scenesOf(pinned), members: members.sort((a, b) => a.name.localeCompare(b.name, "en") || (a.id < b.id ? -1 : 1)) };
+}
+
+/** Only where the party stands and who has met whom: what core/met.mjs needs, without reading a single item. */
+export function placesCut() {
+  const pinned = pinnedMembers() ?? [];
+  return { scenes: scenesOf(pinned), members: pinned.map(({ doc, online, tokens }) => ({ id: doc.id, online, met: metOf(doc), tokens: tokens.map(tokenCut) })) };
 }
 
 /**

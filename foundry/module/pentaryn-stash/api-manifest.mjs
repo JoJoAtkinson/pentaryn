@@ -42,7 +42,7 @@ export const MANIFEST = Object.freeze({
     /* ── reads ─────────────────────────────────────────────────────────── */
     read("view", OPTS(`{ ${ACTOR} }`, "a GM without an actor sees every shared item"),
       "{ code, message, viewer, self, inCombat, groups: [{ id, title, count }], rows: Row[], "
-      + "carriers: [{ id, name, img, inReach, reach, reachText, load: Load, rows: number }], load: Load, bar: { count, who: [{ id, name }] } }",
+      + "carriers: [{ id, name, img, met, inReach, reach, reachText, load: Load, rows: number }], load: Load, bar: { count, who: [{ id, name }] } }",
       ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
       "Everything the window shows, in its fixed order: group, then name; reach never moves a row. "
       + "code/message: PINNING_OFF or NOT_PINNED (rows empty), else null. viewer: root actor id, null for a GM looking at all; self: why the viewer itself has no reach "
@@ -51,6 +51,7 @@ export const MANIFEST = Object.freeze({
       + "carrier: { id, name, img }, mine, inReach, reach, reachText, inUse, claim: { ok, code, reason?, over? } (over: lb past the limit if taken whole), "
       + "isNew, since, knownTo: ids, unknownTo: ids in reach who do not know it (the crossed-out eye), purse: { coins } | null, container, "
       + "contents: [{ uuid, id, name, img, code, quantity, weight, parent, inUse, isNew, claim: as the row's }] }. "
+      + "carriers: the viewer, everybody in reach and everybody else they have met (been in reach of once, or both know a shared item); a GM asking gets every pinned character, met says which. "
       + "Load = { carried, limit, pct, state: ok|warn|over|none, over } in pounds; the top-level load is the party's, people in reach only. "
       + "bar: how many of these somebody in reach does not know, and who."),
     read("reach", OPTS(`{ ${ACTOR} }`), "{ from, code, inReach: ids, out: { [id]: code }, via: { [id]: id }, names: { [id]: name } }",
@@ -147,6 +148,7 @@ export const MANIFEST = Object.freeze({
    *
    *   Actor.flags.pentaryn-stash = {
    *     stamp: "<request id>",            // the last move that wrote this actor's coins
+   *     met: { "<root actorId>": true },  // who has been in reach once: whose face the window shows. On both; written by the active GM
    *     markers: { "<ddbId>": { id: "<ddbId>", definitionId: "<id>"|null, name, type, item: "<old item id>", at: ms,
    *                             away: how many are with somebody else, part: true (only while, or after, the rest stayed here) } },
    *   }
@@ -164,7 +166,7 @@ export const MANIFEST = Object.freeze({
   flags: {
     writes: [
       "flags.pentaryn-stash.shared", "flags.pentaryn-stash.since", "flags.pentaryn-stash.knownBy", "flags.pentaryn-stash.group",
-      "flags.pentaryn-stash.purse", "flags.pentaryn-stash.stamp", "flags.pentaryn-stash.markers", "flags.pentaryn-stash.intents",
+      "flags.pentaryn-stash.purse", "flags.pentaryn-stash.stamp", "flags.pentaryn-stash.markers", "flags.pentaryn-stash.met", "flags.pentaryn-stash.intents",
       "flags.pentaryn-stash.layout", "flags.ddbimporter.ignoreItemImport", "flags.item-piles.sharing",
     ],
     reads: [

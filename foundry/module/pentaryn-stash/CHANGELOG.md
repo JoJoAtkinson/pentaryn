@@ -21,3 +21,4 @@ First version. Generated from the Pentaryn addon blueprint (tier `full`, kit ven
   - "There is only 1 left", "There is none left", "Somebody already took that" (new code `ALREADY_LOOTED`), "Told Sol about 2 things".
   - No share icon or menu entry on an unpinned character's sheet or a wild-shaped form's, where a press could only be refused; they come and go on an open sheet.
   - Our whispered chat lines no longer list everybody they went to.
+- **Faces only of those one has met (2026-12-22):** the load strip showed every pinned character in the world, another group on another map too. Now it shows oneself, those in reach, and those one has been in reach of before (grey). The active GM records it on both characters (`flags.pentaryn-stash.met`); knowing the same shared item counts too. A GM's window still shows everybody. `view().carriers` rows have `met`.

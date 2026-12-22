@@ -47,6 +47,8 @@ test("registry labels (describe().hooks): the watcher's documents, what the acti
     ["updateItem", "notices: put into a bag"],
     ["deleteItem", "notices: used up, deleted"],
     ["updateItem", "notices: used up, none left"],
+    ["ready", "met: at login"],
+    ["pentaryn-stash.changed", "met: who is in reach"],
     ["getSceneControlButtons", "toolbar: stash button"],
     ["pentaryn-stash.changed", "window: refresh"],
     ["renderBaseActorSheet", "sheet: stash button and row icons"],

@@ -41,6 +41,10 @@ if (game.settings.settings.has("pentaryn-stash.history")) {
 const lines = game.messages.filter(m => (m.content ?? "").includes("ZZ Stash") || (m.speaker?.alias ?? "").includes("ZZ Stash"));
 if (lines.length) await ChatMessage.deleteDocuments(lines.map(m => m.id));
 
+// who has met whom: the active GM records it up to half a second after the last token stood there, so wait before clearing
+await new Promise(r => setTimeout(r, 700));
+for (const id of heroIds) if (game.actors.get(id)?.getFlag("pentaryn-stash", "met")) await game.actors.get(id).update({ "flags.pentaryn-stash.met": _del });
+
 // ---- doors
 for (const w of cellar.walls.filter(w => w.door)) {
   const name = w.flags.world?.zzDoor;

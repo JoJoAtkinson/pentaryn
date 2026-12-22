@@ -1,6 +1,6 @@
 # Party stash: headless Chrome suite
 
-The live table of `context/plans/party-stash-2026-12.md` §6 (L1 to L16 with every sub-row, 26 cases) for `pentaryn-stash`, and L17 to L22: one case for each thing the player tester and the visual review found on 2026-12-22, with real clicks and typing in one browser context per player. How browser tests work here: `context/foundry/browser-testing.md`.
+The live table of `context/plans/party-stash-2026-12.md` §6 (L1 to L16 with every sub-row, 26 cases) for `pentaryn-stash`, and L17 to L22: one case for each thing the player tester and the visual review found on 2026-12-22, and L23: who has met whom, with real clicks and typing in one browser context per player. How browser tests work here: `context/foundry/browser-testing.md`.
 
 ## What it needs
 
@@ -36,7 +36,7 @@ At the end the runner runs `teardown.js`, which removes everything except the "Z
 | `teardown.js` | body: removes everything the suite made |
 | `lib.mjs` | CDP, one context per user, real mouse and keys, window and document readers |
 | `cases.mjs` | the cases of the plan, L1 to L16 |
-| `cases-findings.mjs` | L17 to L22: double presses, wrong numbers, a drag onto a sheet, icons on an unpinned sheet, what the windows look like (measured, both themes), lost races |
+| `cases-findings.mjs` | L17 to L22: double presses, wrong numbers, a drag onto a sheet, icons on an unpinned sheet, what the windows look like (measured, both themes), lost races; L23: the faces of those one has met |
 | `case-kit.mjs` | what the case files share, and the list of cases |
 | `run.mjs` | preflight, run-one and run-all, screenshots, JSON, teardown |
 | `geometry-check.mjs` | offline: the corridor's sight premises, by the module's own reach core |

@@ -69,7 +69,7 @@ add("L2", "The middle player steps away: the far side greys within a second, row
     t.check(row(s, "ZZ C Gem").take === "off" && row(s, "ZZ D Gem").take === "off", "not claimable", s.rows.map(r => r.take));
     const order = x => x.rows.map(r => `${r.name}@${r.top}`).join();
     t.check(order(s) === order(before), "no row moved", { before: order(before), after: order(s) });
-    t.check(s.members.filter(m => m.name.startsWith("ZZ") && m.out).map(m => m.name).join() === [hero("C"), hero("D"), hero("E")].join(), "the load strip greys C, D (and E)", s.members);
+    t.check(s.members.filter(m => m.name.startsWith("ZZ") && m.out).map(m => m.name).join() === [hero("C"), hero("D")].join(), "the load strip greys C and D; E, never met, is not in it", s.members);
     const c = await t.p("C").stash();
     t.check(row(c, "ZZ A Gem").out && row(c, "ZZ B Gem").out && !row(c, "ZZ D Gem").out, "C's screen: A and B grey, D not", c.rows.map(r => [r.name, r.out]));
     await t.shot("stepped-away", ["A", "C"]);

@@ -124,6 +124,12 @@ export async function freeze(actor, ids) {
   if (ids.length) await actor.updateEmbeddedDocuments("Item", ids.map(_id => ({ _id, [FREEZE]: true })), { [MOVE_OPTION]: true });
 }
 
+/** Add to who a character has met, one key each, so a write from elsewhere merges. Open sheets are not drawn again for it. */
+export async function writeMet(rows) {
+  await foundry.documents.modifyBatch([{ action: "update", documentName: "Actor", parent: null, render: false,
+    updates: rows.map(({ id, met }) => ({ _id: id, ...Object.fromEntries(met.map(other => [flagPath(MODULE, `met.${other}`), true])) })) }]);
+}
+
 /** Delete an emptied pile's token. */
 export async function deleteToken(uuid, id) {
   const token = docAt(uuid);

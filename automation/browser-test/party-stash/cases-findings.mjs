@@ -1,6 +1,6 @@
-// L17 on: one case for each thing the player tester and the visual review found on 2026-12-22, so that it stays fixed.
-import { LAYOUT, hero, sleep, waitFor, census, has, qty } from "./lib.mjs";
-import { add, gem, potion, row, shared, waitDocs } from "./case-kit.mjs";
+// L17 to L22: one case for each thing the player tester and the visual review found on 2026-12-22, so that it stays fixed. L23: who has met whom.
+import { CELLAR, LAYOUT, hero, sleep, waitFor, census, has, qty } from "./lib.mjs";
+import { ABCD, add, gem, potion, row, shared, waitDocs } from "./case-kit.mjs";
 
 /* ── what the player tester and the visual review found ────────────────── */
 
@@ -264,4 +264,61 @@ add("L22", "Losing a race is said in a sentence that fits: one left, none left, 
     await sleep(800);
     t.check(census(await t.docs())["ZZ Race Opal"] === 1, "one opal", census(await t.docs()));
     await t.shot("race", ["A", "B"]);
+  });
+
+/* ── who has met whom ──────────────────────────────────────────────────── */
+
+add("L23", "Two groups on two maps see only themselves; one walks over: both strips gain the faces; they part: grey, and still there after a reload; a stranger never shows", ABCD,
+  () => ({ heroes: { C: { at: ["loft", "C"] }, D: { at: ["loft", "D"] }, E: { at: ["cellar", "E"] } }, doors: { d2: "closed" } }),
+  async t => {
+    const strip = s => s.members.map(m => m.name.slice(-1) + (m.out ? "-" : "")).sort().join();
+    const expect = async (when, want) => {
+      for (const [k, faces] of Object.entries(want)) {
+        const s = await t.p(k).waitStash(x => strip(x) === faces, `the strip ${faces}`).catch(() => t.p(k).stash());
+        t.check(strip(s) === faces, `${when}: ${k}'s strip is ${faces}`, s.members);
+        const strangers = Object.keys(LAYOUT.users).filter(x => !faces.includes(x));
+        t.check(!strangers.some(x => s.text.includes(hero(x))), `${when}: no word of ${strangers.join()} in ${k}'s window`, s.text);
+      }
+    };
+    const met = () => t.gm.ev(`return Object.fromEntries(Object.entries(A).map(([k, u]) => [k, Object.keys(game.actors.get(u.hero).flags["pentaryn-stash"]?.met ?? {}).map(id => id.slice(-1)).sort().join("")]))`, LAYOUT.users);
+    const recorded = async (when, want) => t.check(await waitFor(async () => JSON.stringify(await met()) === JSON.stringify(want), when, { timeout: 5000 }).catch(() => false), `${when}: on record`, await met());
+    await t.gm.ev(`window.__met = 0; window.__metHook ??= Hooks.on("updateActor", (doc, ch) => { if (doc.id.startsWith("zzStash") && ch.flags?.["pentaryn-stash"]?.met) window.__met++; }); return true`);
+
+    // recorded with no stash window open anywhere
+    await recorded("two groups", { A: "B", B: "A", C: "D", D: "C", E: "" });
+    for (const k of ABCD) await t.p(k).openStash();
+    await expect("two groups", { A: "A,B", B: "A,B", C: "C,D", D: "C,D" });
+    await t.shot("apart", ["A", "C"]);
+
+    await t.gm.ev(`
+      const L = game.scenes.get(A.cellar).flags.world.zzStash, cellar = game.scenes.get(A.cellar), c = game.actors.get(L.users.C.hero);
+      await game.scenes.get(A.loft).deleteEmbeddedDocuments("Token", [L.users.C.token]);
+      const td = (await c.getTokenDocument({ x: 1300, y: 800 }, { parent: cellar })).toObject();
+      await cellar.createEmbeddedDocuments("Token", [{ ...td, _id: L.users.C.token, actorLink: true }], { keepId: true });
+      return true;`, { cellar: CELLAR, loft: LAYOUT.scenes.loft.id });
+    await t.p("C").view(CELLAR);
+    await sleep(1000);
+    await expect("on one map, a door between", { A: "A,B", C: "C,D-" });
+    await t.p("C").closeStash();
+    await t.p("C").clickDoor("d2", true);
+    await t.p("C").walk(["left", "left", "left", "left"]);
+    await t.p("C").openStash();
+    await expect("connected", { A: "A,B,C", B: "A,B,C", C: "A,B,C,D-", D: "C-,D" });
+    await recorded("connected", { A: "BC", B: "AC", C: "ABD", D: "C", E: "" });
+    await t.shot("connected", ["A", "C"]);
+
+    await t.p("C").closeStash();
+    await t.p("C").walk(["right", "right"]);
+    await t.p("C").openStash();
+    await expect("parted", { A: "A,B,C-", B: "A,B,C-", C: "A-,B-,C,D-", D: "C-,D" });
+    await t.shot("parted", ["A", "C"]);
+    await t.p("A").logOut();
+    await t.p("A").open();
+    await t.p("A").view(CELLAR);
+    await t.p("A").openStash();
+    await expect("parted, after logging in again", { A: "A,B,C-" });
+    const gmFaces = await t.gm.ev(`return game.pentaryn.stash.view().carriers.map(c => c.name)`);
+    t.check(Object.keys(LAYOUT.users).every(k => gmFaces.includes(hero(k))), "the GM still has everybody to drag onto", gmFaces);
+    const writes = await t.gm.ev("return window.__met");
+    t.check(writes <= 3, "one write on each of A, B and C for the meeting, none for all the walking", writes);
   });

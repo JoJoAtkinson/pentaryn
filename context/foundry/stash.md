@@ -18,7 +18,7 @@ The stash is a **view, not a box**. A shared item stays on whoever carries it, w
 - **Share something:** right-click the item on the sheet → *Share with party*, or press the small icon on its row (a bag has it on its picture, above the rows). *Make private* takes it back; only the carrier (or you) can. Equipped or attuned things must come off first.
 - **Take something:** *I'll carry it* on its row. A stack asks how many. It stays shared. Going over the carrying limit is allowed, with a warning.
 - **A shared bag** is one row that opens. Taking one thing out of it moves only that thing.
-- **The strip at the top** shows how loaded everybody is: yourself, those in reach, the party together, then the rest as small grey faces. The order is made when the window opens and stays while it is open.
+- **The strip at the top** shows how loaded everybody is: yourself, those in reach, the party together, then the others you have met, as small grey faces. Two characters have met once they have been in reach of each other; from then on the face stays. Somebody your character never met is not there at all. The order is made when the window opens and stays while it is open.
 - **Reach is line of sight, passed along:** whoever you see, whoever they see, and so on. Walls and closed doors break it. Distance and darkness do not, nor does the map a player happens to be looking at: only where the pinned tokens stand counts. Out of reach is grey with the reason, and rows never move.
 - **You know about an item only if you were in reach when it was shared, or somebody told you.** A thing a character does not know is not in their window at all. A line at the top says when somebody in reach does not know some of yours; *Tell them* tells everyone in reach all you know.
 - **In a fight** a player's claim is refused ("In a fight, ask the GM"). Only the people in that fight are held back.
@@ -45,6 +45,7 @@ The **Party Purse** is an ordinary container on one person. It appears with the 
 
 - **Who is the party:** every character pinned to a player who owns it ([`pins.md`](pins.md)), and nobody else. Nothing to set up. Unpin somebody and their rows leave every window (you get a whisper with what goes); pin them again and the rows are back. Their items never leave their sheet.
 - **Move anything, any time:** open the stash from the toolbar or with Alt+S (you see every shared item) and drag a row onto a portrait at the top, or onto a name in *By carrier*. Walls, fights and equipped things do not stop you.
+- **You see every face:** the strip in your own window has all pinned characters, met or not, so you can drag onto any of them. Who has met whom is recorded by itself, also by the headless GM, from the first time both players are logged in and their tokens connect.
 - **What you are told:** a whisper for every claim and loot. *Keep it* is whispered to you alone; the player only gets a warning on their own screen when it is too much to carry.
 - **A GM must be connected** for anything to move; the headless GM is enough. Without one the window still reads and says "No GM connected."
 - **D&D Beyond characters:** sharing or giving an item freezes it, so later edits to it on D&D Beyond do not arrive. That is the price of a sync not deleting or doubling it. Tell the players once. Keep D&D Beyond's live sync off (`selftest()` checks).
@@ -72,6 +73,7 @@ Start with `game.pentaryn.stash.selftest()` in the GM's console: every line shou
 | Everybody is grey for one player | Their own token is the problem, and the line under the load bars says which: no token, or more than one. Delete the extra. |
 | One person is grey but stands right there | A wall or closed door between the tokens, another floor, or their player is not logged in. The row says which. `game.pentaryn.stash.reach({ actor: "Marwen" })` lists everyone with the reason. |
 | "He shared it and I don't see it" | They were not in reach at that moment. Bring them together, then the other player presses *Tell them*. |
+| A face is missing at the top of a player's window | The two characters have not met since this was added (2026-12-22): both players logged in, tokens connected once. It comes by itself then. `game.pentaryn.stash.view({ actor: "Marwen" }).carriers` in your console lists everybody with `met`. |
 | "Marwen is using it" | It is equipped or attuned. She takes it off, or you drag the row. |
 | *Share the load* gave one person nearly everything | Heavy loot goes to the most free pounds. The load bars show who has room. |
 | Something stayed in the chest | It fits nobody under their limit, or another module refused it on that character. It is named in the toast; somebody can still press *I'll carry it*. |
@@ -109,7 +111,6 @@ Every write takes `dryRun`, and answers `{ ok: false, code, reason }` with a sen
 - Where containers in the world set no Item Piles distance, they can be looted from anywhere on their floor, as before.
 - **Two stacks of the same thing** on one person stay two rows when different people knew of them, also after *Tell them* has made that equal.
 - **A stack used in the very moment it is claimed:** the numbers are written as they were a blink before, so a potion drunk within about a quarter of a second of somebody taking part of the stack can come back (seen at 1 of 12 timings between 200 and 450 ms, by script). Correct the number on the sheet.
-- **The other group's characters** show in the strip as small grey faces. Their loads are not told.
 - **Item Piles' own ways to hand things over** (*Give to character* in a sheet's item menu, a drop onto a token on the map) skip the stash. A D&D Beyond item given that way leaves no marker, so a sync could bring it back (from the code, not tried).
 - **Every other dialog in the light theme** still has near-black words on a black bar; that comes from the MCP bridge's CSS (`.form-footer` in its two style files) and only the stash's own questions work around it.
 - If the active GM changes in the very moment of a move, its History line can be missing. The move itself is right.

@@ -120,6 +120,14 @@
     "name": "updateItem"
   },
   {
+    "kind": "once",
+    "name": "ready"
+  },
+  {
+    "kind": "on",
+    "name": "pentaryn-stash.changed"
+  },
+  {
     "kind": "on",
     "name": "getSceneControlButtons"
   },
