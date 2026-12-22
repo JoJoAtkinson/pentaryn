@@ -86,5 +86,37 @@
   {
     "kind": "on",
     "name": "deleteCombat"
+  },
+  {
+    "kind": "on",
+    "name": "userConnected"
+  },
+  {
+    "kind": "once",
+    "name": "ready"
+  },
+  {
+    "kind": "on",
+    "name": "updateUser"
+  },
+  {
+    "kind": "on",
+    "name": "deleteUser"
+  },
+  {
+    "kind": "on",
+    "name": "createItem"
+  },
+  {
+    "kind": "on",
+    "name": "updateItem"
+  },
+  {
+    "kind": "on",
+    "name": "deleteItem"
+  },
+  {
+    "kind": "on",
+    "name": "updateItem"
   }
 ]

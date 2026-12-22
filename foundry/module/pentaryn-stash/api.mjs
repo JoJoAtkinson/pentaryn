@@ -5,6 +5,7 @@
  * reaches this file through `ctx.exposed`, read at call time (the shapes: api-manifest.mjs, README
  * "Extending"):
  *   partyCut() → PartyCut · pileCut(ref, rootId) → PileCut|null · moves[path](request, by) · window.open(opts)
+ *   checks() → more selftest rows
  * A row whose piece is missing answers NOT_BUILT: a coded throw for a read, `fail()` for a write.
  */
 
@@ -184,6 +185,7 @@ function selftest(ctx) {
     { label: "pentaryn-pins is there", ok: typeof game.modules.get("pentaryn-pins")?.api?.pinnedTokens === "function" },
     { label: "reads and writes built", ok: !missing.length && !!ctx.exposed.partyCut && !!ctx.exposed.pileCut, detail: missing.join(", ") || null },
     { label: "the window is built", ok: typeof ctx.exposed.window?.open === "function" },
+    ...(ctx.exposed.checks?.() ?? []),
     { label: "D&D Beyond live sync is off", ok: !live.length, detail: live.join(", ") || null },
   ];
   return { ok: checks.every(c => c.ok), checks: checks.map(c => ({ detail: null, ...c })) };

@@ -1,5 +1,7 @@
 {
   "PENTARYN_STASH": {
+    "Title": "Party stash",
+    "PartyPurse": "Party Purse",
     "Unnamed": "Unidentified item",
     "Setting": {
       "lightWeight": {
@@ -63,6 +65,16 @@
       "NO_GM": "No GM connected.",
       "TIMEOUT": "The GM's client did not answer. Look before you try again.",
       "CONFLICT": "Somebody else is moving that right now. Try again."
+    },
+    "Chat": {
+      "amount": "{quantity} × {name}",
+      "claim": "{to} took {item} from {from}.",
+      "share": "{name} shares out what was in {pile}:",
+      "carry": "{name} carries what was in {pile} for the party:",
+      "keep": "{name} kept what was in {pile}:",
+      "left": "Left behind",
+      "over": "{name} is {over} lb over their limit.",
+      "unpinned": "{name} is no longer pinned to a player, and {count} shared things leave the party stash with them. Pin them again to bring these back:"
     }
   }
 }

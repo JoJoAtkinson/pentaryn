@@ -1,0 +1,137 @@
+/**
+ * Pentaryn Stash — what a move writes, and what it reads back to know what is left. ADAPTER.
+ *
+ * Every half of a move is ONE `modifyBatch`: one round trip, and the server tries all of it before it
+ * writes any of it. A refusal by the server (a copy that is there already, an item that is gone) is
+ * not thrown by core, only shown; the caller looks at the world again either way.
+ */
+
+import { MODULE, MOVE_OPTION, coinData, coinsOf, copyData, itemOf, purseData, stackData, stashFlag } from "./stash-core.mjs";
+import { flagPath, readFlag } from "./lib/flags.mjs";
+
+const FREEZE = "flags.ddbimporter.ignoreItemImport";
+export const PURSE_IMG = "icons/containers/bags/coinpouch-simple-leather-tan.webp";
+
+/** A document by uuid, or null. */
+export const docAt = uuid => fromUuidSync(uuid) ?? null;
+
+const itemAt = (uuid, id) => docAt(uuid)?.items?.get(id) ?? null;
+const source = doc => doc._source ?? doc;
+
+/** The world as core/settle.mjs asks for it. */
+export const seen = Object.freeze({
+  actor: uuid => docAt(uuid) !== null,
+  item(uuid, id) {
+    const item = itemAt(uuid, id);
+    return item && { quantity: source(item).system.quantity, stamp: stashFlag(item).stamp };
+  },
+  purse(uuid) {
+    const doc = docAt(uuid);
+    return doc && { coins: coinsOf(source(doc).system.currency), stamp: stashFlag(doc).stamp };
+  },
+  flag(uuid, id) {
+    const item = itemAt(uuid, id);
+    return item && itemOf(item);
+  },
+});
+
+/** Updates of one half, gathered per document: `{ _id, ...changes }`. */
+class Updates {
+  #docs = new Map();
+
+  add(doc, changes) {
+    if (!doc) return;
+    const row = this.#docs.get(doc.uuid) ?? { doc, update: { _id: doc.id } };
+    Object.assign(row.update, changes);
+    this.#docs.set(doc.uuid, row);
+  }
+
+  /** One operation per kind and parent. A token's own actor has the token as its parent. */
+  operations() {
+    const groups = Map.groupBy(this.#docs.values(), r => `${r.doc.documentName} ${r.doc.parent?.uuid ?? ""}`);
+    return [...groups.values()].map(rows => ({ action: "update", documentName: rows[0].doc.documentName, parent: rows[0].doc.parent ?? null, updates: rows.map(r => r.update) }));
+  }
+}
+
+/** `want` key by key, never the stamp: the same update may carry the coins of this very move. */
+function flagChanges(item, want) {
+  const out = {};
+  for (const key of ["shared", "since", "group", "purse", "knownBy"]) {
+    if (want[key] !== undefined) out[flagPath(MODULE, key)] = key === "knownBy" ? _replace(want.knownBy) : want[key];
+    else if (readFlag(item, MODULE, key) !== undefined) out[flagPath(MODULE, key)] = _del;
+  }
+  return out;
+}
+
+function send(operations, id, options = {}) {
+  return operations.length ? foundry.documents.modifyBatch(operations.map(o => ({ ...options, [MOVE_OPTION]: id, ...o }))) : null;
+}
+
+/** The first half: copies, joined stacks, coins received, and the flags of what stays. */
+export async function give(record, d) {
+  const from = record.from && docAt(record.from);
+  const creates = [];
+  for (const [uuid, rows] of Map.groupBy(d.create, c => c.to)) {
+    const data = rows.map(row => {
+      if (row.source === null) return purseData(row, { name: _loc("PENTARYN_STASH.PartyPurse"), img: PURSE_IMG });
+      const item = from?.items.get(row.source);
+      return item ? copyData(item.toObject(), row) : null;
+    }).filter(Boolean);
+    if (data.length) creates.push({ action: "create", documentName: "Item", parent: docAt(uuid), data, keepId: true, keepEmbeddedIds: true });
+  }
+  const updates = new Updates();
+  for (const row of d.raise) {
+    const { _id, ...changes } = stackData(row, record.id);
+    updates.add(itemAt(row.to, _id), changes);
+  }
+  for (const row of d.coins) if (row.side === "in") updates.add(docAt(row.doc), coinData(row, record.id));
+  for (const row of d.flags) {
+    const item = itemAt(row.actor, row.id);
+    updates.add(item, { ...(row.want ? flagChanges(item, row.want) : {}), ...(row.freeze ? { [FREEZE]: true } : {}) });
+  }
+  await send([...creates, ...updates.operations()], record.id);
+}
+
+/**
+ * The second half: markers, what the giver has less of, coins given, and `pileUpdate` (the pile's
+ * share records) once. Without the pre-hooks: when the copy has arrived, no other module may keep the
+ * original there too.
+ */
+export async function takeAway(record, d, pileUpdate = null) {
+  const from = docAt(record.from);
+  const updates = new Updates();
+  for (const { actor, marker } of d.mark) updates.add(docAt(actor), { [flagPath(MODULE, `markers.${marker.id}`)]: marker });
+  for (const { actor, id } of d.unmark) {
+    const doc = docAt(actor);
+    if (readFlag(doc, MODULE, `markers.${id}`)) updates.add(doc, { [flagPath(MODULE, `markers.${id}`)]: _del });
+  }
+  for (const row of d.reduce) {
+    if (row.quantity <= 0) continue;
+    const { _id, ...changes } = stackData(row, record.id);
+    updates.add(itemAt(record.from, _id), changes);
+  }
+  for (const row of d.coins) if (row.side === "out") updates.add(docAt(row.doc), coinData(row, record.id));
+  if (from && pileUpdate && Object.keys(pileUpdate).length && stashFlag(from).stamp !== record.id) {
+    updates.add(from, { ...pileUpdate, [flagPath(MODULE, "stamp")]: record.id });
+  }
+  const gone = d.reduce.filter(r => r.quantity <= 0 && from?.items.has(r.id)).map(r => r.id);
+  const deletes = gone.length ? [{ action: "delete", documentName: "Item", parent: from, ids: gone }] : [];
+  await send([...updates.operations(), ...deletes], record.id, { noHook: true });
+}
+
+/** Keep a D&D Beyond sync off these items. */
+export async function freeze(actor, ids) {
+  if (ids.length) await actor.updateEmbeddedDocuments("Item", ids.map(_id => ({ _id, [FREEZE]: true })), { [MOVE_OPTION]: true });
+}
+
+/** Delete an emptied pile's token. */
+export async function deleteToken(uuid, id) {
+  const token = docAt(uuid);
+  if (token) await token.delete({ [MOVE_OPTION]: id });
+}
+
+/** One whispered line, once: its id comes from the request, so a second look posts nothing. */
+export async function whisper(id, { to, content }) {
+  if (game.messages.has(id)) return;
+  await ChatMessage.implementation.create({ _id: id, content, whisper: to, speaker: { alias: _loc("PENTARYN_STASH.Title") } }, { keepId: true });
+}

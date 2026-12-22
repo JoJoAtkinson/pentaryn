@@ -1,13 +1,18 @@
 /**
  * Pentaryn Stash — Foundry documents → the plain data core/ works on. ADAPTER.
  *
- * The only file that reads dnd5e's transform flags and ddb-importer's flags. `partyCut()` (every
- * pinned character with its tokens, items, load and combat state) joins this file with slice S2.
+ * The only file that reads dnd5e's transform flags, ddb-importer's flags and pentaryn-pins. Nothing
+ * here needs `canvas` or `token.object`: the GM applying a move is usually the headless bot, on
+ * another scene or none.
  */
 
-import { PHYSICAL, itemOf } from "./stash-core.mjs";
+import { MODULE, PHYSICAL, coinsOf, itemOf, markerList } from "./stash-core.mjs";
 import { readFlag } from "./lib/flags.mjs";
+import { apiOf } from "./lib/publish.mjs";
+import { resolveRef } from "./lib/resolve.mjs";
 import { rootActorId } from "./lib/root-actor.mjs";
+
+const PINS = "pentaryn-pins";
 
 /** An actor's root id: a wild-shaped or polymorphed form answers with the real character's. */
 export function rootIdOf(actor) {
@@ -29,4 +34,111 @@ export function itemCuts(actor, opts) {
 /** Names of D&D Beyond characters whose live sync is on: the freeze does not stop it pushing (plan 4). */
 export function dynamicSyncOn() {
   return [...(game.actors ?? [])].filter(a => readFlag(a, "ddbimporter", "activeUpdate") === true).map(a => a.name);
+}
+
+/** Whose token this is: the real character's while it is wild-shaped. Never `token.actor`, which builds one. */
+export function rootOfToken(token) {
+  const actor = game.actors.get(token.actorId);
+  return rootActorId({ actorId: token.actorId, tokenOriginal: readFlag(token, "dnd5e", "originalActor"),
+    actorOriginal: readFlag(actor, "dnd5e", "originalActor"), previousIds: readFlag(actor, "dnd5e", "previousActorIds") });
+}
+
+/** A level the scene still has, else the one core draws such a token on. */
+function levelOf(scene, level) {
+  if (typeof scene.levels?.has !== "function" || scene.levels.has(level)) return level ?? null;
+  return scene.initialLevel?.id ?? null;
+}
+
+/**
+ * Where a token stands, in pixels. From its source: on a client that draws the scene, `x` and `y` run
+ * behind while the token walks.
+ */
+export function tokenCut(token) {
+  const scene = token.parent;
+  const { x, y, width, height, level } = { ...token, ...token._source };
+  const size = token.getSize?.({ width, height }) ?? { width: width * (scene.grid?.size ?? 100), height: height * (scene.grid?.size ?? 100) };
+  return { sceneId: scene.id, level: levelOf(scene, level), x, y, w: size.width, h: size.height };
+}
+
+/** The sender's or anybody's character by uuid, id or exact name; a form answers with the real one. null: no such actor. */
+export function actorIdOf(ref) {
+  try {
+    return rootIdOf(resolveRef(ref, "actor", { base: true }));
+  } catch {
+    return null;
+  }
+}
+
+/** `{ actor: root id, id }` of an item on a character, also when it is gone by now; null for anything else. */
+export function itemAt(ref) {
+  const uuid = typeof ref === "string" ? ref : ref?.uuid;
+  const m = /(?:^|\.)Actor\.([A-Za-z0-9]{16})\.Item\.([A-Za-z0-9]{16})$/.exec(uuid ?? "");
+  return m ? { actor: rootIdOf(game.actors.get(m[1])) ?? m[1], id: m[2] } : null;
+}
+
+/** A character ddb-importer brought in. */
+export const isDdb = actor => readFlag(actor, "ddbimporter") !== undefined;
+
+/** An actor as a MemberCut (core/claim.mjs), whoever it is; the party's own fields left empty. */
+export function actorCut(actor) {
+  const { value, max } = actor.system.attributes?.encumbrance ?? {};
+  return {
+    id: actor.id, uuid: actor.uuid, name: actor.name, img: actor.img ?? "",
+    users: [], owners: [...game.users].filter(u => actor.testUserPermission(u, "OWNER")).map(u => u.id),
+    online: false, inCombat: false, ddb: isDdb(actor), tokens: [],
+    load: { carried: Number(value) || 0, limit: Number.isFinite(max) ? max : null },
+    coins: coinsOf(actor.system.currency), items: itemCuts(actor),
+    markers: markerList(readFlag(actor, MODULE, "markers")).map(m => m.id),
+  };
+}
+
+/** Root ids of everybody in a fight that has started. */
+function fighters() {
+  const out = new Set();
+  for (const combat of game.combats ?? []) {
+    if (!combat.started) continue;
+    for (const c of combat.combatants) out.add(c.token ? rootOfToken(c.token) : rootIdOf(game.actors.get(c.actorId)));
+  }
+  return out;
+}
+
+/**
+ * The party now (core/claim.mjs PartyCut): every character pinned to a player, by name, so every
+ * client and every GM tab has the same order. Pinning off or absent: nobody.
+ */
+export function partyCut() {
+  const pins = apiOf(PINS);
+  if (pins?.settings?.().pinning !== true) return { enabled: false, members: [], scenes: {} };
+  const members = new Map(), scenes = {};
+  const fighting = fighters();
+  for (const { user, actor, tokens } of pins.pins()) {
+    const player = game.users.get(user.id), doc = game.actors.get(actor?.id);
+    if (!player || player.isGM || !doc) continue;
+    let m = members.get(doc.id);
+    if (!m) {
+      const docs = tokens.map(t => game.scenes.get(t.scene)?.tokens.get(t.id)).filter(Boolean);
+      for (const t of docs) scenes[t.parent.id] = t.parent;
+      m = { ...actorCut(doc), inCombat: fighting.has(doc.id), tokens: docs.map(tokenCut) };
+      members.set(doc.id, m);
+    }
+    m.users.push(player.id);
+    m.online ||= player.active === true;
+  }
+  return { enabled: true, scenes, members: [...members.values()].sort((a, b) => a.name.localeCompare(b.name, "en") || (a.id < b.id ? -1 : 1)) };
+}
+
+/** Root ids of every character pinned to a player, pinning on or off; null without pentaryn-pins. */
+export function pinnedIds() {
+  const pins = apiOf(PINS);
+  if (typeof pins?.pins !== "function") return null;
+  return new Set(pins.pins().filter(p => p.actor && game.users.get(p.user.id)?.isGM !== true).map(p => p.actor.id));
+}
+
+/** An actor's items ready to plan a move with (`sig`): what is given, and what it may be joined to. */
+export const signedItems = id => itemCuts(game.actors.get(id), { sig: true });
+
+/** The users playing these characters, and every GM: who a chat line about them is whispered to. */
+export function audience(cut, ids) {
+  const players = cut.members.filter(m => ids.includes(m.id)).flatMap(m => m.users);
+  return [...new Set([...players, ...[...game.users].filter(u => u.isGM).map(u => u.id)])];
 }

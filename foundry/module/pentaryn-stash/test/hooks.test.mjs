@@ -32,8 +32,11 @@ test("only lifecycle hooks are registered at module scope", () => {
   assert.deepEqual(atLoad.map(h => h.name), ["init", "setup", "ready"]);
 });
 
-test("registry labels (describe().hooks): one listener per document reach, load and rows are read from", () => {
-  const hooks = api.describe().hooks;
+test("registry labels (describe().hooks): one listener per document reach, load and rows are read from; what the active GM notices", () => {
+  const all = api.describe().hooks;
+  const hooks = all.filter(h => h.label.startsWith("watch: "));
+  assert.deepEqual(all.filter(h => !hooks.includes(h)).map(h => [h.name, h.label]), [["userConnected", "moves: a GM left"], ["ready", "notices: who is pinned"], ["updateUser", "notices: unpin"], ["deleteUser", "notices: a pinned user deleted"],
+    ["createItem", "notices: new in a bag"], ["updateItem", "notices: put into a bag"], ["deleteItem", "notices: used up, deleted"], ["updateItem", "notices: used up, none left"]]);
   assert.deepEqual(hooks.map(h => h.name), ["createItem", "updateItem", "deleteItem", "updateActor", "createToken", "updateToken", "deleteToken",
     "createWall", "updateWall", "deleteWall", "updateUser", "userConnected", "deleteActor", "createSetting", "updateSetting", "createCombatant", "deleteCombatant", "updateCombat", "deleteCombat"]);
   assert.ok(hooks.every(h => h.label === `watch: ${h.name}`));

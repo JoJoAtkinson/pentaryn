@@ -5,8 +5,8 @@
  * reference, so a missing lang key fails the gate instead of showing a raw key in the menu.
  */
 
-import { I18N, LIGHT_WEIGHT, MODULE } from "./stash-core.mjs";
-import { defineKeybindings, defineSettings, settingReader, settingsSnapshot as snapshot } from "./lib/settings.mjs";
+import { COINS_PER_LB, I18N, LIGHT_WEIGHT, MODULE, addHistory } from "./stash-core.mjs";
+import { defineKeybindings, defineSettings, serialStore, settingReader, settingsSnapshot as snapshot } from "./lib/settings.mjs";
 
 /** @type {import("./lib/settings.mjs").SettingRow[]} */
 export const SETTINGS = Object.freeze([
@@ -53,3 +53,26 @@ export const setting = settingReader(MODULE, SETTINGS);
 export function settingsSnapshot() {
   return snapshot(MODULE, SETTINGS);
 }
+
+let store = null;
+
+/** Add events to the History list (the active GM only). An event already there is not added again. */
+export function recordHistory(events) {
+  store ??= serialStore(MODULE, "history", { anyGM: false });
+  return store.write(log => addHistory(log, events));
+}
+
+/** A setting of the system or of Item Piles; `fallback` when that package is not there. */
+function foreign(scope, key, fallback) {
+  try {
+    return game.settings.get(scope, key);
+  } catch {
+    return fallback;
+  }
+}
+
+/** Coins to the pound; 0 while dnd5e's own currency-weight rule is off. */
+export const coinsPerLb = () => (foreign("dnd5e", "currencyWeight", true) ? COINS_PER_LB : 0);
+
+/** Item Piles' world default for a pile that says nothing itself: does it go when it is empty? */
+export const emptyPilesGo = () => foreign("item-piles", "deleteEmptyPiles", false) === true;

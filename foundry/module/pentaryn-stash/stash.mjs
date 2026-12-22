@@ -7,7 +7,10 @@
  *   api-manifest.mjs   PURE API rows and flag shapes: the contract
  *   api.mjs            routes every row to a read, or to the active GM
  *   party-adapter.mjs  documents → plain data · text-adapter.mjs  codes → sentences
+ *   pile-adapter.mjs   Item Piles · write-adapter.mjs  a move's two halves · desk-adapter.mjs  one at a time, once
  *   watch.mjs          a feature: `pentaryn-stash.changed` on this client
+ *   moves.mjs          a feature: every write, on the active GM
+ *   notices.mjs        a feature: somebody unpinned with shared things, a shared thing used up
  *   lib/*.mjs          vendored kit — never edited here (scripts/foundry/blueprint/vendor.py)
  *
  * Lifecycle: init → settings and CONFIG.queries · setup → features install · ready → build the
@@ -32,9 +35,11 @@ import { registerSettings, setting } from "./settings.mjs";
 import { MANIFEST } from "./api-manifest.mjs";
 import { buildApiFor } from "./api.mjs";
 import * as watch from "./watch.mjs";
+import * as moves from "./moves.mjs";
+import * as notices from "./notices.mjs";
 
 /** Features in load order. */
-const FEATURES = [watch];
+const FEATURES = [watch, moves, notices];
 
 const log = makeLog(MODULE);
 const reg = hookRegistry(MODULE, log);
@@ -85,7 +90,7 @@ function onReady() {
   // contributed rows register their queries now; the manifest's were registered at init
   registerQueries({ module: MODULE, rows: ctx.contributions.flatMap(c => c.rows ?? []) }, () => ctx.api, { log });
   publishNamespace(NS, ctx.api, { moduleId: MODULE });
-  // finish what a reload left half done, on the active GM only, once the writes exist
+  // finish what a reload left half done, on the active GM only, before any request is served
   if (isActiveGM() && ctx.exposed.moves?.resume) void ctx.api.resume();
 }
 

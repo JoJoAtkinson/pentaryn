@@ -68,6 +68,8 @@ test("doors, pins, logins and fights are changes; a world item is not", t => {
     ["updateSetting", [{ key: "pentaryn-pins.pinning" }, {}], ["party"]], ["createSetting", [{ key: `${MODULE}.newDays` }], ["party"]], ["updateSetting", [{ key: `${MODULE}.history` }, {}], ["history"]]];
   for (const [hook, args, kinds] of table) assert.deepEqual(changes(t, () => F.fire(hook, ...args)), [kinds], hook);
   assert.deepEqual(changes(t, () => F.fire("createItem", { parent: null }, {})), []);
+  assert.deepEqual(changes(t, () => F.fire("updateUser", {}, { _id: "x", _stats: {}, flags: { [MODULE]: { intents: {} } } })), [], "a move's own record is no news");
+  assert.deepEqual(changes(t, () => F.fire("updateUser", {}, { _id: "x", flags: { "pentaryn-pins": { actor: "y" } } })), [["party"]]);
   assert.deepEqual(changes(t, () => F.fire("updateSetting", { key: "core.time" }, {})), [], "nor is anybody else's setting");
 });
 

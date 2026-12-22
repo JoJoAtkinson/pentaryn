@@ -59,9 +59,10 @@ test("every relayed write is a query with a dry run and a coded refusal list; th
 });
 
 test("not built yet: reads throw it, writes return it, nobody else's error is hidden", async () => {
-  for (const path of ["view", "reach", "canLoot", "history"]) assert.equal(await code(() => at(path)()), "NOT_BUILT", path);
+  const bare = apiWith({}), has = path => path.split(".").reduce((o, k) => o[k], bare);
+  for (const path of ["view", "reach", "canLoot", "history"]) assert.equal(await code(() => has(path)()), "NOT_BUILT", path);
   for (const path of [...RELAYED, "open", "resume"]) {
-    const out = await at(path)({});
+    const out = await has(path)({ requestId: "request000000001" }, RELAYED.includes(path) ? { user: game.user } : undefined);
     assert.deepEqual([out.ok, out.code, out.reason], [false, "NOT_BUILT", "This part of the party stash is not built yet."], path);
   }
 });
@@ -159,7 +160,7 @@ test("every answered write leaves one audit line with the sender", async () => {
   audit.length = 0;
   await api.claim({ requestId: "request000000009", item: "x" });
   await api.resume();
-  assert.deepEqual(audit, [[`${MODULE} | claim`, { ids: ["request000000009"], by: IDS.gm, ok: false, code: "NOT_BUILT" }]]);
+  assert.deepEqual(audit, [[`${MODULE} | claim`, { ids: ["request000000009"], by: IDS.gm, ok: false, code: "BAD_ARGS" }]]);
 });
 
 test("resume is the GM's; a refusal always has a sentence", async () => {
@@ -187,7 +188,7 @@ test("the key opens the window", () => {
 
 test("selftest names exactly what is missing, and a live D&D Beyond sync", () => {
   const failing = out => out.checks.filter(c => !c.ok).map(c => c.label);
-  assert.deepEqual(failing(api.selftest()), ["pentaryn-pins is there", "reads and writes built", "the window is built"]);
+  assert.deepEqual(failing(api.selftest()), ["pentaryn-pins is there", "the window is built", "item-piles can be read"]);
   game.actors.get(IDS.mira).flags.ddbimporter.activeUpdate = true;
   const sync = api.selftest().checks.at(-1);
   assert.deepEqual([sync.ok, sync.detail], [false, "Mira"]);

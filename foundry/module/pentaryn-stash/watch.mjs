@@ -30,6 +30,9 @@ function settingKind(key = "") {
   return key === "pentaryn-pins.pinning" || key.startsWith(`${MODULE}.`) ? "party" : null;
 }
 
+/** A move's own record on a GM's User, or the window's switch: nothing anybody's window shows. */
+const onlyOurs = changes => Object.keys(changes?.flags ?? {}).join() === MODULE && Object.keys(changes).every(k => ["_id", "_stats", "flags"].includes(k));
+
 const kinds = new Set();
 let timer = null;
 
@@ -41,8 +44,9 @@ export function install(reg, ctx) {
     ctx.emit("changed", { kinds: changed });
   };
   for (const [hook, kind] of Object.entries(WATCHED)) {
-    reg.on(hook, doc => {
+    reg.on(hook, (doc, changes) => {
       if (kind === "items" && doc?.parent?.documentName !== "Actor") return;
+      if (hook === "updateUser" && onlyOurs(changes)) return;
       const what = hook.endsWith("Setting") ? settingKind(doc?.key) : kind;
       if (!what) return;
       kinds.add(what);

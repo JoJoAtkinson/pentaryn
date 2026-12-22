@@ -1,10 +1,10 @@
 {
   "claim": {
     "ok": false,
-    "code": "NOT_BUILT",
-    "reason": "This part of the party stash is not built yet.",
+    "code": "BAD_ARGS",
+    "reason": "BAD_ARGS: item",
     "data": {
-      "what": "claim"
+      "what": "item"
     }
   },
   "claimNoRequestId": {

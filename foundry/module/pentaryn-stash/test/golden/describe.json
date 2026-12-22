@@ -120,7 +120,7 @@
         "NOT_BUILT"
       ],
       "since": "0.1.0",
-      "doc": "The History tab, newest first: only events about things the reader knew at the time, under the names players see. A GM without an actor reads all."
+      "doc": "The History tab, newest first: only events about things the reader knew at the time, under the names players see. A GM without an actor reads all. by null: a GM did it. fund: from set, coins put in; to set, coins taken out. used: gone from its carrier's sheet, and not by a move."
     },
     {
       "path": "inspect",
@@ -408,7 +408,7 @@
         "flags.pentaryn-stash.intents (the GM's User)"
       ],
       "since": "0.1.0",
-      "doc": "Finish or undo moves a reload left half done. The active GM runs it by itself at login."
+      "doc": "Finish or undo moves a reload left half done. The active GM (nobody else may) runs it by itself at login, and when another GM's tab goes."
     }
   ],
   "queries": [
@@ -530,6 +530,38 @@
     {
       "name": "deleteCombat",
       "label": "watch: deleteCombat"
+    },
+    {
+      "name": "userConnected",
+      "label": "moves: a GM left"
+    },
+    {
+      "name": "ready",
+      "label": "notices: who is pinned"
+    },
+    {
+      "name": "updateUser",
+      "label": "notices: unpin"
+    },
+    {
+      "name": "deleteUser",
+      "label": "notices: a pinned user deleted"
+    },
+    {
+      "name": "createItem",
+      "label": "notices: new in a bag"
+    },
+    {
+      "name": "updateItem",
+      "label": "notices: put into a bag"
+    },
+    {
+      "name": "deleteItem",
+      "label": "notices: used up, deleted"
+    },
+    {
+      "name": "updateItem",
+      "label": "notices: used up, none left"
     }
   ],
   "patches": [],
@@ -544,7 +576,8 @@
       "flags.pentaryn-stash.markers",
       "flags.pentaryn-stash.intents",
       "flags.pentaryn-stash.layout",
-      "flags.ddbimporter.ignoreItemImport"
+      "flags.ddbimporter.ignoreItemImport",
+      "flags.item-piles.sharing"
     ],
     "reads": [
       "flags.ddbimporter.id",
@@ -555,8 +588,9 @@
       "flags.world.idCode",
       "flags.dnd5e.originalActor",
       "flags.dnd5e.previousActorIds",
+      "flags.item-piles.sharing",
       "api:pentaryn-pins.pins",
-      "api:pentaryn-pins.pinnedTokens"
+      "api:pentaryn-pins.settings"
     ]
   },
   "errors": [

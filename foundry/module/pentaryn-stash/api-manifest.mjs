@@ -8,7 +8,7 @@
  * dropbin (S4) uses canLoot and loot, and skips a delete whose options carry `pentarynStash`.
  * importer (S5) uses markers.plan, and deletes the marker keys it names.
  *
- * Every relayed write runs on the active GM, takes `dryRun`, and carries `requestId` and `at`,
+ * Every relayed write runs on the active GM, takes `dryRun` (the same answer with `dryRun: true`), and carries `requestId` and `at`,
  * filled in on the asking client: the same requestId gives the same answer and moves nothing twice.
  * Refusals: `{ ok: false, code, reason, data }`, reason ready to show (core/refusals.mjs lists the codes).
  */
@@ -69,7 +69,8 @@ export const MANIFEST = Object.freeze({
     read("history", OPTS(`{ ${ACTOR}, limit?: number }`, "limit: at most this many, default 200"),
       "[{ id, at, kind: shared|taken|looted|private|used|told|fund, by, from, to: ids, items: [{ name, quantity }], coins, knownBy: ids }]",
       ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS", "NOT_BUILT"],
-      "The History tab, newest first: only events about things the reader knew at the time, under the names players see. A GM without an actor reads all."),
+      "The History tab, newest first: only events about things the reader knew at the time, under the names players see. A GM without an actor reads all. by null: a GM did it. "
+      + "fund: from set, coins put in; to set, coins taken out. used: gone from its carrier's sheet, and not by a move."),
     read("inspect", [{ name: "ref", kind: "actor", type: "Actor|Token|uuid|id|exact name", doc: "never a substring" },
       { name: "opts", type: "{ sceneId?, base?, as? }", optional: true }],
       "{ actor, root, shared: [{ id, name, group, since, purse, knownBy: ids }], markers: [{ id, name, type }] | null, frozen: number }",
@@ -131,7 +132,7 @@ export const MANIFEST = Object.freeze({
     { path: "resume", params: OPTS("{ dryRun?: boolean }"), gm: true, writes: true, dryRun: true, since: "0.1.0",
       returns: `Promise<{ ok: true, finished: ids, undone: ids } | ${FAIL}>`,
       sideEffects: ["whatever an unfinished move still needs", INTENT],
-      doc: "Finish or undo moves a reload left half done. The active GM runs it by itself at login." },
+      doc: "Finish or undo moves a reload left half done. The active GM (nobody else may) runs it by itself at login, and when another GM's tab goes." },
   ],
   /**
    * Flag shapes, exactly:
@@ -165,12 +166,13 @@ export const MANIFEST = Object.freeze({
     writes: [
       "flags.pentaryn-stash.shared", "flags.pentaryn-stash.since", "flags.pentaryn-stash.knownBy", "flags.pentaryn-stash.group",
       "flags.pentaryn-stash.purse", "flags.pentaryn-stash.stamp", "flags.pentaryn-stash.markers", "flags.pentaryn-stash.intents",
-      "flags.pentaryn-stash.layout", "flags.ddbimporter.ignoreItemImport",
+      "flags.pentaryn-stash.layout", "flags.ddbimporter.ignoreItemImport", "flags.item-piles.sharing",
     ],
     reads: [
       "flags.ddbimporter.id", "flags.ddbimporter.definitionId", "flags.ddbimporter.action", "flags.ddbimporter.ignoreItemImport",
       "flags.ddbimporter.activeUpdate", "flags.world.idCode", "flags.dnd5e.originalActor", "flags.dnd5e.previousActorIds",
-      "api:pentaryn-pins.pins", "api:pentaryn-pins.pinnedTokens",
+      "flags.item-piles.sharing",
+      "api:pentaryn-pins.pins", "api:pentaryn-pins.settings",
     ],
   },
   unlisted: [],
