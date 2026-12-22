@@ -271,6 +271,17 @@ test("after a press: a refusal in the stash's words, what stayed behind by name,
   });
 });
 
+test("kept more than they can carry: a warning on their own screen, since the whisper goes to the GM alone; the other buttons whisper it", async () => {
+  withStash();
+  await asPlayer(async () => {
+    const w = openWindow({ data: PILE });
+    const got = over => ({ ok: true, got: [{ id: ann.id, name: "Ann", items: [], coins: {}, over }], left: [], emptied: true });
+    const say = async (i, over) => { const from = F.calls.length; answer = got(over); w.buttons[i].click(); await flush(); return toasts(from); };
+    assert.deepEqual(await say(2, 12.5), [["warn", "Ann is now 12.5 lb over the carrying limit."]]);
+    assert.deepEqual([await say(2, 0), await say(1, 12.5)], [[], []]);
+  });
+});
+
 test("greyed between the paint and the press: the reason, and nothing is sent", async () => {
   withStash();
   await asPlayer(async () => {

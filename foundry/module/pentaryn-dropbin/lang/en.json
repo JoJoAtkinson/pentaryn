@@ -19,6 +19,7 @@
       "refused": "{label}: {reason}",
       "notLootable": "That cannot be taken from here.",
       "left": "Left behind: {items}",
+      "over": "{name} is now {over} lb over the carrying limit.",
       "amount": "{quantity} × {name}",
       "failed": "That did not work. Look before you try again; the console says more."
     },

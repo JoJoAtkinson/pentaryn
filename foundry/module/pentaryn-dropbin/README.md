@@ -106,7 +106,7 @@ native *Take All* is already there. **Needs a GM online.**
 
 **With `pentaryn-stash` active, three buttons instead** (0.5.0): *Share the load*, *I'll carry it* and *Keep it*, for the character Loot all would have used. What each does is the stash's business → [its README](../pentaryn-stash/README.md).
 - In the footer they take everything, coins too. For one item (its whole stack, no coins): right-click its row, or press the row's *Take…*. A GM finds *Never loot this* in the same menu.
-- Grey ones say why, in the stash's words: in a fight, too far away, locked, not pinned, empty. A press that is refused after all, and anything left behind, is a toast; who got what is the stash's whisper.
+- Grey ones say why, in the stash's words: in a fight, too far away, locked, not pinned, empty. A press that is refused after all, and anything left behind, is a toast, and so is *Keep it* putting them over their carrying limit; who got what is the stash's whisper.
 - Item Piles' Split, Take All, Take and quantity boxes are hidden while ours show. Coins alone, or part of a stack, therefore have no button; dragging an item from the window onto a sheet is still Item Piles' own transfer and leaves it private.
 - Not shown, with Item Piles' own controls back: merchants, vaults, a GM with no character, a GM at a locked or closed chest, and a stash that cannot answer (one console warning).
 

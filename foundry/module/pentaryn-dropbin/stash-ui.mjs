@@ -114,7 +114,8 @@ const amount = ({ name, quantity }) => (quantity === 1 ? name : _loc("PENTARYN_D
 
 /**
  * One button, for everything or for one item. The stash whispers who got what; only what it cannot say
- * there is a toast: a refusal, and what stayed behind (nothing at all may have fitted anybody).
+ * there is a toast: a refusal, what stayed behind (nothing at all may have fitted anybody), and that
+ * *Keep it* was too much to carry, since that whisper goes to the GM alone.
  */
 async function press(app, whoFor, mode, item = null) {
   if (busy.has(app)) return;
@@ -128,6 +129,8 @@ async function press(app, whoFor, mode, item = null) {
     const answer = await lootThrough(app.actor, who, mode, item);
     if (!answer.ok) ui.notifications.warn(answer.reason);
     else if (answer.left?.length) ui.notifications.info(_loc("PENTARYN_DROPBIN.stashLoot.left", { items: answer.left.map(amount).join(", ") }));
+    const mine = answer.ok && mode === "keep" ? answer.got?.[0] : null;
+    if (mine?.over > 0) ui.notifications.warn(_loc("PENTARYN_DROPBIN.stashLoot.over", { name: mine.name, over: mine.over }));
   } catch (err) {
     console.warn(`${MODULE} | stash loot`, err);
     ui.notifications.error(_loc("PENTARYN_DROPBIN.stashLoot.failed"));
