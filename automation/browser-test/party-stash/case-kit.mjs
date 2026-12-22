@@ -22,6 +22,7 @@ export async function shareOnSheet(t, k, name, via = "icon") {
   }
   await waitFor(async () => has(await t.docs(), k, name)[0]?.shared, `${name} to be shared`);
   await p.closeSheet();
+  await sleep(300);   // the module gathers changes for 80 ms: an open window shows this one 50 to 100 ms after the GM's page knows it
 }
 
 /** Open the stash on each of `keys` and hand back what each shows. */

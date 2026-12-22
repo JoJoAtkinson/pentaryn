@@ -49,6 +49,8 @@ The 404 lines and Argon's `_onUpdateCombat … innerHTML` (enhancedcombathud, wh
 
 Each case records `activeGM`: whose client carried the writes out. Another job's GM page of a higher role ("ZZ GM8") takes over from the bot while it is online. On 2026-12-22 one single loot, answered by such a page, was refused as "already took that" although the thing was in the pile; it did not happen again with the bot, nor with a GM that logged in before or after the pile was made. Look at `activeGM` first when a loot is refused for no reason.
 
+A window that is open shows a change 50 to 100 ms after the documents have it (the module gathers a burst for 80 ms). After waiting for the documents, wait for the screen too (`waitStash`), or the check reads the moment before: L12 failed once that way.
+
 Every case resets its own state, so any one runs alone. A case that ends in an exception closes all player contexts, so the next starts clean.
 
 A player's actions are real input (click, double click, right click, drag, keys). The GM's preparation (moving a token to another map, unpinning, starting a fight, crafting a date) goes through the API on the suite's GM page, and "a crafted request" is by nature a call from a player's page.

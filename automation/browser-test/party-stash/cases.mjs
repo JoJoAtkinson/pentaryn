@@ -533,7 +533,8 @@ add("L12", "Equipped, attuned, unidentified, in a bag, a whole bag; no real name
     await a.rowIcon("ZZ Potion of Secret Truename");
     await waitDocs(t, x => has(x, "A", "ZZ Potion of Secret Truename")[0]?.shared, "the unidentified one shared");
     await a.closeSheet();
-    let b = await t.p("B").openStash();
+    await t.p("B").openStash();
+    let b = await t.p("B").waitStash(x => row(x, "ZZ Cloudy Vial"), "the vial on B's screen");
     const vial = row(b, "ZZ Cloudy Vial");
     t.check(vial && vial.section === "unidentified" && vial.code === "Q7", "under its unidentified name and code, in Unidentified", vial);
     await t.p("B").openCard("ZZ Cloudy Vial");
@@ -557,7 +558,8 @@ add("L12", "Equipped, attuned, unidentified, in a bag, a whole bag; no real name
     await a.menuClick("Share with party");
     await waitDocs(t, x => has(x, "A", "ZZ Map Case")[0]?.shared, "the thing in the bag shared");
     await a.closeWindows();
-    b = await t.p("B").openStash();
+    await t.p("B").openStash();
+    b = await t.p("B").waitStash(x => row(x, "ZZ Map Case"), "the thing in the bag on B's screen");
     t.check(row(b, "ZZ Map Case") && !row(b, "ZZ Satchel") && !row(b, "ZZ Chalk"), "its own row; the private bag and its other things are not listed", names(b));
     await t.p("B").take("ZZ Map Case", { carrier: hero("A") });
     d = await waitDocs(t, x => has(x, "B", "ZZ Map Case").length === 1, "B to get the thing out of the bag");
@@ -566,7 +568,8 @@ add("L12", "Equipped, attuned, unidentified, in a bag, a whole bag; no real name
 
     // a whole bag
     await shareOnSheet(t, "A", "ZZ Field Pack");
-    b = await t.p("B").openStash();
+    await t.p("B").openStash();
+    b = await t.p("B").waitStash(x => row(x, "ZZ Field Pack"), "the bag on B's screen");
     t.check(row(b, "ZZ Field Pack") && !row(b, "ZZ Rope Coil") && !row(b, "ZZ Camp Gem"), "one row for the bag", names(b));
     await t.p("B").expand("ZZ Field Pack");
     b = await t.p("B").waitStash(x => x.inner.length === 2, "the bag to open");
