@@ -242,10 +242,35 @@
  {
   "id": "map-31",
   "kind": "indirect",
-  "prompt": "session's starting and the whole group is scattered across different maps — I want every player who's online pulled onto the tavern map with me, pets and summons too",
+  "prompt": "session's starting and the whole group is scattered across different maps \u2014 I want every player who's online pulled onto the tavern map with me, pets and summons too",
   "expected": [
    "pins",
    "scene-links"
+  ]
+ },
+ {
+  "id": "map-32",
+  "kind": "direct",
+  "prompt": "duggar shared a rope and marwen says its not in her party stash window at all, why",
+  "expected": [
+   "stash"
+  ]
+ },
+ {
+  "id": "map-33",
+  "kind": "indirect",
+  "prompt": "they pressed share the load on the bandit chest and bazgar ended up with basically all of it, is that right?",
+  "expected": [
+   "stash"
+  ]
+ },
+ {
+  "id": "map-34",
+  "kind": "confusable",
+  "prompt": "marwen's player re-synced from d&d beyond and the potion she handed to duggar last week is back on her sheet",
+  "expected": [
+   "stash",
+   "importer"
   ]
  }
 ]

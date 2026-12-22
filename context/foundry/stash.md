@@ -1,0 +1,102 @@
+---
+title: Pentaryn Stash
+status: active
+last_modified: 2026-12-21
+tags: [foundry, module, pentaryn-stash, loot, inventory]
+---
+
+# The shared party stash (`pentaryn-stash`)
+
+**Read this when:** a player cannot see or cannot take a shared item, loot was shared out in a way that looks wrong, a stash row is grey, somebody is over their weight, coins sit in the party purse, or an item doubled or vanished after a D&D Beyond sync since it was shared. **Not this file:** corpses, locks, *Never loot this* and the lost-item ledger → [`pentaryn-dropbin`](../../foundry/module/pentaryn-dropbin/README.md) · pinning a character to a player → [`pins.md`](pins.md) · D&D Beyond corrections → [`importer.md`](importer.md) · code, flags and how a move is made safe → [the module README](../../foundry/module/pentaryn-stash/README.md) · why it is built this way → [`../plans/party-stash-2026-12.md`](../plans/party-stash-2026-12.md).
+
+## At the table
+
+The stash is a **view, not a box**. A shared item stays on whoever carries it, with its weight. The window lists every shared item the player's character knows of and says who has it, and anyone in reach can take it over without asking.
+
+**Open it** with Alt+S, the sack button on the token toolbar, or the sack button in the title bar of a character sheet.
+
+- **Share something:** right-click the item on the sheet → *Share with party*, or press the small icon on its row. *Make private* takes it back; only the carrier (or you) can. Equipped or attuned things must come off first.
+- **Take something:** *I'll carry it* on its row. A stack asks how many. It stays shared. Going over the carrying limit is allowed, with a warning.
+- **A shared bag** is one row that opens. Taking one thing out of it moves only that thing.
+- **Reach is line of sight, passed along:** whoever you see, whoever they see, and so on. Walls and closed doors break it. Distance and darkness do not, nor does the map a player happens to be looking at: only where the pinned tokens stand counts. Out of reach is grey with the reason, and rows never move.
+- **You know about an item only if you were in reach when it was shared, or somebody told you.** A thing a character does not know is not in their window at all. A line at the top says when somebody in reach does not know some of yours; *Tell them* tells everyone in reach all you know.
+- **In a fight** a player's claim is refused ("In a fight, ask the GM"). Only the people in that fight are held back.
+- **Six groups:** Unidentified, Potions & scrolls, Weapons & armor, Magic items & wands, Tools & gear, Treasure. A wrong guess is fixed for good, for everyone, with right-click → *Move to…*.
+- **New** shows for nine real days after the party got a thing. **History** keeps the last 200 events, each only for those who knew the item then.
+
+### Looting
+
+Three buttons stand in the loot window where *Loot all* and *Split* were, and in each item's menu (*Take…*, or right-click):
+
+| Button | Shared? | Goes to | Coins |
+|---|---|---|---|
+| **Share the load** | yes | everyone connected to the looter, by weight | split evenly, the odd ones to the looter |
+| **I'll carry it** | yes | the looter | into a Party Purse on the looter |
+| **Keep it** | no | the looter | into the looter's own purse |
+
+*Share the load* gives heavy things (over 2 lb) to whoever has the most room, heaviest first. Light things (potions, scrolls, wands, gems) are drawn at random and lean toward whoever already carries that kind, up to 6 to 1. Nobody goes over their limit; what fits nobody stays in the pile and is named. It does not work in a fight; the other two do. A single item brings no coins.
+
+The **Party Purse** is an ordinary container on one person. It appears with the first *I'll carry it* on a pile that has coins. *Put in* and *Take out* are on its row.
+
+## For the GM
+
+- **Who is the party:** every character pinned to a player ([`pins.md`](pins.md)), and nobody else. Nothing to set up. Unpin somebody and their rows leave every window (you get a whisper with what goes); pin them again and the rows are back. Their items never leave their sheet.
+- **Move anything, any time:** open the stash from the toolbar or with Alt+S (you see every shared item) and drag a row onto a portrait at the top, or onto a name in *By carrier*. Walls, fights and equipped things do not stop you.
+- **What you are told:** a whisper for every claim and loot. *Keep it* is whispered to you alone.
+- **A GM must be connected** for anything to move; the headless GM is enough. Without one the window still reads and says "No GM connected."
+- **D&D Beyond characters:** sharing or giving an item freezes it, so later edits to it on D&D Beyond do not arrive. That is the price of a sync not deleting or doubling it. Tell the players once. Keep D&D Beyond's live sync off (`selftest()` checks).
+- **Unidentified things** show under the name players see. You see that name in the stash too.
+
+## Settings that matter
+
+Configure Settings → Pentaryn Stash. Both apply at once, no reload.
+
+| Setting | Default | What it does |
+|---|---|---|
+| Light loot, up to (lb) | 2 | the line between "to whoever has room" and "to whoever collects these" |
+| Days an item stays New | 9 | 0 turns the pill off |
+
+The key is in Configure Controls → Pentaryn Stash. The stash needs **Pinning** on (Pentaryn Pins). Whether coins weigh anything in the split follows dnd5e's own currency-weight setting.
+
+## When something looks wrong
+
+Start with `game.pentaryn.stash.selftest()` in the GM's console: every line should be `ok`.
+
+| What you see | Why, and what to do |
+|---|---|
+| "Pinning is switched off" / "Only a character pinned to a player is in the party" | Turn Pinning on, or pin the character. |
+| Everybody is grey for one player | Their own token is the problem, and the line under the load bars says which: no token, or more than one. Delete the extra. |
+| One person is grey but stands right there | A wall or closed door between the tokens, another floor, or their player is not logged in. The row says which. `game.pentaryn.stash.reach({ actor: "Marwen" })` lists everyone with the reason. |
+| "He shared it and I don't see it" | They were not in reach at that moment. Bring them together, then the other player presses *Tell them*. |
+| "Marwen is using it" | It is equipped or attuned. She takes it off, or you drag the row. |
+| *Share the load* gave one person nearly everything | Heavy loot goes to the most free pounds. The load bars show who has room. |
+| Something stayed in the chest | It fits nobody under their limit, or another module refused it on that character. It is named in the toast; somebody can still press *I'll carry it*. |
+| "Somebody else is moving that right now" | Two requests met. Press again. If it stays, run `await game.pentaryn.stash.resume()` as GM; `selftest()` names a move left half done. |
+| "The GM's client did not answer" | It may still have gone through: look first. Then check the headless GM ([`headless-gm.md`](headless-gm.md)). |
+| An item she gave away is back after a D&D Beyond sync | The importer removes such copies after every sync and at GM login. By hand: `game.pentaryn.importer.ddbCorrections.apply("Marwen")` ([`importer.md`](importer.md)). |
+| A changed item on D&D Beyond does not update | It is frozen since it was shared. Edit it in Foundry. |
+| The loot window still has *Loot all* and *Split* | The stash is not active, or `pentaryn-dropbin` is older than 0.5.0. |
+| A thing looted by dragging it onto a sheet is private | A drag is Item Piles' own transfer and skips the stash. Share it on the sheet. |
+
+## API quick calls
+
+```js
+const stash = game.pentaryn.stash;
+stash.selftest();                                   // all ok?
+stash.reach({ actor: "Marwen" });                   // who is connected, and why the rest are not
+stash.view({ actor: "Marwen" }).rows;               // what her window lists
+stash.inspect("Marwen");                            // shared items, D&D Beyond markers, frozen count
+await stash.claim({ item: "Actor.….Item.…", actor: "Duggar", dryRun: true });   // what would happen
+await stash.resume({ dryRun: true });               // moves a reload left open
+```
+
+Every write takes `dryRun`, and answers `{ ok: false, code, reason }` with a sentence when it refuses. The whole contract: `stash.describe()`.
+
+## Known gaps
+
+- Only pinned characters carry shared things. No hired NPCs, mules or wagons yet.
+- Somebody whose player is absent is out of reach, their share of the loot too. You can drag it to somebody else.
+- No button makes an empty Party Purse: it comes with the first looted coins, or from `stash.purse.put({ coins: { gp: 1 }, actor: "Marwen" })`.
+- Taking a thing out of a shared bag on the sheet makes it private.
+- Where containers in the world set no Item Piles distance, they can be looted from anywhere on their floor, as before.
+- If the active GM changes in the very moment of a move, its History line can be missing. The move itself is right.
