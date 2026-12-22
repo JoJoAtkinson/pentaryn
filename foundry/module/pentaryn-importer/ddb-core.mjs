@@ -21,6 +21,8 @@
  *           (`source` is `_stats.compendiumSource`, or null; `sourceKey` the same uuid normalised by
  *           Foundry's parseUuid, `castKeys` each Cast activity's spell uuid normalised, by activity id —
  *           both optional, the raw uuid stands in)
+ *           `actor.stash`, optional: what pentaryn-stash's markers.plan answered for this actor —
+ *           { remove: [{ item: id, name }], clear: [{ marker, why }], error? }
  *   effect  { _id, name, disabled, transfer, duration: { value, units, expiry }, changes: [{ key, type, value, priority }], flags, keys? }
  *           (`changes` are the effect's `system.changes` (core 14), `keys` their keys)
  *   lookups { spells: { [uuid]: { name, system } | null }, phbSpells: [{ _id, name }] | null }
@@ -30,7 +32,9 @@
  *   { op: "updateItem",    itemId, data: { "<path>": value } }   batched into one updateEmbeddedDocuments
  *   { op: "createEffects", itemId, data: [effectData] }           deterministic `_id`s, created with keepId
  *   { op: "updateActor",   data: { "<path>": value } }            merged with the correction stamp
- *   { op: "deleteItem",    itemId }                                batched into one deleteEmbeddedDocuments
+ *   { op: "deleteItem",    itemId, stash? }                        batched into one deleteEmbeddedDocuments; `stash`
+ *                                                                  ones in their own, with the option pentarynStash
+ *   { op: "clearMarker",   marker, quiet: true }                  a pentaryn-stash marker dropped, in the actor update
  *   { op: "updateEffects", itemId, data: [{ _id, "<path>": value }] }  one updateEmbeddedDocuments("ActiveEffect") per item
  *
  * Ported from the 2026-10-19 fix scripts (scripts/foundry/fixes/): 2026-10-19-ddb-pc-cleanup.js
@@ -47,6 +51,9 @@ export const PHB_SPELLS = "dnd-players-handbook.spells";
 
 /** pentaryn-riders' flag scope: it reads `choice` on pick-one effects (its README, Data written). */
 export const RIDERS = "pentaryn-riders";
+
+/** pentaryn-stash: it says which copies a sync put back of items given away (its markers.plan). */
+export const STASH = "pentaryn-stash";
 
 /**
  * ddb-importer's per-item flag that makes a sync skip an item; the rules skip it too. Only
@@ -660,12 +667,77 @@ const upcastTargetCounts = {
 };
 
 /* -------------------------------------------------------------------------------------------- */
+/*  Rule 10 — an item given away through the party stash, put back by a sync                      */
+/* -------------------------------------------------------------------------------------------- */
+
+/** `itemId → { item, name }` for the copies the stash names that are here and not frozen. */
+export function stashRemovals(actor) {
+  const named = new Map((actor.stash?.remove ?? []).map(r => [r.item, r]));
+  return new Map((actor.items ?? []).filter(i => named.has(i._id) && !isFrozen(i)).map(i => [i._id, named.get(i._id)]));
+}
+
+const stashGivenAway = {
+  id: "stash-given-away",
+  label: "Items given away in the party stash that a sync put back",
+  doc: "A D&D Beyond item that left its character whole (claimed, looted over, handed to someone) is still "
+    + "listed on D&D Beyond, so the next sync puts a fresh copy back. pentaryn-stash leaves a marker on the "
+    + "character and its markers.plan names those copies (same D&D Beyond id and definition, never a frozen "
+    + "item): they are deleted with the option pentarynStash, so they are not logged as lost. Anything left "
+    + "inside a removed bag moves out of it. A marker is dropped only in the sync's own run: when the "
+    + "inventory that sync handed over no longer lists the id, or the item has come back.",
+  match: (actor, item) => stashRemovals(actor).has(item._id),
+  plan(actor, item) {
+    const name = stashRemovals(actor).get(item._id)?.name || item.name;
+    return {
+      changes: [{ op: "deleteItem", itemId: item._id, stash: true,
+        summary: `${name}: the sync's copy removed (given away in the party stash)` }],
+      notes: [],
+    };
+  },
+};
+
+/**
+ * The actor as the other rules should see it once `gone` is deleted, and the moves that gets it
+ * there: whatever stays (frozen items too) leaves a removed bag for the nearest bag that stays.
+ */
+function withoutStash(actor, gone) {
+  const all = new Map((actor.items ?? []).map(i => [i._id, i]));
+  const moves = [];
+  const items = [];
+  for (const item of actor.items ?? []) {
+    if (gone.has(item._id)) continue;
+    const bag = get(item, "system.container");
+    if (!bag || !gone.has(bag)) {
+      items.push(item);
+      continue;
+    }
+    const seen = new Set();
+    let to = bag;
+    while (to && gone.has(to) && !seen.has(to)) {
+      seen.add(to);
+      to = get(all.get(to), "system.container") ?? null;
+    }
+    if (to && gone.has(to)) to = null;
+    items.push({ ...item, system: { ...item.system, container: to } });
+    moves.push({ rule: stashGivenAway.id, op: "updateItem", item: item.name, itemId: item._id, data: { "system.container": to },
+      summary: `${item.name}: moved out of the removed ${gone.get(bag)?.name || "bag"}` });
+  }
+  return { view: { ...actor, items }, moves };
+}
+
+/** The markers the stash says to drop; `quiet`: housekeeping, not worth a chat line of its own. */
+const markerClears = actor => (actor.stash?.clear ?? []).map(({ marker, why }) => ({
+  rule: stashGivenAway.id, op: "clearMarker", item: null, marker, quiet: true,
+  summary: `party stash marker ${marker} dropped (${why === "back" ? "the item is back" : "no longer on D&D Beyond"})`,
+}));
+
+/* -------------------------------------------------------------------------------------------- */
 /*  The rule table and the planner                                                                */
 /* -------------------------------------------------------------------------------------------- */
 
 /** Every rule, in the order it runs. A new rule is a row here plus a table in test/ddb-core.test.mjs. */
-export const RULES = Object.freeze([apparelAsEquipment, freeCastInnate, castSelfUses, staleCastCache, transmutersStone, reactionExpiry, largeFormSize,
-  activityEffectLevels, upcastTargetCounts]);
+export const RULES = Object.freeze([stashGivenAway, apparelAsEquipment, freeCastInnate, castSelfUses, staleCastCache, transmutersStone,
+  reactionExpiry, largeFormSize, activityEffectLevels, upcastTargetCounts]);
 
 /**
  * Plan the corrections for one snapshot. Pure: never mutates its inputs.
@@ -678,18 +750,28 @@ export function planCorrections(actor, lookups = {}, { rules = RULES } = {}) {
   const changes = [];
   const notes = [];
   const frozen = [];
-  for (const item of actor.items ?? []) {
+  const run = (rule, view, item) => {
+    if (!rule.match(view, item)) return;
+    const out = rule.plan(view, item, lookups);
+    for (const c of out.changes ?? []) changes.push({ rule: rule.id, item: c.itemId ? item.name : null, ...c });
+    for (const n of out.notes ?? []) notes.push({ rule: rule.id, ...n });
+  };
+  // the stash's removals first: an item about to be deleted gets no other correction, and is no
+  // evidence for one (the stone's darkvision and CON-save checks)
+  const stash = rules.includes(stashGivenAway);
+  const gone = stash ? stashRemovals(actor) : new Map();
+  for (const item of actor.items ?? []) if (gone.has(item._id)) run(stashGivenAway, actor, item);
+  const { view, moves } = gone.size ? withoutStash(actor, gone) : { view: actor, moves: [] };
+  changes.push(...moves);
+  if (stash && actor.stash?.error) notes.push({ rule: stashGivenAway.id, item: null, note: `the party stash did not answer: ${actor.stash.error}` });
+  for (const item of view.items ?? []) {
     if (isFrozen(item)) {
       frozen.push(item.name);
       continue;
     }
-    for (const rule of rules) {
-      if (!rule.match(actor, item)) continue;
-      const out = rule.plan(actor, item, lookups);
-      for (const c of out.changes ?? []) changes.push({ rule: rule.id, item: c.itemId ? item.name : null, ...c });
-      for (const n of out.notes ?? []) notes.push({ rule: rule.id, ...n });
-    }
+    for (const rule of rules) run(rule, view, item);
   }
+  if (stash) changes.push(...markerClears(actor));
   return { actor: { id: actor.id, name: actor.name }, importId: actor.importId ?? null, changes, notes, frozen };
 }
 

@@ -117,6 +117,8 @@
       "sideEffects": [
         "updates/retypes the character's Items",
         "deletes stale cached spell copies (flags.dnd5e.cachedFor) of repointed Cast activities",
+        "with pentaryn-stash: deletes the copies a sync put back of items given away (operation option pentarynStash) and moves what is left out of a removed bag",
+        "in the sync's own run only: drops pentaryn-stash markers (flags.pentaryn-stash.markers.<ddbId>)",
         "creates ActiveEffects (flags.pentaryn-riders.stone, flags.pentaryn-riders.choice)",
         "updates the actor's base data",
         "stamps flags.pentaryn-importer.ddbCorrections",
@@ -162,13 +164,15 @@
       "flags.pentaryn.*",
       "flags.pentaryn-importer.ddbCorrections",
       "flags.pentaryn-riders.stone",
-      "flags.pentaryn-riders.choice"
+      "flags.pentaryn-riders.choice",
+      "flags.pentaryn-stash.markers"
     ],
     "reads": [
       "flags.ddbimporter.importId",
       "flags.ddbimporter.ignoreItemImport",
       "flags.dnd5e.cachedFor",
-      "flags.pentaryn-riders.stone"
+      "flags.pentaryn-riders.stone",
+      "api:pentaryn-stash.markers.plan"
     ]
   },
   "errors": [

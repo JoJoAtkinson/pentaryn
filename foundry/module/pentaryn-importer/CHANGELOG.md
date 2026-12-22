@@ -1,5 +1,11 @@
 # Changelog — Pentaryn Importer (`pentaryn-importer`)
 
+## 1.5.0 — 2026-12-21 — a sync no longer duplicates what the party stash gave away
+
+- **[declared] New rule `stash-given-away`** (party stash plan §4). With `pentaryn-stash` active, every correction run asks its `markers.plan` which copies a D&D Beyond sync put back of items that left the character, deletes them with the operation option `pentarynStash` (dropbin's ledger skips them), and moves whatever stays inside a removed bag to the nearest bag that stays. The sync listener hands it the sync's `ddbCharacter` and drops the markers it names (no longer on D&D Beyond, or back again); the GM-ready sweep, the API and the relay never drop one. A delete that fails keeps every marker; a stash that throws is reported and leaves the actor unstamped, so the next sweep asks again. A removed item gets no other correction. No marker, or no stash: nothing changes.
+- `module.json` recommends `pentaryn-stash`. New writes: `flags.pentaryn-stash.markers.<ddbId>` (deleted, as the stash's contract asks), `system.container`. The version bump re-runs the corrections once on every DDB character at the next GM login.
+- A run whose only change is a dropped marker sends no chat line.
+
 ## 1.4.0 — 2026-12-20 — Aid's level effects (feedback Bi4L9A)
 
 - **1.4.1 (2026-12-20).** Rule `upcast-target-counts`: a DDB Bless or Enhance Ability with a fixed target count gets the PHB formula.
