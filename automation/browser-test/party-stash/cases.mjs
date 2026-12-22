@@ -89,8 +89,8 @@ add("L2", "The middle player steps away: the far side greys within a second, row
     const before = (await screens(t, ["A", "C", "D"])).A;
     t.check(before.rows.length === 4 && before.rows.every(r => !r.out), "all four in colour to start", before.rows);
     await t.p("A").ev(`
-      window.__lag = { moved: null, grey: null };
-      Hooks.on("updateToken", (doc, ch) => { if (doc.id === A && "x" in ch) window.__lag.moved = performance.now(); });
+      window.__lag = { moves: [], grey: null };
+      Hooks.on("updateToken", (doc, ch) => { if (doc.id === A && "x" in ch) window.__lag.moves.push(performance.now()); });
       new MutationObserver(() => {
         const rows = [...document.querySelectorAll("#pentaryn-stash-window .pst-row")];
         if (window.__lag.grey === null && rows.some(r => r.classList.contains("pst-out"))) window.__lag.grey = performance.now();
@@ -99,8 +99,10 @@ add("L2", "The middle player steps away: the far side greys within a second, row
     await t.p("B").walk(["right", "right"]);
     const s = await t.p("A").waitStash(x => row(x, "ZZ C Gem")?.out && row(x, "ZZ D Gem")?.out, "C and D grey on A's screen");
     const lag = await t.p("A").ev("return window.__lag");
-    t.note("greyAfterStepMs", lag.grey - lag.moved);
-    t.check(lag.moved !== null && lag.grey !== null && lag.grey - lag.moved <= 1000, "greyed within a second of the step", lag);
+    // the first of the two steps may already break the line: counted from the step before the grey
+    const step = lag.moves.filter(at => at <= lag.grey).at(-1) ?? null;
+    t.note("greyAfterStepMs", Math.round(lag.grey - step));
+    t.check(step !== null && lag.grey - step <= 1000, "greyed within a second of the step", lag);
     t.check(!row(s, "ZZ B Gem").out && !row(s, "ZZ A Gem").out, "B (in the niche) and A stay in colour", s.rows);
     t.check(row(s, "ZZ C Gem").reason === sight("C") && row(s, "ZZ D Gem").reason === sight("D"), "the reason names who is out of sight", s.rows.map(r => r.reason));
     t.check(row(s, "ZZ C Gem").take === "off" && row(s, "ZZ D Gem").take === "off", "not claimable", s.rows.map(r => r.take));
@@ -446,6 +448,13 @@ add("L10", "Two players press loot buttons on one pile together: every item in o
       await waitDocs(t, x => !x.piles.Heap?.items.length, "the pile to be taken", { timeout: 15_000 });
       await sleep(2500);
       const d = await t.docs(), after = census(d);
+      // "I'll carry it" puts the coins into a Party Purse on the looter, the one new thing there may be: when that press won, once, with all nine
+      const purses = Object.entries(d.heroes).flatMap(([k, h]) => h.items.filter(i => i.name === "Party Purse").map(i => ({ k, q: i.q, coins: i.coins, shared: i.shared })));
+      if (purses.length) {
+        const by = ["A", "B"].indexOf(purses[0].k);
+        t.check(purses.length === 1 && modes[by] === "carry" && purses[0].q === 1 && purses[0].shared && JSON.stringify(purses[0].coins) === JSON.stringify({ gp: 9 }), `run ${run + 1}: one shared Party Purse, on who pressed "I'll carry it", with the coins`, purses);
+        delete after["Party Purse"];
+      }
       t.check(Object.keys(before).every(n => after[n] === before[n]) && Object.keys(after).every(n => n in before), `run ${run + 1} (${modes.join(" + ")}): every unit in exactly one place`, { before, after });
       t.check(JSON.stringify(coinsAll(d)) === JSON.stringify(money), `run ${run + 1}: coins neither lost nor doubled`, { money, after: coinsAll(d) });
       t.check((await t.gm.intents()).every(i => i.state === "done"), `run ${run + 1}: no move left open`, await t.gm.intents());

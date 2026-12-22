@@ -16,10 +16,12 @@ First time, and again after a teardown: paste `setup.js` into `mcp__foundry__eva
     node run.mjs all                    # every case, L4 with 50 same-instant runs
     node run.mjs L4 --runs 50           # one case
     node run.mjs L1,L7a,L12             # several
-    node run.mjs L11 --stop-bot         # also the real "no GM": stops and starts foundry-headless-gm
+    node run.mjs L11 --stop-bot         # also the real "no GM": the case runs while the headless GM restarts
     node run.mjs all --keep             # leave the documents afterwards, to look
 
-Other flags: `--browser-url http://<gateway>:9334`, `--out <dir>`, `--bot <name of the headless GM user>`.
+Other flags: `--browser-url http://<gateway>:9334`, `--out <dir>`, `--bot <name of the headless GM user>`, `--guard <script>` (or `FOUNDRY_GUARD`): when somebody else restarts the same server meanwhile. `<script> epoch` prints something that changes with every restart of the server or its GM bot, `<script> wait` returns when both are up, `<script> bot stash` restarts the bot. A case that a restart hit is thrown away and run again, neither a pass nor a failure (`interrupted` in the results).
+
+The whole suite takes about 10 minutes.
 
 Results: `out/<time>/results.json` (per case: status pass/fail/error/skip, every check with its detail, notes, page errors, screenshot paths) and `out/<time>/shots/`. The exit code is 1 when anything failed. `out/` is not committed.
 
@@ -39,10 +41,14 @@ At the end the runner runs `teardown.js`, which removes everything except the "Z
 
 ## Things to know
 
+What a case must do like a hand, or it tests nothing: press a menu or a tab only once it stands still (`hover` waits for it); hold a move key (core reads the keys 50 ms after the press) and use WASD, because in core 14 the arrows pan the map; end a drag with a few small moves on the target (Chrome drops only where a `dragover` was answered); give a pile's items ids before Item Piles gets them, or only the last one arrives.
+
+The 404 lines and Argon's `_onUpdateCombat … innerHTML` (enhancedcombathud, when a fight starts for somebody who has no HUD open) in `pageErrors` are not the stash's.
+
 Every case resets its own state, so any one runs alone. A case that ends in an exception closes all player contexts, so the next starts clean.
 
 A player's actions are real input (click, double click, right click, drag, keys). The GM's preparation (moving a token to another map, unpinning, starting a fight, crafting a date) goes through the API on the suite's GM page, and "a crafted request" is by nature a call from a player's page.
 
-L11 "no GM" is by default simulated on the player's client (`game.users.activeGM` answers null there); `--stop-bot` does it for real and takes the MCP bridge away for that moment. L11 and L13f close the suite's GM page so that only the headless bot is GM. L13a needs "ZZ Stash GM0" to be the active GM: it is skipped when a GM of higher role (the movement tests' "ZZ GM8", or "Gamemaster") is online.
+L11 "no GM" is by default simulated on the player's client (`game.users.activeGM` answers null there); `--stop-bot` does it for real, in the half minute the headless GM needs to restart, and takes the MCP bridge away for that moment. L11 and L13f close the suite's GM page so that only the headless bot is GM. L13a needs "ZZ Stash GM0" to be the active GM: it is skipped when a GM of higher role (the movement tests' "ZZ GM8", or "Gamemaster") is online.
 
 L2 ("within a second") and L16 ("within 300 ms") are timings: run them on the GPU Chrome and not under load. L16's latency is added on the players' sockets (150 ms each way), because CDP throttling does not reach websockets.

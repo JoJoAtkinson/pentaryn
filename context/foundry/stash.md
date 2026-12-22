@@ -15,7 +15,7 @@ The stash is a **view, not a box**. A shared item stays on whoever carries it, w
 
 **Open it** with Alt+S, the sack button on the token toolbar, or the sack button in the title bar of a character sheet.
 
-- **Share something:** right-click the item on the sheet → *Share with party*, or press the small icon on its row. *Make private* takes it back; only the carrier (or you) can. Equipped or attuned things must come off first.
+- **Share something:** right-click the item on the sheet → *Share with party*, or press the small icon on its row (a bag has it on its picture, above the rows). *Make private* takes it back; only the carrier (or you) can. Equipped or attuned things must come off first.
 - **Take something:** *I'll carry it* on its row. A stack asks how many. It stays shared. Going over the carrying limit is allowed, with a warning.
 - **A shared bag** is one row that opens. Taking one thing out of it moves only that thing.
 - **Reach is line of sight, passed along:** whoever you see, whoever they see, and so on. Walls and closed doors break it. Distance and darkness do not, nor does the map a player happens to be looking at: only where the pinned tokens stand counts. Out of reach is grey with the reason, and rows never move.
@@ -45,6 +45,7 @@ The **Party Purse** is an ordinary container on one person. It appears with the 
 - **What you are told:** a whisper for every claim and loot. *Keep it* is whispered to you alone; the player only gets a warning on their own screen when it is too much to carry.
 - **A GM must be connected** for anything to move; the headless GM is enough. Without one the window still reads and says "No GM connected."
 - **D&D Beyond characters:** sharing or giving an item freezes it, so later edits to it on D&D Beyond do not arrive. That is the price of a sync not deleting or doubling it. Tell the players once. Keep D&D Beyond's live sync off (`selftest()` checks).
+- **Never loot this** holds in any pile or chest: right-click the thing in the loot window. The buttons leave it there.
 - **Unidentified things** show under the name players see. You see that name in the stash too.
 
 ## Settings that matter

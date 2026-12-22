@@ -136,6 +136,8 @@ export class Client {
         await new Promise(done => setTimeout(done, 60));
         const was = r;
         r = node.getBoundingClientRect();
+        const opening = document.getAnimations().some(a => a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().endTime) && a.effect.target?.contains?.(node));
+        if (opening) return { covered: "still moving" };
         if (Math.abs(r.x - was.x) + Math.abs(r.y - was.y) + Math.abs(r.width - was.width) + Math.abs(r.height - was.height) > 1) return { covered: "still moving" };
         if (!r.width || !r.height) return { covered: "not visible" };
         const x = r.x + r.width / 2, y = r.y + r.height / 2;
@@ -152,7 +154,15 @@ export class Client {
   }
 
   async click(finder, arg, what, { button = "left", timeout } = {}) {
-    const spot = await this.hover(finder, arg, what, { timeout });
+    let spot = await this.hover(finder, arg, what, { timeout });
+    // look again right before the press: a busy page may lay a menu out late, and the neighbour's entry would get the click
+    for (let i = 0; i < 5; i++) {
+      await sleep(40);
+      const again = await this.hover(finder, arg, what, { timeout });
+      const still = Math.abs(again.x - spot.x) + Math.abs(again.y - spot.y) < 2;
+      spot = again;
+      if (still) break;
+    }
     await this.page.mouse.down({ button });
     await this.page.mouse.up({ button });
     return spot;
@@ -483,8 +493,8 @@ export class Player extends Client {
     for (const step of steps) {
       const [code, dx, dy] = ways[step];
       const from = await this.tokenDoc();
-      // core reads the keys that are down 50 ms after the press (ClientKeybindings #handleMovement): a finger holds them longer
-      await this.key(code, null, { hold: 90 });
+      // core reads the keys that are down 50 ms after the press (ClientKeybindings #handleMovement): a finger holds them longer (and a busy page reads them late)
+      await this.key(code, null, { hold: 300 });
       await waitFor(async () => { const t = await this.tokenDoc(); return t.x === from.x + dx && t.y === from.y + dy; }, `${this.label}: the token to step ${step}`);
       await sleep(350);
     }
