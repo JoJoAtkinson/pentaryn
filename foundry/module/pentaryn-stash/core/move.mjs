@@ -9,8 +9,12 @@
  *     `flags.pentaryn-stash.stamp = <request id>`, so "already applied" can be read back;
  *   - a source is reduced or deleted only after everything it gives has arrived.
  *
- * Order of writes: intent → creates, raises and coins received → markers → reduces and coins given
- * → history → intent done.
+ * Order of writes: intent → creates, raises and coins received → (decideIntent again) → markers →
+ * reduces → deletes → coins given → history → intent done.
+ *
+ * A stamp remembers only the LAST move, and an absolute number written late undoes whatever was
+ * written in between. So one tab at a time writes, one move at a time, and a move left open is
+ * finished before the next one is planned: the steps are in the README, "Two sessions / who writes".
  */
 
 import { hashId, newItemId } from "./ids.mjs";
@@ -33,13 +37,15 @@ export const MOVE_OPTION = "pentarynStash";
  *   to: actor uuid; id: the new item's _id; source: item id on `from`; parent: the new container's
  *   id; flag: the whole flags.pentaryn-stash object to write on the copy. Parents come first.
  *   source null: a new Party Purse holding `coins` (purseData), not a copy (copyData).
- * @property {{ to: string, id: string, source: string, was: number, quantity: number, take: number, since: number|null }[]} raise
- *   merge into the stack `id` on `to`: quantity is the absolute new number
- * @property {{ id: string, was: number, quantity: number }[]} reduce  on `from`; quantity 0: delete
+ * @property {{ to: string, id: string, parts: { source: string, take: number }[], was: number, quantity: number, take: number, since: number|null }[]} raise
+ *   merge into the stack `id` on `to`: quantity is the absolute new number, take what `parts` add up
+ *   to (two stacks on `from` may join the same one). Written with stackData
+ * @property {{ id: string, was: number, quantity: number }[]} reduce  on `from`; quantity 0: delete, else stackData
  * @property {{ doc: string, side: "in"|"out", was: Record<string, number>, set: Record<string, number> }[]} coins
- *   doc: uuid of an actor or of a container item; set: absolute amounts
+ *   doc: uuid of an actor or of a container item; set: absolute amounts. Written with coinData
  * @property {{ actor: string, marker: object }[]} mark      D&D Beyond markers to leave (core/markers.mjs)
  * @property {{ actor: string, id: string }[]} unmark        markers to drop: the item came back
+ * @property {string|null} tab  the socket id of the tab that writes it; the glue fills it in as it stores the record
  * @property {"open"|"done"} state
  * @property {object|null} result  the answer, once done: a repeated request gets it again
  */
@@ -84,7 +90,8 @@ function coinChange(have, coins, sign) {
  * @param {object} p
  * @param {string} p.requestId  @param {string} p.kind  @param {string} p.by  @param {number} p.now
  * @param {{ uuid: string, id?: string, ddb?: boolean, items: import("./item.mjs").ItemCut[] }} p.from
- *   items cut with `{ sig: true }`; ddb: a D&D Beyond character, who keeps a marker for what leaves whole
+ *   items cut with `{ sig: true }`; id: the giving member's (none for a pile), who goes on knowing what
+ *   they gave away; ddb: a D&D Beyond character, who keeps a marker for what leaves whole
  * @param {Record<string, { uuid: string, items: import("./item.mjs").ItemCut[], markers?: string[] }>} p.to  by member id
  * @param {{ id: string, to: string, quantity: number }[]} p.gives  top-level items; a bag brings its contents
  * @param {"shared"|"private"} p.how
@@ -96,7 +103,8 @@ function coinChange(have, coins, sign) {
  */
 export function planMove({ requestId, kind, by, now, from, to, gives, how, knownBy = [], coins = [], newPurse = null }) {
   const map = byId(from.items);
-  const intent = { v: 1, id: requestId, kind, by, at: now, from: from.uuid, create: [], raise: [], reduce: [], coins: [], mark: [], unmark: [], state: "open", result: null };
+  const intent = { v: 1, id: requestId, kind, by, at: now, from: from.uuid, create: [], raise: [], reduce: [], coins: [], mark: [], unmark: [], tab: null, state: "open", result: null };
+  const learns = from.id ? [...knownBy, from.id] : knownBy;
   const taken = new Map();                         // source id → pieces leaving
 
   for (const g of gives) {
@@ -104,7 +112,7 @@ export function planMove({ requestId, kind, by, now, from, to, gives, how, known
     const receiver = to[g.to];
     const contents = contentsOf(item, from.items);
     taken.set(item.id, (taken.get(item.id) ?? 0) + g.quantity);
-    const list = withKnowers(listOf(item, map), knownBy);
+    const list = withKnowers(listOf(item, map), learns);
     const flag = flagFor(how, { existing: item.flag, now, knownBy: list, group: item.flag.group });
     const stack = item.type === "container" ? null : receiver.items.find(t => canMerge(t, item, flag));
     if (stack) {
@@ -112,8 +120,10 @@ export function planMove({ requestId, kind, by, now, from, to, gives, how, known
       if (earlier) {
         earlier.quantity += g.quantity;
         earlier.take += g.quantity;
+        earlier.since = Math.max(earlier.since ?? 0, flag.since);
+        earlier.parts.push({ source: item.id, take: g.quantity });
       } else {
-        intent.raise.push({ to: receiver.uuid, id: stack.id, source: item.id, was: stack.quantity,
+        intent.raise.push({ to: receiver.uuid, id: stack.id, parts: [{ source: item.id, take: g.quantity }], was: stack.quantity,
           quantity: stack.quantity + g.quantity, take: g.quantity, since: Math.max(stack.flag.since ?? 0, flag.since) || null });
       }
     } else {
@@ -121,7 +131,7 @@ export function planMove({ requestId, kind, by, now, from, to, gives, how, known
       intent.create.push({ to: receiver.uuid, id: newId(item), source: item.id, parent: null, quantity: g.quantity, flag });
       for (const i of parentsFirst(contents, map)) {
         const inner = i.flag.shared && how === "shared"
-          ? flagFor("shared", { existing: i.flag, now, knownBy: withKnowers(i.flag.knownBy, knownBy) })
+          ? flagFor("shared", { existing: i.flag, now, knownBy: withKnowers(i.flag.knownBy, learns) })
           : flagFor("private", { existing: i.flag, now });
         intent.create.push({ to: receiver.uuid, id: newId(i), source: i.id, parent: newId(map.get(i.container)), quantity: i.quantity, flag: inner });
         taken.set(i.id, i.quantity);
@@ -175,11 +185,12 @@ function parentsFirst(contents, map) {
 
 /**
  * What an intent still needs, read off the world: the ONE path every tab writes through — the tab
- * that made it, a second tab that got the same request, and the active GM at login for whatever a
- * reload left open. Write exactly the rows it returns, in the order above, then ask nothing more.
+ * that made it, a second tab that takes over, and the active GM at login for whatever a reload left
+ * open. Write its create, raise and "in" coin rows, ask again, then write the rest.
  *
  * Quantities come back recomputed from what is there now (somebody may have drunk a potion since),
- * still as absolute numbers: two tabs looking at the same world write the same thing.
+ * still as absolute numbers: two tabs looking at the same world write the same thing. Nothing is
+ * given that the source no longer has, and nothing is taken for a receiver who is gone.
  *
  * @param {Intent} intent
  * @param {object} seen
@@ -197,6 +208,7 @@ function parentsFirst(contents, map) {
 export function decideIntent(intent, seen, { start = false } = {}) {
   const stamped = x => x?.stamp === intent.id;
   const source = id => seen.item(intent.from, id);
+  const waiting = id => source(id) !== null && !stamped(source(id));      // still to be reduced or deleted
   const arrived = c => seen.item(c.to, c.id) !== null;
   const raised = r => stamped(seen.item(r.to, r.id));
   const paid = c => stamped(seen.purse(c.doc));
@@ -205,64 +217,113 @@ export function decideIntent(intent, seen, { start = false } = {}) {
   const result = (action, rows = {}) => ({ action, create: [], raise: [], reduce: [], coins: [], mark: [], unmark: [], lost: [], ...rows });
 
   const anyIn = intent.create.some(arrived) || intent.raise.some(raised) || coinsIn.some(paid);
-  // sources are only touched after everything arrived: once one is, nothing is created again
-  const outBegun = coinsOut.some(paid) || intent.reduce.some(r => (source(r.id) ? stamped(source(r.id)) : anyIn));
+  // The giving side is stamped only after everything arrived: once it is, nothing is given again. A
+  // source that is merely gone proves nothing about the others: somebody else may have deleted it.
+  const outBegun = coinsOut.some(paid) || intent.reduce.some(r => stamped(source(r.id)));
   if (!anyIn && !outBegun && !start) return result("undo");
+
+  const free = new Map();                          // source id → pieces nobody was given yet
+  const spend = (id, n) => {
+    const got = Math.min(n, Math.max(0, free.get(id) ?? source(id).quantity));
+    free.set(id, (free.get(id) ?? source(id).quantity) - n);
+    return got;
+  };
+  for (const c of intent.create) if (c.source !== null && arrived(c) && waiting(c.source)) spend(c.source, c.quantity);
+  for (const r of intent.raise) if (raised(r)) for (const p of r.parts) if (waiting(p.source)) spend(p.source, p.take);
 
   const kept = new Map();                          // source id → pieces that stay after all
   const keep = (id, n) => kept.set(id, (kept.get(id) ?? 0) + n);
-  const unpaid = {};                               // coins for a receiver that is gone
-  const owe = (coins, n = d => coins[d]) => {
-    for (const d of Object.keys(coins)) unpaid[d] = (unpaid[d] ?? 0) + n(d);
-  };
-  const create = [], raise = [], lost = new Set();
-  if (!outBegun) {
-    for (const c of intent.create) {
-      if (arrived(c) || (c.source !== null && !source(c.source))) continue;
-      if (seen.actor(c.to)) create.push(c);
-      else {
-        lost.add(c.to);
-        if (c.source !== null) keep(c.source, c.quantity);
-        owe(c.coins ?? {});
-      }
+  const lost = new Set();
+  const create = [], raise = [];
+  for (const c of intent.create) {
+    if (c.source === null || arrived(c) || !waiting(c.source)) continue;
+    if (!seen.actor(c.to)) {
+      lost.add(c.to);
+      keep(c.source, c.quantity);
+    } else if (!outBegun) {
+      const quantity = spend(c.source, c.quantity);
+      if (quantity || !c.quantity) create.push({ ...c, quantity });
     }
-    for (const r of intent.raise) {
-      const stack = seen.item(r.to, r.id);
-      if (stamped(stack) || !source(r.source)) continue;
-      if (stack) raise.push({ ...r, was: stack.quantity, quantity: stack.quantity + r.take });
-      else {
-        if (!seen.actor(r.to)) lost.add(r.to);
-        keep(r.source, r.take);
-      }
+  }
+  for (const r of intent.raise) {
+    const stack = seen.item(r.to, r.id);
+    const parts = r.parts.filter(p => waiting(p.source));
+    if (stamped(stack) || !parts.length) continue;
+    if (!stack) {
+      if (!seen.actor(r.to)) lost.add(r.to);
+      for (const p of parts) keep(p.source, p.take);
+    } else if (!outBegun) {
+      const now = parts.map(p => ({ ...p, take: spend(p.source, p.take) })).filter(p => p.take);
+      const take = now.reduce((n, p) => n + p.take, 0);
+      if (take) raise.push({ ...r, parts: now, take, was: stack.quantity, quantity: stack.quantity + take });
     }
   }
 
   const reduce = [];
   for (const r of intent.reduce) {
-    const now = source(r.id);
     const n = r.was - r.quantity - (kept.get(r.id) ?? 0);
-    if (!now || stamped(now) || n <= 0) continue;
+    if (!waiting(r.id) || (n <= 0 && (kept.has(r.id) || r.was > 0))) continue;      // an empty stack in a bag goes with it
+    const now = source(r.id);
     reduce.push({ id: r.id, was: now.quantity, quantity: Math.max(0, now.quantity - n) });
   }
 
+  // coins: what the giver has now, less what already arrived, is all there is to hand out
+  const moved = (row, d) => row.set[d] - row.was[d];
+  const purseRows = intent.create.filter(c => c.source === null);
+  const left = {};
+  for (const c of coinsOut) if (!paid(c)) for (const d of Object.keys(c.set)) left[d] = (left[d] ?? 0) + (seen.purse(c.doc)?.coins?.[d] ?? 0);
+  const hand = (d, n) => {
+    if (!coinsOut.length) return n;
+    const got = Math.min(n, Math.max(0, left[d] ?? 0));
+    left[d] = (left[d] ?? 0) - n;
+    return got;
+  };
+  for (const c of coinsIn) if (paid(c)) for (const d of Object.keys(c.set)) hand(d, moved(c, d));
+  for (const c of purseRows) if (arrived(c)) for (const d of Object.keys(c.coins)) hand(d, c.coins[d]);
+
+  const unpaid = {};                               // coins for a receiver that is gone
+  const owe = (d, n) => { unpaid[d] = (unpaid[d] ?? 0) + n; };
   const coins = [];
+  for (const c of purseRows) {
+    if (arrived(c)) continue;
+    if (!seen.actor(c.to)) {
+      lost.add(c.to);
+      for (const d of Object.keys(c.coins)) owe(d, c.coins[d]);
+    } else if (!outBegun) create.push({ ...c, coins: Object.fromEntries(Object.keys(c.coins).map(d => [d, hand(d, c.coins[d])])) });
+  }
   for (const c of coinsIn) {
     const purse = seen.purse(c.doc);
-    const moved = d => c.set[d] - c.was[d];
     if (!purse) {
       lost.add(c.doc);
-      owe(c.set, moved);
-    } else if (!stamped(purse) && !outBegun) coins.push(withCoins(c, purse, moved));
+      for (const d of Object.keys(c.set)) owe(d, moved(c, d));
+    } else if (!stamped(purse) && !outBegun) {
+      const got = Object.fromEntries(Object.keys(c.set).map(d => [d, hand(d, moved(c, d))]));
+      if (Object.values(got).some(n => n > 0)) coins.push(withCoins(c, purse, d => got[d]));
+    }
   }
   for (const c of coinsOut) {
     const purse = seen.purse(c.doc);
-    if (purse && !stamped(purse)) coins.push(withCoins(c, purse, d => c.set[d] - c.was[d] + (unpaid[d] ?? 0)));
+    if (purse && !stamped(purse)) coins.push(withCoins(c, purse, d => Math.min(0, moved(c, d) + (unpaid[d] ?? 0))));
   }
 
-  const mark = intent.mark.filter(m => !(kept.get(m.marker.item) > 0));
-  const rows = { create, raise, reduce, coins, mark, unmark: intent.unmark, lost: [...lost] };
+  const rows = { create, raise, reduce, coins, mark: intent.mark.filter(m => !kept.has(m.marker.item)), unmark: intent.unmark, lost: [...lost] };
   if (create.length + raise.length + reduce.length + coins.length) return result("finish", rows);
   return anyIn || outBegun ? result("done", rows) : result("undo", { lost: [...lost] });
+}
+
+/**
+ * The update of a stack that was added to or taken from, for one `raise` row or one `reduce` row
+ * with something left: the new number, its stamp, and the freeze (plan 4: a stack that got looted
+ * pieces, and the part of a stack left behind, are both safe from a D&D Beyond sync).
+ */
+export function stackData(row, requestId) {
+  return { _id: row.id, "system.quantity": row.quantity, "flags.pentaryn-stash.stamp": requestId, "flags.ddbimporter.ignoreItemImport": true,
+    ...(row.since ? { "flags.pentaryn-stash.since": row.since } : {}) };
+}
+
+/** The update of an actor's or a container's coins, for one `coins` row. */
+export function coinData(row, requestId) {
+  return { "flags.pentaryn-stash.stamp": requestId, ...Object.fromEntries(Object.entries(row.set).map(([d, n]) => [`system.currency.${d}`, n])) };
 }
 
 /** A coin row against the purse as it is now. */

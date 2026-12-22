@@ -1,7 +1,7 @@
 // Moving things exactly once (plan 5): the plan, then the same plan cut off anywhere and run twice.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canMerge, checkLoot, copyData, decideIntent, flagFor, kindOf, planMove, purseData, seededRandom, shareTheLoad, totalWeight } from "../stash-core.mjs";
+import { canMerge, checkLoot, coinData, copyData, decideIntent, flagFor, kindOf, planMove, purseData, seededRandom, shareTheLoad, stackData, totalWeight } from "../stash-core.mjs";
 import { DAY, IDS, NOW, cut, member, party, rawItem, shared, token } from "./fixtures/party.mjs";
 import { World } from "./fixtures/sim.mjs";
 
@@ -153,6 +153,8 @@ test("a receiver deleted before their part arrived: it stays with the giver, its
   assert.deepEqual(w.steps(intent, { start: true }).lost, [uuid(sol)]);
   w.run(intent, { start: true });
   assert.deepEqual(w.count(), { Rope: 1, Axe: 1 });
+  w.run(intent, { start: true });
+  assert.equal(w.run(intent), "done", "a second look takes nothing more");
   assert.deepEqual(w.actors.get(uuid(bram)).items.map(i => i.name), ["Rope"]);
   assert.deepEqual(w.actors.get(uuid(bram)).markers, {}, "it never left: no marker");
   assert.equal(w.actors.get(uuid(bram)).coins.gp, 3);
@@ -163,6 +165,112 @@ test("the item vanished before the move began: nothing happens", () => {
   w.actors.get(uuid(bram)).items = [];
   const only = { ...intent, coins: [] };
   assert.equal(decideIntent(only, w.seen, { start: true }).action, "undo");
+});
+
+/** A two-item loot, one thing for Sol and one for Dell, cut off after `done` round trips. */
+const twoGives = done => {
+  const rope = cut("Rope", {}), axe = cut("Axe", {});
+  const intent = plan({ uuid: "Pile", items: [rope, axe] }, { [sol]: [], [dell]: [] }, [{ id: rope.id, to: sol, quantity: 1 }, { id: axe.id, to: dell, quantity: 1 }]);
+  const w = new World({ Pile: { items: [rope, axe] }, [uuid(sol)]: { items: [] }, [uuid(dell)]: { items: [] } });
+  w.steps(intent, { start: true }).steps.slice(0, done).forEach(s => s());
+  return { w, intent, rope, axe };
+};
+
+test("one source gone says nothing about the others: what has not arrived is still given", () => {
+  const { w, intent, axe } = twoGives(1);                                  // Sol has the rope, Dell nothing
+  w.actors.get("Pile").items = [axe];                                      // somebody deletes the rope left in the pile
+  w.run(intent);
+  assert.deepEqual(w.count(), { Rope: 1, Axe: 1 });
+  assert.deepEqual(w.actors.get(uuid(dell)).items.map(i => i.name), ["Axe"]);
+});
+
+test("the giver has less than was planned: no more is given than there is", () => {
+  const { w, intent } = claimWorld();
+  w.item(uuid(bram), intent.reduce[0].id).quantity = 2;                    // three were asked for
+  w.actors.get(uuid(bram)).coins.gp = 3;                                   // and four coins
+  w.run(intent, { start: true });
+  assert.deepEqual(w.count(), { Potion: 3 });
+  assert.equal(w.coins(), 3);
+  assert.equal(w.run(intent), "done");
+});
+
+test("two stacks of a pile that join one stack: each source counts for itself, the newest date wins", () => {
+  const a = potions(2, null), b = { ...potions(3, null), id: "other" }, own = { ...potions(1, null), id: "own" };
+  const intent = plan({ uuid: "Pile", items: [a, b] }, { [sol]: [own] }, [{ id: a.id, to: sol, quantity: 2 }, { id: b.id, to: sol, quantity: 3 }], { how: "private" });
+  assert.deepEqual(intent.raise, [{ to: uuid(sol), id: "own", parts: [{ source: a.id, take: 2 }, { source: "other", take: 3 }], was: 1, quantity: 6, take: 5, since: NOW }]);
+  for (const [label, pile, want] of [["both there", [a, b], 6], ["the first is gone", [b], 4]]) {
+    const w = new World({ Pile: { items: pile }, [uuid(sol)]: { items: [own] } });
+    w.run(intent, { start: true });
+    assert.deepEqual(w.count(), { Potion: want }, label);
+  }
+  const w = new World({ Pile: { items: [a, b] }, [uuid(sol)]: { items: [] } });
+  w.run(intent, { start: true });
+  assert.deepEqual(w.count(), { Potion: 5 }, "the stack to join is gone: all of it stays in the pile");
+});
+
+test("an empty stack in a bag goes with the bag, not left on the giver", () => {
+  const bag = cut("Bag", { type: "container" }), quiver = cut("Arrows", { quantity: 0, container: "Bag0000000000000" });
+  const intent = plan({ uuid: uuid(bram), items: [bag, quiver] }, { [sol]: [] }, [{ id: bag.id, to: sol, quantity: 1 }]);
+  const w = new World({ [uuid(bram)]: { items: [bag, quiver] }, [uuid(sol)]: { items: [] } });
+  w.run(intent, { start: true });
+  assert.deepEqual([w.actors.get(uuid(bram)).items.length, w.actors.get(uuid(sol)).items.length], [0, 2]);
+});
+
+test("whoever gives a thing away goes on knowing it, listed or not", () => {
+  const rope = cut("Rope", { flag: shared([sol]) });                       // dragged onto Bram's sheet: he only knows it by carrying it
+  const p = plan({ id: bram, uuid: uuid(bram), items: [rope] }, { [mira]: [] }, [{ id: rope.id, to: mira, quantity: 1 }], { knownBy: [mira] });
+  assert.deepEqual(Object.keys(p.create[0].flag.knownBy).sort(), [bram, mira, sol].sort());
+});
+
+test("the updates: an absolute number, its stamp, and the freeze on what was joined or left behind", () => {
+  assert.deepEqual(stackData({ id: "a", was: 5, quantity: 2 }, REQ), { _id: "a", "system.quantity": 2, "flags.pentaryn-stash.stamp": REQ, "flags.ddbimporter.ignoreItemImport": true });
+  assert.equal(stackData({ id: "a", quantity: 2, since: NOW }, REQ)["flags.pentaryn-stash.since"], NOW);
+  assert.deepEqual(coinData({ doc: "x", set: { gp: 0, sp: 4 } }, REQ), { "flags.pentaryn-stash.stamp": REQ, "system.currency.gp": 0, "system.currency.sp": 4 });
+});
+
+test("property: 3,000 loots with somebody meddling between the writes — never a unit too many, none lost but what they destroyed", () => {
+  const rnd = seededRandom("meddling");
+  const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+  const heroes = [bram, dell, sol];
+  let meddled = 0;
+  for (let n = 0; n < 3000; n++) {
+    const items = Array.from({ length: int(1, 4) }, (_, i) => ({ ...potions(int(1, 6), null), id: `src${i}`, name: `P${int(0, 1)}` })).map(i => ({ ...i, sig: i.name }));
+    const own = Object.fromEntries(heroes.map(h => [h, rnd() < 0.5 ? [{ ...potions(int(1, 3), null), id: `own${h}`, name: "P0", sig: "P0" }] : []]));
+    const gp = int(0, 9);
+    const gives = items.flatMap(i => {
+      const first = int(0, i.quantity), [a, b] = [heroes[int(0, 2)], heroes[int(0, 2)]];
+      const rows = a === b ? [{ id: i.id, to: a, quantity: i.quantity }] : [{ id: i.id, to: a, quantity: first }, { id: i.id, to: b, quantity: i.quantity - first }];
+      return rows.filter(r => r.quantity && rnd() < 0.9);
+    });
+    const intent = plan({ uuid: "Pile", items }, own, gives, { how: "private", coins: gp ? [{ doc: uuid(sol), side: "in", have: {}, coins: { gp } }, { doc: "Pile", side: "out", have: { gp }, coins: { gp } }] : [] });
+    const w = new World({ Pile: { items, coins: { gp } }, ...Object.fromEntries(heroes.map(h => [uuid(h), { items: own[h] }])) });
+    const units = () => Object.values(w.count()).reduce((a, b) => a + b, 0);
+    const start = units();
+    let destroyed = 0, coinsGone = 0;
+    const meddle = () => {
+      meddled++;
+      const before = units(), coins = w.coins();
+      const pile = w.actors.get("Pile");
+      const at = int(0, 3);
+      if (at === 0 && pile.items.length) pile.items.splice(int(0, pile.items.length - 1), 1);
+      else if (at === 1 && pile.items.length && pile.items[0].quantity > 1) pile.items[0].quantity--;
+      else if (at === 2) w.actors.delete(uuid(heroes[int(0, 2)]));
+      else pile.coins.gp = Math.max(0, (pile.coins.gp ?? 0) - 1);
+      destroyed += before - units();
+      coinsGone += coins - w.coins();
+    };
+    if (rnd() < 0.5) meddle();
+    for (let i = 0; i < 40; i++) {                                         // one writer that looks again before each round trip
+      const { action, steps } = w.steps(intent, { start: true });
+      if (action !== "finish") break;
+      steps[0]();
+      if (rnd() < 0.15) meddle();
+      assert.ok(i < 39, `run ${n} never ends`);
+    }
+    assert.ok(units() <= start && units() >= start - destroyed, `run ${n}: ${start} - ${destroyed} → ${units()}`);
+    assert.ok(w.coins() <= gp && w.coins() >= gp - coinsGone, `run ${n}: ${gp} - ${coinsGone} coins → ${w.coins()}`);
+  }
+  assert.ok(meddled > 1000);
 });
 
 test("property: 5,000 random loots, two tabs in any order, cut off anywhere, finished at login — every unit in one place", () => {

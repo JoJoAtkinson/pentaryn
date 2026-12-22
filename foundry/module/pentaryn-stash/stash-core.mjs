@@ -35,7 +35,7 @@ export { GROUP_KEYS, KIT_REFUSALS, REACH_KEYS, REFUSALS, no, yes } from "./core/
 export {
   LOOT_MODES, checkClaim, checkGroup, checkLoot, checkPurse, checkShare, checkTell, checkUnshare,
 } from "./core/claim.mjs";
-export { MOVE_OPTION, canMerge, copyData, decideIntent, flagFor, planMove, purseData } from "./core/move.mjs";
+export { MOVE_OPTION, canMerge, coinData, copyData, decideIntent, flagFor, planMove, purseData, stackData } from "./core/move.mjs";
 export { inventoryIds, markerFor, markerList, matchesMarker, planMarkers } from "./core/markers.mjs";
 export { HISTORY_KINDS, HISTORY_MAX, addHistory, historyFor } from "./core/history.mjs";
 export { buildView, compareRows, searchRows } from "./core/view.mjs";

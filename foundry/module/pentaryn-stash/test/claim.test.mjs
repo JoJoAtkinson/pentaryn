@@ -149,6 +149,13 @@ test("loot: every refusal, for each button", () => {
   for (const [label, p, req, ctx, want] of table) assert.equal(codeOf(checkLoot(p, req, { ...as("Sol"), pile: PILE, ...ctx })), want, label);
 });
 
+test("loot: an empty stack or a claw in the pile is passed over, not a reason to refuse the rest", () => {
+  const items = [...PILE.items, cut("Arrows", { quantity: 0 }), cut("Claws", { type: "weapon", subtype: "natural" })];
+  const go = over => checkLoot(party(), { actor: sol, mode: "carry", ...over }, { ...as("Sol"), pile: { ...PILE, items } });
+  assert.deepEqual(go({}).items, ["Sack000000000000", "Helmet0000000000"]);
+  assert.equal(go({ items: ["Arrows0000000000"] }).code, "NOT_LOOTABLE");
+});
+
 test("loot: a bag brings its contents; single items bring no coins; keep tells nobody", () => {
   const ctx = { ...as("Sol"), pile: PILE };
   const all = checkLoot(party(), { actor: sol, mode: "share" }, ctx);

@@ -218,8 +218,9 @@ export function checkLoot(cut, request, { sender, pile, looter = null, reach = n
   }
 
   const map = byId(pile.items);
-  const wanted = items === null ? pile.items.map(i => i.id) : [...new Set(items)];
-  if (wanted.some(id => !map.has(id) || !isStashable(map.get(id)))) return no("NOT_LOOTABLE");
+  const lootable = i => isStashable(i) && i.quantity > 0;
+  const wanted = items === null ? pile.items.filter(lootable).map(i => i.id) : [...new Set(items)];
+  if (wanted.some(id => !map.has(id) || !lootable(map.get(id)))) return no("NOT_LOOTABLE");
   // a bag brings its contents: an item whose bag is taken too is not a row of its own
   const top = wanted.filter(id => !chainOf(map.get(id), map).slice(1).some(bag => wanted.includes(bag.id)));
   const coins = items === null ? coinsOf(pile.coins) : {};
