@@ -9,7 +9,7 @@
 
 import {
   PHYSICAL, byId, checkClaim, checkGroup, checkLoot, checkPurse, checkShare, checkTell, checkUnshare,
-  coinCount, coinsOf, flagFor, flagRecord, goesWhenEmpty, hashId, isEmptied, isNear, isPurse, kindCounts, kindOf, lastTaker, loadOf, no, planMove,
+  coinCount, coinsOf, flagFor, flagRecord, goesWhenEmpty, hashId, isEmptied, isNear, isPurse, kindCounts, kindOf, lastTaker, loadOf, lootedFrom, no, planMove,
   rawFlag, reachOf, seededRandom, shareTheLoad, totalWeight, withKnowers, yes,
 } from "./stash-core.mjs";
 import { coinsPerLb, emptyPilesGo, recordHistory, setting } from "./settings.mjs";
@@ -177,8 +177,20 @@ function claim(request, { sender, now }, desk) {
 /** The Party Purse a character carries themselves, if any. */
 const ownPurse = m => m.items.find(isPurse) ?? null;
 
+/**
+ * "Somebody already took that" and "is empty" only when that is known: a GM's page that was loading when the
+ * pile was made can hold it without its things (core drops what it hears too early), and says so (`unseen`).
+ */
+function notSeen(refused, pile, items, records) {
+  const missing = refused.code === "ALREADY_LOOTED" ? items.filter(id => !pile.held.includes(id)) : [];
+  if (!missing.length && !(refused.code === "EMPTY" && !pile.held.length)) return refused;
+  const looted = lootedFrom(records, pile.actor);
+  const known = missing.length ? missing.every(id => looted.includes(id)) : looted.length > 0;
+  return known ? refused : no(refused.code, { ...refused.data, unseen: true });
+}
+
 /** One of the three loot buttons (plan 2.3). */
-function loot(request, { sender, now }) {
+function loot(request, { sender, now }, desk) {
   const { requestId, mode, items = null, pile: ref } = request;
   // an object here is not a document but whatever the sender made up: its items, its place, its uuid
   if (ref !== undefined && ref !== null && typeof ref !== "string") return refuse("BAD_ARGS", { what: "pile" });
@@ -191,7 +203,7 @@ function loot(request, { sender, now }) {
   const pile = found?.actor === looter?.uuid ? null : found;
   const reach = reachOf(id, cut);
   const may = checkLoot(cut, { actor: id, mode, items }, { sender, pile, looter, reach });
-  if (!may.ok) return { answer: may };
+  if (!may.ok) return { answer: notSeen(may, pile, items, desk.done()) };
 
   const map = byId(pile.items), perLb = coinsPerLb();
   const weightOf = i => (i.type === "container" ? totalWeight(i, pile.items, { coinsPerLb: perLb }) : i.weight);

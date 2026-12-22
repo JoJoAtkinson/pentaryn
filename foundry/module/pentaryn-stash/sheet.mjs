@@ -21,8 +21,13 @@ const ROW = `${CSS}share`;
 
 const toast = (ctx, level, message) => ctx.log.notify(level, foundry.utils.escapeHTML(String(message)));
 
-/** uuids with a request on its way: one press, one change. */
-const busy = new Set();
+/** uuid with a request on its way → the icons that show it: one press, one change. */
+const busy = new Map();
+
+function pending(button, on) {
+  button.classList.toggle(`${CSS}pending`, on);
+  button.setAttribute("aria-busy", String(on));
+}
 
 /** The item's stash state, or null when the stash has nothing to do with it. */
 function stateOf(ctx, item) {
@@ -32,15 +37,18 @@ function stateOf(ctx, item) {
   return info.stashable ? info : null;
 }
 
-/** Share a private item, or make a shared one private; the GM's refusal is the toast. */
-export async function toggleShare(ctx, item) {
+/** Share a private item, or make a shared one private; the GM's refusal is the toast. `button`: the icon that was pressed. */
+export async function toggleShare(ctx, item, button = null) {
   const info = stateOf(ctx, item);
   if (!info || busy.has(item.uuid)) return null;
-  busy.add(item.uuid);
+  const icons = new Set(button ? [button] : []);
+  busy.set(item.uuid, icons);
+  for (const icon of icons) pending(icon, true);
   try {
     return await change(ctx, item, info);
   } finally {
     busy.delete(item.uuid);
+    for (const icon of icons) pending(icon, false);
   }
 }
 
@@ -116,8 +124,13 @@ function rowIcons(ctx, actor, root) {
       event.preventDefault();
       event.stopPropagation();
       // the second half of a double click would take back what the first one did
-      if (!(event.detail > 1)) void toggleShare(ctx, item);
+      if (!(event.detail > 1)) void toggleShare(ctx, item, button);
     });
+    // the sheet was drawn again while the answer is on its way
+    if (busy.has(item.uuid)) {
+      busy.get(item.uuid).add(button);
+      pending(button, true);
+    }
     slot.append(button);
   }
 }

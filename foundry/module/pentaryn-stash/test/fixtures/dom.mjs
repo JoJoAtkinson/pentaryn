@@ -95,6 +95,7 @@ export class El {
     for (const c of this.children) { yield c; yield* c.walk(); }
   }
   matches(selector) { return matcher(selector)(this); }
+  contains(node) { for (let n = node; n; n = n.parent) if (n === this) return true; return false; }
   closest(selector) {
     const test = matcher(selector);
     for (let n = this; n; n = n.parent) if (test(n)) return n;

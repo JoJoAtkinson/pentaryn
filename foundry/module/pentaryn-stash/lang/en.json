@@ -66,6 +66,7 @@
       "TIMEOUT": "The GM's client did not answer. Look before you try again.",
       "CONFLICT": "Somebody else is moving that right now. Try again."
     },
+    "Unseen": "The GM's side doesn't see that in the pile. If it is still there, ask the GM to reload.",
     "NotEnough": {
       "one": "There is only 1 left.",
       "none": "There is none left."

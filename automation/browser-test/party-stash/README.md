@@ -47,7 +47,7 @@ What a case must do like a hand, or it tests nothing: press a menu or a tab only
 
 The 404 lines and Argon's `_onUpdateCombat … innerHTML` (enhancedcombathud, when a fight starts for somebody who has no HUD open) in `pageErrors` are not the stash's.
 
-Each case records `activeGM`: whose client carried the writes out. Another job's GM page of a higher role ("ZZ GM8") takes over from the bot while it is online. On 2026-12-22 one single loot, answered by such a page, was refused as "already took that" although the thing was in the pile; it did not happen again with the bot, nor with a GM that logged in before or after the pile was made. Look at `activeGM` first when a loot is refused for no reason.
+Each case records `activeGM`: whose client carried the writes out. Another job's GM page of a higher role ("ZZ GM8") takes over from the bot while it is online. A GM page that is still loading when a pile is made holds that pile without its things until it is reloaded (Foundry replays the messages it missed in one go; an item that comes before its token has landed is dropped), and refuses a loot with "The GM's side doesn't see that in the pile". Look at `activeGM` first when a loot is refused for no reason.
 
 A window that is open shows a change 50 to 100 ms after the documents have it (the module gathers a burst for 80 ms). After waiting for the documents, wait for the screen too (`waitStash`), or the check reads the moment before: L12 failed once that way.
 

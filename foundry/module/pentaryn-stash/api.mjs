@@ -51,7 +51,7 @@ function view(ctx, { actor, party, everyone } = {}) {
   const cut = ctx.exposed.partyCut();
   const viewer = viewerIn(cut, actor);
   const v = buildView(cut, { viewer, sender: me(), now: Date.now(), newDays: setting("newDays"),
-    party: partyFor(cut, viewer, { party, everyone }), everyone: everyone === true });
+    party: partyFor(cut, viewer, { party, everyone }) });
   const titles = groupTitles();
   return {
     ...v,

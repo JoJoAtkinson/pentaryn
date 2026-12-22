@@ -233,6 +233,37 @@ test("a double press on the icon is one change, whether the answer is there alre
   reply = { ok: true };
 });
 
+test("a pressed icon says at once that it is on its way, on a sheet drawn again too, until the answer: yes, no, an error, none", async () => {
+  F.become({ userId: uBram });
+  const s = sheet(actorOf(bram));
+  s.render();
+  const icon = () => s.icon("Love Letter"), pending = () => [icon().classList.contains("pst-pending"), icon().getAttribute("aria-busy")];
+  const answers = [["shared", r => r({ ok: true, shared: ["x"], refused: [], knownBy: [] })], ["refused", r => r({ ok: false, code: "IN_COMBAT", reason: "No." })],
+    ["the GM's side broke", (_r, no) => no(new Error("disk full"))], ["nobody answered", (_r, no) => no(new Error("operation has timed out"))]];
+  for (const [what, end] of answers) {
+    let settled;
+    reply = new Promise((resolve, reject) => { settled = () => end(resolve, reject); });
+    reply.catch(() => {});
+    icon().fire("click", { detail: 1 });
+    assert.deepEqual(pending(), [true, "true"], `${what}: in the very press`);
+    const first = icon();
+    first.remove();
+    s.render();
+    assert.notEqual(icon(), first);
+    assert.deepEqual(pending(), [true, "true"], `${what}: drawn again`);
+    settled();
+    await settle(5);
+    assert.deepEqual([...pending(), first.classList.contains("pst-pending")], [false, "false", false], what);
+  }
+  reply = { ok: true };
+  F.become({ userId: uDell });
+  const d = sheet(actorOf(dell));
+  d.render();
+  d.icon("Bedroll").fire("click", { detail: 1 });
+  await settle(5);
+  assert.equal(d.icon("Bedroll").classList.contains("pst-pending"), false, "refused on the spot");
+});
+
 test("no icon and no menu where a press can only be refused: an unpinned character, pinning off, a wild-shaped form", () => {
   F.become({ userId: uBram });
   const entries = doc => { const list = []; F.fire("dnd5e.getItemContextOptions", doc, list); return list; };

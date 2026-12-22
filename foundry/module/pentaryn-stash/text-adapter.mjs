@@ -14,6 +14,7 @@ export function reachText(code, name) {
 export function refusalText(code, data = {}) {
   if (code === "NOT_ENOUGH" && data.left === 1) return _loc("PENTARYN_STASH.NotEnough.one");
   if (code === "NOT_ENOUGH" && !data.left) return _loc("PENTARYN_STASH.NotEnough.none");
+  if (data.unseen) return _loc("PENTARYN_STASH.Unseen");
   if (code === "OUT_OF_REACH") return reachText(data.reach, data.name) ?? _loc(REFUSALS.OUT_OF_REACH, data);
   return REFUSALS[code] ? _loc(REFUSALS[code], data) : [code, data.what].filter(Boolean).join(": ");
 }

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { connected, rayPasses, reachOf, sightPoints, wallSegment, wallSegmentsOf } from "../stash-core.mjs";
-import { DIR, DOOR, DOOR_STATE, SENSE } from "../core/sight.mjs";
+import { segmentT, DIR, DOOR, DOOR_STATE, SENSE } from "../core/sight.mjs";
 import { CORRIDOR, IDS, member, party, token, wall } from "./fixtures/party.mjs";
 
 const A = { x: 50, y: 50 }, B = { x: 50, y: 250 };
@@ -119,4 +119,45 @@ test("a big map is quick: seven tokens among 1,600 walls", () => {
   const t0 = performance.now();
   reachOf(IDS.bram, party({ members, walls }));
   assert.ok(performance.now() - t0 < 500);
+});
+
+/** connected() as it was: every wall of the map against every pair of points. */
+function connectedByAll(a, b, walls, gridSize) {
+  const pa = sightPoints(a, walls, gridSize), pb = sightPoints(b, walls, gridSize);
+  return pa.some(p => pb.some(q => rayPasses(p, q, walls).clear || rayPasses(q, p, walls).clear));
+}
+
+test("only the walls round the two tokens are looked at: the same answer as with all of them, on every kind", () => {
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const pick = list => list[Math.floor(rnd() * list.length)];
+  const tally = { yes: 0, no: 0, threshold: 0 };
+  for (let n = 0; n < 6000; n++) {
+    // on the grid's lines, on half squares, or anywhere
+    const step = pick([100, 50, 0.01]), at = max => Math.round((rnd() * max) / step) * step;
+    const walls = Array.from({ length: 5 + Math.floor(rnd() * 40) }, () => {
+      const sight = pick([SENSE.NORMAL, SENSE.NORMAL, SENSE.LIMITED, SENSE.PROXIMITY, SENSE.DISTANCE]);
+      const x = at(2000), y = at(1400), long = pick([100, 100, 300, 1500]), way = pick(["h", "v", "any"]);
+      return wallSegment({ c: [x, y, way === "v" ? x : x + (way === "h" ? long : (rnd() - 0.5) * 2 * long), way === "h" ? y : y + (way === "v" ? long : (rnd() - 0.5) * 2 * long)],
+        sight, dir: pick([0, 0, DIR.LEFT, DIR.RIGHT]), door: pick([0, 0, DOOR.DOOR, DOOR.SECRET]), ds: pick([DOOR_STATE.CLOSED, DOOR_STATE.OPEN, DOOR_STATE.LOCKED]),
+        threshold: sight >= SENSE.PROXIMITY ? pick([0, 60, 200, 500, 2500]) : 0 });
+    });
+    const size = () => pick([50, 100, 100, 200, 300]);
+    const a = { x: at(2000), y: at(1400), w: size(), h: size() }, b = rnd() < 0.5 ? { x: at(2000), y: at(1400), w: size(), h: size() } : { x: a.x + at(500), y: a.y + at(300), w: size(), h: size() };
+    const want = connectedByAll(a, b, walls, 100);
+    assert.equal(connected(a, b, walls, 100), want, JSON.stringify({ n, a, b, walls }));
+    tally[want ? "yes" : "no"]++;
+    // did a threshold decide it? then it is a case the box could have got wrong
+    if (want !== connectedByAll(a, b, walls.map(w => ({ ...w, threshold: 0 })), 100)) tally.threshold++;
+  }
+  for (const [what, times] of Object.entries(tally)) assert.ok(times > 100, `${what}: ${times}`);
+});
+
+test("why the box is enough: a wall no ray crosses is passed over, near its threshold or not", () => {
+  const p = { x: 0, y: 0 }, q = { x: 100, y: 0 };
+  for (const sight of Object.values(SENSE)) for (const threshold of [0, 10, 1e6]) {
+    const beside = wallSegment({ c: [0, 5, 100, 5], sight, threshold });
+    assert.equal(segmentT(p, q, beside.a, beside.b), null);
+    assert.equal(rayPasses(p, q, [beside]).clear, true);
+  }
 });

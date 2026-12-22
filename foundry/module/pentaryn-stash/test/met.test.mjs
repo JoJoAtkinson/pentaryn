@@ -82,13 +82,8 @@ test("somebody whose shared thing I know keeps their face; so does somebody else
   assert.deepEqual(faces(v), [["Bram", true], ["Mira", false], ["Sol", false]]);
 });
 
-test("a GM looking as a character: the faces that one has met; everyone, when asked for", () => {
-  const members = [at("bram", 0, 0), member("far", { tokens: [token(0, 0, { scene: other })] })];
-  assert.deepEqual(faces(view(members, bram, true)), [["Bram", true]]);
-  const all = buildView(party({ members }), { viewer: bram, sender: { id: gm, isGM: true }, now: NOW, newDays: 9, everyone: true });
-  assert.deepEqual(all.carriers.map(c => [c.name, c.met]), [["Bram", true], ["Far", false]]);
-  const player = buildView(party({ members }), { viewer: bram, sender: { id: IDS.uBram, isGM: false }, now: NOW, newDays: 9, everyone: true });
-  assert.deepEqual(faces(player), [["Bram", true]], "a player cannot ask for it");
+test("a GM looking as a character: the faces that one has met", () => {
+  assert.deepEqual(faces(view([at("bram", 0, 0), member("far", { tokens: [token(0, 0, { scene: other })] })], bram, true)), [["Bram", true]]);
 });
 
 test("it changes no row, no claim and nobody told", () => {

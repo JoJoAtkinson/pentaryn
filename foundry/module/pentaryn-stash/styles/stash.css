@@ -453,6 +453,21 @@
 .pst-share.pentaryn-stash.pst-locked {
   cursor: help;
 }
+/* pressed, and the GM's answer on its way */
+.pst-share.pentaryn-stash.pst-pending {
+  opacity: 0.85;
+  border: 1px dashed currentColor;
+  cursor: progress;
+}
+.pst-share.pentaryn-stash.pst-pending i {
+  animation: pst-pending 0.7s ease-in-out infinite alternate;
+}
+@keyframes pst-pending {
+  to { opacity: 0.25; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pst-share.pentaryn-stash.pst-pending i { animation: none; }
+}
 /* on a bag's picture (dnd5e gives .container position: relative) */
 .pst-share.pentaryn-stash.pst-on-bag {
   position: absolute;
@@ -465,6 +480,7 @@
 }
 .pst-share.pentaryn-stash.pst-on-bag:hover,
 .pst-share.pentaryn-stash.pst-on-bag:focus-visible,
+.pst-share.pentaryn-stash.pst-on-bag.pst-pending,
 .pst-share.pentaryn-stash.pst-on-bag.pst-on {
   opacity: 1;
 }

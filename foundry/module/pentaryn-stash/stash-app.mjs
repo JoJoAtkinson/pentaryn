@@ -88,8 +88,8 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   order = null;
   /** A GM asked for every pinned character, until the window closes. */
   everyone = false;
-  /** The GM has a row in hand: nothing is redrawn until it is let go. */
-  dragging = false;
+  /** The row a GM has in hand, or null: nothing is redrawn until it is let go. */
+  dragging = null;
   /** The last `view()`; null when it could not be read. */
   view = null;
   /** uuid → { row, inner }: everything drawn, for the clicks. */
@@ -97,6 +97,8 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   #searchTimer = null;
   /** What `load` and `list` both show now, as text; null when one of them was drawn without the other. */
   #drawn = null;
+  /** `{ context, text }` a refresh has just built, for its own render; void as soon as anything is read again. */
+  #built = null;
 
   constructor(options) {
     super(options);
@@ -108,16 +110,16 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** Whose stash to ask for. While a question is open a GM's window stays with the party it has. */
   #asked() {
-    const actor = this.actor ? { actor: this.actor } : {};
-    if (this.everyone) return { ...actor, everyone: true };
-    if (this.asking.size && !this.actor && game.user.isGM && this.view) return this.#shown();
-    return actor;
+    if (this.actor) return { actor: this.actor };
+    if (this.everyone) return { everyone: true };
+    if (this.asking.size && game.user.isGM && this.view?.viewer === null) return this.#shown();
+    return {};
   }
 
   /** The very same party the last view was about. */
   #shown() {
-    const actor = this.actor ? { actor: this.actor } : {};
-    return this.view?.party ? { ...actor, party: this.view.party } : { ...actor, everyone: true };
+    if (this.actor) return { actor: this.actor };
+    return this.view?.party ? { party: this.view.party } : { everyone: true };
   }
 
   #read() {
@@ -154,6 +156,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** Everything the three templates draw. */
   buildContext() {
+    this.#built = null;
     const error = this.#read();
     const view = this.view;
     const message = error ?? view?.message ?? null;
@@ -214,9 +217,11 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async _prepareContext(options) {
-    const context = this.buildContext();
+    const built = options?.stashBuilt && options.stashBuilt === this.#built ? this.#built : null;
+    this.#built = null;
+    const context = built?.context ?? this.buildContext();
     const parts = options?.parts ?? Object.keys(StashApp.PARTS);
-    this.#drawn = ["load", "list"].every(part => parts.includes(part)) ? JSON.stringify(context) : null;
+    this.#drawn = ["load", "list"].every(part => parts.includes(part)) ? built?.text ?? JSON.stringify(context) : null;
     return context;
   }
 
@@ -227,11 +232,13 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
    */
   refresh() {
     if (!this.rendered || this.dragging) return undefined;
-    if (this.#drawn !== null && JSON.stringify(this.buildContext()) === this.#drawn) {
+    const context = this.buildContext(), text = JSON.stringify(context);
+    if (text === this.#drawn) {
       deps.card.sync(uuid => this.cardInfo(uuid));
       return undefined;
     }
-    return this.render({ parts: ["load", "list"] });
+    this.#built = { context, text };
+    return this.render({ parts: ["load", "list"], stashBuilt: this.#built });
   }
 
   /* ── listeners ───────────────────────────────────────────────────────── */
@@ -259,6 +266,8 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#syncTabs();
     // the card shows the same thing the rows do
     deps.card.sync(uuid => this.cardInfo(uuid));
+    // drawn just as the drag began: the row in hand is gone, and its dragend never gets here
+    if (this.dragging && !this.element.contains(this.dragging)) this.dragEnd();
   }
 
   #syncTabs() {
@@ -273,7 +282,8 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.busy.clear();
     this.order = null;
     this.everyone = false;
-    this.dragging = false;
+    this.dragging = null;
+    this.view = null;
     void deps.card.closeCard();
     return super._onClose?.(options);
   }
@@ -336,8 +346,8 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   async #send(uuid, write) {
     if (this.busy.has(uuid)) return null;
     this.busy.add(uuid);
-    await this.refresh();
     try {
+      await this.refresh();
       const out = await write(deps.api());
       if (!out?.ok) toast("warn", out?.reason ?? out?.refused?.[0]?.reason ?? out?.code);
       return out;
@@ -372,19 +382,19 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   give(uuid, actorId) {
     const hit = this.index.get(uuid);
     if (!game.user.isGM || !hit || hit.row.carrier.id === actorId) return null;
-    const name = this.view.carriers.find(c => c.id === actorId)?.name;
+    const name = this.view?.carriers.find(c => c.id === actorId)?.name;
     if (name === undefined) return null;
     return this.#claim(uuid, actorId, _loc("PENTARYN_STASH.Ask.GiveTitle", { name }));
   }
 
   /** "Tell them", asked once. */
   async tell() {
-    const bar = this.view?.bar;
-    if (!this.viewer || !bar?.who.length || this.busy.has("tell")) return null;
+    const bar = this.view?.bar, actor = this.viewer;      // the window may be somebody else's by the time of the answer
+    if (!actor || !bar?.who.length || this.busy.has("tell")) return null;
     const who = listNames(bar.who.map(w => w.name));
     const sure = await this.#ask("tell", onOpen => deps.ask.confirm({ title: _loc("PENTARYN_STASH.Ask.TellTitle"), content: _loc("PENTARYN_STASH.Ask.TellContent", { who }), onOpen }));
     if (!sure) return null;
-    const out = await this.#send("tell", api => api.tell({ actor: this.viewer }));
+    const out = await this.#send("tell", api => api.tell({ actor }));
     if (out?.ok) {
       const told = { who: listNames((out.who ?? []).map(w => w.name)), count: out.count };
       toast("info", out.count && out.who?.length
@@ -412,6 +422,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   async move(uuid) {
     const row = this.index.get(uuid)?.row;
     if (!row) return null;
+    const actor = this.viewer ?? row.carrier.id;
     const titles = groupTitles();
     const picked = await this.#ask(uuid, onOpen => deps.ask.group({
       onOpen,
@@ -419,7 +430,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
       groups: Object.entries(titles).map(([id, title]) => ({ id, title })), current: row.group,
     }));
     if (!picked) return null;
-    return this.#send(uuid, api => api.setGroup({ item: uuid, group: picked === "guess" ? null : picked, actor: this.viewer ?? row.carrier.id }));
+    return this.#send(uuid, api => api.setGroup({ item: uuid, group: picked === "guess" ? null : picked, actor }));
   }
 
   makePrivate(uuid) {
@@ -465,7 +476,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** The three dots: a GM's way out of the party that is playing, and back. */
   _getHeaderControls() {
     return [...super._getHeaderControls(), {
-      icon: this.everyone ? "fa-solid fa-user-group" : "fa-solid fa-users", visible: game.user.isGM === true,
+      icon: this.everyone ? "fa-solid fa-user-group" : "fa-solid fa-users", visible: game.user.isGM === true && !this.actor,
       label: this.everyone ? "PENTARYN_STASH.Menu.party" : "PENTARYN_STASH.Menu.everyone",
       onClick: () => void this.showEveryone(!this.everyone),
     }];
@@ -484,13 +495,13 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!row || !game.user.isGM) return;
     event.dataTransfer.setData(DRAG_TYPE, row.dataset.uuid);
     event.dataTransfer.effectAllowed = "move";
-    this.dragging = true;
+    this.dragging = row;
   }
 
   /** Let go, wherever that was: catch up with what happened meanwhile. */
   dragEnd() {
     if (!this.dragging) return;
-    this.dragging = false;
+    this.dragging = null;
     void this.refresh();
   }
 

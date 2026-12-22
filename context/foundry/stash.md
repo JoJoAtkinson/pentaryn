@@ -46,7 +46,7 @@ The **Party Purse** is an ordinary container on one person. It appears with the 
 - **Who is the party:** every character pinned to a player who owns it ([`pins.md`](pins.md)), and nobody else. Nothing to set up. Unpin somebody and their rows leave every window (you get a whisper with what goes); pin them again and the rows are back. Their items never leave their sheet.
 - **Move anything, any time:** open the stash from the toolbar or with Alt+S (you see everything the party shares) and drag a row onto a portrait at the top, or onto a name in *By carrier*. Walls, fights and equipped things do not stop you.
 - **Your window shows the party that is playing,** without you choosing it: whoever is logged in and everybody they have met, so a player who misses the session is there too, grey. Two groups online at once: the one on the map you are looking at. Nobody online (prep): the characters on the map you are looking at and whom they have met; if there are none, everybody. It covers rows, search, the party bar and History as well, and follows by itself.
-- **To see everybody:** the three dots in the window's title bar → *Show everyone*. It is off again the next time you open the window. Opened from a character's sheet, the window is that character's.
+- **To see everybody:** the three dots in the window's title bar → *Show everyone*. It is off again the next time you open the window. Opened from a character's sheet, the window is that character's and has no such entry.
 - **Who has met whom** is recorded by itself, also by the headless GM, from the first time both players are logged in and their tokens connect.
 - **What you are told:** a whisper for every claim and loot. *Keep it* is whispered to you alone; the player only gets a warning on their own screen when it is too much to carry.
 - **A GM must be connected** for anything to move; the headless GM is enough. Without one the window still reads and says "No GM connected."
@@ -87,7 +87,7 @@ Start with `game.pentaryn.stash.selftest()` in the GM's console: every line shou
 | A changed item on D&D Beyond does not update | It is frozen since it was shared. Edit it in Foundry. |
 | The loot window still has *Loot all* and *Split* | The stash is not active, or `pentaryn-dropbin` is older than 0.5.0. |
 | "Dragging does not take it" | On purpose: such a drag used to double the thing. Press *Take…* on its row. A thing dropped straight onto a character's token on the map is still given by Item Piles, skips the stash and is private unless it was shared before. |
-| "Somebody already took that", and the thing is still in the window | The GM's client that answered has no such item in that pile. If it happens again on the same pile, that client is probably behind (a tab that was loading when the pile was made): reload it (the headless GM: `make foundry-headless-restart`). |
+| "The GM's side doesn't see that in the pile", and the thing is still in the window | The GM's client that answered was loading when the pile was made: it has the pile without its things, until it is reloaded (the headless GM: `make foundry-headless-restart`). When the thing is gone from the window too, somebody took it in another way. |
 | No share icon on a sheet | The character is not pinned to a player who owns it, pinning is off, or it is the sheet of a wild-shaped form. The icons come back by themselves. |
 | The same potion stands there twice for one person | Two stacks that different people know of. They stay two rows after *Tell them* as well; the numbers are right. |
 

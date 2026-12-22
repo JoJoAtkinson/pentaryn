@@ -59,8 +59,11 @@ add("L17", "A double click asks once and acts once: I'll carry it, Put in, Take 
       d = await t.docs();
       t.check(has(d, "B", "ZZ Double Gem")[0].shared && toasts.length === 1 && toasts[0] === `Shared. ${hero("A")} can see it.`, `the icon pressed twice, ${gap} ms apart: shared, one toast`, { toasts, item: has(d, "B", "ZZ Double Gem")[0] });
       await b.rowIcon("ZZ Double Gem");
+      const waiting = () => b.ev(`return document.querySelectorAll(".pst-share.pst-pending").length`);
+      t.check(await waiting() === 1, "the pressed icon says it is on its way");
       await waitDocs(t, x => !has(x, "B", "ZZ Double Gem")[0].shared, "private again by a single press");
       await sleep(600);
+      t.check(await waiting() === 0, "and no longer, once it is done");
     }
   });
 
@@ -263,6 +266,9 @@ add("L22", "Losing a race is said in a sentence that fits: one left, none left, 
     await t.p(loser).waitToast(/^Somebody already took that\.$/).then(() => t.check(true, "the other: Somebody already took that."), async () => t.check(false, "the other: Somebody already took that.", await t.p(loser).toasts()));
     await sleep(800);
     t.check(census(await t.docs())["ZZ Race Opal"] === 1, "one opal", census(await t.docs()));
+    // nobody took it: the GM's side has never seen it there
+    const unseen = await crafted(t.p("A"), `api.loot({ pile: ${JSON.stringify(t.fx.piles.Race.token)}, mode: "keep", items: ["zzNeverSeen00000"] })`);
+    t.check(unseen.code === "ALREADY_LOOTED" && unseen.reason === "The GM's side doesn't see that in the pile. If it is still there, ask the GM to reload.", "a thing no loot is on record for: the GM's side does not see it", unseen);
     await t.shot("race", ["A", "B"]);
   });
 

@@ -83,6 +83,10 @@ export function withoutReceivers(seen, record, stuck) {
 /** Which of two open records goes first, the same in every tab. */
 export const goesBefore = (a, b) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+/** Ids that left a pile whole by a loot button. @param {object[]} records  finished ones */
+export const lootedFrom = (records, pile) => records.filter(r => r.kind === "loot" && r.state === "done" && r.result?.ok && r.from === pile)
+  .flatMap(r => r.reduce.filter(x => x.quantity === 0).map(x => x.id));
+
 /**
  * Who took this item off its carrier last, for "Marwen already took it".
  * @param {object[]} records  finished ones

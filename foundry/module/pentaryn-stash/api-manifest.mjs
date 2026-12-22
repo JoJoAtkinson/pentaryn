@@ -44,7 +44,7 @@ export const MANIFEST = Object.freeze({
     /* ── reads ─────────────────────────────────────────────────────────── */
     read("view", OPTS(`{ ${ACTOR}, everyone?: boolean, party?: ids }`, PARTY),
       "{ code, message, viewer, party: ids | null, self, inCombat, groups: [{ id, title, count }], rows: Row[], "
-      + "carriers: [{ id, name, img, met, inReach, reach, reachText, load: Load, rows: number }], load: Load, bar: { count, who: [{ id, name }] } }",
+      + "carriers: [{ id, name, img, inReach, reach, reachText, load: Load, rows: number }], load: Load, bar: { count, who: [{ id, name }] } }",
       ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
       "Everything the window shows, in its fixed order: group, then name; reach never moves a row. "
       + "code/message: PINNING_OFF or NOT_PINNED (rows empty), else null. viewer: root actor id, null for a GM looking at all; self: why the viewer itself has no reach "
@@ -53,7 +53,7 @@ export const MANIFEST = Object.freeze({
       + "carrier: { id, name, img }, mine, inReach, reach, reachText, inUse, claim: { ok, code, reason?, over? } (over: lb past the limit if taken whole), "
       + "isNew, since, knownTo: ids, unknownTo: ids in reach who do not know it (the crossed-out eye), purse: { coins } | null, container, "
       + "contents: [{ uuid, id, name, img, code, quantity, weight, parent, inUse, isNew, claim: as the row's }] }. "
-      + "carriers: the viewer, everybody in reach and everybody else they have met (been in reach of once, or both know a shared item); with everyone a GM gets every pinned character, met says which. "
+      + "carriers: the viewer, everybody in reach and everybody else they have met (been in reach of once, or both know a shared item). "
       + "party: whose stash it is about when a GM looks at no one character's, else null (also: everybody). "
       + "Load = { carried, limit, pct, state: ok|warn|over|none, over } in pounds; the top-level load is the party's, people in reach only. "
       + "bar: how many of these somebody in reach does not know, and who."),
@@ -117,7 +117,7 @@ export const MANIFEST = Object.freeze({
       [ITEM_FLAG, FREEZE, "Item created on the receivers, reduced or deleted on the pile", "system.currency (Actor, Party Purse)", "Item Piles share data; an emptied pile that deletes itself", INTENT, HISTORY, CHAT],
       "A loot button. share: Share the load (coins evenly, heavy to the most room, light leaning to its kind; left names what fits nobody). carry: all to the actor, shared, coins in "
       + "their Party Purse. keep: all to the actor, private, coins in their own purse; tells only the GM; works for any character of the caller's. "
-      + `Refusals: NOT_A_PILE, PILE_LOCKED, PILE_CLOSED, PILE_FAR, NOT_LOOTABLE, ALREADY_LOOTED (one named item is not in the pile any more), EMPTY, IN_COMBAT (share only: the looter or anybody it would go to), ${COMMON}.`),
+      + `Refusals: NOT_A_PILE, PILE_LOCKED, PILE_CLOSED, PILE_FAR, NOT_LOOTABLE, ALREADY_LOOTED (one named item is not in the pile any more), EMPTY, both with data.unseen when the GM's client knows of nobody who took it (it may be behind), IN_COMBAT (share only: the looter or anybody it would go to), ${COMMON}.`),
     write("setGroup", `{ item: Item|uuid, group: potions|arms|magic|gear|treasure|null (null: back to the guess), ${ACTOR}, ${RELAY} }`,
       "{ ok: true, item: uuid, group }", ["flags.pentaryn-stash.group (Item)"],
       `Move to…: the group an item shows in, for everyone. Anyone who knows the item may; a GM without a character passes the carrier as actor. Refusals: BAD_GROUP, NOT_SHARED, ${COMMON}.`),

@@ -13,7 +13,8 @@ import { isNew, loadStrip, rowsFor, tellBar } from "./known.mjs";
 import { metWith } from "./met.mjs";
 import { REACH, reachOf } from "./reach.mjs";
 
-const byText = (a, b) => a.localeCompare(b, "en", { sensitivity: "base", numeric: true });
+/** One collator for every comparison: `localeCompare` looks its own up each time. */
+const byText = new Intl.Collator("en", { sensitivity: "base", numeric: true }).compare;
 
 /** Fixed group order, then name, then carrier, then id: nothing in it depends on reach. */
 export function compareRows(a, b) {
@@ -23,12 +24,12 @@ export function compareRows(a, b) {
 
 /**
  * @param {import("./claim.mjs").PartyCut} whole
- * @param {{ viewer: string|null, sender: { id: string, isGM: boolean }, now: number, newDays: number, party?: string[]|null, everyone?: boolean }} opts
+ * @param {{ viewer: string|null, sender: { id: string, isGM: boolean }, now: number, newDays: number, party?: string[]|null }} opts
  *   viewer: the character looking; null: a GM looking at everything
- *   For a GM only. party: with viewer null, the ids it is about (null: everybody); everyone: also the faces the viewer has not met
+ *   party: with viewer null, the ids it is about (null: everybody)
  * @returns the `view` API row's shape without the localised texts (documented in api-manifest.mjs)
  */
-export function buildView(whole, { viewer, sender, now, newDays, party = null, everyone = false }) {
+export function buildView(whole, { viewer, sender, now, newDays, party = null }) {
   const cut = viewer === null && party ? { ...whole, members: whole.members.filter(m => party.includes(m.id)) } : whole;
   const member = cut.members.find(m => m.id === viewer);
   const code = !cut.enabled ? "PINNING_OFF" : viewer !== null && !member ? "NOT_PINNED" : null;
@@ -86,7 +87,7 @@ export function buildView(whole, { viewer, sender, now, newDays, party = null, e
     self: reach.code,
     inCombat: member?.inCombat === true,
     rows,
-    carriers: cut.members.filter(m => met === null || met.has(m.id) || (sender.isGM && everyone)).map(m => ({ id: m.id, name: m.name, img: m.img, met: met?.has(m.id) ?? true, inReach: reach.inReach.includes(m.id) && !away(m),
+    carriers: cut.members.filter(m => met === null || met.has(m.id)).map(m => ({ id: m.id, name: m.name, img: m.img, inReach: reach.inReach.includes(m.id) && !away(m),
       reach: away(m) ? REACH.OFFLINE : reach.out[m.id] ?? null, load: withoutId(strip.members.find(b => b.id === m.id)), rows: rows.filter(r => r.carrier.id === m.id).length })),
     load: strip.party,
     bar: { count: bar.count, who: bar.who.map(named) },

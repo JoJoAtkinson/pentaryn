@@ -306,6 +306,7 @@ test("too few left: the sentence fits the number", async () => {
   const { refusalText } = await import("../text-adapter.mjs");
   assert.deepEqual([2, 1, 0].map(left => refusalText("NOT_ENOUGH", { left })), ["There are only 2 left.", "There is only 1 left.", "There is none left."]);
   assert.equal(refusalText("ALREADY_LOOTED"), "Somebody already took that.");
+  for (const code of ["ALREADY_LOOTED", "EMPTY"]) assert.equal(refusalText(code, { name: "Heap", unseen: true }), "The GM's side doesn't see that in the pile. If it is still there, ask the GM to reload.");
 });
 
 test("Tell them: names who, asks once, tells, and says who knows now", async () => {
@@ -495,6 +496,115 @@ test("nobody plays: the map the GM looks at decides, and the window follows it",
   } finally {
     canvas.scene = before;
   }
+});
+
+test("a GM's window opened from a character's sheet offers no Show everyone: it is that character's", async () => {
+  const { app } = await show(twoGroups().api, { as: IDS.gm });
+  app.actor = `Actor.${bram}`;
+  await app.refresh();
+  assert.equal(control(app).visible, false);
+  assert.deepEqual(strip(app).map(n => n.replace("-", "")), ["Bram", "Dell", "Party"]);
+});
+
+test("the window is another character's when the question is answered: it is still about the one it was asked for", async () => {
+  const api = fakeApi(party(), { tell: { ok: true, count: 0, who: [] } });
+  const { app } = await show(api);
+  const later = () => { let answer; F.answers.push(new Promise(resolve => { answer = resolve; })); return v => answer(v); };
+  const turn = async () => { app.actor = `Actor.${sol}`; await app.render({ force: true }); assert.equal(app.viewer, sol); };
+  const yes = later(), told = app.tell();
+  await turn();
+  yes(true);
+  await told;
+  app.actor = null;
+  await app.render({ force: true });
+  const pick = later(), moved = app.move(uuid("bram", "Rope"));
+  await turn();
+  pick({ group: "treasure" });
+  await moved;
+  assert.deepEqual(api.calls, [["tell", { actor: bram }], ["setGroup", { item: uuid("bram", "Rope"), group: "treasure", actor: bram }]]);
+});
+
+test("a redraw that was under way when the drag began takes the row out of the hand: the window lives on", async () => {
+  const { state, api } = twoGroups();
+  const { app } = await show(api, { as: IDS.gm });
+  let go;
+  const wait = new Promise(resolve => { go = resolve; });
+  const prepare = app._prepareContext;
+  app._prepareContext = async function (options) { const context = await prepare.call(this, options); await wait; return context; };
+  const drawing = app.render({ parts: ["load", "list"] });
+  app._prepareContext = prepare;
+  const held = rowEl(app, "Rope");
+  held.querySelector(".pst-text").fire("dragstart", { dataTransfer: { setData() {} } });
+  assert.equal(app.dragging, held);
+  state.on = [mira, sol];
+  go();
+  await drawing;
+  await settle(5);
+  assert.ok(!app.element.contains(held));
+  assert.equal(app.dragging, null, "its dragend can never come");
+  assert.deepEqual(strip(app), ["Mira", "Sol", "Party"], "and it has caught up");
+});
+
+test("closed with a question open: the next opening works its party out anew", async () => {
+  const { state, api } = twoGroups();
+  const { app } = await show(api, { as: IDS.gm });
+  let answer;
+  F.answers.push(new Promise(resolve => { answer = resolve; }));
+  const given = app.give(uuid("bram", "Potion of Healing"), dell);
+  await settle(5);
+  await app.close();
+  state.on = [mira, sol];
+  await app.render({ force: true });
+  assert.deepEqual(strip(app), ["Mira", "Sol", "Party"]);
+  answer(undefined);
+  await given;
+});
+
+test("a redraw that fails before the request goes out leaves no dead button", async () => {
+  const api = fakeApi();
+  const { app } = await show(api);
+  const { render } = app;
+  let fails = 1;
+  app.render = function (options) { if (fails-- > 0) throw new Error("no template"); return render.call(this, options); };
+  await assert.rejects(app.take(uuid("mira", "Party Purse")), /no template/);
+  delete app.render;
+  assert.equal(app.busy.size, 0);
+  assert.equal(takeOf(app, "Party Purse").hasAttribute("disabled"), false);
+  await app.take(uuid("mira", "Party Purse"));
+  assert.equal(api.calls.length, 1, "it can be pressed again");
+});
+
+test("a change is read once for its redraw, and what is drawn is never older than the last look", async () => {
+  let members = party().members, reads = 0;
+  const named = name => { members = party().members.map(m => (m.id === mira ? { ...m, name } : m)); };
+  const real = fakeApi(() => party({ members }));
+  const api = { ...real, view: o => { reads++; return real.view(o); } };
+  const { app } = await show(api);
+  const face = () => app.$$(".pst-member")[2].querySelector(".pst-who").text;
+  reads = 0;
+  named("Anna");
+  await app.refresh();
+  assert.deepEqual([reads, face()], [1, "Anna"]);
+  await app.refresh();
+  assert.equal(reads, 2, "nothing new: one look, no redraw");
+
+  // held up before it draws, as behind another redraw; meanwhile it changes back and is looked at again
+  const prepare = app._prepareContext;
+  let go;
+  const wait = new Promise(resolve => { go = resolve; });
+  app._prepareContext = async function (options) { await wait; return prepare.call(this, options); };
+  named("Berta");
+  const first = app.refresh();
+  app._prepareContext = prepare;
+  named("Anna");
+  assert.equal(app.refresh(), undefined, "as it is drawn");
+  go();
+  await first;
+  assert.equal(face(), "Anna", "not the Berta it was asked to draw");
+  // a later redraw of its own reads for itself
+  named("Clara");
+  await app.render({ parts: ["load", "list"] });
+  assert.equal(face(), "Clara");
 });
 
 test("a player cannot drag, and a forged drop does nothing", async () => {

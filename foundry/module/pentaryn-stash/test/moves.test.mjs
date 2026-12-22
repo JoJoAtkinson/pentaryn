@@ -430,3 +430,19 @@ test("a purse that is no container takes no coins: they would be gone", async ()
   const own = await one({ ...chest, items: { sol: [fake] } }, "loot", uSol, { pile: PILE_UUID, mode: "carry" });
   assert.equal(own.table.actor(sol).items.find(i => i.type === "container").system.currency.gp, 10, "a real one is made");
 });
+
+test("not in the pile on the GM's side: \"already took that\" and \"empty\" only when a loot is on record, else that it does not see it", async () => {
+  const table = new Table(world({ pile: [plate(), rawItem("Opal")], pileFlags: { deleteWhenEmpty: false } })), tab = table.open();
+  const ask = (n, request) => () => tab.ask("loot", uSol, { requestId: `request00000010${n}`, pile: PILE_UUID, mode: "keep", ...request });
+  const opal = rawItem("Opal")._id;
+  // what a page that was loading when the pile was made has of it: the token, not its things
+  const [behind, gone] = await play(table, ask(1, { items: ["neverseen0000000"] }), ask(2, { items: [opal, "neverseen0000000"] }));
+  assert.deepEqual([behind.code, behind.data, gone.code, gone.data], ["ALREADY_LOOTED", { unseen: true }, "ALREADY_LOOTED", { unseen: true }]);
+  const [took, late] = await play(table, ask(3, { items: [opal] }), ask(4, { items: [opal] }));
+  assert.deepEqual([took.ok, late.code, late.data], [true, "ALREADY_LOOTED", {}]);
+  const [rest, empty] = await play(table, ask(5), ask(6));
+  assert.deepEqual([rest.ok, empty.code, empty.data], [true, "EMPTY", { name: "Old Chest" }]);
+  const bare = new Table(world({ pile: [] })), other = bare.open();
+  const [none] = await play(bare, () => other.ask("loot", uSol, { requestId: "request000000107", pile: PILE_UUID, mode: "carry" }));
+  assert.deepEqual([none.code, none.data], ["EMPTY", { name: "Old Chest", unseen: true }]);
+});

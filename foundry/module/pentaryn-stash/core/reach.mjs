@@ -6,7 +6,7 @@
  * player's window and the GM's re-check both call this, so what is grey and what is refused agree.
  */
 
-import { rayPasses, wallSegmentsOf } from "./sight.mjs";
+import { asSegment, rayPasses, wallSegmentsOf } from "./sight.mjs";
 
 /** Why somebody is out of reach. */
 export const REACH = Object.freeze({
@@ -37,8 +37,25 @@ export function sightPoints(rect, walls, gridSize = 100) {
   return [c, ...corners.filter(p => rayPasses(c, p, walls).clear && rayPasses(p, c, walls).clear)];
 }
 
+/**
+ * The walls that touch the box round both tokens, a pixel wider. Every ray tested runs inside that box, and
+ * `rayPasses` lets no wall count that the ray does not cross, whatever its kind, door or threshold: the
+ * others cannot change an answer.
+ */
+function wallsRound(a, b, walls) {
+  const x0 = Math.min(a.x, b.x) - 1, x1 = Math.max(a.x + a.w, b.x + b.w) + 1;
+  const y0 = Math.min(a.y, b.y) - 1, y1 = Math.max(a.y + a.h, b.y + b.h) + 1;
+  const out = [];
+  for (const raw of walls ?? []) {
+    const w = asSegment(raw);
+    if (Math.max(w.a.x, w.b.x) >= x0 && Math.min(w.a.x, w.b.x) <= x1 && Math.max(w.a.y, w.b.y) >= y0 && Math.min(w.a.y, w.b.y) <= y1) out.push(w);
+  }
+  return out;
+}
+
 /** Do two tokens see each other? Any clear pair of points, in either direction, connects them. */
-export function connected(a, b, walls, gridSize = 100) {
+export function connected(a, b, all, gridSize = 100) {
+  const walls = wallsRound(a, b, all);
   const pa = sightPoints(a, walls, gridSize), pb = sightPoints(b, walls, gridSize);
   for (const p of pa) for (const q of pb) {
     if (rayPasses(p, q, walls).clear || rayPasses(q, p, walls).clear) return true;

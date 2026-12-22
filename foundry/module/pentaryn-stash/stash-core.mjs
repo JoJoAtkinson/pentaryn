@@ -39,7 +39,7 @@ export {
 export { MOVE_OPTION, canMerge, coinData, copyData, decideIntent, flagFor, planMove, purseData, stackData } from "./core/move.mjs";
 export { goesWhenEmpty, isEmptied, isNear, sharesAfter, squaresApart } from "./core/pile.mjs";
 export {
-  flagApplied, flagRecord, goesBefore, isGiving, isMove, lastTaker, rawFlag, receiversOf, stillToDo, withoutReceivers,
+  flagApplied, flagRecord, goesBefore, isGiving, isMove, lastTaker, lootedFrom, rawFlag, receiversOf, stillToDo, withoutReceivers,
 } from "./core/settle.mjs";
 export { inventoryIds, markerBack, markerFor, markerList, matchesMarker, planMarkers } from "./core/markers.mjs";
 export { HISTORY_KINDS, HISTORY_MAX, addHistory, historyFor } from "./core/history.mjs";
