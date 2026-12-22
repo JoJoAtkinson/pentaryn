@@ -4,7 +4,6 @@
  * .theme-dark / .theme-light rather than fixed colours. No !important in new rules.
  */
 
-.pentaryn-stash .pst-note {
+.pentaryn-stash .pst-out {
   color: var(--color-text-secondary);
-  font-style: italic;
 }

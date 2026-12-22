@@ -2,12 +2,13 @@
  * Pentaryn Stash (pentaryn-stash) — ENTRY: esmodules[0]. Wiring only, no logic.
  *
  * Files, in load order:
- *   stash-core.mjs     PURE constants, HOOKS, rules
- *   settings.mjs           SETTINGS table, setting()
- *   api-manifest.mjs       PURE API rows (describe() reads them)
- *   api.mjs                implementations, inspect(), selftest()
- *   example-feature.mjs    a feature: install(reg, ctx) / uninstall()
- *   lib/*.mjs              vendored kit — never edited here (scripts/foundry/blueprint/vendor.py)
+ *   stash-core.mjs     PURE constants and HOOKS; the rules are core/*.mjs behind it
+ *   settings.mjs       SETTINGS and KEYBINDINGS tables, setting()
+ *   api-manifest.mjs   PURE API rows and flag shapes: the contract
+ *   api.mjs            routes every row to a read, or to the active GM
+ *   party-adapter.mjs  documents → plain data · text-adapter.mjs  codes → sentences
+ *   watch.mjs          a feature: `pentaryn-stash.changed` on this client
+ *   lib/*.mjs          vendored kit — never edited here (scripts/foundry/blueprint/vendor.py)
  *
  * Lifecycle: init → settings and CONFIG.queries · setup → features install · ready → build the
  * API first (a drift throw stops here with a clear line), publish, then GM-only startup.
@@ -23,16 +24,17 @@
 
 import { HOOKS, MODULE, NS, VERSION } from "./stash-core.mjs";
 import { makeLog } from "./lib/log.mjs";
+import { isActiveGM } from "./lib/election.mjs";
 import { emitter, hookRegistry } from "./lib/hooks.mjs";
 import { publishNamespace } from "./lib/publish.mjs";
 import { registerQueries } from "./lib/queries.mjs";
 import { registerSettings, setting } from "./settings.mjs";
 import { MANIFEST } from "./api-manifest.mjs";
 import { buildApiFor } from "./api.mjs";
-import * as exampleFeature from "./example-feature.mjs";
+import * as watch from "./watch.mjs";
 
 /** Features in load order. */
-const FEATURES = [exampleFeature];
+const FEATURES = [watch];
 
 const log = makeLog(MODULE);
 const reg = hookRegistry(MODULE, log);
@@ -83,8 +85,8 @@ function onReady() {
   // contributed rows register their queries now; the manifest's were registered at init
   registerQueries({ module: MODULE, rows: ctx.contributions.flatMap(c => c.rows ?? []) }, () => ctx.api, { log });
   publishNamespace(NS, ctx.api, { moduleId: MODULE });
-  // GM-only startup goes here, guarded by isActiveGM() from lib/election.mjs
-  // (vendor it first: vendor.py sync stash --kit election).
+  // finish what a reload left half done, on the active GM only, once the writes exist
+  if (isActiveGM() && ctx.exposed.moves?.resume) void ctx.api.resume();
 }
 
 if (globalThis.game?.ready) {

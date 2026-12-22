@@ -3,8 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { installFoundry } from "./kit/foundry-stub.mjs";
-import { IDS, world } from "./fixtures/actors.mjs";
+import { IDS, world } from "./fixtures/world.mjs";
 import { HOOKS, MODULE, NS } from "../stash-core.mjs";
+import { SETTLE_MS } from "../watch.mjs";
 
 const F = await installFoundry(world(MODULE));
 const consoleLines = [];
@@ -14,8 +15,17 @@ await import("../stash.mjs");
 F.fire("init");
 F.fire("setup");
 F.fire("ready");
-const hooksAtReady = F.hooks.slice();
 const api = game.modules.get(MODULE).api;
+
+/** Every `changed` event fired while `fn` runs and the timers are moved on by `ms`. */
+function changes(t, fn, ms = SETTLE_MS) {
+  const seen = [];
+  const id = Hooks.on(HOOKS.changed.name, change => seen.push(change.kinds));
+  fn();
+  t.mock.timers.tick(ms);
+  Hooks.off(HOOKS.changed.name, id);
+  return seen;
+}
 
 test("foundry.utils is Foundry's own common/ code", () => {
   console.log(`# foundry ${F.foundryBuild ?? "unknown"} · utils from ${F.utilsSource}`);
@@ -24,7 +34,7 @@ test("foundry.utils is Foundry's own common/ code", () => {
   }
 });
 
-test("published at ready: module.api is canonical, game.pentaryn alias, both ready hooks", () => {
+test("published at ready: module.api is canonical, game.pentaryn alias, both ready hooks, a quiet console", () => {
   assert.ok(api, "module.api not set");
   assert.equal(game.pentaryn[NS], api);
   assert.equal(api.contract, `${MODULE}/api@1`);
@@ -32,44 +42,35 @@ test("published at ready: module.api is canonical, game.pentaryn alias, both rea
   const emitted = F.calls.filter(c => c.op === "Hooks.callAll").map(c => c.name);
   assert.ok(emitted.includes(`${MODULE}.ready`) && emitted.includes("pentaryn.ready"));
   assert.deepEqual(game.pentaryn.namespaces(), [NS]);
+  assert.deepEqual(consoleLines, []);
 });
 
-test("a note flag change emits noteChanged once, with the normalised note", async () => {
-  const seen = [];
-  const id = Hooks.on(HOOKS.noteChanged.name, (actor, note) => seen.push([actor.id, note]));
-  const actor = game.actors.get(IDS.aldric);
-  await actor.update({ [`flags.${MODULE}.note`]: "  keep   watch " });
-  await actor.update({ name: "Aldric V." });                 // not ours: nothing
-  Hooks.off(HOOKS.noteChanged.name, id);
-  assert.deepEqual(seen, [[IDS.aldric, "keep watch"]]);
+test("a burst of changes is one event, naming its kinds; a steady walk does not hold it off", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const item = game.actors.get(IDS.bram).items[0];
+  assert.deepEqual(changes(t, () => {
+    F.fire("updateToken", { id: "t" }, { x: 1 });
+    F.fire("updateItem", item, {});
+    F.fire("updateToken", { id: "t" }, { x: 2 });
+  }), [["items", "reach"]]);
+  const walk = changes(t, () => {
+    for (let i = 0; i < 10; i++) {
+      F.fire("updateToken", { id: "t" }, { x: i });
+      t.mock.timers.tick(SETTLE_MS / 2);
+    }
+  });
+  assert.ok(walk.length >= 4, `${walk.length} events during ten steps`);
 });
 
-test("the enabled setting gates the feature", async () => {
-  const seen = [];
-  const id = Hooks.on(HOOKS.noteChanged.name, () => seen.push(1));
-  await game.settings.set(MODULE, "enabled", false);
-  await game.actors.get(IDS.aldric).update({ [`flags.${MODULE}.note`]: "quiet" });
-  await game.settings.set(MODULE, "enabled", true);
-  Hooks.off(HOOKS.noteChanged.name, id);
-  assert.deepEqual(seen, []);
+test("doors, pins, logins and fights are changes; a world item is not", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const table = [["updateWall", [{}, { ds: 1 }], ["reach"]], ["updateUser", [{}, {}], ["party"]], ["userConnected", [{}, false], ["party"]], ["updateCombat", [{}, {}], ["combat"]], ["updateActor", [{}, {}], ["load"]]];
+  for (const [hook, args, kinds] of table) assert.deepEqual(changes(t, () => F.fire(hook, ...args)), [kinds], hook);
+  assert.deepEqual(changes(t, () => F.fire("createItem", { parent: null }, {})), []);
 });
 
-test("a throw inside our own handler is logged with the module prefix and never reaches Foundry", () => {
-  consoleLines.length = 0;
-  const caught = F.hookErrors.length;
-  // a malformed document makes the feature's own updateActor handler throw (actor.id of null)
-  F.fire("updateActor", null, { flags: { [MODULE]: { note: "boom" } } });
-  assert.deepEqual(consoleLines, [["error", `${MODULE} | updateActor: note`]]);
-  assert.equal(F.hookErrors.length, caught, "the guard must catch it before Foundry's Hooks.#call does");
-});
-
-test("a throw in someone else's listener is Foundry's to report, not ours", async () => {
-  consoleLines.length = 0;
-  const id = Hooks.on(HOOKS.noteChanged.name, function downstream() { throw new Error("listener broke"); });
-  await game.actors.get(IDS.aldric).update({ [`flags.${MODULE}.note`]: "again" });
-  Hooks.off(HOOKS.noteChanged.name, id);
-  const msg = `Error thrown in hooked function 'downstream' for hook '${HOOKS.noteChanged.name}'`;
-  assert.deepEqual(consoleLines, [["warn", `Foundry VTT | ${msg}`], ["error", `Error: ${msg}. listener broke`]]);
+test("the module writes nothing by itself", () => {
+  assert.deepEqual(F.calls.filter(c => ["update", "delete", "settings.set", "query", "socket.emit"].includes(c.op)), []);
 });
 
 test("describe() has the use-doc §5.1a key set every namespace shares (small and full alike)", () => {
@@ -81,28 +82,21 @@ test("describe() has the use-doc §5.1a key set every namespace shares (small an
   assert.ok(Array.isArray(game.pentaryn.describe().namespaces[NS].methods));
 });
 
-
-test("the example keybinding registers at init and flips the enabled setting", async () => {
-  const id = `${MODULE}.toggleEnabled`;
-  assert.deepEqual(F.calls.filter(c => c.op === "keybindings.register").map(c => c.id), [id]);
-  assert.equal(game.keybindings.actions.get(id).onDown(), true);
-  await new Promise(r => setTimeout(r, 0));
-  assert.equal(game.settings.get(MODULE, "enabled"), false);
-  game.keybindings.actions.get(id).onDown();
-  await new Promise(r => setTimeout(r, 0));
-  assert.equal(game.settings.get(MODULE, "enabled"), true);
+test("the key is Alt+S, for everyone", () => {
+  assert.deepEqual(F.calls.filter(c => c.op === "keybindings.register").map(c => c.id), [`${MODULE}.open`]);
+  const { editable, restricted } = game.keybindings.actions.get(`${MODULE}.open`);
+  assert.deepEqual([editable, restricted], [[{ key: "KeyS", modifiers: ["Alt"] }], false]);
 });
 
 // Keep this test LAST: it replaces the published API.
-// A hot patch re-runs the WIRING only: the entry's static imports (features, api, settings, core,
-// lib/) are the instances already loaded, so this proves re-registration and republish of the same
-// code — never that edited feature code is picked up (that needs a reload).
-test("hot patch: uninstall(), re-import the entry, and the wiring runs again", async () => {
+// A hot patch re-runs the WIRING only: the entry's static imports are the instances already loaded,
+// so this proves re-registration and republish of the same code — never that edited code is picked up.
+test("hot patch: uninstall(), re-import the entry, and the wiring runs again", async t => {
   const old = game.modules.get(MODULE).api;
-  old.uninstall();
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  assert.deepEqual(changes(t, () => { F.fire("updateWall", {}, {}); old.uninstall(); }), [], "a waiting event dies with the module");
   assert.equal(F.listeners("updateActor"), 0);
-  assert.equal(game.ready, true);
-  assert.ok(game.keybindings.bindings, "Foundry has built its keybindings: registering one now throws");
+  t.mock.timers.reset();
   const binds = F.calls.filter(c => c.op === "keybindings.register").length;
   consoleLines.length = 0;
   await import(`../stash.mjs?hot=${Date.now()}`);
@@ -112,10 +106,4 @@ test("hot patch: uninstall(), re-import the entry, and the wiring runs again", a
   assert.notEqual(fresh, old);
   assert.equal(game.pentaryn[NS], fresh);
   assert.equal(F.listeners("updateActor"), 1);
-  assert.deepEqual(fresh.describe().hooks.map(h => h.label), ["updateActor: note", "deleteActor: prune"]);
-  const seen = [];
-  const id = Hooks.on(HOOKS.noteChanged.name, (actor, note) => seen.push(note));
-  await game.actors.get(IDS.aldric).update({ [`flags.${MODULE}.note`]: "patched" });
-  Hooks.off(HOOKS.noteChanged.name, id);
-  assert.deepEqual(seen, ["patched"]);
 });

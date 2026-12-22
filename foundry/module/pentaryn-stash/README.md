@@ -1,100 +1,141 @@
 # Pentaryn Stash (`pentaryn-stash`)
 
-**Read this when:** you are changing or calling `pentaryn-stash`. **Not this file:** use-doc → `context/foundry/stash.md` · design → `context/plans/stash-2026-12.md` · how every addon is built → `context/foundry/addon-blueprint.md`
+**Read this when:** a shared item does not show, shows to the wrong player or will not move, loot was shared out oddly, a D&D Beyond sync brought something back, or you are changing or calling `pentaryn-stash`. **Not this file:** corpses, locks, the loot window's footer and the ledger → [`pentaryn-dropbin`](../pentaryn-dropbin/README.md) · D&D Beyond corrections → `context/foundry/importer.md` · why it is built this way → `context/plans/party-stash-2026-12.md` · how every addon is built → `context/foundry/addon-blueprint.md`
 
-The shared party stash: a shared item stays on whoever carries it, anyone in connected line of sight can see it and take it over, and loot is shared out by weight. Exposes game.pentaryn.stash.
+**State: slice S1.** The rules (`core/`), the contract (`api-manifest.mjs`) and the routing are here. The GM's writes and the party reading (S2) and the window (S3) are not: their API rows answer `NOT_BUILT`. Nothing below reaches a player yet.
 
 ## What the player sees
 
-Nothing yet — the example feature tracks GM notes on actors and announces changes as a hook.
-Replace this with what a player sees at the table.
+The stash is a view, not a container: a shared item stays on whoever carries it, with its weight. The window gathers every shared item the player's character knows of, in six fixed groups, says who has each one, and lets anyone in reach take it over.
+
+- **Reach** is connected line of sight between pinned tokens: whoever you see, whoever they see, and so on. Walls and closed doors break it; distance, darkness and which map you are looking at do not. Out of reach is grey, readable and not claimable, with the reason. A one-way wall connects two people when either sees the other.
+- **You know about an item** only if you were in reach when it was shared or looted, or somebody told you since. What you do not know is not in your window, and a refused request does not hint at it.
+- **Share the load** splits coins evenly, gives heavy things to whoever has the most room, and lets light things lean toward whoever already carries their kind. Nobody goes over their limit; what fits nobody stays and is named.
+- **New** shows for nine real days after the party got a thing, by the clock.
+- **In a fight** a player's claim is refused; the GM may move anything.
 
 ## Settings
 
 | Key | Scope | Default | What it does |
 |---|---|---|---|
-| `enabled` | world | `true` | Master switch for the example feature. |
+| `lightWeight` | world | `2` | Share the load: at or under this many pounds a thing is light. Read live. |
+| `newDays` | world | `9` | Real days the New pill shows; 0 turns it off. Read live. |
+| `history` | world, hidden | `[]` | The last 200 events (`core/history.mjs`), written by the active GM only. |
+
+Key: **Alt+S** opens the stash (`open`, rebindable).
 
 ## API — game.pentaryn.stash
 
-Canonical: `game.modules.get("pentaryn-stash").api`; `game.pentaryn.stash` is the same object.
-Ask it what it offers: `game.pentaryn.stash.describe()` (offline: `test/golden/describe.json`).
+Canonical: `game.modules.get("pentaryn-stash").api`. The full contract, row by row, is `api-manifest.mjs`; live: `game.pentaryn.stash.describe()`; offline: `test/golden/describe.json`.
 
-| Method | GM | Writes | Returns |
-|---|---|---|---|
-| `inspect(ref, opts)` | — | — | `{ actor, note, lastSeen }` plain JSON; throws `NOT_FOUND` / `AMBIGUOUS` |
-| `note(ref, { text, dryRun })` | yes | `flags.pentaryn-stash.note` | `{ ok, … }` / `{ ok: false, code, reason }` |
-| `recent()` | — | — | actors whose note changed this session |
-| `selftest()` | — | — | `{ ok, checks }` |
+| Method | Does | Built |
+|---|---|---|
+| `view({ actor })` | everything the window shows, in its order | with S2 |
+| `reach({ actor })` | who is connected, and why the rest are not | with S2 |
+| `canLoot({ pile, actor })` | the three loot buttons, each with why it is grey | with S2 |
+| `history({ actor, limit })` | the History tab for one reader | with S2 |
+| `item(ref)` | one item's stash state, cheap enough for a sheet row | yes |
+| `inspect(ref, { as })` | one actor's shared items and markers | yes |
+| `markers.plan(ref, { ddbCharacter })` | which copies a D&D Beyond sync put back, which markers to drop | yes |
+| `open({ actor, tab, toggle })` | the window | with S3 |
+| `share` `unshare` `tell` `claim` `loot` `setGroup` `purse.put` `purse.take` | the writes, relayed to the active GM | with S2 |
+| `resume({ dryRun })` | GM: finish or undo what a reload cut off | with S2 |
+| `selftest()` | live checks | yes |
 
-`ref` is an Actor, Token, UUID, 16-character id or exact name — never a substring.
-Queries: `pentaryn-stash.inspect` (GM only).
+Every write returns `{ ok: true, … }` or `{ ok: false, code, reason, data }` and never throws; `reason` is the sentence to show. Every write takes `dryRun`. `requestId` and `at` are filled in on the asking client; the same `requestId` gives the same answer and moves nothing twice. In `inspect`, `markers` is only there for an owner of the actor, and `shared` leaves out what the `as` user's characters do not know.
 
 ## Data written
 
-`flags.pentaryn-stash.note` on actors (a string; deleted when cleared). Nothing in world settings.
+| Where | What |
+|---|---|
+| Item `flags.pentaryn-stash.shared` | `true` while shared; absent or false: private |
+| Item `flags.pentaryn-stash.since` | ms; looted or first shared, whichever is earlier. Never reset, kept when made private |
+| Item `flags.pentaryn-stash.knownBy` | `{ "<root actor id>": true }`; removed when made private. The carrier always knows |
+| Item `flags.pentaryn-stash.group` | the group *Move to…* chose; wins over the guess |
+| Item `flags.pentaryn-stash.purse` | `true` on a Party Purse |
+| Item and Actor `flags.pentaryn-stash.stamp` | the request id of the last move that wrote this quantity or these coins |
+| Actor `flags.pentaryn-stash.markers` | D&D Beyond items that left this character, by D&D Beyond id |
+| User `flags.pentaryn-stash.intents` | on GM users only: moves in progress and recently done (`core/move.mjs` `Intent`) |
+| User `flags.pentaryn-stash.layout` | `{ by: "kind"\|"carrier" }`, the window's switch |
+| Item `flags.ddbimporter.ignoreItemImport` | `true` from the moment an item is shared or given: a sync leaves it alone. Never taken off |
+
+Things inside a shared bag carry no flag of their own; the bag's counts for them. Every create, update and delete of a move carries the operation option `pentarynStash: "<request id>"`.
 
 ## Flags other modules read
 
-n/a — no other module reads this module's flags yet. When one does, list it here and in
-`api-manifest.mjs` `flags.reads/writes` on both sides, with a contract test.
+| Reader | What | Shape |
+|---|---|---|
+| `pentaryn-importer` | Actor `flags.pentaryn-stash.markers`, through `markers.plan`; it deletes the keys that call names | `{ "<ddbId>": { id, definitionId, name, type, item, at } }`, `ddbId` = `String(item.flags.ddbimporter.id)` |
+| `pentaryn-dropbin` | the operation option `pentarynStash` on `deleteItem`: a move, not a loss, so not in the ledger | the request id, or `true` |
+
+The marker rows both sides test against: `test/fixtures/markers.json`.
 
 ## Events
 
 | Hook | Args | When |
 |---|---|---|
-| `pentaryn-stash.noteChanged` | `(actor, note)` | an actor's note flag changed (note is null when cleared) |
+| `pentaryn-stash.changed` | `({ kinds })`, any of `items` `load` `reach` `party` `combat` | on every client, 80 ms after the first change of a burst; re-read `view()` |
 | `pentaryn-stash.ready` | `(api)` | the API is published |
 
-Listens to: `updateActor`, `deleteActor` (pinned in `test/golden/hooks.json`).
+Listens to the item, token, wall, user, combat and actor hooks in `watch.mjs` (pinned in `test/golden/hooks.json`).
 
 ## Patches and adjustments
 
-n/a — patches nothing. A patch goes through `wrapMethod` (vendor `patch`) with an
-`adjustments` row id in `foundry/adjustments.yml`.
+Patches nothing. `ddb-importer-stash-freeze` in `foundry/adjustments.yml` covers the freeze flag, the ids it reads and the inventory a finished sync hands over.
 
 ## Two sessions / who writes
 
-Every client sees `updateActor`; each announces the change locally (no writes). The `note`
-write runs on the calling GM client only. GM-only startup work would use `isActiveGM()`.
+Only the active GM writes. A query reaches every tab of that user, so nothing relies on one tab remembering: a move is an `Intent`, stored before its first write; `decideIntent` reads off the world what is still missing; new ids come from the request id; numbers are absolute and stamped. `{ start: true }` is for a request being answered now, the default is the login clean-up, which undoes a move of which nothing arrived. The property test runs two tabs over 5,000 random piles, cut off anywhere.
+
+`changed` is local to each client and writes nothing.
 
 ## Extending
 
-1. A pure rule → `stash-core.mjs` with a fixture in `test/core.test.mjs`.
-2. A feature → copy `example-feature.mjs`, add it to `FEATURES` in `stash.mjs`.
-3. An API method → a row in `api-manifest.mjs` + an impl in `api.mjs` (or return `{ rows, impl }`
-   from a feature's `install`), then `GOLDEN_UPDATE=1 node --test test/api.test.mjs` and review.
-4. A setting → a `SETTINGS` row with literal `name`/`hint` keys + the keys in `lang/en.json`.
+1. A rule → its file in `core/` with a fixture row; export it from `stash-core.mjs`.
+2. A refusal → `REFUSALS` in `core/refusals.mjs` and its sentence in `lang/en.json`.
+3. **S2** exposes, from its features' `install`:
+   - `partyCut()` → `PartyCut` (typedef in `core/claim.mjs`): items through `itemCuts(actor)` from `party-adapter.mjs`; `scenes[id]` may be the SceneDocument itself.
+   - `pileCut(ref, rootId)` → `PileCut`, or `null` when it is not a pile (never `undefined`: that reads as not built).
+   - `moves`: `{ share, unshare, tell, claim, loot, setGroup, "purse.put", "purse.take" }`, each `(request, { sender, now })` → `yes({...})` or `no(CODE, data)`; and `resume({ dryRun })`.
+4. **S3** exposes `window: { open(opts) }`. To build it before S2, expose `partyCut: () => party()` from `test/fixtures/party.mjs`.
+5. A row → `api-manifest.mjs` + `api.mjs`, then `GOLDEN_UPDATE=1 node --test test/api.test.mjs` and read the diff.
 
 ## Pitfalls
 
-- `lib/` and `test/kit/` are vendored copies: edit `foundry/lib/`, then `vendor.py sync`.
+- An unidentified item's real name is in its source data. Show only what `itemOf`/`cutOf` return, and never log an item document.
+- `itemOf(…, { sig: true })` needs source data (`toObject()`); without a signature nothing merges.
+- Taking a thing out of a shared bag on the sheet makes it private: it had no flag of its own.
+- Never pass `inventory` to `markers.plan` outside the sync's own hook: it would drop markers still needed.
+- `core/sight.mjs` is a copy of pentaryn-prompts' ray test. Fix both.
 - `module.json` is read at Foundry startup: any change to it needs a restart, not a reload.
-- Never run `GOLDEN_UPDATE=1 node test/run.mjs` mid-refactor — a refactor must not move a golden.
 
 ## Files
 
 | File | Role |
 |---|---|
-| `stash.mjs` | entry (esmodules[0]): wiring, load order |
-| `stash-core.mjs` | pure constants, HOOKS, rules |
-| `settings.mjs` | SETTINGS table |
-| `api-manifest.mjs` | API rows (pure data) |
-| `api.mjs` | API implementations, inspect, selftest |
-| `example-feature.mjs` | the example feature |
-| `lib/` | vendored kit (`lib/kit.lock.json`) |
-| `test/` | node:test suites, goldens, fixtures, vendored test kit |
+| `stash.mjs` | entry: wiring, load order |
+| `stash-core.mjs` | constants, HOOKS, the barrel of `core/` |
+| `core/sight.mjs`, `core/reach.mjs` | line of sight over plain walls; who is in reach |
+| `core/item.mjs`, `core/groups.mjs` | an item as plain data, bags; the six groups, kinds |
+| `core/known.mjs`, `core/history.mjs`, `core/view.mjs` | who knows, New, load; the event list; the window's rows and search |
+| `core/claim.mjs`, `core/refusals.mjs` | may this go ahead; every no and its lang key |
+| `core/split.mjs`, `core/ids.mjs`, `core/move.mjs` | Share the load; ids and seeded draws; exactly-once moves |
+| `core/markers.mjs` | D&D Beyond markers |
+| `api-manifest.mjs`, `api.mjs` | the contract; the routing |
+| `settings.mjs`, `watch.mjs` | settings and key; the `changed` event |
+| `party-adapter.mjs`, `text-adapter.mjs` | documents → plain data; codes → sentences |
+| `lib/`, `test/` | vendored kit; suites, goldens, fixtures |
 
 ## Tests
 
 ```
-node test/run.mjs                                  # from the module folder
-./.venv/bin/python scripts/foundry/blueprint/vendor.py check stash
+make foundry-stash-check        # once it is in config.py; until then, from the module folder:
+FOUNDRY_APP_ROOT=/home/joe/foundry/app/current/resources/app node test/run.mjs
 ./.venv/bin/python scripts/foundry/blueprint/conformance.py --module stash
 ```
 
+`test/fixtures/carried.mjs` is what the party really carried on 2026-12-21, names and types only.
+
 ## Sync
 
-First install: restart Foundry (module.json is read at startup), enable 'Pentaryn Stash', reload.
-After that `.mjs`, `.css` and `lang/` changes need a reload only. Check what is live with
-`game.pentaryn.stash.describe().version`.
+First install: restart Foundry (module.json is read at startup), enable "Pentaryn Stash", reload. After that `.mjs`, `.css` and `lang/` need a reload only. Check: `game.pentaryn.stash.describe().version`, then `selftest()`.

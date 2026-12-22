@@ -5,39 +5,45 @@
  * reference, so a missing lang key fails the gate instead of showing a raw key in the menu.
  */
 
-import { I18N, MODULE } from "./stash-core.mjs";
+import { I18N, LIGHT_WEIGHT, MODULE } from "./stash-core.mjs";
 import { defineKeybindings, defineSettings, settingReader, settingsSnapshot as snapshot } from "./lib/settings.mjs";
 
 /** @type {import("./lib/settings.mjs").SettingRow[]} */
 export const SETTINGS = Object.freeze([
   {
-    key: "enabled", scope: "world", config: true, type: Boolean, default: true,
-    name: "PENTARYN_STASH.Setting.enabled.Name",
-    hint: "PENTARYN_STASH.Setting.enabled.Hint",
-    doc: "Master switch for the example feature: when off, note changes are not tracked or announced.",
+    key: "lightWeight", scope: "world", config: true, type: Number, default: LIGHT_WEIGHT, range: { min: 0, max: 10, step: 0.5 },
+    name: "PENTARYN_STASH.Setting.lightWeight.Name",
+    hint: "PENTARYN_STASH.Setting.lightWeight.Hint",
+    doc: "Share the load: a thing of this many pounds or less is light and leans toward whoever carries its kind; heavier goes to whoever has the most room.",
+  },
+  {
+    key: "newDays", scope: "world", config: true, type: Number, default: 9, range: { min: 0, max: 30, step: 1 },
+    name: "PENTARYN_STASH.Setting.newDays.Name",
+    hint: "PENTARYN_STASH.Setting.newDays.Hint",
+    doc: "Real days an item shows the New pill after the party got it (0: never). Read live; nothing is written when it expires.",
+  },
+  {
+    key: "history", store: true, type: Array, default: [],
+    doc: "The last 200 stash events, oldest first (core/history.mjs HistoryEvent). Written by the active GM only.",
   },
 ]);
 
-// EXAMPLE: one keybinding row (GM-only, unbound by default). Replace or delete it with the example
-// feature; an empty table is `Object.freeze([])`. Keybindings register at `init` only — Foundry
-// throws after `setup` — so a hot patch never adds a new row: a new or changed row needs a reload.
 export const KEYBINDINGS = Object.freeze([
   {
-    key: "toggleEnabled", editable: [], restricted: true,
-    name: "PENTARYN_STASH.Keybind.toggleEnabled.Name",
-    hint: "PENTARYN_STASH.Keybind.toggleEnabled.Hint",
+    key: "open", editable: [{ key: "KeyS", modifiers: ["Alt"] }], restricted: false,
+    name: "PENTARYN_STASH.Keybind.open.Name",
+    hint: "PENTARYN_STASH.Keybind.open.Hint",
     onDown: () => {
-      game.settings.set(MODULE, "enabled", !setting("enabled"))
-        .catch(err => console.error(`${MODULE} | keybinding toggleEnabled`, err));
+      game.modules.get(MODULE)?.api?.open?.();
       return true;
     },
-    doc: "Flip the enabled switch (GM only; no default key — bind it in Configure Controls).",
+    doc: "Open or close the party stash (Alt+S; rebind it in Configure Controls).",
   },
 ]);
 
 /** Called from the entry's `init` handler, and again by a hot patch (both kit calls skip what exists). */
 export function registerSettings({ log } = {}) {
-  defineSettings(MODULE, SETTINGS, { i18nRoot: I18N });
+  defineSettings(MODULE, SETTINGS, { i18nRoot: I18N, log });
   defineKeybindings(MODULE, KEYBINDINGS, { i18nRoot: I18N, log });
 }
 

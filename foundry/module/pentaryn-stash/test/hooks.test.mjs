@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { installFoundry } from "./kit/foundry-stub.mjs";
 import { manifestOf, pinJSON } from "./kit/harness.mjs";
-import { world } from "./fixtures/actors.mjs";
+import { world } from "./fixtures/world.mjs";
 import { MODULE } from "../stash-core.mjs";
 
 const ROOT = new URL("..", import.meta.url);
@@ -32,11 +32,11 @@ test("only lifecycle hooks are registered at module scope", () => {
   assert.deepEqual(atLoad.map(h => h.name), ["init", "setup", "ready"]);
 });
 
-test("registry labels (describe().hooks)", () => {
-  assert.deepEqual(api.describe().hooks, [
-    { name: "updateActor", label: "updateActor: note" },
-    { name: "deleteActor", label: "deleteActor: prune" },
-  ]);
+test("registry labels (describe().hooks): one listener per document reach, load and rows are read from", () => {
+  const hooks = api.describe().hooks;
+  assert.deepEqual(hooks.map(h => h.name), ["createItem", "updateItem", "deleteItem", "updateActor", "createToken", "updateToken", "deleteToken",
+    "createWall", "updateWall", "deleteWall", "updateUser", "userConnected", "createCombatant", "deleteCombatant", "updateCombat", "deleteCombat"]);
+  assert.ok(hooks.every(h => h.label === `watch: ${h.name}`));
 });
 
 test("every feature file exports install and uninstall", async () => {

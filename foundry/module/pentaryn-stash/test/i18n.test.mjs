@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readJSON, sourceScan } from "./kit/harness.mjs";
-import { I18N } from "../stash-core.mjs";
+import { GROUP_KEYS, I18N, REACH_KEYS, REFUSALS } from "../stash-core.mjs";
 import { KEYBINDINGS, SETTINGS } from "../settings.mjs";
 
 const ROOT = new URL("..", import.meta.url);
@@ -17,9 +17,6 @@ function flatten(node, prefix = "", out = {}) {
 }
 const lang = readJSON(new URL("lang/en.json", ROOT));
 const keys = flatten(lang);
-
-/** Keys built at runtime from a template (`${I18N}.kind.${k}`), expanded here so each is proved. */
-const TEMPLATE_KEYS = [];
 
 test("lang/en.json is nested under one root", () => {
   assert.deepEqual(Object.keys(lang), [I18N]);
@@ -37,8 +34,11 @@ test("every SETTINGS/KEYBINDINGS row has literal name and hint keys that exist",
   }
 });
 
-test("template-built keys exist", () => {
-  for (const key of TEMPLATE_KEYS) assert.ok(key in keys, key);
+test("every refusal, reach reason and group has its sentence, and no sentence is left over", () => {
+  for (const [section, table] of Object.entries({ Refusal: REFUSALS, Reach: REACH_KEYS, Group: GROUP_KEYS })) {
+    for (const [code, key] of Object.entries(table)) assert.equal(key, `${I18N}.${section}.${code}`);
+    assert.deepEqual(Object.keys(lang[I18N][section]).sort(), Object.keys(table).sort(), section);
+  }
 });
 
 test("no prefix wrapper: keys are full literals through _loc (blueprint D1)", () => {
