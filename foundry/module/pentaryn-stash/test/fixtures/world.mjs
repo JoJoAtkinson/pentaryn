@@ -23,6 +23,12 @@ function hero(key, items, extra = {}) {
   return actor;
 }
 
+/** pentaryn-pins with the four players' heroes pinned, one token each on the cave's map; `on` false: without it. */
+export function pinHeroes(on = true) {
+  const pins = ["Bram", "Dell", "Mira", "Sol"].map(n => ({ user: { id: IDS[`u${n}`] }, actor: { id: IDS[n.toLowerCase()] }, tokens: [{ id: `t${n}`, scene: IDS.scene, level: null, form: null }] }));
+  game.modules.set("pentaryn-pins", on ? { id: "pentaryn-pins", active: true, api: { settings: () => ({ pinning: true }), pins: () => pins } } : { id: "pentaryn-pins", active: false });
+}
+
 /** installFoundry() options for a world with this module active. */
 export function world(moduleId, extra = {}) {
   const rope = { type: "consumable", subtype: "trinket", weight: 5 };

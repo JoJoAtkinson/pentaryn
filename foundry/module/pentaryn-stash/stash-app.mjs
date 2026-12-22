@@ -4,7 +4,8 @@
  * It draws `api.view()` (and `api.history()`) through core/panel.mjs and sends every change through
  * the API's writes; it decides nothing itself. Three parts: `load` (load strip and the lines under
  * it), `tools` (tabs, search, switch) and `list`. A change re-renders `load` and `list` only, so the
- * search box keeps its focus, its caret and its text. Every line under the strip and every row has a
+ * search box keeps its focus, its caret and its text; one that shows nothing new redraws nothing, so a
+ * press in progress keeps its button. Every line under the strip and every row has a
  * fixed height, so nothing moves when reach changes.
  *
  * The api, the log, the questions and the description card come in through configureStashApp(): a ui
@@ -86,6 +87,8 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** uuid → { row, inner }: everything drawn, for the clicks. */
   index = new Map();
   #searchTimer = null;
+  /** What `load` and `list` both show now, as text; null when one of them was drawn without the other. */
+  #drawn = null;
 
   constructor(options) {
     super(options);
@@ -185,13 +188,24 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     };
   }
 
-  async _prepareContext() {
-    return this.buildContext();
+  async _prepareContext(options) {
+    const context = this.buildContext();
+    const parts = options?.parts ?? Object.keys(StashApp.PARTS);
+    this.#drawn = ["load", "list"].every(part => parts.includes(part)) ? JSON.stringify(context) : null;
+    return context;
   }
 
-  /** Something the stash shows has changed: re-read, leaving the tools (and the search box) alone. */
+  /**
+   * Something the stash shows may have changed: re-read, leaving the tools (and the search box) alone. When
+   * it all reads as it is drawn, the rows stay the very same elements. (What a closed bag holds is in no
+   * row, but may be on the card.)
+   */
   refresh() {
     if (!this.rendered) return undefined;
+    if (this.#drawn !== null && JSON.stringify(this.buildContext()) === this.#drawn) {
+      deps.card.sync(uuid => this.cardInfo(uuid));
+      return undefined;
+    }
     return this.render({ parts: ["load", "list"] });
   }
 

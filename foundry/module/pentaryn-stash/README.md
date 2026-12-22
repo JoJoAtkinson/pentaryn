@@ -84,7 +84,7 @@ The marker rows both sides test against: `test/fixtures/markers.json`.
 
 | Hook | Args | When |
 |---|---|---|
-| `pentaryn-stash.changed` | `({ kinds })`, any of `items` `load` `reach` `party` `combat` `history` | on every client, 80 ms after the first change of a burst; re-read `view()` |
+| `pentaryn-stash.changed` | `({ kinds })`, any of `items` `load` `reach` `party` `combat` `history` | on every client, 80 ms after the first change of a burst that concerns the party (`partyFilter`: a pinned character's token, sheet or item, a wall on a map one of them stands on); re-read `view()` |
 | `pentaryn-stash.ready` | `(api)` | the API is published |
 
 Listens to the item, token, wall, user, combat, actor and setting hooks in `watch.mjs`; on the active GM to `userConnected` (a GM's tab that goes may leave a move open), `updateUser`/`deleteUser` (unpinned) and `deleteItem`/`updateItem` (used up or gone; put into a shared bag, with `createItem`) in `moves.mjs` and `notices.mjs`; `getSceneControlButtons` and its own `changed` (`window.mjs`); `renderBaseActorSheet` and `dnd5e.getItemContextOptions` (`sheet.mjs`). Order pinned in `test/golden/hooks.json`.
@@ -129,7 +129,7 @@ That makes ONE move safe to repeat. It does not make two different moves safe to
 - An unidentified item's real name is in its source data. Show only what `itemOf`/`cutOf` return, and never log an item document.
 - `itemOf(…, { sig: true })` needs source data (`toObject()`); without a signature nothing merges.
 - Taking a thing out of a shared bag on the sheet makes it private: it had no flag of its own.
-- The search box stays through a change because a change re-renders the `load` and `list` parts only. Do not add `tools` to `refresh()`.
+- The search box stays through a change because a change re-renders the `load` and `list` parts only. Do not add `tools` to `refresh()`. A refresh that reads as it is drawn redraws nothing: a replaced button loses the press in progress.
 - Templates get finished sentences from `stash-app.mjs`: keys built or read in a `.hbs` are invisible to the i18n gate. The only `{{{ }}}` is the card's cleaned, enriched description.
 - Never pass `inventory` to `markers.plan` outside the sync's own hook: it would drop markers still needed.
 - `core/sight.mjs` is a copy of pentaryn-prompts' ray test. Fix both.

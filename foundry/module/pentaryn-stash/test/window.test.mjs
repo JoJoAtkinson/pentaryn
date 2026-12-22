@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { IDS, boot, party, settle, toasts } from "./fixtures/window.mjs";
 import { CORRIDOR, cut, member, shared, token, wall } from "./fixtures/party.mjs";
 import { appRequire } from "./fixtures/dom.mjs";
+import { pinHeroes } from "./fixtures/world.mjs";
 import { MODULE } from "../stash-core.mjs";
 
 const { F, published, viewApi, fakeApi } = await boot();
@@ -416,24 +417,60 @@ test("the key asks for a toggle", async () => {
   assert.deepEqual(seen, [{ toggle: true }]);
 });
 
-test("a change anywhere redraws the open window's strip and list, once per burst", async () => {
+test("a refresh that shows nothing new leaves every button the same element; a real change draws it", async () => {
+  let walls = CORRIDOR;
+  const { app } = await show(fakeApi(() => party({ walls })));
+  const button = takeOf(app, "Cold Iron Band"), renders = app.renders.length;
+  for (let i = 0; i < 3; i++) await app.refresh();
+  assert.equal(takeOf(app, "Cold Iron Band"), button, "a press begun on it ends on it");
+  assert.equal(app.renders.length, renders);
+  walls = DOOR;
+  await app.refresh();
+  assert.notEqual(takeOf(app, "Cold Iron Band"), button);
+  assert.ok(takeOf(app, "Cold Iron Band").hasAttribute("disabled"));
+});
+
+test("typing draws the list alone: a change that came in meanwhile still reaches the load strip", async () => {
+  let walls = CORRIDOR;
+  const { app } = await show(fakeApi(() => party({ walls })));
+  const mira = () => app.$$(".pst-member")[2].classList.contains("pst-out");
+  walls = DOOR;
+  await app.render({ parts: ["list"] });
+  assert.equal(mira(), false, "the strip is a moment behind");
+  await app.refresh();
+  assert.equal(mira(), true);
+});
+
+test("a change to the party redraws the open window's strip and list, once per burst; anybody else's does not", async () => {
   F.become({ userId: uBram });
+  pinHeroes();
+  const step = { id: "t", actorId: dell, flags: {} };
+  let walls = CORRIDOR;
+  const api = fakeApi(() => party({ walls }));
+  configureStashApp({ api: () => api, log, ask, card: CardApp });
   let app = null;
   const render = StashApp.prototype.render;
   StashApp.prototype.render = function (options) { app = this; return render.call(this, options); };
   try {
     await published.open();
     app.renders.length = 0;
-    F.fire("updateToken", { id: "t", parent: { id: "another scene" } }, { x: 1 });
-    F.fire("updateWall", {}, { ds: 1 });
+    F.fire("updateToken", { ...step, actorId: "guard00000000000" }, { x: 1 });
+    F.fire("updateToken", step, { x: 1 });
+    await settle(150);
+    assert.deepEqual(app.renders, [], "a guard, and a step that changes nobody's reach");
+    walls = DOOR;
+    F.fire("updateWall", { parent: { id: IDS.scene } }, { ds: 0 });
+    F.fire("updateToken", step, { x: 2 });
     await settle(150);
     assert.deepEqual(app.renders, [["load", "list"]]);
     await published.open({ toggle: true });
     app.renders.length = 0;
-    F.fire("updateWall", {}, { ds: 0 });
+    walls = CORRIDOR;
+    F.fire("updateWall", { parent: { id: IDS.scene } }, { ds: 1 });
     await settle(150);
     assert.deepEqual(app.renders, [], "a closed window stays closed");
   } finally {
+    pinHeroes(false);
     StashApp.prototype.render = render;
   }
 });

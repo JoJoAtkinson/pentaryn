@@ -3,11 +3,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { installFoundry } from "./kit/foundry-stub.mjs";
-import { IDS, world } from "./fixtures/world.mjs";
+import { IDS, pinHeroes, world } from "./fixtures/world.mjs";
 import { HOOKS, MODULE, NS } from "../stash-core.mjs";
 import { SETTLE_MS } from "../watch.mjs";
 
 const F = await installFoundry(world(MODULE));
+pinHeroes();
+/** Bram's token, and a wall on the map the party stands on. */
+const token = { id: "t", actorId: IDS.bram, flags: {} };
+const wall = { parent: { id: IDS.scene } };
 const consoleLines = [];
 for (const level of ["warn", "error"]) console[level] = (...args) => consoleLines.push([level, String(args[0])]);
 
@@ -49,13 +53,13 @@ test("a burst of changes is one event, naming its kinds; a steady walk does not 
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const item = game.actors.get(IDS.bram).items[0];
   assert.deepEqual(changes(t, () => {
-    F.fire("updateToken", { id: "t" }, { x: 1 });
+    F.fire("updateToken", token,{ x: 1 });
     F.fire("updateItem", item, {});
-    F.fire("updateToken", { id: "t" }, { x: 2 });
+    F.fire("updateToken", token,{ x: 2 });
   }), [["items", "reach"]]);
   const walk = changes(t, () => {
     for (let i = 0; i < 10; i++) {
-      F.fire("updateToken", { id: "t" }, { x: i });
+      F.fire("updateToken", token,{ x: i });
       t.mock.timers.tick(SETTLE_MS / 2);
     }
   });
@@ -64,13 +68,27 @@ test("a burst of changes is one event, naming its kinds; a steady walk does not 
 
 test("doors, pins, logins and fights are changes; a world item is not", t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const table = [["updateWall", [{}, { ds: 1 }], ["reach"]], ["updateUser", [{}, {}], ["party"]], ["userConnected", [{}, false], ["party"]], ["updateCombat", [{}, {}], ["combat"]], ["updateActor", [{}, {}], ["load"]],
+  const table = [["updateWall", [wall, { ds: 1 }], ["reach"]], ["updateUser", [{}, {}], ["party"]], ["userConnected", [{}, false], ["party"]], ["updateCombat", [{}, {}], ["combat"]], ["updateActor", [game.actors.get(IDS.sol), {}], ["load"]],
+    ["deleteToken", [token], ["reach"]], ["deleteActor", [{ id: "gone" }], ["party"]],
     ["updateSetting", [{ key: "pentaryn-pins.pinning" }, {}], ["party"]], ["createSetting", [{ key: `${MODULE}.newDays` }], ["party"]], ["updateSetting", [{ key: `${MODULE}.history` }, {}], ["history"]]];
   for (const [hook, args, kinds] of table) assert.deepEqual(changes(t, () => F.fire(hook, ...args)), [kinds], hook);
   assert.deepEqual(changes(t, () => F.fire("createItem", { parent: null }, {})), []);
   assert.deepEqual(changes(t, () => F.fire("updateUser", {}, { _id: "x", _stats: {}, flags: { [MODULE]: { intents: {} } } })), [], "a move's own record is no news");
   assert.deepEqual(changes(t, () => F.fire("updateUser", {}, { _id: "x", flags: { "pentaryn-pins": { actor: "y" } } })), [["party"]]);
   assert.deepEqual(changes(t, () => F.fire("updateSetting", { key: "core.time" }, {})), [], "nor is anybody else's setting");
+});
+
+test("what happens to anybody outside the party is no news: a goblin hit, a guard walking, a chest filled, a door on another map", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const goblin = { documentName: "Actor", id: "goblin0000000000", flags: {} };
+  assert.deepEqual(changes(t, () => {
+    F.fire("updateActor", goblin, { system: {} });
+    F.fire("updateToken", { id: "g", actorId: goblin.id, flags: {} }, { x: 1 });
+    F.fire("createItem", { parent: goblin }, {});
+    F.fire("updateWall", { parent: { id: IDS.other } }, { ds: 1 });
+  }), []);
+  const bear = { id: "b", actorId: "bear000000000000", flags: { dnd5e: { originalActor: IDS.sol } } };
+  assert.deepEqual(changes(t, () => { F.fire("updateActor", goblin, {}); F.fire("updateToken", bear, { x: 1 }); }), [["reach"]], "a wild-shaped hero is one of them");
 });
 
 test("the module writes nothing by itself", () => {
@@ -98,7 +116,7 @@ test("the key is Alt+S, for everyone", () => {
 test("hot patch: uninstall(), re-import the entry, and the wiring runs again", async t => {
   const old = game.modules.get(MODULE).api;
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  assert.deepEqual(changes(t, () => { F.fire("updateWall", {}, {}); old.uninstall(); }), [], "a waiting event dies with the module");
+  assert.deepEqual(changes(t, () => { F.fire("updateWall", wall, {}); old.uninstall(); }), [], "a waiting event dies with the module");
   assert.equal(F.listeners("updateActor"), 0);
   t.mock.timers.reset();
   const binds = F.calls.filter(c => c.op === "keybindings.register").length;

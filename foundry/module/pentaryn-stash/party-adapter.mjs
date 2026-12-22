@@ -135,6 +135,23 @@ export function pinnedIds() {
   return new Set(pins.pins().filter(p => p.actor && game.users.get(p.user.id)?.isGM !== true).map(p => p.actor.id));
 }
 
+/**
+ * Does this change concern the party? `(kind, doc) => boolean` for one look at the pins: a token, actor or
+ * item of a pinned character (their form's too), a wall on a map one of them stands on. A goblin's hit points,
+ * a guard walking by and a chest's contents do not.
+ */
+export function partyFilter() {
+  const pins = apiOf(PINS)?.pins?.() ?? [];
+  const ids = new Set(pins.map(p => p.actor?.id)), scenes = new Set(pins.flatMap(p => p.tokens.map(t => t.scene)));
+  const about = {
+    Item: doc => ids.has(rootIdOf(doc.parent)),
+    Actor: doc => ids.has(rootIdOf(doc)),
+    Token: doc => ids.has(rootOfToken(doc)),
+    Wall: doc => scenes.has(doc.parent?.id),
+  };
+  return (type, doc) => about[type](doc);
+}
+
 /** An actor's items ready to plan a move with (`sig`): what is given, and what it may be joined to. */
 export const signedItems = id => itemCuts(game.actors.get(id), { sig: true });
 
