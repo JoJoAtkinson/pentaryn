@@ -78,7 +78,7 @@ async function addItems(actor, items) {
   if (!items?.length) return;
   const outer = items.filter(i => !i.in);
   const made = await actor.createEmbeddedDocuments("Item", outer.map(dataOf), move);
-  const bags = new Map(made.map((d, i) => [outer[i].n, d.id]));
+  const bags = new Map(made.map(d => [d._source.name, d.id]));   // by name: they do not come back in the order they were sent
   const inner = items.filter(i => i.in);
   if (inner.length) {
     const bagIdOf = i => bags.get(i.in);
