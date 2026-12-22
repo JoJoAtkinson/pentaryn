@@ -11,8 +11,8 @@ import { MODULE } from "../../stash-core.mjs";
 
 export { IDS, party };
 
-export async function boot() {
-  const F = await installFoundry(world(MODULE));
+/** The fake ApplicationV2 and dialogs on a stub; before anything imports a ui file. */
+export function stubApps(F) {
   F.foundry.applications.api.ApplicationV2 = FakeApp;
   F.dialogs = [];
   F.answers = [];          // what the next dialogs resolve to
@@ -31,7 +31,11 @@ export async function boot() {
     confirm: async config => reply("confirm", config) ?? false,
   };
   F.foundry.applications.ux = { TextEditor: { implementation: { enrichHTML: async (html, opts) => { F.enriched = opts; return html; } } } };
+}
 
+export async function boot() {
+  const F = await installFoundry(world(MODULE));
+  stubApps(F);
   await import("../../stash.mjs");
   F.fire("init");
   F.fire("setup");
@@ -39,7 +43,7 @@ export async function boot() {
   const published = game.modules.get(MODULE).api;
   const { buildApiFor } = await import("../../api.mjs");
 
-  /** The API as it is once S2 has exposed the party. */
+  /** The real reads over a made-up party. */
   const viewApi = (cut = party()) => buildApiFor({ log: { info() {}, error() {}, traces: () => [] }, reg: { ids: () => [] }, setting: () => 9,
     contributions: [], exposed: { partyCut: () => (typeof cut === "function" ? cut() : cut), pileCut: () => null }, uninstall() {} });
 

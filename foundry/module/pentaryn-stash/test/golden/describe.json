@@ -22,11 +22,10 @@
       "throws": [
         "NOT_FOUND",
         "AMBIGUOUS",
-        "BAD_ARGS",
-        "NOT_BUILT"
+        "BAD_ARGS"
       ],
       "since": "0.1.0",
-      "doc": "Everything the window shows, in its fixed order: group, then name; reach never moves a row. code/message: PINNING_OFF or NOT_PINNED (rows empty), else null. viewer: root actor id, null for a GM looking at all; self: why the viewer itself has no reach (a REACH code) or null. Row = { uuid, id, name, img, code (two characters of an unidentified find), group, guessed (Move to… would help), quantity, weight (lb, whole stack with contents), carrier: { id, name, img }, mine, inReach, reach, reachText, inUse, claim: { ok, code, reason?, over? } (over: lb past the limit if taken whole), isNew, since, knownTo: ids, unknownTo: ids in reach who do not know it (the crossed-out eye), purse: { coins } | null, container, contents: [{ uuid, id, name, img, code, quantity, weight, parent, inUse, isNew }] }. Load = { carried, limit, pct, state: ok|warn|over|none, over } in pounds; the top-level load is the party's, people in reach only. bar: how many of these somebody in reach does not know, and who."
+      "doc": "Everything the window shows, in its fixed order: group, then name; reach never moves a row. code/message: PINNING_OFF or NOT_PINNED (rows empty), else null. viewer: root actor id, null for a GM looking at all; self: why the viewer itself has no reach (a REACH code) or null. Row = { uuid, id, name, img, code (two characters of an unidentified find), group, guessed (Move to… would help), quantity, weight (lb, whole stack with contents), carrier: { id, name, img }, mine, inReach, reach, reachText, inUse, claim: { ok, code, reason?, over? } (over: lb past the limit if taken whole), isNew, since, knownTo: ids, unknownTo: ids in reach who do not know it (the crossed-out eye), purse: { coins } | null, container, contents: [{ uuid, id, name, img, code, quantity, weight, parent, inUse, isNew, claim: as the row's }] }. Load = { carried, limit, pct, state: ok|warn|over|none, over } in pounds; the top-level load is the party's, people in reach only. bar: how many of these somebody in reach does not know, and who."
     },
     {
       "path": "reach",
@@ -46,8 +45,7 @@
         "NOT_FOUND",
         "AMBIGUOUS",
         "BAD_ARGS",
-        "NOT_PINNED",
-        "NOT_BUILT"
+        "NOT_PINNED"
       ],
       "since": "0.1.0",
       "doc": "Who is connected to a character by line of sight, and why the rest are not: NOT_PINNED, OFFLINE, NO_TOKEN, MANY_TOKENS, OTHER_MAP, OTHER_LEVEL, NO_SIGHT."
@@ -92,8 +90,7 @@
       "throws": [
         "NOT_FOUND",
         "AMBIGUOUS",
-        "BAD_ARGS",
-        "NOT_BUILT"
+        "BAD_ARGS"
       ],
       "since": "0.1.0",
       "doc": "The loot window's three buttons (share: Share the load; carry: I'll carry it; keep: Keep it) with the reason each is grey, by the same checks loot() runs."
@@ -116,8 +113,7 @@
       "throws": [
         "NOT_FOUND",
         "AMBIGUOUS",
-        "BAD_ARGS",
-        "NOT_BUILT"
+        "BAD_ARGS"
       ],
       "since": "0.1.0",
       "doc": "The History tab, newest first: only events about things the reader knew at the time, under the names players see. A GM without an actor reads all. by null: a GM did it. fund: from set, coins put in; to set, coins taken out. used: gone from its carrier's sheet, and not by a move."
@@ -176,7 +172,7 @@
         "BAD_ARGS"
       ],
       "since": "0.1.0",
-      "doc": "For pentaryn-importer's correction pass: the copies a D&D Beyond sync put back of items that were given away (delete them, with the option { pentarynStash: true }), and the markers to drop (delete flags.pentaryn-stash.markers.<ddbId>). Never names a frozen item. Run it after every sync and on every other correction run."
+      "doc": "For pentaryn-importer's correction pass: the copies a D&D Beyond sync put back of items that were given away (delete them, with the option { pentarynStash: true }), and the markers to drop (delete flags.pentaryn-stash.markers.<ddbId>, only in the sync's own run). Never names a frozen item. Run it after every sync and on every other correction run."
     },
     {
       "path": "selftest",
@@ -187,7 +183,7 @@
       "query": false,
       "sideEffects": [],
       "since": "0.1.0",
-      "doc": "Live smoke checks after a sync: published, hooks, pentaryn-pins there, every write built, D&D Beyond live sync off on every character."
+      "doc": "Live smoke checks after a sync: published, hooks, pentaryn-pins there, Item Piles readable, no move left half done, D&D Beyond live sync off on every character."
     },
     {
       "path": "open",
@@ -227,7 +223,7 @@
         "setting pentaryn-stash.history"
       ],
       "since": "0.1.0",
-      "doc": "Share with party: everyone in reach of the carrier learns of it. ok when at least one is shared now. Refusals: TAKE_IT_OFF (equipped or attuned, itself or something in the bag), NOT_STASHABLE, NOT_CARRIER, PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, NOT_BUILT, INTERNAL."
+      "doc": "Share with party: everyone in reach of the carrier learns of it. ok when at least one is shared now. Refusals: TAKE_IT_OFF (equipped or attuned, itself or something in the bag), NOT_STASHABLE, NOT_CARRIER, PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
     },
     {
       "path": "unshare",
@@ -248,7 +244,7 @@
         "setting pentaryn-stash.history"
       ],
       "since": "0.1.0",
-      "doc": "Make private: the carrier (or a GM) only. Clears who knows it, on a bag's contents too; the date and the freeze stay. Refusals: IN_SHARED_BAG (take it out of the bag first), NOT_CARRIER, PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, NOT_BUILT, INTERNAL."
+      "doc": "Make private: the carrier (or a GM) only. Clears who knows it, on a bag's contents too; the date and the freeze stay. Refusals: IN_SHARED_BAG (take it out of the bag first), NOT_CARRIER, PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
     },
     {
       "path": "tell",
@@ -269,7 +265,7 @@
         "setting pentaryn-stash.history"
       ],
       "since": "0.1.0",
-      "doc": "Tell them: everyone in reach learns of every item the actor knows. count 0 when they knew already. Refusals: PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, NOT_BUILT, INTERNAL."
+      "doc": "Tell them: everyone in reach learns of every item the actor knows. count 0 when they knew already. Refusals: PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
     },
     {
       "path": "claim",
@@ -295,7 +291,7 @@
         "a whispered ChatMessage"
       ],
       "since": "0.1.0",
-      "doc": "I'll carry it: move a shared item, or part of a stack, to the actor; it stays shared. over: pounds past their limit (allowed, warned). A GM may name any party member as actor (dragging a row onto a carrier) and is not held by reach, combat or in use. Refusals: ALREADY_TAKEN (data.name: who), NOT_SHARED, ALREADY_YOURS, IN_USE, IN_COMBAT, OUT_OF_REACH (data.reach), NOT_ENOUGH (data.left), WHOLE_BAG, NOT_STASHABLE, PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, NOT_BUILT, INTERNAL."
+      "doc": "I'll carry it: move a shared item, or part of a stack, to the actor; it stays shared. over: pounds past their limit (allowed, warned). A GM may name any party member as actor (dragging a row onto a carrier) and is not held by reach, combat or in use. Refusals: ALREADY_TAKEN (data.name: who), NOT_SHARED, ALREADY_YOURS, IN_USE, IN_COMBAT, OUT_OF_REACH (data.reach), NOT_ENOUGH (data.left), WHOLE_BAG, NOT_STASHABLE, PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
     },
     {
       "path": "loot",
@@ -322,7 +318,7 @@
         "a whispered ChatMessage"
       ],
       "since": "0.1.0",
-      "doc": "A loot button. share: Share the load (coins evenly, heavy to the most room, light leaning to its kind; left names what fits nobody). carry: all to the actor, shared, coins in their Party Purse. keep: all to the actor, private, coins in their own purse; tells only the GM; works for any character of the caller's. Refusals: NOT_A_PILE, PILE_LOCKED, PILE_CLOSED, PILE_FAR, NOT_LOOTABLE, EMPTY, IN_COMBAT (share only), PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, NOT_BUILT, INTERNAL."
+      "doc": "A loot button. share: Share the load (coins evenly, heavy to the most room, light leaning to its kind; left names what fits nobody). carry: all to the actor, shared, coins in their Party Purse. keep: all to the actor, private, coins in their own purse; tells only the GM; works for any character of the caller's. Refusals: NOT_A_PILE, PILE_LOCKED, PILE_CLOSED, PILE_FAR, NOT_LOOTABLE, EMPTY, IN_COMBAT (share only), PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
     },
     {
       "path": "setGroup",
@@ -342,7 +338,7 @@
         "flags.pentaryn-stash.group (Item)"
       ],
       "since": "0.1.0",
-      "doc": "Move to…: the group an item shows in, for everyone. Anyone who knows the item may; a GM without a character passes the carrier as actor. Refusals: BAD_GROUP, NOT_SHARED, PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, NOT_BUILT, INTERNAL."
+      "doc": "Move to…: the group an item shows in, for everyone. Anyone who knows the item may; a GM without a character passes the carrier as actor. Refusals: BAD_GROUP, NOT_SHARED, PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
     },
     {
       "path": "purse.put",
@@ -365,7 +361,7 @@
         "setting pentaryn-stash.history"
       ],
       "since": "0.1.0",
-      "doc": "Put coins from the actor's purse into the party fund. Refusals: NO_COINS, NO_PURSE, IN_COMBAT, OUT_OF_REACH, PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, NOT_BUILT, INTERNAL."
+      "doc": "Put coins from the actor's purse into the party fund. Refusals: NO_COINS, NO_PURSE, IN_COMBAT, OUT_OF_REACH, PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
     },
     {
       "path": "purse.take",
@@ -387,7 +383,7 @@
         "setting pentaryn-stash.history"
       ],
       "since": "0.1.0",
-      "doc": "Take coins out of the party fund into the actor's purse. Refusals: NO_COINS, NO_PURSE, IN_COMBAT, OUT_OF_REACH, PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, NOT_BUILT, INTERNAL."
+      "doc": "Take coins out of the party fund into the actor's purse. Refusals: NO_COINS, NO_PURSE, IN_COMBAT, OUT_OF_REACH, PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
     },
     {
       "path": "resume",
@@ -644,7 +640,6 @@
     "NOT_LOOTABLE",
     "EMPTY",
     "NO_COINS",
-    "NO_PURSE",
-    "NOT_BUILT"
+    "NO_PURSE"
   ]
 }

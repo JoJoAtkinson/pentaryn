@@ -95,7 +95,7 @@ function onReady() {
   registerQueries({ module: MODULE, rows: ctx.contributions.flatMap(c => c.rows ?? []) }, () => ctx.api, { log });
   publishNamespace(NS, ctx.api, { moduleId: MODULE });
   // finish what a reload left half done, on the active GM only, before any request is served
-  if (isActiveGM() && ctx.exposed.moves?.resume) void ctx.api.resume();
+  if (isActiveGM()) void ctx.api.resume();
 }
 
 if (globalThis.game?.ready) {

@@ -29,7 +29,7 @@ export {
 export { GROUPS, MOVE_GROUPS, groupFromName, groupOf, kindCounts, kindOf } from "./core/groups.mjs";
 export { KIND_CAP, LIGHT_WEIGHT, draw, drawWeight, shareCoins, shareTheLoad } from "./core/split.mjs";
 export {
-  LOAD_WARN, isNew, knownByMap, knows, loadOf, loadStrip, rowsFor, sinceOf, tellBar, withKnowers,
+  LOAD_WARN, isNew, knownByMap, loadOf, loadStrip, rowsFor, sinceOf, tellBar, withKnowers,
 } from "./core/known.mjs";
 export { GROUP_KEYS, KIT_REFUSALS, REACH_KEYS, REFUSALS, no, yes } from "./core/refusals.mjs";
 export {

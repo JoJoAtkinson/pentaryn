@@ -35,6 +35,7 @@ test("a row: mine, in use, over, new, the bag's contents, who does not know", ()
   assert.equal(row("Potion of Healing").isNew, false, "twenty days old");
   assert.deepEqual([row("Cloak of Eyes").inUse, row("Cloak of Eyes").claim.code], [true, "IN_USE"]);
   assert.deepEqual([row("Backpack").weight, row("Backpack").contents.map(c => [c.name, c.parent])], [12, [["Bedroll", "Backpack00000000"]]]);
+  assert.deepEqual(row("Backpack").contents[0].claim, { ok: true, code: null, over: 0 }, "a thing in a bag has its own");
   assert.deepEqual(row("Backpack").unknownTo, [mira, sol]);
   assert.deepEqual(row("Party Purse").purse, { coins: { gp: 100 } });
   assert.deepEqual(v.bar, { count: 1, who: [{ id: mira, name: "Mira" }, { id: sol, name: "Sol" }] });

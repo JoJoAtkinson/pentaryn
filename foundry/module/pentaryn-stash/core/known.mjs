@@ -2,7 +2,7 @@
  * pentaryn-stash core — who knows what (plan 3.1), the New clock (2.5), the load strip (2.4). PURE.
  */
 
-import { byId, chainOf, isStashable, isShared, knownTo } from "./item.mjs";
+import { byId, chainOf, isStashable, knownTo } from "./item.mjs";
 
 const DAY = 86400000;
 
@@ -39,11 +39,6 @@ export function rowsFor(members, viewer) {
     }
   }
   return out;
-}
-
-/** Does this character know this item (in the stash sense)? */
-export function knows(viewer, item, map, carrierId) {
-  return isShared(item, map) && knownTo(item, map, carrierId).includes(viewer);
 }
 
 /**

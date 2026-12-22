@@ -61,7 +61,6 @@
       "EMPTY": "{name} is empty.",
       "NO_COINS": "There are not enough coins.",
       "NO_PURSE": "There is no party fund there.",
-      "NOT_BUILT": "This part of the party stash is not built yet.",
       "NO_GM": "No GM connected.",
       "TIMEOUT": "The GM's client did not answer. Look before you try again.",
       "CONFLICT": "Somebody else is moving that right now. Try again."
@@ -116,11 +115,11 @@
       "private": "{by} made {items} private.",
       "used": "{from} used up {items}.",
       "told": "{by} told {to} about {items}.",
-      "fundPut": "{by} put {coins} into the party purse.",
-      "fundTake": "{by} took {coins} from the party purse.",
-      "fund": "{by} moved {coins} in the party purse.",
+      "fundPut": "{from} put {coins} into the party purse.",
+      "fundTake": "{to} took {coins} from the party purse.",
       "More": "and {n} more",
       "Someone": "Someone",
+      "GM": "The GM",
       "Empty": "Nothing has happened yet."
     },
     "Menu": {
@@ -130,7 +129,6 @@
     },
     "Ask": {
       "Ok": "OK",
-      "Cancel": "Cancel",
       "QuantityTitle": "I'll carry it",
       "GiveTitle": "Give to {name}",
       "Quantity": "How many of {name}? (1 to {max})",
@@ -149,7 +147,7 @@
       "Over": "{name} is now {over} lb over the carrying limit.",
       "Shared": "Shared. {who} can see it.",
       "SharedAlone": "Shared. Nobody else is in reach to hear of it.",
-      "Told": "{who} know about them now.",
+      "Told": "Told {who}.",
       "ToldNone": "They knew already."
     },
     "Control": {

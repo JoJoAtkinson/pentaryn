@@ -43,18 +43,8 @@ export function rowState(row, view) {
   return { out, blocked: true, reason: claim.reason ?? null, take: "off", over: 0 };
 }
 
-/**
- * A thing inside a shared bag (claiming it moves only that thing). `view()` gives no claim for it,
- * so it follows the bag's reach and the fight, plus its own use; the GM checks again anyway.
- * @returns {{ take: null|"ok"|"off", why: {key, data}|null, reason: string|null }}
- */
-export function innerState(inner, row, view) {
-  if (view.viewer === null || row.mine) return { take: null, why: null, reason: null };
-  if (!row.inReach) return { take: "off", why: null, reason: rowState(row, view).reason };
-  if (inner.inUse) return { take: "off", why: say("PENTARYN_STASH.Refusal.IN_USE", { name: row.carrier.name }), reason: null };
-  if (view.inCombat || row.claim?.code === "IN_COMBAT") return { take: "off", why: say("PENTARYN_STASH.Refusal.IN_COMBAT"), reason: null };
-  return { take: "ok", why: null, reason: null };
-}
+/** A thing inside a shared bag, as a row: where its bag is, with its own claim (which moves only that thing). */
+export const innerState = (inner, row, view) => rowState({ ...row, claim: inner.claim }, view);
 
 /**
  * The Party Purse's Put in / Take out: null no buttons, "ok" or "off". Your own purse is always
@@ -132,7 +122,7 @@ function rowModel(row, view, { open, words, busy }) {
     expandable, expanded,
     contents: expanded ? row.contents.map(c => ({
       uuid: c.uuid, name: c.name, img: c.img, code: c.code && !c.name.includes(c.code) ? c.code : null,
-      quantity: c.quantity, stack: c.quantity > 1, weight: fmtWeight(c.weight), isNew: c.isNew, out: state.out,
+      quantity: c.quantity, stack: c.quantity > 1, weight: fmtWeight(c.weight), isNew: c.isNew, inUse: c.inUse,
       ...innerState(c, row, view), busy: busy.has(c.uuid),
     })) : [],
   };
@@ -164,14 +154,13 @@ export function listModel(view, { query = "", by = "kind", open = new Set(), bus
 /**
  * History events → what each line says.
  * @param {object[]} events  `api.history()`, newest first
- * @param {(ref: string|null) => string} nameOf  a root actor id (or a pile's name) → a name
+ * @param {(ref: string|null) => string} nameOf  a root actor id (or a pile's name) → a name; null: a GM did it
  */
 export function historyModel(events, nameOf) {
   return (events ?? []).map(e => {
     const by = nameOf(e.by), from = nameOf(e.from), to = listNames((e.to ?? []).map(nameOf));
     const coins = coinText(e.coins);
     const items = (e.items ?? []).map(i => (i.quantity > 1 ? `${i.name} ×${i.quantity}` : i.name));
-    const fund = (e.to ?? []).includes(e.by) ? "PENTARYN_STASH.History.fundTake" : e.from === e.by ? "PENTARYN_STASH.History.fundPut" : "PENTARYN_STASH.History.fund";
     const key = {
       shared: "PENTARYN_STASH.History.shared",
       taken: "PENTARYN_STASH.History.taken",
@@ -179,7 +168,8 @@ export function historyModel(events, nameOf) {
       private: "PENTARYN_STASH.History.private",
       used: "PENTARYN_STASH.History.used",
       told: "PENTARYN_STASH.History.told",
-      fund,
+      // coins put in come from somebody; taken out they go to somebody
+      fund: e.from ? "PENTARYN_STASH.History.fundPut" : "PENTARYN_STASH.History.fundTake",
     }[e.kind];
     const things = e.kind === "fund" ? [] : coins ? [...items, coins] : items;
     return { id: e.id, at: e.at, key, data: { by, from, to: to || by, coins },

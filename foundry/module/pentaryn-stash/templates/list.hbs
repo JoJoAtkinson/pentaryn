@@ -40,10 +40,10 @@
             <img class="pst-icon" src="{{img}}" alt="" draggable="false">
             <button type="button" class="pst-plain pst-text" data-action="card" data-tooltip-text="{{readTip}}">
               <span class="pst-name">{{name}}{{#if code}} <span class="pst-code">{{code}}</span>{{/if}}{{#if quantityText}} <span class="pst-qty">{{quantityText}}</span>{{/if}}</span>
-              <span class="pst-sub">{{sub}}{{#if inUse}} · {{@root.labels.inUse}}{{/if}}{{#if reason}} · <em class="pst-reason">{{reason}}</em>{{/if}}</span>
+              <span class="pst-sub">{{sub}}{{#if reason}} · <em class="pst-reason">{{reason}}</em>{{else if inUse}} · {{@root.labels.inUse}}{{/if}}</span>
             </button>
             <span class="pst-new-slot">{{#if isNew}}<span class="pst-new">{{@root.labels.isNew}}</span>{{/if}}</span>
-            <span class="pst-actions">{{#if takeShown}}<button type="button" class="pst-take" data-action="take"{{#if takeOff}} disabled{{/if}}>{{@root.labels.take}}</button>{{/if}}</span>
+            <span class="pst-actions">{{#if takeShown}}<button type="button" class="pst-take" data-action="take" data-tooltip-text="{{takeTip}}"{{#if takeOff}} disabled{{/if}}>{{@root.labels.take}}</button>{{/if}}</span>
           </li>
           {{/each}}
         </ul>

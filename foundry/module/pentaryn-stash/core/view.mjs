@@ -40,8 +40,10 @@ export function buildView(cut, { viewer, sender, now, newDays }) {
   const rows = known.map(({ carrier, item, knownTo }) => {
     const m = members.get(carrier);
     const { group, guessed } = groupOf(item);
-    const claim = viewer === null ? { ok: false, code: null, data: {} }
-      : checkClaim(cut, { actor: viewer, carrier, item: item.id, quantity: null }, { sender, reach });
+    const claimOf = id => {
+      const may = viewer === null ? { ok: false, code: null, data: {} } : checkClaim(cut, { actor: viewer, carrier, item: id }, { sender, reach });
+      return may.ok ? { ok: true, code: null, over: may.over } : { ok: false, code: may.code, data: may.data };
+    };
     return {
       uuid: `${m.uuid}.Item.${item.id}`,
       id: item.id,
@@ -57,14 +59,14 @@ export function buildView(cut, { viewer, sender, now, newDays }) {
       inReach: reach.inReach.includes(carrier),
       reach: reach.out[carrier] ?? null,
       inUse: inUse(item),
-      claim: claim.ok ? { ok: true, code: null, over: claim.over } : { ok: false, code: claim.code, data: claim.data },
+      claim: claimOf(item.id),
       isNew: isNew(item.flag.since, now, newDays),
       since: item.flag.since,
       knownTo,
       unknownTo: bar.unknownTo[`${carrier}.${item.id}`] ?? [],
       purse: item.flag.purse ? { coins: item.coins } : null,
       container: item.type === "container",
-      contents: insideOf(item, m, now, newDays),
+      contents: insideOf(item, m, now, newDays).map(c => ({ ...c, claim: claimOf(c.id) })),
     };
   }).sort(compareRows);
 

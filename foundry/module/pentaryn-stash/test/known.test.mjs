@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  byId, coinsOf, contentsOf, historyFor, addHistory, isNew, isShared, itemOf, knownTo, knows, loadOf, loadStrip, rowsFor, sinceOf, stashFlag,
+  byId, coinsOf, contentsOf, historyFor, addHistory, isNew, isShared, itemOf, knownTo, loadOf, loadStrip, rowsFor, sinceOf, stashFlag,
   tellBar, totalWeight, withKnowers,
 } from "../stash-core.mjs";
 import { DAY, IDS, NOW, cut, member, party, rawItem, shared } from "./fixtures/party.mjs";
@@ -53,7 +53,6 @@ test("a shared bag counts for what is in it; the carrier always knows", () => {
   const map = byId(items);
   assert.equal(isShared(items[1], map), true);
   assert.deepEqual(knownTo(items[1], map, dell).sort(), [bram, dell].sort());
-  assert.equal(knows(mira, items[1], map, dell), false);
   assert.deepEqual(knownTo(items[2], map, dell), [], "private: nobody, not even a list");
 });
 

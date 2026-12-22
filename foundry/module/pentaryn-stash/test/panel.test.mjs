@@ -82,8 +82,10 @@ test("a bag opens on request; what is inside claims by the bag's reach, the figh
   assert.deepEqual(opened.contents.map(c => [c.name, c.take]), [["Bedroll", "ok"]]);
 
   const bag = row(v, "Backpack"), inner = bag.contents[0];
-  assert.equal(innerState({ ...inner, inUse: true }, bag, v).why.key, "PENTARYN_STASH.Refusal.IN_USE");
-  assert.equal(innerState(inner, bag, { ...v, inCombat: true }).why.key, "PENTARYN_STASH.Refusal.IN_COMBAT");
+  for (const code of ["IN_USE", "IN_COMBAT"]) {
+    const no = innerState({ ...inner, claim: { ok: false, code, reason: `says ${code}` } }, bag, v);
+    assert.deepEqual([no.take, no.reason], ["off", `says ${code}`]);
+  }
   assert.equal(innerState(inner, { ...bag, inReach: false, reachText: "away" }, v).take, "off");
   assert.equal(innerState(inner, { ...bag, mine: true }, v).take, null);
   assert.equal(innerState(inner, bag, { ...v, viewer: null }).take, null);
@@ -129,10 +131,13 @@ test("the bar and the eye: only people in reach, one name or several, nothing fo
 
 test("History lines: who did what, coins, the fund both ways, a long list cut short", () => {
   const names = { a: "Ann", b: "Bo", pile: "Old chest" };
-  const nameOf = id => names[id] ?? id ?? "Someone";
+  const nameOf = id => names[id] ?? id ?? "The GM";
   const line = (kind, over) => historyModel([{ id: kind, at: NOW, kind, by: "a", from: null, to: [], items: [{ name: "Rope", quantity: 1 }], coins: {}, ...over }], nameOf)[0];
   assert.deepEqual([line("taken", { from: "b", to: ["a"] }).key, line("taken", { from: "b", to: ["a"] }).data.to], ["PENTARYN_STASH.History.taken", "Ann"]);
   assert.deepEqual(line("looted", { from: "pile", to: ["a", "b"], coins: { gp: 5 } }).items, ["Rope", "5 gp"]);
+  assert.equal(line("fund", { by: null, to: ["a"], coins: { gp: 2 } }).key, "PENTARYN_STASH.History.fundTake", "a GM did it: still taken out");
+  assert.equal(line("fund", { by: null, from: "a", coins: { gp: 2 } }).data.from, "Ann");
+  assert.equal(line("shared", { by: null, from: "a" }).data.by, "The GM");
   assert.equal(line("fund", { from: "a", coins: { gp: 2 } }).key, "PENTARYN_STASH.History.fundPut");
   assert.equal(line("fund", { to: ["a"], coins: { gp: 2 } }).key, "PENTARYN_STASH.History.fundTake");
   const long = line("shared", { items: Array.from({ length: 8 }, (_x, i) => ({ name: `Thing ${i}`, quantity: i + 1 })) });

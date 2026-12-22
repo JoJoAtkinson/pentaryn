@@ -24,7 +24,7 @@ const RELAYED = MANIFEST.rows.filter(r => r.relay).map(r => r.path);
 const at = path => path.split(".").reduce((o, k) => o?.[k], api);
 const code = async fn => { try { await fn(); return "ok"; } catch (e) { return e.code ?? e.message; } };
 
-/** The API as it is once S2 and S3 have exposed their pieces. */
+/** The API over these pieces instead of the features' own. */
 function apiWith(exposed) {
   const ctx = { log: { info() {}, error() {}, traces: () => [] }, reg: { ids: () => [{ name: "x", label: "x" }] }, setting: () => 9, contributions: [], exposed, uninstall() {} };
   return buildApiFor(ctx);
@@ -56,15 +56,6 @@ test("every relayed write is a query with a dry run and a coded refusal list; th
     claim: await claim({ requestId: "request000000001", item: "Actor.x.Item.y" }, { user: game.users.get(IDS.uSol) }),
     claimNoRequestId: await claim({ item: "Actor.x.Item.y" }, { user: game.users.get(IDS.uSol) }),
   }, import.meta.url);
-});
-
-test("not built yet: reads throw it, writes return it, nobody else's error is hidden", async () => {
-  const bare = apiWith({}), has = path => path.split(".").reduce((o, k) => o[k], bare);
-  for (const path of ["view", "reach", "canLoot", "history"]) assert.equal(await code(() => has(path)()), "NOT_BUILT", path);
-  for (const path of [...RELAYED, "open", "resume"]) {
-    const out = await has(path)({ requestId: "request000000001" }, RELAYED.includes(path) ? { user: game.user } : undefined);
-    assert.deepEqual([out.ok, out.code, out.reason], [false, "NOT_BUILT", "This part of the party stash is not built yet."], path);
-  }
 });
 
 test("inspect: plain JSON, depth ≤ 4; a player sees only what a character of theirs knows", async () => {

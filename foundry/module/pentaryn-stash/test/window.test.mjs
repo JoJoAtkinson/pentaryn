@@ -115,11 +115,6 @@ test("no party: the message instead of an empty stash", async () => {
   await stranger.app.close();
 });
 
-test("before the GM's half is there the window says the refusal, not a stack trace", async () => {
-  const { app } = await show(published);
-  assert.equal(app.$(".pst-message").text, "This part of the party stash is not built yet.");
-});
-
 test("nothing shared, and nothing matching", async () => {
   const none = await show(fakeApi(party({ members: [member("bram", { tokens: [token(0, 0)] })] })));
   assert.match(none.app.$(".pst-empty").text, /^Nothing is shared yet/);
@@ -227,7 +222,7 @@ test("Tell them: names who, asks once, tells, and says who knows now", async () 
   F.answers.push(true);
   await app.click(app.$('[data-action="tell"]'));
   assert.deepEqual(api.calls, [["tell", { actor: bram }]]);
-  assert.deepEqual(toasts(F), [["info", "Sol know about them now."]]);
+  assert.deepEqual(toasts(F), [["info", "Told Sol."]]);
 });
 
 test("the crossed-out eye names who does not know, on that row only", async () => {

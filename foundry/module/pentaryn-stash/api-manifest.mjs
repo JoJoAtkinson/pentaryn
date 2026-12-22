@@ -2,11 +2,9 @@
  * Pentaryn Stash — the API manifest: THE CONTRACT. PURE DATA: node imports it without a Foundry
  * stub, describe() reports it, and buildApi() refuses to load when it and api.mjs drift apart.
  *
- * Who builds what behind these rows (api.mjs routes; a missing piece answers NOT_BUILT):
- *   ctx.expose({ partyCut, pileCut, moves })  the reads' data and the GM's writes (slice S2)
- *   ctx.expose({ window: { open } })          the window (slice S3)
- * dropbin (S4) uses canLoot and loot, and skips a delete whose options carry `pentarynStash`.
- * importer (S5) uses markers.plan, and deletes the marker keys it names.
+ * Who else relies on it: pentaryn-dropbin uses canLoot, loot and item, and its ledger skips a delete
+ * whose options carry `pentarynStash`; pentaryn-importer uses markers.plan, and deletes the copies it
+ * names and, in a sync's own run, the marker keys.
  *
  * Every relayed write runs on the active GM, takes `dryRun` (the same answer with `dryRun: true`), and carries `requestId` and `at`,
  * filled in on the asking client: the same requestId gives the same answer and moves nothing twice.
@@ -23,7 +21,7 @@ const FREEZE = "flags.ddbimporter.ignoreItemImport (Item)";
 const HISTORY = "setting pentaryn-stash.history";
 const INTENT = "flags.pentaryn-stash.intents (the GM's User)";
 const CHAT = "a whispered ChatMessage";
-const COMMON = "PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, NOT_BUILT, INTERNAL";
+const COMMON = "PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL";
 
 /** A write any player may ask for: relayed to the active GM, who checks everything again. */
 const write = (path, type, returns, sideEffects, doc) => ({
@@ -45,18 +43,18 @@ export const MANIFEST = Object.freeze({
     read("view", OPTS(`{ ${ACTOR} }`, "a GM without an actor sees every shared item"),
       "{ code, message, viewer, self, inCombat, groups: [{ id, title, count }], rows: Row[], "
       + "carriers: [{ id, name, img, inReach, reach, reachText, load: Load, rows: number }], load: Load, bar: { count, who: [{ id, name }] } }",
-      ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS", "NOT_BUILT"],
+      ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
       "Everything the window shows, in its fixed order: group, then name; reach never moves a row. "
       + "code/message: PINNING_OFF or NOT_PINNED (rows empty), else null. viewer: root actor id, null for a GM looking at all; self: why the viewer itself has no reach "
       + "(a REACH code) or null. "
       + "Row = { uuid, id, name, img, code (two characters of an unidentified find), group, guessed (Move to… would help), quantity, weight (lb, whole stack with contents), "
       + "carrier: { id, name, img }, mine, inReach, reach, reachText, inUse, claim: { ok, code, reason?, over? } (over: lb past the limit if taken whole), "
       + "isNew, since, knownTo: ids, unknownTo: ids in reach who do not know it (the crossed-out eye), purse: { coins } | null, container, "
-      + "contents: [{ uuid, id, name, img, code, quantity, weight, parent, inUse, isNew }] }. "
+      + "contents: [{ uuid, id, name, img, code, quantity, weight, parent, inUse, isNew, claim: as the row's }] }. "
       + "Load = { carried, limit, pct, state: ok|warn|over|none, over } in pounds; the top-level load is the party's, people in reach only. "
       + "bar: how many of these somebody in reach does not know, and who."),
     read("reach", OPTS(`{ ${ACTOR} }`), "{ from, code, inReach: ids, out: { [id]: code }, via: { [id]: id }, names: { [id]: name } }",
-      ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS", "NOT_PINNED", "NOT_BUILT"],
+      ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS", "NOT_PINNED"],
       "Who is connected to a character by line of sight, and why the rest are not: NOT_PINNED, OFFLINE, NO_TOKEN, MANY_TOKENS, OTHER_MAP, OTHER_LEVEL, NO_SIGHT."),
     read("item", [{ name: "ref", kind: "item", type: "Item|uuid", doc: "an item on a character (Actor.<id>.Item.<id>)" }],
       "{ uuid, name, stashable, shared, inherited, mine, canShare: { ok, code, reason? }, canUnshare: { ok, code, reason? }, group, guessed, isNew, since, knownBy: ids, purse, frozen }",
@@ -64,11 +62,11 @@ export const MANIFEST = Object.freeze({
       "One item's stash state from its own flags, cheap enough for a sheet row: shared (itself or by a bag it is in: inherited), and whether Share / Make private would be offered."),
     read("canLoot", OPTS(`{ pile: Token|Actor|uuid, ${ACTOR} }`),
       `{ share: { ok, code, reason? }, carry: { ok, code, reason? }, keep: { ok, code, reason? }, inReach: ids }`,
-      ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS", "NOT_BUILT"],
+      ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
       "The loot window's three buttons (share: Share the load; carry: I'll carry it; keep: Keep it) with the reason each is grey, by the same checks loot() runs."),
     read("history", OPTS(`{ ${ACTOR}, limit?: number }`, "limit: at most this many, default 200"),
       "[{ id, at, kind: shared|taken|looted|private|used|told|fund, by, from, to: ids, items: [{ name, quantity }], coins, knownBy: ids }]",
-      ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS", "NOT_BUILT"],
+      ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
       "The History tab, newest first: only events about things the reader knew at the time, under the names players see. A GM without an actor reads all. by null: a GM did it. "
       + "fund: from set, coins put in; to set, coins taken out. used: gone from its carrier's sheet, and not by a move."),
     read("inspect", [{ name: "ref", kind: "actor", type: "Actor|Token|uuid|id|exact name", doc: "never a substring" },
@@ -83,9 +81,9 @@ export const MANIFEST = Object.freeze({
       "{ remove: [{ item: id, marker: ddbId, name }], clear: [{ marker: ddbId, why: gone|back }] }",
       ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
       "For pentaryn-importer's correction pass: the copies a D&D Beyond sync put back of items that were given away (delete them, with the option { pentarynStash: true }), and the "
-      + "markers to drop (delete flags.pentaryn-stash.markers.<ddbId>). Never names a frozen item. Run it after every sync and on every other correction run."),
+      + "markers to drop (delete flags.pentaryn-stash.markers.<ddbId>, only in the sync's own run). Never names a frozen item. Run it after every sync and on every other correction run."),
     read("selftest", [], "{ ok, checks: [{ label, ok, detail }] }", undefined,
-      "Live smoke checks after a sync: published, hooks, pentaryn-pins there, every write built, D&D Beyond live sync off on every character."),
+      "Live smoke checks after a sync: published, hooks, pentaryn-pins there, Item Piles readable, no move left half done, D&D Beyond live sync off on every character."),
 
     /* ── the window ────────────────────────────────────────────────────── */
     { path: "open", params: OPTS(`{ ${ACTOR}, tab?: stash|history, toggle?: boolean }`, "toggle: close it when it is open (the key does)"),

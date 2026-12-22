@@ -2,7 +2,7 @@
  * Pentaryn Stash — codes → the sentences players read (lang/en.json). ADAPTER: `_loc` only.
  */
 
-import { GROUPS, GROUP_KEYS, REACH_KEYS, REFUSALS } from "./stash-core.mjs";
+import { GROUPS, GROUP_KEYS, REACH_KEYS, REFUSALS, coinText } from "./stash-core.mjs";
 import { fail } from "./lib/errors.mjs";
 
 /** "Duggar is out of sight." for a REACH code; null for none. */
@@ -31,11 +31,6 @@ export function groupTitles() {
 const esc = text => foundry.utils.escapeHTML(String(text));
 const amount = ({ name, quantity }) => (quantity > 1 ? _loc("PENTARYN_STASH.Chat.amount", { quantity, name: esc(name) }) : esc(name));
 const overLine = ({ name, over }) => (over > 0 ? `<p><strong>${_loc("PENTARYN_STASH.Chat.over", { name: esc(name), over })}</strong></p>` : "");
-
-/** "5 gp, 3 sp", richest first. */
-export function coinText(coins) {
-  return ["pp", "gp", "ep", "sp", "cp"].filter(d => coins?.[d]).map(d => `${coins[d]} ${d}`).join(", ");
-}
 
 /** A claim: who took what from whom, and whether it is too much for them. */
 export function claimLine({ name, quantity, from, to, over }) {

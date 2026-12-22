@@ -20,6 +20,8 @@ import { IDS, rawItem } from "./party.mjs";
 /** The kit stub's default; FOUNDRY_APP_ROOT wins. */
 const DEFAULT_APP = "/Applications/Foundry Virtual Tabletop.app/Contents/Resources/app";
 const here = new AsyncLocalStorage();
+/** The tab whose code is running. */
+export const tabNow = () => here.getStore();
 const realImmediate = setImmediate;
 const LANG = readJSON(new URL("../../lang/en.json", import.meta.url));
 
@@ -91,7 +93,8 @@ function wrap(tab, documentName, data, parent = null) {
     if (data.levels) Object.assign(doc, { levels: new Set(data.levels), initialLevel: { id: data.levels[0] } });
     doc.tokens = collection(data.tokens, t => wrap(tab, "Token", t, doc));
   }
-  if (documentName === "User") Object.assign(doc, { isGM: data.role >= 3, role: data.role, active: data.active, isSelf: data._id === tab.userId, character: null });
+  if (documentName === "Item") doc.isOwner = parent?.testUserPermission(tab.game.user, "OWNER") === true;
+  if (documentName === "User") Object.assign(doc, { query: (name, request, { timeout }) => tab.query(data._id, name, request, timeout), isGM: data.role >= 3, role: data.role, active: data.active, isSelf: data._id === tab.userId, character: null });
   return doc;
 }
 
@@ -216,6 +219,8 @@ class Tab {
   notices = [];
   /** Operations another module on this tab vetoes in its pre-hooks: `(op) => true`. */
   veto = () => false;
+  /** Called after this tab's copy of the world has changed. */
+  changed = () => {};
 
   constructor(table, userId, socketId, latency) {
     Object.assign(this, { table, userId, socketId, latency, world: structuredClone(table.world) });
@@ -239,8 +244,23 @@ class Tab {
 
   hear(done) {
     this.table.clock.set(() => {
-      if (!this.dead) for (const op of done) apply(this.world, op);
+      if (this.dead) return;
+      for (const op of done) apply(this.world, op);
+      this.changed();
     }, this.latency);
+  }
+
+  /** User#query: it reaches every tab of that user, and the first answer is the answer. Text is all that crosses for an error. */
+  query(userId, name, request, timeout) {
+    const { clock, tabs } = this.table, sender = this.userId, sent = JSON.stringify(request);
+    return new Promise((resolve, reject) => {
+      clock.set(() => reject(new Error("operation has timed out")), timeout);
+      for (const tab of tabs.filter(t => t.userId === userId && !t.dead)) {
+        const back = (settle, value) => { if (!tab.dead) clock.set(() => settle(value), tab.latency + this.latency); };
+        clock.set(() => tab.do(() => CONFIG.queries[name](JSON.parse(sent), { user: tab.game.users.get(sender) }))
+          .then(out => back(resolve, JSON.parse(JSON.stringify(out))), err => back(reject, new Error(err.message))), this.latency + tab.latency);
+      }
+    });
   }
 
   /** ClientDatabaseBackend: pre-hooks and strict lookups here, the rest on the server. */
@@ -265,6 +285,7 @@ class Tab {
         clock.set(() => {
           if (this.dead) return;
           for (const op of done) apply(this.world, op);
+          this.changed();
           resolve(errors);
         }, this.latency);
       }, this.latency);
@@ -363,7 +384,6 @@ let ready = null;
 export async function sitDown() {
   return ready ??= (async () => {
     const F = await installFoundry({ lang: LANG });
-    const tabNow = () => here.getStore();
     const real = { game: F.game, setTimeout, clearTimeout, dateNow: Date.now };
     const define = (key, get) => Object.defineProperty(globalThis, key, { get, configurable: true });
     define("game", () => tabNow()?.game ?? real.game);

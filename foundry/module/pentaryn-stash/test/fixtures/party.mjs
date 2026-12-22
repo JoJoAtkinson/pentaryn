@@ -1,6 +1,5 @@
 /**
- * A synthetic party as plain data (core/claim.mjs PartyCut), for the core tests and for anything
- * built against the contract before the adapters exist: `ctx.expose({ partyCut: () => party() })`.
+ * A synthetic party as plain data (core/claim.mjs PartyCut), for the core tests and the window's.
  * Ids are 16 characters, like Foundry's. Four heroes stand in one corridor; each sees only the next.
  */
 import { itemOf } from "../../stash-core.mjs";

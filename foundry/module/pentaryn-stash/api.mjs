@@ -2,11 +2,10 @@
  * Pentaryn Stash — the API: every manifest row, routed.
  *
  * GLUE. May import core, adapters, settings and lib — never a feature file. What a feature supplies
- * reaches this file through `ctx.exposed`, read at call time (the shapes: api-manifest.mjs, README
- * "Extending"):
- *   partyCut() → PartyCut · pileCut(ref, rootId) → PileCut|null · moves[path](request, by) · window.open(opts)
- *   checks() → more selftest rows
- * A row whose piece is missing answers NOT_BUILT: a coded throw for a read, `fail()` for a write.
+ * reaches this file through `ctx.exposed`, read at call time:
+ *   moves.mjs   partyCut() → PartyCut · pileCut(ref, rootId) → PileCut|null · moves[path](request, by) ·
+ *               checks() → more selftest rows
+ *   window.mjs  window.open(opts)
  */
 
 import {
@@ -15,7 +14,7 @@ import {
 } from "./stash-core.mjs";
 import { MANIFEST } from "./api-manifest.mjs";
 import { SETTINGS, setting, settingsSnapshot } from "./settings.mjs";
-import { cutOf, dynamicSyncOn, itemCuts, rootIdOf } from "./party-adapter.mjs";
+import { cutOf, dynamicSyncOn, itemCuts, pinnedIds, rootIdOf } from "./party-adapter.mjs";
 import { groupTitles, reachText, refusalText, say } from "./text-adapter.mjs";
 import { buildApi, toPlain } from "./lib/api.mjs";
 import { CODES, codedError, errorCode, toFail } from "./lib/errors.mjs";
@@ -29,13 +28,6 @@ const RELAYED = MANIFEST.rows.filter(r => r.relay).map(r => r.path);
 
 const me = () => ({ id: game.user.id, name: game.user.name, isGM: game.user.isGM === true });
 
-/** The party now, or a coded NOT_BUILT. */
-function party(ctx, what) {
-  const cut = ctx.exposed.partyCut?.();
-  if (!cut) throw codedError("NOT_BUILT", what);
-  return cut;
-}
-
 /** Whose eyes: the named character, else the caller's own pinned one; null for a GM without one. */
 function viewerIn(cut, actor) {
   if (actor !== undefined && actor !== null) return rootIdOf(resolveRef(actor, "actor"));
@@ -47,7 +39,7 @@ const withReason = c => (c.ok || !c.code ? c : { ...c, reason: refusalText(c.cod
 const answerOf = r => (r.ok ? { ok: true, code: null } : { ok: false, code: r.code, reason: refusalText(r.code, r.data) });
 
 function view(ctx, { actor } = {}) {
-  const cut = party(ctx, "view");
+  const cut = ctx.exposed.partyCut();
   const viewer = viewerIn(cut, actor);
   const v = buildView(cut, { viewer, sender: me(), now: Date.now(), newDays: setting("newDays") });
   const titles = groupTitles();
@@ -55,13 +47,14 @@ function view(ctx, { actor } = {}) {
     ...v,
     message: v.code ? refusalText(v.code) : null,
     groups: Object.entries(titles).map(([id, title]) => ({ id, title, count: v.rows.filter(r => r.group === id).length })),
-    rows: v.rows.map(r => ({ ...r, reachText: reachText(r.reach, r.carrier.name), claim: withReason(r.claim) })),
+    rows: v.rows.map(r => ({ ...r, reachText: reachText(r.reach, r.carrier.name), claim: withReason(r.claim),
+      contents: r.contents.map(c => ({ ...c, claim: withReason(c.claim) })) })),
     carriers: v.carriers.map(c => ({ ...c, reachText: reachText(c.reach, c.name) })),
   };
 }
 
 function reach(ctx, { actor } = {}) {
-  const cut = party(ctx, "reach");
+  const cut = ctx.exposed.partyCut();
   const id = viewerIn(cut, actor);
   if (!cut.members.some(m => m.id === id)) throw codedError("NOT_PINNED", refusalText("NOT_PINNED"));
   return { ...reachOf(id, cut), names: Object.fromEntries(cut.members.map(m => [m.id, m.name])) };
@@ -87,10 +80,9 @@ function item(doc) {
 }
 
 function canLoot(ctx, { pile, actor } = {}) {
-  const cut = party(ctx, "canLoot");
+  const cut = ctx.exposed.partyCut();
   const id = viewerIn(cut, actor);
-  const seen = ctx.exposed.pileCut?.(pile, id);
-  if (seen === undefined) throw codedError("NOT_BUILT", "canLoot");
+  const seen = ctx.exposed.pileCut(pile, id);
   const near = reachOf(id, cut);
   const doc = id ? game.actors.get(id) : null;
   const looter = doc ? { id, name: doc.name, owners: doc.testUserPermission(game.user, "OWNER") ? [game.user.id] : [] } : null;
@@ -99,7 +91,7 @@ function canLoot(ctx, { pile, actor } = {}) {
 }
 
 function history(ctx, { actor, limit } = {}) {
-  return historyFor(setting("history"), viewerIn(party(ctx, "history"), actor), limit);
+  return historyFor(setting("history"), viewerIn(ctx.exposed.partyCut(), actor), limit);
 }
 
 function inspect(actor, { as } = {}) {
@@ -132,9 +124,7 @@ function wired(value) {
 /** On the active GM: a well-formed request goes to its move, with who asked and when. */
 async function answer(ctx, path, opts, user) {
   if (!isRequestId(opts.requestId)) return no("BAD_ARGS", { what: "requestId" });
-  const move = ctx.exposed.moves?.[path];
-  if (!move) return no("NOT_BUILT", { what: path });
-  return move({ ...opts, dryRun: opts.dryRun === true },
+  return ctx.exposed.moves[path]({ ...opts, dryRun: opts.dryRun === true },
     { sender: { id: user.id, name: user.name, isGM: user.isGM === true }, now: requestTime(opts.at, Date.now()) });
 }
 
@@ -165,27 +155,20 @@ function relayed(ctx, path) {
   };
 }
 
-async function open(ctx, opts = {}) {
-  return ctx.exposed.window?.open ? ctx.exposed.window.open(opts) : say(no("NOT_BUILT", { what: "open" }));
-}
-
 async function resume(ctx, opts = {}) {
   if (!game.user?.isGM) return say(no("NOT_GM"));
-  return ctx.exposed.moves?.resume ? say(await ctx.exposed.moves.resume({ dryRun: opts.dryRun === true })) : say(no("NOT_BUILT", { what: "resume" }));
+  return say(await ctx.exposed.moves.resume({ dryRun: opts.dryRun === true }));
 }
 
 function selftest(ctx) {
-  const missing = [...RELAYED, "resume"].filter(p => !ctx.exposed.moves?.[p]);
   const live = dynamicSyncOn();
   const checks = [
     { label: "published as module.api", ok: game.modules.get(MODULE)?.api === ctx.api },
     { label: `game.pentaryn.${NS} is this API`, ok: game.pentaryn?.[NS] === ctx.api },
     { label: "settings readable", ok: Number.isFinite(ctx.setting("newDays")) },
     { label: "hooks registered", ok: ctx.reg.ids().length > 0, detail: ctx.reg.ids().length },
-    { label: "pentaryn-pins is there", ok: typeof game.modules.get("pentaryn-pins")?.api?.pinnedTokens === "function" },
-    { label: "reads and writes built", ok: !missing.length && !!ctx.exposed.partyCut && !!ctx.exposed.pileCut, detail: missing.join(", ") || null },
-    { label: "the window is built", ok: typeof ctx.exposed.window?.open === "function" },
-    ...(ctx.exposed.checks?.() ?? []),
+    { label: "pentaryn-pins is there", ok: pinnedIds() !== null, detail: ctx.exposed.partyCut().enabled ? null : "pinning is switched off: there is no party" },
+    ...ctx.exposed.checks(),
     { label: "D&D Beyond live sync is off", ok: !live.length, detail: live.join(", ") || null },
   ];
   return { ok: checks.every(c => c.ok), checks: checks.map(c => ({ detail: null, ...c })) };
@@ -202,7 +185,7 @@ export function buildApiFor(ctx) {
     inspect: (actor, opts) => inspect(actor, opts),
     "markers.plan": (actor, opts) => markersPlan(actor, opts),
     selftest: () => selftest(ctx),
-    open: opts => open(ctx, opts),
+    open: opts => ctx.exposed.window.open(opts),
     ...Object.fromEntries(RELAYED.map(path => [path, relayed(ctx, path)])),
     resume: opts => resume(ctx, opts),
   }, {

@@ -11,7 +11,7 @@
  * file imports neither the API glue nor another ui file.
  */
 
-import { MODULE, coinText, historyModel, listModel, loadModel, tellText } from "./stash-core.mjs";
+import { MODULE, coinText, historyModel, listModel, listNames, loadModel, tellText } from "./stash-core.mjs";
 import { actorName, heldCoins, noGM } from "./card-adapter.mjs";
 import { groupTitles, reachText, refusalText } from "./text-adapter.mjs";
 import { flagPath, readFlag } from "./lib/flags.mjs";
@@ -118,8 +118,8 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     const carriers = new Map((view?.carriers ?? []).map(c => [c.id, c.name]));
     const someone = _loc("PENTARYN_STASH.History.Someone");
-    // `from` is a root actor id, or a pile's own name
-    const nameOf = ref => (ref ? carriers.get(ref) ?? actorName(ref) ?? (/^[A-Za-z0-9]{16}$/.test(ref) ? someone : ref) : someone);
+    // `from` is a root actor id, or a pile's own name; nobody did it: a GM
+    const nameOf = ref => (ref ? carriers.get(ref) ?? actorName(ref) ?? (/^[A-Za-z0-9]{16}$/.test(ref) ? someone : ref) : _loc("PENTARYN_STASH.History.GM"));
     return historyModel(events, nameOf).map(line => {
       const items = line.items.join(", ") + (line.more ? ` ${_loc("PENTARYN_STASH.History.More", { n: line.more })}` : "");
       return { when: new Date(line.at).toLocaleString("en", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
@@ -162,20 +162,20 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** The window's own sentences for one row. */
   #words(row) {
-    const sentence = state => state.reason ?? t(state.why) ?? null;
+    const takeTip = state => state.reason ?? (state.over ? _loc("PENTARYN_STASH.Window.TakeOver", { over: state.over }) : "");
     return {
       ...row,
       sub: [_loc("PENTARYN_STASH.Window.Weight", { weight: row.weight }), row.carrier.name, row.purse?.coins || null].filter(Boolean).join(" · "),
       quantityText: row.stack ? _loc("PENTARYN_STASH.Window.Quantity", { quantity: row.quantity }) : "",
       eyeText: t(row.eye),
       readTip: _loc("PENTARYN_STASH.Window.Card", { name: row.name }),
-      takeTip: row.reason ?? (row.over ? _loc("PENTARYN_STASH.Window.TakeOver", { over: row.over }) : ""),
+      takeTip: takeTip(row),
       takeShown: row.take !== null,
       takeOff: row.take === "off" || row.busy,
       purseOff: row.purse && (row.purse.state === "off" || row.busy),
       contents: row.contents.map(c => ({
         ...c,
-        reason: sentence(c),
+        takeTip: takeTip(c),
         sub: _loc("PENTARYN_STASH.Window.Weight", { weight: c.weight }),
         quantityText: c.stack ? _loc("PENTARYN_STASH.Window.Quantity", { quantity: c.quantity }) : "",
         readTip: _loc("PENTARYN_STASH.Window.Card", { name: c.name }),
@@ -319,13 +319,13 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   async tell() {
     const bar = this.view?.bar;
     if (!this.viewer || !bar?.who.length) return null;
-    const who = new Intl.ListFormat("en").format(bar.who.map(w => w.name));
+    const who = listNames(bar.who.map(w => w.name));
     const sure = await deps.ask.confirm({ title: _loc("PENTARYN_STASH.Ask.TellTitle"), content: _loc("PENTARYN_STASH.Ask.TellContent", { who }) });
     if (!sure) return null;
     const out = await this.#send("tell", api => api.tell({ actor: this.viewer }));
     if (out?.ok) {
       toast("info", out.count && out.who?.length
-        ? _loc("PENTARYN_STASH.Notify.Told", { who: new Intl.ListFormat("en").format(out.who.map(w => w.name)) })
+        ? _loc("PENTARYN_STASH.Notify.Told", { who: listNames(out.who.map(w => w.name)) })
         : _loc("PENTARYN_STASH.Notify.ToldNone"));
     }
     return out;

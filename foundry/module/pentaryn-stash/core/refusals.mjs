@@ -30,7 +30,6 @@ export const REFUSALS = Object.freeze({
   EMPTY: "PENTARYN_STASH.Refusal.EMPTY",
   NO_COINS: "PENTARYN_STASH.Refusal.NO_COINS",
   NO_PURSE: "PENTARYN_STASH.Refusal.NO_PURSE",
-  NOT_BUILT: "PENTARYN_STASH.Refusal.NOT_BUILT",
   // kit codes the stash says in its own words
   NO_GM: "PENTARYN_STASH.Refusal.NO_GM",
   TIMEOUT: "PENTARYN_STASH.Refusal.TIMEOUT",

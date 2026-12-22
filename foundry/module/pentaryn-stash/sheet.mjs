@@ -9,7 +9,7 @@
  * goes to the GM through `share`/`unshare`, which checks it all again. Owners only.
  */
 
-import { CSS } from "./stash-core.mjs";
+import { CSS, listNames } from "./stash-core.mjs";
 import { isPhysical } from "./card-adapter.mjs";
 import { htmlRoot } from "./lib/api.mjs";
 
@@ -38,7 +38,7 @@ export async function toggleShare(ctx, item) {
   if (!info.shared) {
     const who = (out.knownBy ?? []).filter(k => k.id !== item.parent.id).map(k => k.name);
     toast(ctx, "info", who.length
-      ? _loc("PENTARYN_STASH.Notify.Shared", { who: new Intl.ListFormat("en").format(who) })
+      ? _loc("PENTARYN_STASH.Notify.Shared", { who: listNames(who) })
       : _loc("PENTARYN_STASH.Notify.SharedAlone"));
   }
   return out;
