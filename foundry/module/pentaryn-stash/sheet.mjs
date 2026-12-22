@@ -7,17 +7,22 @@
  *    rows): faint while private, lit while shared, pressed to change.
  *
  * Everything it knows about an item comes from `api.item()` (its own flags and its bag's); a press
- * goes to the GM through `share`/`unshare`, which checks it all again. Owners only.
+ * goes to the GM through `share`/`unshare`, which checks it all again. Owners only, and only on the sheet of
+ * a character in the party: on an unpinned one, or a wild-shaped form, a press could only be refused.
  */
 
-import { CSS, listNames } from "./stash-core.mjs";
+import { CSS, HOOKS, listNames } from "./stash-core.mjs";
 import { isPhysical } from "./card-adapter.mjs";
+import { isMember } from "./party-adapter.mjs";
 import { htmlRoot } from "./lib/api.mjs";
 
 const OPEN = `${CSS}sheet-open`;
 const ROW = `${CSS}share`;
 
 const toast = (ctx, level, message) => ctx.log.notify(level, foundry.utils.escapeHTML(String(message)));
+
+/** uuids with a request on its way: one press, one change. */
+const busy = new Set();
 
 /** The item's stash state, or null when the stash has nothing to do with it. */
 function stateOf(ctx, item) {
@@ -30,13 +35,23 @@ function stateOf(ctx, item) {
 /** Share a private item, or make a shared one private; the GM's refusal is the toast. */
 export async function toggleShare(ctx, item) {
   const info = stateOf(ctx, item);
-  if (!info) return null;
+  if (!info || busy.has(item.uuid)) return null;
+  busy.add(item.uuid);
+  try {
+    return await change(ctx, item, info);
+  } finally {
+    busy.delete(item.uuid);
+  }
+}
+
+async function change(ctx, item, info) {
   if (info.shared && !info.canUnshare.ok) return toast(ctx, "warn", info.canUnshare.reason), null;
   if (!info.shared && !info.canShare.ok) return toast(ctx, "warn", info.canShare.reason), null;
   const out = info.shared ? await ctx.api.unshare({ items: item }) : await ctx.api.share({ items: item });
   if (!out.ok) return toast(ctx, "warn", out.reason ?? out.refused?.[0]?.reason ?? out.code), out;
   for (const no of out.refused ?? []) toast(ctx, "warn", no.reason);
-  if (!info.shared) {
+  // already shared when it got there (`unchanged`): nobody heard anything new
+  if (out.shared?.length) {
     const who = (out.knownBy ?? []).filter(k => k.id !== item.parent.id).map(k => k.name);
     toast(ctx, "info", who.length
       ? _loc("PENTARYN_STASH.Notify.Shared", { who: listNames(who) })
@@ -75,6 +90,7 @@ function headerButton(ctx, actor, root) {
 }
 
 function rowIcons(ctx, actor, root) {
+  if (actor?.type !== "character" || !actor.isOwner || !isMember(actor)) return;
   const places = [
     ...[...root.querySelectorAll(".inventory-element li.item[data-item-id]")].map(row => ({ row, slot: row.querySelector(".item-row .item-name") })),
     ...[...root.querySelectorAll(".containers .container[data-item-id]")].map(row => ({ row, slot: row, bag: true })),
@@ -99,7 +115,8 @@ function rowIcons(ctx, actor, root) {
     button.addEventListener("click", event => {
       event.preventDefault();
       event.stopPropagation();
-      void toggleShare(ctx, item);
+      // the second half of a double click would take back what the first one did
+      if (!(event.detail > 1)) void toggleShare(ctx, item);
     });
     slot.append(button);
   }
@@ -107,7 +124,7 @@ function rowIcons(ctx, actor, root) {
 
 function addMenu(ctx, item, entries) {
   const info = stateOf(ctx, item);
-  if (!info) return;
+  if (!info || !isMember(item.parent)) return;
   entries.push(info.shared
     ? { label: "PENTARYN_STASH.Menu.private", icon: "fa-solid fa-user-lock", group: "state", onClick: () => void toggleShare(ctx, item) }
     : { label: "PENTARYN_STASH.Menu.share", icon: "fa-solid fa-users", group: "state", onClick: () => void toggleShare(ctx, item) });
@@ -120,8 +137,18 @@ export function install(reg, ctx) {
     const actor = app?.actor ?? app?.document;
     if (!root?.querySelectorAll || !actor?.items) return;
     headerButton(ctx, actor, root);
-    if (actor.type === "character" && actor.isOwner) rowIcons(ctx, actor, root);
+    rowIcons(ctx, actor, root);
   }, { label: "sheet: stash button and row icons" });
+
+  // pinned or unpinned while the sheet is open: its icons come or go
+  reg.on(HOOKS.changed.name, ({ kinds }) => {
+    if (!kinds.includes("party")) return;
+    for (const app of foundry.applications.instances?.values() ?? []) {
+      if (!app.element?.querySelector?.(`.${OPEN}`)) continue;
+      for (const old of app.element.querySelectorAll(`.${ROW}`)) old.remove();
+      rowIcons(ctx, app.actor ?? app.document, app.element);
+    }
+  }, { label: "sheet: pinned or not" });
 
   reg.on("dnd5e.getItemContextOptions", (item, entries) => addMenu(ctx, item, entries), { label: "sheet: share menu" });
 }

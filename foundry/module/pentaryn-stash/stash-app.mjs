@@ -12,7 +12,7 @@
  * file imports neither the API glue nor another ui file.
  */
 
-import { MODULE, coinText, historyModel, listModel, listNames, loadModel, tellText } from "./stash-core.mjs";
+import { MODULE, coinText, historyModel, listModel, listNames, loadModel, stripOrder, tellText } from "./stash-core.mjs";
 import { actorName, heldCoins, noGM } from "./card-adapter.mjs";
 import { groupTitles, reachText, refusalText } from "./text-adapter.mjs";
 import { flagPath, readFlag } from "./lib/flags.mjs";
@@ -82,6 +82,10 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   open = new Set();
   /** uuids with a write on its way: their buttons do not press twice. */
   busy = new Set();
+  /** Questions that are open, by what they are about → their dialog (null until it is drawn). */
+  asking = new Map();
+  /** Who stands where in the load strip, from the moment the window opened (core/panel.mjs stripOrder). */
+  order = null;
   /** The last `view()`; null when it could not be read. */
   view = null;
   /** uuid → { row, inner }: everything drawn, for the clicks. */
@@ -139,14 +143,17 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
       byKind: this.by === "kind", byCarrier: this.by === "carrier", gm: game.user.isGM === true };
     if (!view || message) return { ...context, strip: null, sections: [], history: [], empty: null };
 
-    const load = loadModel(view);
+    this.order = stripOrder(view, this.order);
+    const load = loadModel(view, this.order);
     const list = listModel(view, { query: this.query, by: this.by, open: this.open, busy: this.busy });
     const self = view.self ? reachText(view.self, view.carriers.find(c => c.id === view.viewer)?.name ?? "") : null;
     const tell = tellText(view);
+    const member = m => ({ ...m, tip: [t(m.tip), m.inReach ? null : m.reachText].filter(Boolean).join(" · ") });
     return {
       ...context,
       strip: load && {
-        members: load.members.map(m => ({ ...m, tip: [t(m.tip), m.inReach ? null : m.reachText].filter(Boolean).join(" · ") })),
+        near: load.near.map(member),
+        far: load.far.map(member),
         party: { ...load.party, tip: t(load.party.tip) },
         overs: load.overs.map(t).join(" · "),
       },
@@ -165,13 +172,14 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** The window's own sentences for one row. */
   #words(row) {
-    const takeTip = state => state.reason ?? (state.over ? _loc("PENTARYN_STASH.Window.TakeOver", { over: state.over }) : "");
+    const takeTip = state => state.why ?? (state.over ? _loc("PENTARYN_STASH.Window.TakeOver", { over: state.over }) : "");
     return {
       ...row,
-      sub: [_loc("PENTARYN_STASH.Window.Weight", { weight: row.weight }), row.carrier.name, row.purse?.coins || null].filter(Boolean).join(" · "),
+      // a reason that names the carrier says it: the name twice would push the reason itself off the row
+      sub: [_loc("PENTARYN_STASH.Window.Weight", { weight: row.weight }), row.reason?.includes(row.carrier.name) ? null : row.carrier.name, row.purse?.coins || null]
+        .filter(Boolean).join(" · "),
       quantityText: row.stack ? _loc("PENTARYN_STASH.Window.Quantity", { quantity: row.quantity }) : "",
       eyeText: t(row.eye),
-      readTip: _loc("PENTARYN_STASH.Window.Card", { name: row.name }),
       takeTip: takeTip(row),
       takeShown: row.take !== null,
       takeOff: row.take === "off" || row.busy,
@@ -181,7 +189,6 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
         takeTip: takeTip(c),
         sub: _loc("PENTARYN_STASH.Window.Weight", { weight: c.weight }),
         quantityText: c.stack ? _loc("PENTARYN_STASH.Window.Quantity", { quantity: c.quantity }) : "",
-        readTip: _loc("PENTARYN_STASH.Window.Card", { name: c.name }),
         takeShown: c.take !== null,
         takeOff: c.take === "off" || c.busy,
       })),
@@ -239,12 +246,13 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     for (const button of this.element?.querySelectorAll?.(".pst-tab") ?? []) {
       button.setAttribute("aria-selected", String(button.dataset.tab === this.tab));
     }
-    this.element?.querySelector?.(".pst-tools")?.classList.toggle("pst-on-history", this.tab === "history");
+    for (const part of [".pst-top", ".pst-tools"]) this.element?.querySelector?.(part)?.classList.toggle("pst-on-history", this.tab === "history");
   }
 
   _onClose(options) {
     clearTimeout(this.#searchTimer);
     this.busy.clear();
+    this.order = null;
     void deps.card.closeCard();
     return super._onClose?.(options);
   }
@@ -284,6 +292,23 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return this.view?.viewer ?? null;
   }
 
+  /**
+   * One question at a time per thing: a second press brings the open one to the front instead of asking
+   * again, or both answers would be carried out. Resolves the answer, null for none.
+   */
+  async #ask(about, question) {
+    if (this.asking.has(about)) {
+      this.asking.get(about)?.bringToFront();
+      return null;
+    }
+    this.asking.set(about, null);
+    try {
+      return await question(dialog => this.asking.set(about, dialog));
+    } finally {
+      this.asking.delete(about);
+    }
+  }
+
   /** One write at a time per thing; a refusal is a toast with the GM's own sentence. */
   async #send(uuid, write) {
     if (this.busy.has(uuid)) return null;
@@ -306,7 +331,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const thing = hit.inner ?? hit.row;
     let quantity = thing.quantity;
     if (thing.quantity > 1) {
-      quantity = await deps.ask.quantity({ title, name: thing.name, max: thing.quantity });
+      quantity = await this.#ask(uuid, onOpen => deps.ask.quantity({ title, name: thing.name, max: thing.quantity, onOpen }));
       if (quantity === null) return null;
     }
     const out = await this.#send(uuid, api => api.claim({ item: uuid, actor, quantity }));
@@ -332,14 +357,15 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** "Tell them", asked once. */
   async tell() {
     const bar = this.view?.bar;
-    if (!this.viewer || !bar?.who.length) return null;
+    if (!this.viewer || !bar?.who.length || this.busy.has("tell")) return null;
     const who = listNames(bar.who.map(w => w.name));
-    const sure = await deps.ask.confirm({ title: _loc("PENTARYN_STASH.Ask.TellTitle"), content: _loc("PENTARYN_STASH.Ask.TellContent", { who }) });
+    const sure = await this.#ask("tell", onOpen => deps.ask.confirm({ title: _loc("PENTARYN_STASH.Ask.TellTitle"), content: _loc("PENTARYN_STASH.Ask.TellContent", { who }), onOpen }));
     if (!sure) return null;
     const out = await this.#send("tell", api => api.tell({ actor: this.viewer }));
     if (out?.ok) {
+      const told = { who: listNames((out.who ?? []).map(w => w.name)), count: out.count };
       toast("info", out.count && out.who?.length
-        ? _loc("PENTARYN_STASH.Notify.Told", { who: listNames(out.who.map(w => w.name)) })
+        ? out.count === 1 ? _loc("PENTARYN_STASH.Notify.ToldOne", told) : _loc("PENTARYN_STASH.Notify.Told", told)
         : _loc("PENTARYN_STASH.Notify.ToldNone"));
     }
     return out;
@@ -351,9 +377,10 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const actor = this.viewer;
     if (!row?.purse || !actor || this.busy.has(uuid)) return null;
     const have = coinText(way === "put" ? heldCoins(actor) : row.purse.coins) || _loc("PENTARYN_STASH.Ask.NoCoins");
-    const coins = await deps.ask.coins(way === "put"
+    const words = way === "put"
       ? { title: _loc("PENTARYN_STASH.Ask.PutTitle"), have: _loc("PENTARYN_STASH.Ask.PutHave", { coins: have }) }
-      : { title: _loc("PENTARYN_STASH.Ask.TakeTitle"), have: _loc("PENTARYN_STASH.Ask.TakeHave", { coins: have }) });
+      : { title: _loc("PENTARYN_STASH.Ask.TakeTitle"), have: _loc("PENTARYN_STASH.Ask.TakeHave", { coins: have }) };
+    const coins = await this.#ask(uuid, onOpen => deps.ask.coins({ ...words, onOpen }));
     if (!coins) return null;
     return this.#send(uuid, api => api.purse[way]({ coins, purse: uuid, actor }));
   }
@@ -363,10 +390,11 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const row = this.index.get(uuid)?.row;
     if (!row) return null;
     const titles = groupTitles();
-    const picked = await deps.ask.group({
+    const picked = await this.#ask(uuid, onOpen => deps.ask.group({
+      onOpen,
       title: _loc("PENTARYN_STASH.Ask.MoveTitle"), label: _loc("PENTARYN_STASH.Ask.Move", { name: row.name }),
       groups: Object.entries(titles).map(([id, title]) => ({ id, title })), current: row.group,
-    });
+    }));
     if (!picked) return null;
     return this.#send(uuid, api => api.setGroup({ item: uuid, group: picked === "guess" ? null : picked, actor: this.viewer ?? row.carrier.id }));
   }

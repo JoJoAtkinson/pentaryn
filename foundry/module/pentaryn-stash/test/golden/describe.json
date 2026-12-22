@@ -318,7 +318,7 @@
         "a whispered ChatMessage"
       ],
       "since": "0.1.0",
-      "doc": "A loot button. share: Share the load (coins evenly, heavy to the most room, light leaning to its kind; left names what fits nobody). carry: all to the actor, shared, coins in their Party Purse. keep: all to the actor, private, coins in their own purse; tells only the GM; works for any character of the caller's. Refusals: NOT_A_PILE, PILE_LOCKED, PILE_CLOSED, PILE_FAR, NOT_LOOTABLE, EMPTY, IN_COMBAT (share only: the looter or anybody it would go to), PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
+      "doc": "A loot button. share: Share the load (coins evenly, heavy to the most room, light leaning to its kind; left names what fits nobody). carry: all to the actor, shared, coins in their Party Purse. keep: all to the actor, private, coins in their own purse; tells only the GM; works for any character of the caller's. Refusals: NOT_A_PILE, PILE_LOCKED, PILE_CLOSED, PILE_FAR, NOT_LOOTABLE, ALREADY_LOOTED (one named item is not in the pile any more), EMPTY, IN_COMBAT (share only: the looter or anybody it would go to), PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
     },
     {
       "path": "setGroup",
@@ -572,6 +572,10 @@
       "label": "sheet: stash button and row icons"
     },
     {
+      "name": "pentaryn-stash.changed",
+      "label": "sheet: pinned or not"
+    },
+    {
       "name": "dnd5e.getItemContextOptions",
       "label": "sheet: share menu"
     }
@@ -638,6 +642,7 @@
     "PILE_CLOSED",
     "PILE_FAR",
     "NOT_LOOTABLE",
+    "ALREADY_LOOTED",
     "EMPTY",
     "NO_COINS",
     "NO_PURSE"

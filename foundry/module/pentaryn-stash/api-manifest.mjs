@@ -113,7 +113,7 @@ export const MANIFEST = Object.freeze({
       [ITEM_FLAG, FREEZE, "Item created on the receivers, reduced or deleted on the pile", "system.currency (Actor, Party Purse)", "Item Piles share data; an emptied pile that deletes itself", INTENT, HISTORY, CHAT],
       "A loot button. share: Share the load (coins evenly, heavy to the most room, light leaning to its kind; left names what fits nobody). carry: all to the actor, shared, coins in "
       + "their Party Purse. keep: all to the actor, private, coins in their own purse; tells only the GM; works for any character of the caller's. "
-      + `Refusals: NOT_A_PILE, PILE_LOCKED, PILE_CLOSED, PILE_FAR, NOT_LOOTABLE, EMPTY, IN_COMBAT (share only: the looter or anybody it would go to), ${COMMON}.`),
+      + `Refusals: NOT_A_PILE, PILE_LOCKED, PILE_CLOSED, PILE_FAR, NOT_LOOTABLE, ALREADY_LOOTED (one named item is not in the pile any more), EMPTY, IN_COMBAT (share only: the looter or anybody it would go to), ${COMMON}.`),
     write("setGroup", `{ item: Item|uuid, group: potions|arms|magic|gear|treasure|null (null: back to the guess), ${ACTOR}, ${RELAY} }`,
       "{ ok: true, item: uuid, group }", ["flags.pentaryn-stash.group (Item)"],
       `Move to…: the group an item shows in, for everyone. Anyone who knows the item may; a GM without a character passes the carrier as actor. Refusals: BAD_GROUP, NOT_SHARED, ${COMMON}.`),

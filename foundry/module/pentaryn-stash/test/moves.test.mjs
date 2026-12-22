@@ -92,7 +92,7 @@ test("claim: the whole thing, still shared, frozen, off the giver, a line to tho
   assert.deepEqual([flagOf(got).shared, flagOf(got).since, knowers(got), got.flags.ddbimporter], [true, NOW - DAY, sorted([bram, sol]), { ignoreItemImport: true }]);
   assert.deepEqual(table.history.map(e => [e.kind, e.by, e.from, e.to, e.items]), [["taken", sol, bram, [sol], [{ name: "Rope", quantity: 1 }]]]);
   const [line] = table.world.messages;
-  assert.equal(line.content, "<p>Sol took Rope from Bram.</p>");
+  assert.equal(line.content, '<div class="pentaryn-stash pst-chat"><p>Sol took Rope from Bram.</p></div>');
   assert.deepEqual(sorted(line.whisper), sorted([uBram, uSol, gm, "bot0000000000000"]), "Dell and Mira hear nothing");
 });
 

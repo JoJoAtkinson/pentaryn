@@ -104,12 +104,17 @@ export class El {
     return [...this.walk()].filter(test);
   }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
-  addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
-  /** Dispatch with bubbling; returns the event. */
+  select() { this.selected = true; }
+  addEventListener(type, fn, { capture = false } = {}) { (this.listeners[type] ??= []).push(Object.assign(event => fn(event), { capture })); }
+  /** Dispatch: down through the capturing listeners, then bubbling up; returns the event. */
   fire(type, over = {}) {
     let stopped = false;
     const event = { type, target: this, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() { stopped = true; }, ...over };
-    for (let n = this; n && !stopped; n = n.parent) for (const fn of n.listeners[type] ?? []) fn(event);
+    const up = [];
+    for (let n = this; n; n = n.parent) up.push(n);
+    for (const [path, capture] of [[[...up].reverse(), true], [up, false]]) {
+      for (const n of path) for (const fn of stopped ? [] : n.listeners[type] ?? []) if (fn.capture === capture) fn(event);
+    }
     return event;
   }
 }

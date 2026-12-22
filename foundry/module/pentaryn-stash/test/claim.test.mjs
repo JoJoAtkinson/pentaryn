@@ -136,6 +136,8 @@ test("loot: every refusal, for each button", () => {
     ["closed", party(), request("carry"), { pile: { ...PILE, closed: true } }, "PILE_CLOSED"],
     ["too far", party(), request("keep"), { pile: { ...PILE, near: false } }, "PILE_FAR"],
     ["never loot this", party(), request("keep", { items: ["DreadBlade000000"] }), {}, "NOT_LOOTABLE"],
+    ["never loot this, still in there", party(), request("keep", { items: ["DreadBlade000000"] }), { pile: { ...PILE, held: [...PILE.items.map(i => i.id), "DreadBlade000000"] } }, "NOT_LOOTABLE"],
+    ["taken by somebody a moment before", party(), request("keep", { items: ["DreadBlade000000"] }), { pile: { ...PILE, held: PILE.items.map(i => i.id) } }, "ALREADY_LOOTED"],
     ["empty", party(), request("share"), { pile: { ...PILE, items: [], coins: {} } }, "EMPTY"],
     ["share in a fight", fight, request("share"), {}, "IN_COMBAT"],
     ["share, somebody connected is in a fight", edit("dell", m => { m.inCombat = true; }), request("share"), {}, "IN_COMBAT"],

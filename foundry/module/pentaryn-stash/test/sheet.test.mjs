@@ -4,11 +4,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { IDS, boot, settle, toasts } from "./fixtures/window.mjs";
 import { El } from "./fixtures/dom.mjs";
+import { pinHeroes } from "./fixtures/world.mjs";
 import { MODULE } from "../stash-core.mjs";
 
 const { F, published } = await boot();
 const { askCoins, askConfirm, askGroup, askQuantity } = await import("../ask-dialog.mjs");
 const { bram, dell, uBram, uDell } = IDS;
+pinHeroes();
 
 const body = new El("body");
 globalThis.HTMLElement = El;   // what the kit's htmlRoot() asks a render hook's element to be
@@ -153,6 +155,12 @@ test("pressing an icon shares or unshares through the GM, and never uses the ite
   assert.deepEqual(s.used, []);
   assert.deepEqual(sent, [["share", item(bram, "Love Letter").uuid]]);
   assert.deepEqual(toasts(F), [["info", "Shared. Dell can see it."]]);
+  F.calls.length = 0;
+  reply = { ok: true, shared: [], unchanged: ["x"], refused: [], knownBy: [] };
+  s.icon("Love Letter").fire("click");
+  await settle(5);
+  assert.deepEqual(toasts(F), [], "it was shared already when the press got there: nobody to name");
+  sent.pop();
   reply = { ok: true };
   s.icon("Rope").fire("click");
   await settle(5);
@@ -184,7 +192,7 @@ test("a locked icon says why and sends nothing; a refusal from the GM is the toa
 test("the item menu offers the one that applies, for physical things on a character you own", async () => {
   F.become({ userId: uBram });
   sent.length = 0;
-  reply = { ok: true, knownBy: [] };
+  reply = { ok: true, shared: ["x"], knownBy: [] };
   const entries = doc => {
     const list = [];
     F.fire("dnd5e.getItemContextOptions", doc, list);
@@ -202,6 +210,70 @@ test("the item menu offers the one that applies, for physical things on a charac
   assert.deepEqual(entries(item(dell, "Backpack")), [], "not yours");
   assert.deepEqual(entries({ ...item(bram, "Rope"), type: "spell", parent: actorOf(bram), isOwner: true }), []);
   assert.deepEqual(entries({ type: "loot", parent: null, isOwner: true }), [], "a world item");
+});
+
+test("a double press on the icon is one change, whether the answer is there already or not", async () => {
+  F.become({ userId: uBram });
+  const s = sheet(actorOf(bram));
+  s.render();
+  sent.length = 0;
+  F.calls.length = 0;
+  let done;
+  reply = new Promise(resolve => { done = resolve; });
+  s.icon("Love Letter").fire("click", { detail: 1 });
+  s.icon("Love Letter").fire("click", { detail: 1 });
+  await settle(5);
+  assert.equal(sent.length, 1, "one on its way");
+  done({ ok: true, shared: ["x"], refused: [], knownBy: [{ id: bram, name: "Bram" }, { id: dell, name: "Dell" }] });
+  await settle(5);
+  s.icon("Love Letter").fire("click", { detail: 2 });
+  await settle(5);
+  assert.equal(sent.length, 1, "the second half of a double click");
+  assert.deepEqual(toasts(F), [["info", "Shared. Dell can see it."]]);
+  reply = { ok: true };
+});
+
+test("no icon and no menu where a press can only be refused: an unpinned character, pinning off, a wild-shaped form", () => {
+  F.become({ userId: uBram });
+  const entries = doc => { const list = []; F.fire("dnd5e.getItemContextOptions", doc, list); return list; };
+  body.nodes.length = 0;
+  const s = sheet(actorOf(bram));
+  s.render();
+  const icons = () => s.root.querySelectorAll(".pst-share").length;
+  assert.equal(icons(), 2);
+  foundry.applications.instances = new Map([["x", { actor: actorOf(bram), element: s.root }], ["y", { element: new El("div") }], ["z", {}]]);
+  const { api } = game.modules.get("pentaryn-pins");
+  const { pins, settings } = api;
+  const changed = kinds => F.fire("pentaryn-stash.changed", { kinds });
+  api.pins = () => pins().filter(p => p.actor.id !== bram);
+  changed(["items"]);
+  assert.equal(icons(), 2, "asked only when the party changed");
+  changed(["party"]);
+  assert.deepEqual([icons(), entries(item(bram, "Rope")).length, s.root.querySelectorAll(".pst-sheet-open").length], [0, 0, 1], "the window's button stays: it says why");
+  api.pins = pins;
+  changed(["party"]);
+  assert.equal(icons(), 2, "pinned again");
+  api.settings = () => ({ pinning: false });
+  changed(["party"]);
+  assert.equal(icons(), 0);
+  api.settings = settings;
+  // pinned by a player who does not own it: their own flag, no member of the party
+  api.pins = () => pins().map(p => (p.actor.id === bram ? { ...p, user: { id: uDell } } : p));
+  changed(["party"]);
+  assert.equal(icons(), 0);
+  api.pins = pins;
+  const form = actorOf(IDS.sol);
+  const flags = form.flags;
+  form.flags = { dnd5e: { originalActor: bram } };
+  Object.assign(form.ownership, { [uBram]: 3 });
+  form.items.push(item(bram, "Rope"));
+  const wolf = sheet(form);
+  wolf.render();
+  assert.equal(wolf.root.querySelectorAll(".pst-share").length, 0, "the beast's own things");
+  form.items.pop();
+  form.flags = flags;
+  delete form.ownership[uBram];
+  delete foundry.applications.instances;
 });
 
 test("uninstall takes the button and the icons off open sheets", () => {

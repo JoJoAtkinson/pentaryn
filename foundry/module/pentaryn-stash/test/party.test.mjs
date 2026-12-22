@@ -86,7 +86,7 @@ test("a pile: by its token, its token's actor, or a linked world actor; what Ite
   const { tab } = seat(chest);
   const seen = tab.do(() => pileCut(PILE_UUID, sol));
   assert.deepEqual({ ...seen, items: seen.items.map(i => i.name) }, { isPile: true, locked: false, closed: false, coins: { gp: 3 }, uuid: PILE_UUID, name: "Old Chest", actor: `${PILE_UUID}.Actor.chestbase0000000`,
-    token: PILE_UUID, hidden: false, near: true, goes: true, items: ["Plate"] });
+    token: PILE_UUID, hidden: false, near: true, goes: true, items: ["Plate"], held: chest.pile.map(i => i._id) });
   assert.deepEqual(tab.do(() => pileCut(`${PILE_UUID}.Actor.chestbase0000000`, sol)), seen);
   const linked = seat({}, data => {
     const chestToken = data.scenes[0].tokens.at(-1), base = data.actors.at(-1);

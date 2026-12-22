@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildView, coinText, historyModel, innerState, listModel, loadModel, purseState, rowState, tellText,
+  buildView, coinText, historyModel, innerState, listModel, loadModel, purseState, rowState, stripOrder, tellText,
 } from "../stash-core.mjs";
 import { CORRIDOR, IDS, NOW, cut, member, party, shared, token, wall } from "./fixtures/party.mjs";
 
@@ -28,7 +28,7 @@ test("row states: yours, claimable, in use, out of reach, a fight, a GM", () => 
   const v = see("sol");
   assert.deepEqual([rowState(row(v, "Garnet"), v).take, rowState(row(v, "Garnet"), v).reason], [null, null], "your own: no button");
   assert.equal(rowState(row(v, "Potion of Healing"), v).take, "ok");
-  assert.deepEqual(rowState(row(v, "Cloak of Eyes"), v), { out: false, blocked: true, reason: "no:IN_USE", take: "off", over: 0 });
+  assert.deepEqual(rowState(row(v, "Cloak of Eyes"), v), { out: false, blocked: true, reason: "no:IN_USE", why: "no:IN_USE", take: "off", over: 0 });
 
   const shut = see("bram", party({ walls: DOOR }));
   const far = rowState(row(shut, "Party Purse"), shut);
@@ -37,7 +37,10 @@ test("row states: yours, claimable, in use, out of reach, a fight, a GM", () => 
   assert.equal(rowState(farInUse, shut).reason, "away:NO_SIGHT", "out of reach says why, not who uses it");
 
   const fight = see("bram", party({ members: party().members.map(m => ({ ...m, inCombat: m.id === bram })) }));
-  assert.deepEqual([rowState(row(fight, "Party Purse"), fight).take, rowState(row(fight, "Party Purse"), fight).reason], ["off", "no:IN_COMBAT"]);
+  const held = rowState(row(fight, "Party Purse"), fight);
+  assert.deepEqual([held.take, held.reason, held.why], ["off", null, "no:IN_COMBAT"], "your own fight: the line at the top says it, the button's tooltip too, the row does not repeat it");
+  const theirs = see("bram", party({ members: party().members.map(m => ({ ...m, inCombat: m.id === mira })) }));
+  assert.equal(rowState(row(theirs, "Party Purse"), theirs).reason, "no:IN_COMBAT", "somebody else's fight: on their rows");
 
   const gm = see(null);
   assert.ok(gm.rows.every(r => rowState(r, gm).take === null && rowState(r, gm).reason === null));
@@ -106,15 +109,33 @@ test("the party purse: yours always, another's only in reach and out of a fight,
 
 test("the load strip: bars capped at full, the party over people in reach, the fix named", () => {
   const m = loadModel(see("bram"));
-  assert.deepEqual(m.members.map(x => [x.name, x.state, x.width]), [["Bram", "ok", 52], ["Dell", "warn", 94], ["Mira", "over", 100], ["Sol", "ok", 33]]);
+  assert.deepEqual(m.far, []);
+  assert.deepEqual(m.near.map(x => [x.name, x.state, x.width]), [["Bram", "ok", 52], ["Dell", "warn", 94], ["Mira", "over", 100], ["Sol", "ok", 33]]);
   assert.deepEqual(m.overs, [{ key: "PENTARYN_STASH.Window.Over", data: { name: "Mira", over: "10" } }]);
   assert.deepEqual(m.party.tip.data, { carried: "491", limit: "720" });
   const shut = loadModel(see("bram", party({ walls: DOOR })));
-  assert.deepEqual(shut.members.map(x => x.inReach), [true, true, false, false]);
+  assert.deepEqual([shut.near.map(x => x.name), shut.far.map(x => x.name)], [["Bram", "Dell"], ["Mira", "Sol"]]);
+  assert.deepEqual(shut.far.map(x => [x.state, x.tip]), [["none", null], ["none", null]], "no red bar and no pounds of somebody out of reach");
   assert.deepEqual(shut.party.tip.data, { carried: "311", limit: "450" });
   assert.deepEqual(shut.overs, [], "Mira is behind the door: her weight is not this player's news");
   assert.equal(loadModel(see("mira", party({ walls: DOOR }))).overs.length, 1, "her own window says it");
   assert.equal(loadModel(see("bram", party({ enabled: false }))), null);
+});
+
+test("the strip's order: the reader, those in reach, then the rest; kept while the window is open", () => {
+  const open = see("mira", party({ walls: DOOR }));
+  const order = stripOrder(open);
+  assert.deepEqual(order, { near: [mira, sol], far: [bram, dell] }, "the reader first, then by name");
+  assert.deepEqual(stripOrder(see("mira"), order), order, "the door opens: nobody jumps");
+  const all = loadModel(see("mira"), order);
+  assert.deepEqual(all.far.map(x => [x.name, x.inReach, x.state]), [["Bram", true, "ok"], ["Dell", true, "warn"]], "but their bars are told");
+  assert.deepEqual(stripOrder(see("mira", party({ members: party().members.filter(m => m.id !== dell) })), order), { near: [mira, sol], far: [bram] }, "unpinned: gone");
+  const joined = party({ walls: DOOR, members: [...party().members, member("far", { name: "Aldo", tokens: [token(8, 0)] })] });
+  const later = stripOrder(see("mira", joined), order);
+  assert.deepEqual([later.near.slice(0, 2), later.far.slice(0, 2), later.near.length + later.far.length], [[mira, sol], [bram, dell], 5], "who joins goes to the end of a side");
+  const noToken = see("bram", party({ members: party().members.map(m => (m.id === bram ? { ...m, tokens: [] } : m)) }));
+  assert.equal(loadModel(noToken).near[0].tip.data.name, "Bram", "one's own load is told, wherever one's token is");
+  assert.deepEqual(stripOrder(see(null)).far, [], "a GM has everybody");
 });
 
 test("the bar and the eye: only people in reach, one name or several, nothing for a GM", () => {

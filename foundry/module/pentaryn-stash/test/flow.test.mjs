@@ -42,7 +42,7 @@ class Seat {
   open() { return this.do(() => this.app.render({ force: true })); }
   row(name) { return this.app.$$(".pst-row").find(r => r.querySelector(".pst-name").text.startsWith(name)) ?? null; }
   /** "Rope: Bram" for every row, as it is drawn. */
-  get rows() { return this.app.$$(".pst-row").map(r => `${r.querySelector(".pst-name").text}: ${r.querySelector(".pst-carrier").getAttribute("alt")}`); }
+  get rows() { return this.app.$$(".pst-row").map(r => `${r.querySelector(".pst-title").text}: ${r.querySelector(".pst-carrier").getAttribute("alt")}`); }
   press(name, action = "take") { return () => this.do(() => this.app.click(this.row(name).querySelector(`[data-action="${action}"]`))); }
   menu(name, label) { return () => this.do(() => this.app.menu.entries.find(e => e.label.endsWith(label)).onClick(null, this.row(name))); }
   /** Press the sheet's share icon on an item of the player's own. */
@@ -113,7 +113,7 @@ test("Tell them: the bar goes from one screen and the row comes onto the other",
   assert.deepEqual([b.app.$(".pst-tell-text").text, s.rows], ["Sol doesn't know about 1 of these", []]);
   F.answers.push(true);
   await play(table, () => b.do(() => b.app.click(b.app.$('[data-action="tell"]'))));
-  assert.deepEqual([b.app.$(".pst-tell").text, s.rows, b.tab.toasts], ["", ["Rope: Bram"], ["Told Sol."]]);
+  assert.deepEqual([b.app.$(".pst-tell").text, s.rows, b.tab.toasts], ["", ["Rope: Bram"], ["Told Sol about 1 thing."]]);
 });
 
 test("Move to…: the row changes its group on every screen", async () => {
@@ -150,7 +150,7 @@ test("the GM drags a row onto somebody, in a fight and through a wall: it moves,
   for (const seat of [master, b, s]) assert.deepEqual(seat.rows, ["Rope: Sol"]);
   await play(table, () => master.do(() => master.tab.api.unshare({ items: table.actor(sol).items.map(i => `Actor.${sol}.Item.${i._id}`) })), () => b.do(() => b.app.setTab("history")));
   assert.deepEqual(b.history, ["The GM made Rope private.", "The GM moved Rope from Bram to Sol."]);
-  assert.equal(table.world.messages[0].content, "<p>The GM moved Rope from Bram to Sol.</p>");
+  assert.equal(table.world.messages[0].content, '<div class="pentaryn-stash pst-chat"><p>The GM moved Rope from Bram to Sol.</p></div>');
 });
 
 test("the three loot buttons, from the player's own tab: the pile, the windows and the chest itself", async () => {

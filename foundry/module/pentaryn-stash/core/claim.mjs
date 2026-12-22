@@ -188,6 +188,7 @@ export const LOOT_MODES = Object.freeze(["share", "carry", "keep"]);
  * @property {boolean} near    same scene as the looter's token and within the pile's own range
  * @property {import("./item.mjs").ItemCut[]} items  what Item Piles would let them take
  *   (getActorItems: its filters and "Never loot this" already applied), bag contents included
+ * @property {string[]} [held]  ids of everything it holds, filtered or not: what is not here somebody took
  * @property {Record<string, number>} coins
  *
  * @param {PartyCut} cut
@@ -223,6 +224,7 @@ export function checkLoot(cut, request, { sender, pile, looter = null, reach = n
   const map = byId(pile.items);
   const lootable = i => isStashable(i) && i.quantity > 0;
   const wanted = items === null ? pile.items.filter(lootable).map(i => i.id) : [...new Set(items)];
+  if (pile.held && wanted.some(id => !pile.held.includes(id))) return no("ALREADY_LOOTED");
   if (wanted.some(id => !map.has(id) || !lootable(map.get(id)))) return no("NOT_LOOTABLE");
   // a bag brings its contents: an item whose bag is taken too is not a row of its own
   const top = wanted.filter(id => !chainOf(map.get(id), map).slice(1).some(bag => wanted.includes(bag.id)));

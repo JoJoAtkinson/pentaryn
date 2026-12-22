@@ -30,7 +30,7 @@ async function show(api = fakeApi(), { as = uBram } = {}) {
   await app.render({ force: true });
   return { app, api };
 }
-const rows = app => app.$$(".pst-row").map(r => r.querySelector(".pst-name").text);
+const rows = app => app.$$(".pst-row").map(r => r.querySelector(".pst-title").text);
 const rowEl = (app, name) => app.$$(".pst-row").find(r => r.querySelector(".pst-name").text.startsWith(name));
 const takeOf = (app, name) => rowEl(app, name).querySelector(".pst-take");
 
@@ -83,7 +83,8 @@ test("reach: rows stay put, grey with the reason, the strip greys and leaves the
   assert.ok(rowEl(app, "Party Purse").querySelectorAll("button").filter(b => b.dataset.action?.startsWith("purse")).every(b => b.hasAttribute("disabled")));
   assert.deepEqual(app.$$(".pst-member").map(m => m.classList.contains("pst-out")), [false, false, true, true, false]);
   assert.equal(app.$$(".pst-member").at(-1).getAttribute("data-tooltip-text"), "Party: 311 of 450 lb");
-  assert.match(app.$$(".pst-member")[2].getAttribute("data-tooltip-text"), /Mira is out of sight\./);
+  assert.equal(app.$$(".pst-member")[2].getAttribute("data-tooltip-text"), "Mira is out of sight.", "why, and no pounds");
+  assert.equal(app.$$(".pst-member")[2].querySelector(".pst-bar").className, "pst-bar pst-none", "no red bar of somebody nobody can help");
 });
 
 test("the lines under the strip keep their place when there is nothing to say", async () => {
@@ -96,7 +97,8 @@ test("in a fight: the line says so and nothing can be pressed; no GM says so too
   const { app } = await show(fakeApi(party({ members: party().members.map(m => ({ ...m, inCombat: m.id === bram })) })));
   assert.equal(app.$(".pst-status").text, "In a fight, ask the GM.");
   assert.ok(app.$$(".pst-take").every(b => b.hasAttribute("disabled")));
-  assert.equal(rowEl(app, "Party Purse").querySelector(".pst-reason").text, "In a fight, ask the GM.");
+  assert.equal(rowEl(app, "Party Purse").querySelector(".pst-reason"), null, "said once, at the top");
+  assert.ok(app.$$(".pst-take").every(b => /^(In a fight, ask the GM|Dell is using it)\.$/.test(b.getAttribute("data-tooltip-text"))), "and on every button");
   game.users.get(IDS.gm).active = false;
   await app.refresh();
   assert.match(app.$(".pst-status").text, /^No GM connected\./);
@@ -218,6 +220,92 @@ test("a refusal is the GM's sentence, escaped; over the limit is a warning; one 
   assert.ok(!takeOf(slow.app, "Cold Iron Band").hasAttribute("disabled"));
 });
 
+test("a double press asks once: the second one brings the open question to the front; dismissed, it can be asked again", async () => {
+  const stack = () => fakeApi(party({ members: party().members.map(m => (m.id === bram ? { ...m, items: [] } : m.id === mira ? { ...m, items: [...m.items, cut("Arrows", { quantity: 20, weight: 0.05, flag: shared([bram, mira]) })] } : m)) }));
+  const flows = [
+    ["I'll carry it", app => takeOf(app, "Arrows"), { n: "3" }, ["claim", { item: uuid("mira", "Arrows"), actor: bram, quantity: 3 }], undefined],
+    ["Put in", app => rowEl(app, "Party Purse").querySelector('[data-action="purseIn"]'), { gp: "5" }, ["purse.put", { coins: { gp: 5 }, purse: uuid("mira", "Party Purse"), actor: bram }], undefined],
+    ["Take out", app => rowEl(app, "Party Purse").querySelector('[data-action="purseOut"]'), { gp: "5" }, ["purse.take", { coins: { gp: 5 }, purse: uuid("mira", "Party Purse"), actor: bram }], undefined],
+    ["Tell them", app => app.$('[data-action="tell"]'), true, ["tell", { actor: bram }], false],
+  ];
+  for (const [label, button, answer, want, dismiss] of flows) {
+    const { app, api } = await show(stack());
+    let reply;
+    F.answers.push(new Promise(resolve => { reply = resolve; }));
+    const first = app.click(button(app));
+    await settle(5);
+    await Promise.all([app.click(button(app)), app.click(button(app))]);
+    assert.deepEqual([F.dialogs.length, F.dialogs[0].dialog.fronts, api.calls.length], [1, 2, 0], label);
+    reply(answer);
+    await first;
+    assert.deepEqual(api.calls, [want], `${label}: done once`);
+    F.answers.push(dismiss);
+    await app.click(button(app));
+    assert.deepEqual([F.dialogs.length, api.calls.length, app.asking.size], [2, 1, 0], `${label}: asked again afterwards`);
+  }
+});
+
+test("the question marks its number, and OK over a wrong one stays in the dialog", async () => {
+  const { app } = await show(fakeApi(party({ members: party().members.map(m => (m.id === mira ? { ...m, items: [cut("Arrows", { quantity: 20, weight: 0.05, flag: shared([bram, mira]) })] } : m)) })));
+  await app.click(takeOf(app, "Arrows"));
+  const { element } = F.dialogs[0].dialog;
+  const input = element.querySelector('input[name="n"]'), form = element.querySelector("form");
+  assert.deepEqual([input.selected, input.getAttribute("max"), input.hasAttribute("required")], [true, "20", true], "typing replaces the 20");
+  const reached = [];
+  element.addEventListener("click", () => reached.push("core"));   // where ApplicationV2 listens
+  let asked = 0, fine = false;
+  form.reportValidity = () => { asked++; return fine; };
+  const event = element.querySelector('[data-action="ok"] span').fire("click");
+  assert.deepEqual([asked, reached, event.prevented], [1, [], true], "121 of 20: the browser says what is wrong, the dialog stays");
+  fine = true;
+  element.querySelector('[data-action="ok"]').fire("click");
+  assert.deepEqual([asked, reached], [2, ["core"]]);
+  input.fire("click");
+  assert.deepEqual([asked, reached.length], [2, 2], "only OK is held back");
+});
+
+test("a long name gives way to its code and its number; a reason that names the carrier says so once", async () => {
+  const long = "Supercalifragilisticexpialidocious".repeat(3);
+  const { app } = await show(fakeApi(party({ walls: DOOR, members: party().members.map(m => (m.id === mira ? { ...m, name: "Wilhelmina of Ashford", items: [cut("Truename", { identified: false, unidentified: { name: long }, flags: { world: { idCode: "Q7" } }, quantity: 3, weight: 1, flag: shared([bram, mira]) })] } : m)) })));
+  const row = rowEl(app, long);
+  assert.deepEqual(row.querySelector(".pst-title").children.map(c => [c.className, c.text]), [["pst-name", long], ["pst-code", "Q7"], ["pst-qty", "×3"]], "beside the name that is cut, not inside it");
+  assert.equal(row.querySelector(".pst-sub").text, "3 lb · Wilhelmina of Ashford is out of sight.");
+  assert.equal(row.querySelector(".pst-text").getAttribute("data-tooltip-text"), null, "no tooltip over the next row or an open menu");
+});
+
+test("the strip keeps its order while the window is open, and is sorted anew when it opens again", async () => {
+  let walls = DOOR;
+  const { app } = await show(fakeApi(() => party({ walls })));
+  const names = () => app.$$(".pst-member").map(m => m.querySelector(".pst-who").text);
+  assert.deepEqual(names(), ["Bram", "Dell", "Party", "Mira", "Sol"], "those in reach, the party, the rest");
+  walls = CORRIDOR;
+  await app.refresh();
+  assert.deepEqual(names(), ["Bram", "Dell", "Party", "Mira", "Sol"]);
+  await app.close();
+  await app.render({ force: true });
+  assert.deepEqual(names(), ["Bram", "Dell", "Mira", "Sol", "Party"]);
+});
+
+test("one line for what is wrong, none of the lines on History", async () => {
+  const { app } = await show();
+  assert.deepEqual(app.$$(".pst-line").map(l => l.className), ["pst-line pst-note", "pst-line pst-tell"]);
+  assert.ok(app.$(".pst-note .pst-status") && app.$(".pst-note .pst-overs i"), "status and red words share it");
+  await app.click(app.$$(".pst-tab")[1]);
+  await settle(5);
+  assert.ok(app.$(".pst-top").classList.contains("pst-on-history"));
+  await app.render({ parts: ["load", "list"] });
+  assert.ok(app.$(".pst-top").classList.contains("pst-on-history"), "a redraw keeps it");
+  await app.click(app.$$(".pst-tab")[0]);
+  await settle(5);
+  assert.ok(!app.$(".pst-top").classList.contains("pst-on-history"));
+});
+
+test("too few left: the sentence fits the number", async () => {
+  const { refusalText } = await import("../text-adapter.mjs");
+  assert.deepEqual([2, 1, 0].map(left => refusalText("NOT_ENOUGH", { left })), ["There are only 2 left.", "There is only 1 left.", "There is none left."]);
+  assert.equal(refusalText("ALREADY_LOOTED"), "Somebody already took that.");
+});
+
 test("Tell them: names who, asks once, tells, and says who knows now", async () => {
   const api = fakeApi(party(), { tell: { ok: true, count: 2, who: [{ id: sol, name: "Sol" }] } });
   const { app } = await show(api);
@@ -229,7 +317,7 @@ test("Tell them: names who, asks once, tells, and says who knows now", async () 
   F.answers.push(true);
   await app.click(app.$('[data-action="tell"]'));
   assert.deepEqual(api.calls, [["tell", { actor: bram }]]);
-  assert.deepEqual(toasts(F), [["info", "Told Sol."]]);
+  assert.deepEqual(toasts(F), [["info", "Told Sol about 2 things."]]);
 });
 
 test("the crossed-out eye names who does not know, on that row only", async () => {

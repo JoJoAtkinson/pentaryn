@@ -50,6 +50,7 @@ test("registry labels (describe().hooks): the watcher's documents, what the acti
     ["getSceneControlButtons", "toolbar: stash button"],
     ["pentaryn-stash.changed", "window: refresh"],
     ["renderBaseActorSheet", "sheet: stash button and row icons"],
+    ["pentaryn-stash.changed", "sheet: pinned or not"],
     ["dnd5e.getItemContextOptions", "sheet: share menu"],
   ]);
 });

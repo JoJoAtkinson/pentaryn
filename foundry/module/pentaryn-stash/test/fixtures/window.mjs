@@ -7,6 +7,7 @@ import { installFoundry } from "../kit/foundry-stub.mjs";
 import { IDS, world } from "./world.mjs";
 import { party } from "./party.mjs";
 import { FakeApp } from "./app.mjs";
+import { parseHTML } from "./dom.mjs";
 import { MODULE } from "../../stash-core.mjs";
 
 export { IDS, party };
@@ -16,19 +17,23 @@ export function stubApps(F) {
   F.foundry.applications.api.ApplicationV2 = FakeApp;
   F.dialogs = [];
   F.answers = [];          // what the next dialogs resolve to
+  // as core: drawn, then `render` with the dialog; an answer may be a promise, for a question that stays open
   const reply = (kind, config) => {
-    F.dialogs.push({ kind, title: config.window.title, content: config.content, config });
+    const element = parseHTML(`<form>${config.content}<footer class="form-footer"><button type="submit" data-action="ok"><span>OK</span></button></footer></form>`);
+    const dialog = { element, fronts: 0, bringToFront() { this.fronts += 1; } };
+    F.dialogs.push({ kind, title: config.window.title, content: config.content, config, dialog });
+    config.render?.({}, dialog);
     return F.answers.shift();
   };
   F.foundry.applications.api.DialogV2 = {
     prompt: async config => {
-      const answer = reply("prompt", config);
+      const answer = await reply("prompt", config);
       if (answer === undefined) return null;
       const elements = Object.fromEntries(Object.entries(answer).map(([k, value]) => [k, { value }]));
       for (const d of ["pp", "gp", "ep", "sp", "cp"]) elements[d] ??= { value: "" };
       return config.ok.callback(null, { form: { elements } });
     },
-    confirm: async config => reply("confirm", config) ?? false,
+    confirm: async config => (await reply("confirm", config)) ?? false,
   };
   F.preloaded = [];
   F.foundry.applications.handlebars = { loadTemplates: async paths => F.preloaded.push(...paths) };

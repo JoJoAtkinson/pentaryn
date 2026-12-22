@@ -102,6 +102,8 @@ function fighters() {
   return out;
 }
 
+const isOwningPlayer = (user, actor) => !!user && !user.isGM && actor?.testUserPermission(user, "OWNER") === true;
+
 /**
  * The party now (core/claim.mjs PartyCut): every character pinned to a player, by name, so every
  * client and every GM tab has the same order. Pinning off or absent: nobody. A player may write their own
@@ -114,7 +116,7 @@ export function partyCut() {
   const fighting = fighters();
   for (const { user, actor, tokens } of pins.pins()) {
     const player = game.users.get(user.id), doc = game.actors.get(actor?.id);
-    if (!player || player.isGM || !doc?.testUserPermission(player, "OWNER")) continue;
+    if (!isOwningPlayer(player, doc)) continue;
     let m = members.get(doc.id);
     if (!m) {
       const docs = tokens.map(t => game.scenes.get(t.scene)?.tokens.get(t.id)).filter(Boolean);
@@ -126,6 +128,16 @@ export function partyCut() {
     m.online ||= player.active === true;
   }
   return { enabled: true, scenes, members: [...members.values()].sort((a, b) => a.name.localeCompare(b.name, "en") || (a.id < b.id ? -1 : 1)) };
+}
+
+/**
+ * Does this very actor carry for the party now: pinning on, pinned to a player who owns it, and no wild-shaped
+ * form (its own things are the beast's)? Cheaper than partyCut, for a sheet.
+ */
+export function isMember(actor) {
+  const pins = apiOf(PINS);
+  if (pins?.settings?.().pinning !== true || rootIdOf(actor) !== actor.id) return false;
+  return pins.pins().some(p => p.actor?.id === actor.id && isOwningPlayer(game.users.get(p.user.id), actor));
 }
 
 /** Root ids of every character pinned to a player, pinning on or off; null without pentaryn-pins. */

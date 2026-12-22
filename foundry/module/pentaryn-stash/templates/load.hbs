@@ -1,10 +1,10 @@
-<section class="pst-top">
+<section class="pst-top{{#if onHistory}} pst-on-history{{/if}}">
   {{#if message}}
   <p class="pst-message">{{message}}</p>
   {{else}}
   {{#with strip}}
   <div class="pst-strip">
-    {{#each members}}
+    {{#each near}}
     <div class="pst-member{{#unless inReach}} pst-out{{/unless}}" data-drop-actor="{{id}}" data-tooltip-text="{{tip}}">
       <img class="pst-face" src="{{img}}" alt="" draggable="false">
       <span class="pst-who">{{name}}</span>
@@ -16,10 +16,19 @@
       <span class="pst-who">{{@root.labels.party}}</span>
       <span class="pst-bar pst-{{party.state}}"><span style="width: {{party.width}}%"></span></span>
     </div>
+    {{#each far}}
+    <div class="pst-member pst-far{{#unless inReach}} pst-out{{/unless}}" data-drop-actor="{{id}}" data-tooltip-text="{{tip}}">
+      <img class="pst-face" src="{{img}}" alt="" draggable="false">
+      <span class="pst-who">{{name}}</span>
+      <span class="pst-bar pst-{{state}}"><span style="width: {{width}}%"></span></span>
+    </div>
+    {{/each}}
   </div>
-  <p class="pst-line pst-overs" data-tooltip-text="{{overs}}">{{overs}}</p>
   {{/with}}
-  <div class="pst-line pst-tell">{{#if tell}}<span class="pst-tell-text" data-tooltip-text="{{tell}}">{{tell}}</span> · <button type="button" data-action="tell">{{labels.tell}}</button>{{/if}}</div>
-  <p class="pst-line pst-status" data-tooltip-text="{{status}}">{{status}}</p>
+  <p class="pst-line pst-note">
+    <span class="pst-status" data-tooltip-text="{{status}}">{{status}}</span>
+    <span class="pst-overs" data-tooltip-text="{{strip.overs}}">{{#if strip.overs}}<i class="fa-solid fa-triangle-exclamation" inert></i> {{strip.overs}}{{/if}}</span>
+  </p>
+  <div class="pst-line pst-tell">{{#if tell}}<span class="pst-tell-text" data-tooltip-text="{{tell}}"><i class="fa-solid fa-eye-slash" inert></i> {{tell}}</span> · <button type="button" data-action="tell">{{labels.tell}}</button>{{/if}}</div>
   {{/if}}
 </section>

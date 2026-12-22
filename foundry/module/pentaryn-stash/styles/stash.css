@@ -7,6 +7,12 @@
  * rewords, it never moves a row.
  */
 
+/* red words: core's red is a bar's colour, too dark to read as text on the dark theme */
+.pentaryn-stash { --pst-red-text: #a80c0c; }
+.theme-dark .pentaryn-stash,
+.pentaryn-stash.theme-dark { --pst-red-text: #ff7b7b; }
+.pentaryn-stash.theme-light { --pst-red-text: #a80c0c; }
+
 .pentaryn-stash .pst-out {
   color: var(--color-text-secondary);
 }
@@ -28,6 +34,11 @@
 
 /* ── the window: strip, tools, then the list takes what is left and scrolls ── */
 
+/* narrower than this the rows say nothing any more; core keeps a dragged window to it */
+.pentaryn-stash.pst-window {
+  min-width: 480px;
+  min-height: 320px;
+}
 .pentaryn-stash.pst-window .window-content {
   display: flex;
   flex-direction: column;
@@ -50,9 +61,10 @@
 .pentaryn-stash .pst-strip {
   display: flex;
   gap: 0.5rem;
-  height: 3.6rem;
+  min-height: 3.6rem;   /* no fixed height: when it has to scroll, the scrollbar goes under the names, not over them */
   overflow-x: auto;
   overflow-y: hidden;
+  scrollbar-width: thin;
 }
 .pentaryn-stash .pst-member {
   flex: 1 1 4rem;   /* a big party gets narrower portraits, never a strip that scrolls the party bar away */
@@ -64,6 +76,12 @@
   gap: 2px;
 }
 .pentaryn-stash .pst-member.pst-out { opacity: 0.45; }
+/* who was out of reach when the window opened, after the party's bar: a small face, the name is in its tooltip */
+.pentaryn-stash .pst-member.pst-far {
+  flex: 0 1 2.2rem;
+  min-width: 1.8rem;
+}
+.pentaryn-stash .pst-member.pst-far .pst-who { visibility: hidden; }
 .pentaryn-stash .pst-face {
   flex: 0 0 auto;
   width: 1.8rem;
@@ -100,6 +118,7 @@
 }
 .pentaryn-stash .pst-bar.pst-warn > span { background: var(--color-level-warning, #d97a18); }
 .pentaryn-stash .pst-bar.pst-over > span { background: var(--color-level-error, #c62f2f); }
+.pentaryn-stash .pst-bar.pst-none > span { visibility: hidden; }
 .pentaryn-stash .pst-line {
   height: 1.5rem;
   margin: 0;
@@ -110,12 +129,15 @@
   font-size: var(--font-size-13, 13px);
 }
 .pentaryn-stash .pst-overs {
-  color: var(--color-level-error, #c62f2f);
+  color: var(--pst-red-text);
+  font-weight: bold;
 }
 .pentaryn-stash .pst-status {
   font-style: italic;
   color: var(--color-text-secondary);
 }
+/* History says nothing about reach or loads: no empty lines above it */
+.pentaryn-stash .pst-top.pst-on-history .pst-line { display: none; }
 .pentaryn-stash .pst-tell button {
   display: inline-block;
   width: auto;
@@ -133,6 +155,7 @@
 
 .pentaryn-stash .pst-tools {
   display: flex;
+  flex-wrap: wrap;   /* a narrow window puts the switch on a line of its own */
   align-items: center;
   gap: 0.35rem;
 }
@@ -146,7 +169,7 @@
   outline-offset: -2px;
 }
 .pentaryn-stash .pst-tools .pst-search {
-  flex: 1 1 8rem;
+  flex: 1 1 11rem;
   min-width: 0;
 }
 .pentaryn-stash .pst-switch {
@@ -185,7 +208,7 @@
   font-weight: normal;
 }
 .pentaryn-stash .pst-head.pst-over .pst-head-load {
-  color: var(--color-level-error, #c62f2f);
+  color: var(--pst-red-text);
 }
 .pentaryn-stash .pst-rows,
 .pentaryn-stash .pst-contents,
@@ -237,6 +260,18 @@
   flex: 1 1 0;
   min-width: 0;
 }
+/* only the name gives way to a narrow row: its code and how many there are stay */
+.pentaryn-stash .pst-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+}
+.pentaryn-stash .pst-title > .pst-code,
+.pentaryn-stash .pst-title > .pst-qty { flex: 0 0 auto; }
+.pentaryn-stash .pst-name {
+  flex: 0 1 auto;
+  min-width: 0;
+}
 .pentaryn-stash .pst-name,
 .pentaryn-stash .pst-sub {
   display: block;
@@ -274,13 +309,18 @@
   flex: 0 0 1.2rem;
   text-align: center;
 }
-.pentaryn-stash .pst-actions {
+/* the purse's own two buttons stand before the pill, so eye, portrait and the last button line up in every row */
+.pentaryn-stash .pst-purse {
   display: flex;
   flex: 0 0 auto;
-  justify-content: flex-end;
   gap: 0.25rem;
-  min-width: 6.5rem;
 }
+.pentaryn-stash .pst-actions {
+  display: flex;
+  flex: 0 0 6.5rem;
+  justify-content: flex-end;
+}
+.pentaryn-stash .pst-purse button,
 .pentaryn-stash .pst-actions button {
   width: auto;
   min-height: 0;
@@ -289,6 +329,8 @@
   padding: 0 0.5rem;
   white-space: nowrap;
 }
+.pentaryn-stash .pst-purse button { padding: 0 0.35rem; }
+.pentaryn-stash .pst-purse button:disabled,
 .pentaryn-stash .pst-actions button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
@@ -348,6 +390,13 @@
   height: 1.4rem;
   border: 0;
 }
+/* foundry-mcp-bridge's unscoped .form-footer rule (enhanced-creature-index.css, module.css) puts a black bar behind
+   every dialog's buttons, and in the light theme their words are black too */
+.pentaryn-stash.pst-ask .form-footer {
+  padding: 0;
+  border-top: 0;
+  background: none;
+}
 .pentaryn-stash .pst-field {
   display: flex;
   flex-direction: column;
@@ -365,6 +414,13 @@
 }
 .pentaryn-stash .pst-coins input {
   width: 100%;
+}
+
+/* ── our whispered chat lines: whom they went to is longer than what they say ── */
+
+.chat-message:has(.pst-chat) .message-header .whisper-to,
+.chat-message:has(.pst-chat) .message-header .name-stacked .subtitle {
+  display: none;
 }
 
 /* ── the character sheet: the header button and the row icon (elements this module creates) ── */

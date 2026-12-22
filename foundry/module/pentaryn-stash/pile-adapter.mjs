@@ -21,8 +21,8 @@ export const pilesReady = () => typeof api()?.getActorItems === "function";
 
 /**
  * What Item Piles says of an actor (a token's own one, or a world actor); null without Item Piles.
- * @returns {{ isPile, locked, closed, distance, deletes, items: Item[], coins }|null}
- *   isPile: an enabled pile or container (a merchant or vault is not); items: what may be taken
+ * @returns {{ isPile, locked, closed, distance, deletes, items: Item[], held: string[], coins }|null}
+ *   isPile: an enabled pile or container (a merchant or vault is not); items: what may be taken; held: ids of all it holds
  */
 export function readPile(actor) {
   const ip = api();
@@ -34,7 +34,7 @@ export function readPile(actor) {
     if (denom) coins[denom] = c.quantity;
   }
   return { isPile: LOOTABLE.includes(data.type), locked: !!ip.isItemPileLocked(actor), closed: !!ip.isItemPileClosed(actor),
-    distance: data.distance, deletes: data.deleteWhenEmpty, items: [...ip.getActorItems(actor)].filter(i => !neverLoot(i)), coins };
+    distance: data.distance, deletes: data.deleteWhenEmpty, items: [...ip.getActorItems(actor)].filter(i => !neverLoot(i)), held: [...actor.items].map(i => i.id), coins };
 }
 
 /** The update of a pile's own share records after `taken` (core/pile.mjs sharesAfter); {} when it keeps none. */

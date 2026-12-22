@@ -58,12 +58,17 @@
       "PILE_CLOSED": "{name} is closed.",
       "PILE_FAR": "{name} is too far away.",
       "NOT_LOOTABLE": "That cannot be taken from here.",
+      "ALREADY_LOOTED": "Somebody already took that.",
       "EMPTY": "{name} is empty.",
       "NO_COINS": "There are not enough coins.",
       "NO_PURSE": "There is no party fund there.",
       "NO_GM": "No GM connected.",
       "TIMEOUT": "The GM's client did not answer. Look before you try again.",
       "CONFLICT": "Somebody else is moving that right now. Try again."
+    },
+    "NotEnough": {
+      "one": "There is only 1 left.",
+      "none": "There is none left."
     },
     "Chat": {
       "amount": "{quantity} × {name}",
@@ -105,7 +110,6 @@
       "Carrying": "{carried} of {limit} lb",
       "CarryingNoLimit": "{carried} lb",
       "Inside": "Show what is inside",
-      "Card": "Read about {name}",
       "PutIn": "Put in",
       "TakeOut": "Take out"
     },
@@ -150,7 +154,8 @@
       "Over": "{name} is now {over} lb over the carrying limit.",
       "Shared": "Shared. {who} can see it.",
       "SharedAlone": "Shared. Nobody else is in reach to hear of it.",
-      "Told": "Told {who}.",
+      "Told": "Told {who} about {count} things.",
+      "ToldOne": "Told {who} about 1 thing.",
       "ToldNone": "They knew already."
     },
     "Control": {

@@ -28,7 +28,8 @@ export function coinText(coins) {
 
 /**
  * One row's state. `take`: null no button (mine, or a GM looking at everything), "ok", or "off"
- * (shown, not pressable). `reason`: the API's own sentence.
+ * (shown, not pressable). `why`: the API's own sentence, for the button; `reason`: the same on the row,
+ * unless the line at the top says it for every row already (the reader's own fight).
  */
 export function rowState(row, view) {
   const looking = view.viewer !== null && !row.mine;
@@ -36,11 +37,12 @@ export function rowState(row, view) {
   const claim = row.claim ?? { ok: false };
   if (out) {
     const reason = claim.code === "OUT_OF_REACH" ? claim.reason : row.reachText ?? claim.reason ?? null;
-    return { out, blocked: false, reason, take: looking ? "off" : null, over: 0 };
+    return { out, blocked: false, reason, why: reason, take: looking ? "off" : null, over: 0 };
   }
-  if (!looking) return { out, blocked: false, reason: null, take: null, over: 0 };
-  if (claim.ok) return { out, blocked: false, reason: null, take: "ok", over: claim.over ?? 0 };
-  return { out, blocked: true, reason: claim.reason ?? null, take: "off", over: 0 };
+  if (!looking) return { out, blocked: false, reason: null, why: null, take: null, over: 0 };
+  if (claim.ok) return { out, blocked: false, reason: null, why: null, take: "ok", over: claim.over ?? 0 };
+  const why = claim.reason ?? null;
+  return { out, blocked: true, reason: view.inCombat && claim.code === "IN_COMBAT" ? null : why, why, take: "off", over: 0 };
 }
 
 /** A thing inside a shared bag, as a row: where its bag is, with its own claim (which moves only that thing). */
@@ -88,18 +90,37 @@ const carrying = load => (load.limit === null
 const bar = load => ({ state: load.state, width: Math.min(100, Math.max(0, load.pct)) });
 
 /**
- * The load strip: each member's bar and the party's (people in reach only, as `view()` sums it).
- * `overs`: the sentences naming the fix, one per member past their limit. Like the party's bar it leaves out who
- * is out of reach: another group's packs are nobody's business here.
+ * Who stands where in the load strip: the reader, then those in reach, then (after the party's bar) the rest.
+ * Decided when the window opens and kept (`before`) while it is open, so nobody jumps when reach changes;
+ * somebody who joins the party meanwhile goes to the end of their side.
+ * @param {{ near: string[], far: string[] }|null} [before]
  */
-export function loadModel(view) {
+export function stripOrder(view, before = null) {
+  const all = view.carriers ?? [];
+  const has = id => all.some(c => c.id === id);
+  const near = (before?.near ?? all.filter(c => c.id === view.viewer).map(c => c.id)).filter(has);
+  const far = (before?.far ?? []).filter(has);
+  for (const c of all) if (!near.includes(c.id) && !far.includes(c.id)) (c.inReach ? near : far).push(c.id);
+  return { near, far };
+}
+
+/**
+ * The load strip: each member's bar (`near`, `far`: see stripOrder) and the party's (people in reach only, as
+ * `view()` sums it). `overs`: the sentences naming the fix, one per member past their limit. Like the party's
+ * bar it leaves out who is out of reach: another group's packs are nobody's business here, so their bar is
+ * plain and their pounds are not told (`tip` null).
+ */
+export function loadModel(view, order = stripOrder(view)) {
   if (!view.load) return null;
-  const members = (view.carriers ?? []).map(c => ({
-    id: c.id, name: c.name, img: c.img, inReach: c.inReach, reachText: c.reachText ?? null, ...bar(c.load), tip: barTip(c.name, c.load),
+  const members = new Map((view.carriers ?? []).map(c => {
+    const told = c.inReach || c.id === view.viewer;
+    return [c.id, { id: c.id, name: c.name, img: c.img, inReach: c.inReach, reachText: c.reachText ?? null, ...bar(c.load),
+      ...(told ? {} : { state: "none" }), tip: told ? barTip(c.name, c.load) : null }];
   }));
   const overs = (view.carriers ?? []).filter(c => c.load.state === "over" && (c.inReach || c.id === view.viewer))
     .map(c => say("PENTARYN_STASH.Window.Over", { name: c.name, over: fmtWeight(c.load.over) }));
-  return { members, overs, party: { ...bar(view.load), tip: view.load.limit === null
+  const side = ids => ids.map(id => members.get(id)).filter(Boolean);
+  return { near: side(order.near), far: side(order.far), overs, party: { ...bar(view.load), tip: view.load.limit === null
     ? say("PENTARYN_STASH.Window.PartyNoLimit", { carried: fmtWeight(view.load.carried) })
     : say("PENTARYN_STASH.Window.Party", { carried: fmtWeight(view.load.carried), limit: fmtWeight(view.load.limit) }) } };
 }

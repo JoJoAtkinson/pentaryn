@@ -45,5 +45,5 @@ export { HISTORY_KINDS, HISTORY_MAX, addHistory, historyFor } from "./core/histo
 export { buildView, compareRows, searchRows } from "./core/view.mjs";
 export {
   DENOMS, HISTORY_ITEMS, coinText, eyeText, fmtWeight, historyModel, innerState, listModel, listNames, loadModel, purseState,
-  rowState, tellText,
+  rowState, stripOrder, tellText,
 } from "./core/panel.mjs";
