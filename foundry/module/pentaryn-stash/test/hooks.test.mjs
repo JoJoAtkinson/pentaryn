@@ -35,7 +35,7 @@ test("only lifecycle hooks are registered at module scope", () => {
 test("registry labels (describe().hooks): one listener per document reach, load and rows are read from", () => {
   const hooks = api.describe().hooks;
   assert.deepEqual(hooks.map(h => h.name), ["createItem", "updateItem", "deleteItem", "updateActor", "createToken", "updateToken", "deleteToken",
-    "createWall", "updateWall", "deleteWall", "updateUser", "userConnected", "createCombatant", "deleteCombatant", "updateCombat", "deleteCombat"]);
+    "createWall", "updateWall", "deleteWall", "updateUser", "userConnected", "deleteActor", "createSetting", "updateSetting", "createCombatant", "deleteCombatant", "updateCombat", "deleteCombat"]);
   assert.ok(hooks.every(h => h.label === `watch: ${h.name}`));
 });
 

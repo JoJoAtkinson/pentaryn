@@ -342,7 +342,7 @@
         "flags.pentaryn-stash.group (Item)"
       ],
       "since": "0.1.0",
-      "doc": "Move to…: the group an item shows in, for everyone. Anyone who knows the item may. Refusals: BAD_GROUP, NOT_SHARED, PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, NOT_BUILT, INTERNAL."
+      "doc": "Move to…: the group an item shows in, for everyone. Anyone who knows the item may; a GM without a character passes the carrier as actor. Refusals: BAD_GROUP, NOT_SHARED, PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, NOT_BUILT, INTERNAL."
     },
     {
       "path": "purse.put",
@@ -451,7 +451,7 @@
       "name": "pentaryn-stash.changed",
       "legacyName": null,
       "pre": false,
-      "args": "({ kinds: (\"items\"|\"load\"|\"reach\"|\"party\"|\"combat\")[] })"
+      "args": "({ kinds: (\"items\"|\"load\"|\"reach\"|\"party\"|\"combat\"|\"history\")[] })"
     }
   ],
   "hooks": [
@@ -502,6 +502,18 @@
     {
       "name": "userConnected",
       "label": "watch: userConnected"
+    },
+    {
+      "name": "deleteActor",
+      "label": "watch: deleteActor"
+    },
+    {
+      "name": "createSetting",
+      "label": "watch: createSetting"
+    },
+    {
+      "name": "updateSetting",
+      "label": "watch: updateSetting"
     },
     {
       "name": "createCombatant",

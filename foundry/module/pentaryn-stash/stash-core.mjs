@@ -16,7 +16,7 @@ export const FLAG_SCOPE = MODULE;
 
 /** Events this module emits. */
 export const HOOKS = Object.freeze({
-  changed: Object.freeze({ name: "pentaryn-stash.changed", pre: false, args: "({ kinds: (\"items\"|\"load\"|\"reach\"|\"party\"|\"combat\")[] })" }),
+  changed: Object.freeze({ name: "pentaryn-stash.changed", pre: false, args: "({ kinds: (\"items\"|\"load\"|\"reach\"|\"party\"|\"combat\"|\"history\")[] })" }),
 });
 
 export { REACH, connected, placeProblem, reachOf, sightPoints } from "./core/reach.mjs";

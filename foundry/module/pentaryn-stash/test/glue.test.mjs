@@ -64,9 +64,11 @@ test("a burst of changes is one event, naming its kinds; a steady walk does not 
 
 test("doors, pins, logins and fights are changes; a world item is not", t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const table = [["updateWall", [{}, { ds: 1 }], ["reach"]], ["updateUser", [{}, {}], ["party"]], ["userConnected", [{}, false], ["party"]], ["updateCombat", [{}, {}], ["combat"]], ["updateActor", [{}, {}], ["load"]]];
+  const table = [["updateWall", [{}, { ds: 1 }], ["reach"]], ["updateUser", [{}, {}], ["party"]], ["userConnected", [{}, false], ["party"]], ["updateCombat", [{}, {}], ["combat"]], ["updateActor", [{}, {}], ["load"]],
+    ["updateSetting", [{ key: "pentaryn-pins.pinning" }, {}], ["party"]], ["createSetting", [{ key: `${MODULE}.newDays` }], ["party"]], ["updateSetting", [{ key: `${MODULE}.history` }, {}], ["history"]]];
   for (const [hook, args, kinds] of table) assert.deepEqual(changes(t, () => F.fire(hook, ...args)), [kinds], hook);
   assert.deepEqual(changes(t, () => F.fire("createItem", { parent: null }, {})), []);
+  assert.deepEqual(changes(t, () => F.fire("updateSetting", { key: "core.time" }, {})), [], "nor is anybody else's setting");
 });
 
 test("the module writes nothing by itself", () => {

@@ -74,10 +74,10 @@ The marker rows both sides test against: `test/fixtures/markers.json`.
 
 | Hook | Args | When |
 |---|---|---|
-| `pentaryn-stash.changed` | `({ kinds })`, any of `items` `load` `reach` `party` `combat` | on every client, 80 ms after the first change of a burst; re-read `view()` |
+| `pentaryn-stash.changed` | `({ kinds })`, any of `items` `load` `reach` `party` `combat` `history` | on every client, 80 ms after the first change of a burst; re-read `view()` |
 | `pentaryn-stash.ready` | `(api)` | the API is published |
 
-Listens to the item, token, wall, user, combat and actor hooks in `watch.mjs` (pinned in `test/golden/hooks.json`).
+Listens to the item, token, wall, user, combat, actor and setting hooks in `watch.mjs` (pinned in `test/golden/hooks.json`).
 
 ## Patches and adjustments
 
@@ -85,7 +85,19 @@ Patches nothing. `ddb-importer-stash-freeze` in `foundry/adjustments.yml` covers
 
 ## Two sessions / who writes
 
-Only the active GM writes. A query reaches every tab of that user, so nothing relies on one tab remembering: a move is an `Intent`, stored before its first write; `decideIntent` reads off the world what is still missing; new ids come from the request id; numbers are absolute and stamped. `{ start: true }` is for a request being answered now, the default is the login clean-up, which undoes a move of which nothing arrived. The property test runs two tabs over 5,000 random piles, cut off anywhere.
+Only the active GM writes. A query reaches every tab of that user, so nothing relies on one tab remembering: a move is an `Intent`, stored before its first write; `decideIntent` reads off the world what is still missing; new ids come from the request id; numbers are absolute and stamped.
+
+That makes ONE move safe to repeat. It does not make two different moves safe to write at once: an absolute number sent late by a slow tab undoes what the next move wrote, and a stamp remembers only the last move. So every relayed write (the flag-only ones too: their answer and their History line need it) goes through these steps:
+
+1. One queue per tab. `resume` is the first thing in it; requests follow in the order they came, which is the same in every tab.
+2. Look for the request in `flags.pentaryn-stash.intents` of every GM user. Done: answer its `result`. Open: another tab has it, wait until it is done.
+3. Any other open record: wait for that too. One still open after 4 s has lost its tab: write your own `game.socket.id` into its `tab` and finish it with `decideIntent(intent, seen)`, which undoes a move of which nothing arrived. `resume` waits in the same way before it touches anything: the other tab may be in the middle of it.
+4. Read the party, `check…`, `planMove`; a dry run stops here. Store the record with `tab: game.socket.id`, wait 250 ms, read it back: only the tab still named in it writes, the other goes to step 2.
+5. `decideIntent(intent, seen, { start: true })`, write its creates, raises and "in" coins; ask again (without `start`), write the rest: markers, reduces, deletes, "out" coins. `foundry.documents.modifyBatch` sends each half as one round trip, and tries all of it before it writes any of it.
+6. The server refuses a create whose id exists and a delete whose item is gone, the whole batch with it. That is not a failure: ask `decideIntent` again.
+7. History, then `state: "done"` with the `result`, all within the 10 s the asking client waits. Drop done records after ten minutes.
+
+`create` rows are written with `copyData` (`purseData` when `source` is null) and `keepId`, `raise` rows and `reduce` rows with something left with `stackData`, coins with `coinData`. The property tests run two tabs over 5,000 random piles, cut off anywhere, and a third party meddling between the writes of 3,000 more.
 
 `changed` is local to each client and writes nothing.
 
@@ -96,7 +108,8 @@ Only the active GM writes. A query reaches every tab of that user, so nothing re
 3. **S2** exposes, from its features' `install`:
    - `partyCut()` → `PartyCut` (typedef in `core/claim.mjs`): items through `itemCuts(actor)` from `party-adapter.mjs`; `scenes[id]` may be the SceneDocument itself.
    - `pileCut(ref, rootId)` → `PileCut`, or `null` when it is not a pile (never `undefined`: that reads as not built).
-   - `moves`: `{ share, unshare, tell, claim, loot, setGroup, "purse.put", "purse.take" }`, each `(request, { sender, now })` → `yes({...})` or `no(CODE, data)`; and `resume({ dryRun })`.
+   - `moves`: `{ share, unshare, tell, claim, loot, setGroup, "purse.put", "purse.take" }`, each `(request, { sender, now })` → `yes({...})` or `no(CODE, data)`; and `resume({ dryRun })`. The request is what the caller passed, documents turned into uuids: `actor` may be a uuid, an id, an exact name, a wild-shaped form, or missing (the sender's own pinned character); `items` one uuid or a list.
+   - Give `planMove` the giving member's `id` in `from` (none for a pile): they go on knowing what they gave away.
 4. **S3** exposes `window: { open(opts) }`. To build it before S2, expose `partyCut: () => party()` from `test/fixtures/party.mjs`.
 5. A row → `api-manifest.mjs` + `api.mjs`, then `GOLDEN_UPDATE=1 node --test test/api.test.mjs` and read the diff.
 

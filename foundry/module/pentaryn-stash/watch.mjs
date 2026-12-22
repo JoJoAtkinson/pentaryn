@@ -7,6 +7,8 @@
  * `view()` on it; nothing is computed here.
  */
 
+import { MODULE } from "./stash-core.mjs";
+
 /** Short enough that the far side greys well within a second. */
 export const SETTLE_MS = 80;
 
@@ -17,8 +19,16 @@ const WATCHED = Object.freeze({
   createToken: "reach", updateToken: "reach", deleteToken: "reach",
   createWall: "reach", updateWall: "reach", deleteWall: "reach",
   updateUser: "party", userConnected: "party",
+  deleteActor: "party",
+  createSetting: "party", updateSetting: "party",
   createCombatant: "combat", deleteCombatant: "combat", updateCombat: "combat", deleteCombat: "combat",
 });
+
+/** The settings the stash shows something of: the pinning switch, our own, and the History list. */
+function settingKind(key = "") {
+  if (key === `${MODULE}.history`) return "history";
+  return key === "pentaryn-pins.pinning" || key.startsWith(`${MODULE}.`) ? "party" : null;
+}
 
 const kinds = new Set();
 let timer = null;
@@ -33,7 +43,9 @@ export function install(reg, ctx) {
   for (const [hook, kind] of Object.entries(WATCHED)) {
     reg.on(hook, doc => {
       if (kind === "items" && doc?.parent?.documentName !== "Actor") return;
-      kinds.add(kind);
+      const what = hook.endsWith("Setting") ? settingKind(doc?.key) : kind;
+      if (!what) return;
+      kinds.add(what);
       timer ??= setTimeout(flush, SETTLE_MS);
     }, { label: `watch: ${hook}` });
   }

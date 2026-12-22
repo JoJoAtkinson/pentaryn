@@ -117,7 +117,7 @@ export const MANIFEST = Object.freeze({
       + `Refusals: NOT_A_PILE, PILE_LOCKED, PILE_CLOSED, PILE_FAR, NOT_LOOTABLE, EMPTY, IN_COMBAT (share only), ${COMMON}.`),
     write("setGroup", `{ item: Item|uuid, group: potions|arms|magic|gear|treasure|null (null: back to the guess), ${ACTOR}, ${RELAY} }`,
       "{ ok: true, item: uuid, group }", ["flags.pentaryn-stash.group (Item)"],
-      `Move to…: the group an item shows in, for everyone. Anyone who knows the item may. Refusals: BAD_GROUP, NOT_SHARED, ${COMMON}.`),
+      `Move to…: the group an item shows in, for everyone. Anyone who knows the item may; a GM without a character passes the carrier as actor. Refusals: BAD_GROUP, NOT_SHARED, ${COMMON}.`),
     write("purse.put", `{ coins: { gp: 5 }, purse?: Item|uuid (default: the actor's own, made when missing), ${ACTOR}, ${RELAY} }`,
       "{ ok: true, purse: uuid, coins: what is in it now }",
       ["system.currency (Actor, Party Purse)", ITEM_FLAG, INTENT, HISTORY],
@@ -154,7 +154,8 @@ export const MANIFEST = Object.freeze({
    *   importer deletes one with update({ "flags.pentaryn-stash.markers.<ddbId>": _del }).
    *
    *   User.flags.pentaryn-stash = {
-   *     intents: { "<request id>": Intent },   // GM users only, core/move.mjs Intent; done ones kept a while for repeats
+   *     intents: { "<request id>": Intent },   // each GM user their own, core/move.mjs Intent; done ones kept ten minutes for repeats.
+   *                                       // Read those of EVERY GM user: the active GM can change half-way
    *     layout: { by: "kind"|"carrier" },      // the window's switch, each user's own
    *   }
    *
