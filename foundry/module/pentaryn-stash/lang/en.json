@@ -1,16 +1,68 @@
 {
   "PENTARYN_STASH": {
+    "Unnamed": "Unidentified item",
     "Setting": {
-      "enabled": {
-        "Name": "Enable Pentaryn Stash",
-        "Hint": "Track and announce GM note changes on actors."
+      "lightWeight": {
+        "Name": "Light loot, up to (lb)",
+        "Hint": "Share the load: things of this weight or less (potions, scrolls, wands, gems, daggers) lean toward whoever already carries their kind. Heavier things go to whoever has the most room."
+      },
+      "newDays": {
+        "Name": "Days an item stays New",
+        "Hint": "How many real days the New pill shows in the party stash after the party got an item. 0 turns the pill off."
       }
     },
     "Keybind": {
-      "toggleEnabled": {
-        "Name": "Toggle Pentaryn Stash",
-        "Hint": "Turn note tracking on or off for the world (GM only)."
+      "open": {
+        "Name": "Party stash",
+        "Hint": "Open or close the party stash."
       }
+    },
+    "Group": {
+      "unidentified": "Unidentified",
+      "potions": "Potions & scrolls",
+      "arms": "Weapons & armor",
+      "magic": "Magic items & wands",
+      "gear": "Tools & gear",
+      "treasure": "Treasure"
+    },
+    "Reach": {
+      "NOT_PINNED": "{name} is not in the party.",
+      "OFFLINE": "{name} is not here today.",
+      "NO_TOKEN": "{name} has no token on any map.",
+      "MANY_TOKENS": "{name} has more than one token. Ask the GM to remove the extra one.",
+      "OTHER_MAP": "{name} is on another map.",
+      "OTHER_LEVEL": "{name} is on another floor.",
+      "NO_SIGHT": "{name} is out of sight."
+    },
+    "Refusal": {
+      "PINNING_OFF": "Pinning is switched off, so there is no party. Ask the GM to switch it on.",
+      "NOT_PINNED": "Only a character pinned to a player is in the party.",
+      "NOT_OWNER": "{name} is not your character.",
+      "NOT_CARRIER": "{name} does not carry that.",
+      "NOT_SHARED": "That is not in the stash any more.",
+      "ALREADY_TAKEN": "{name} already took it.",
+      "ALREADY_YOURS": "{name} already carries it.",
+      "NOT_STASHABLE": "That cannot be shared.",
+      "IN_USE": "{name} is using it.",
+      "TAKE_IT_OFF": "Take it off first: something equipped or attuned cannot be shared.",
+      "IN_SHARED_BAG": "It is in {name}, which is shared. Take it out first.",
+      "OUT_OF_REACH": "{name} is out of reach.",
+      "IN_COMBAT": "In a fight, ask the GM.",
+      "NOT_ENOUGH": "There are only {left} left.",
+      "WHOLE_BAG": "A bag moves whole.",
+      "BAD_GROUP": "There is no such group.",
+      "NOT_A_PILE": "There is nothing here to loot.",
+      "PILE_LOCKED": "{name} is locked.",
+      "PILE_CLOSED": "{name} is closed.",
+      "PILE_FAR": "{name} is too far away.",
+      "NOT_LOOTABLE": "That cannot be taken from here.",
+      "EMPTY": "{name} is empty.",
+      "NO_COINS": "There are not enough coins.",
+      "NO_PURSE": "There is no party fund there.",
+      "NOT_BUILT": "This part of the party stash is not built yet.",
+      "NO_GM": "No GM connected.",
+      "TIMEOUT": "The GM's client did not answer. Look before you try again.",
+      "CONFLICT": "Somebody else is moving that right now. Try again."
     }
   }
 }

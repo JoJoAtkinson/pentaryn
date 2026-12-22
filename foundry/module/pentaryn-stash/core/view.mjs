@@ -1,0 +1,109 @@
+/**
+ * pentaryn-stash core — what the window shows (plan 2.4), as plain data. PURE.
+ *
+ * One list of rows in the fixed order; the window groups it by `row.group` or by `row.carrier.id`.
+ * Reach only changes how a row looks, never where it is.
+ */
+
+import { byId, contentsOf, inUse, totalWeight } from "./item.mjs";
+import { GROUPS, groupOf } from "./groups.mjs";
+import { checkClaim } from "./claim.mjs";
+import { isNew, loadStrip, rowsFor, tellBar } from "./known.mjs";
+import { reachOf } from "./reach.mjs";
+
+const byText = (a, b) => a.localeCompare(b, "en", { sensitivity: "base", numeric: true });
+
+/** Fixed group order, then name, then carrier, then id: nothing in it depends on reach. */
+export function compareRows(a, b) {
+  return GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) || byText(a.name, b.name)
+    || byText(a.carrier.name, b.carrier.name) || (a.uuid < b.uuid ? -1 : a.uuid > b.uuid ? 1 : 0);
+}
+
+/**
+ * @param {import("./claim.mjs").PartyCut} cut
+ * @param {{ viewer: string|null, sender: { id: string, isGM: boolean }, now: number, newDays: number }} opts
+ *   viewer: the character looking; null: a GM looking at everything
+ * @returns the `view` API row's shape without the localised texts (documented in api-manifest.mjs)
+ */
+export function buildView(cut, { viewer, sender, now, newDays }) {
+  const member = cut.members.find(m => m.id === viewer);
+  const code = !cut.enabled ? "PINNING_OFF" : viewer !== null && !member ? "NOT_PINNED" : null;
+  if (code) return { code, viewer, inCombat: false, rows: [], carriers: [], load: null, bar: { count: 0, who: [] } };
+
+  const reach = viewer === null
+    ? { from: null, code: null, inReach: cut.members.map(m => m.id), out: {}, via: {} }
+    : reachOf(viewer, cut);
+  const known = rowsFor(cut.members, viewer);
+  const bar = viewer === null ? { count: 0, who: [], unknownTo: {} } : tellBar(known, reach.inReach);
+  const members = new Map(cut.members.map(m => [m.id, m]));
+
+  const rows = known.map(({ carrier, item, knownTo }) => {
+    const m = members.get(carrier);
+    const { group, guessed } = groupOf(item);
+    const claim = viewer === null ? { ok: false, code: null, data: {} }
+      : checkClaim(cut, { actor: viewer, carrier, item: item.id, quantity: null }, { sender, reach });
+    return {
+      uuid: `${m.uuid}.Item.${item.id}`,
+      id: item.id,
+      name: item.name,
+      img: item.img,
+      code: item.code,
+      group,
+      guessed,
+      quantity: item.quantity,
+      weight: totalWeight(item, m.items),
+      carrier: { id: m.id, name: m.name, img: m.img },
+      mine: carrier === viewer,
+      inReach: reach.inReach.includes(carrier),
+      reach: reach.out[carrier] ?? null,
+      inUse: inUse(item),
+      claim: claim.ok ? { ok: true, code: null, over: claim.over } : { ok: false, code: claim.code, data: claim.data },
+      isNew: isNew(item.flag.since, now, newDays),
+      since: item.flag.since,
+      knownTo,
+      unknownTo: bar.unknownTo[`${carrier}.${item.id}`] ?? [],
+      purse: item.flag.purse ? { coins: item.coins } : null,
+      container: item.type === "container",
+      contents: insideOf(item, m, now, newDays),
+    };
+  }).sort(compareRows);
+
+  const strip = loadStrip(cut.members, reach.inReach);
+  const named = id => ({ id, name: members.get(id).name });
+  return {
+    code: null,
+    viewer,
+    self: reach.code,
+    inCombat: member?.inCombat === true,
+    rows,
+    carriers: cut.members.map(m => ({ id: m.id, name: m.name, img: m.img, inReach: reach.inReach.includes(m.id),
+      reach: reach.out[m.id] ?? null, load: withoutId(strip.members.find(b => b.id === m.id)), rows: rows.filter(r => r.carrier.id === m.id).length })),
+    load: strip.party,
+    bar: { count: bar.count, who: bar.who.map(named) },
+  };
+}
+
+const withoutId = ({ id: _id, inReach: _near, ...load }) => load;
+
+/** What a shared bag holds, flat, each with the bag it sits in (the row opens to show them). */
+function insideOf(bag, m, now, newDays) {
+  const map = byId(m.items);
+  return contentsOf(bag, m.items).map(i => ({
+    uuid: `${m.uuid}.Item.${i.id}`, id: i.id, name: i.name, img: i.img, code: i.code, quantity: i.quantity,
+    weight: totalWeight(i, m.items), parent: map.get(i.container)?.id ?? bag.id, inUse: inUse(i),
+    isNew: isNew(i.flag.since ?? bag.flag.since, now, newDays),
+  })).sort((a, b) => byText(a.name, b.name) || (a.id < b.id ? -1 : 1));
+}
+
+/**
+ * The one search box: every word must be in the name, code, carrier or group title (a bag also
+ * matches by what is in it).
+ * @param {object[]} rows  @param {string} text  @param {Record<string, string>} groupTitles  localised
+ */
+export function searchRows(rows, text, groupTitles = {}) {
+  const words = String(text ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return rows;
+  const hay = r => [r.name, r.code, r.carrier.name, groupTitles[r.group], ...r.contents.flatMap(c => [c.name, c.code])]
+    .filter(Boolean).join(" ").toLowerCase();
+  return rows.filter(r => words.every(w => hay(r).includes(w)));
+}

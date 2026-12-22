@@ -1,9 +1,8 @@
 /**
- * Pentaryn Stash — PURE core: constants, the HOOKS table, and the rules.
+ * Pentaryn Stash — PURE core: constants, the HOOKS table, and (from core/) the rules.
  *
- * No Foundry global at runtime (only pure `foundry.utils.*` helpers are allowed), so every rule
- * here runs in node on plain fixtures. Glue files import from here; nothing here imports glue.
- * Past ~600 lines, split into core/<topic>.mjs behind this file as a barrel.
+ * No Foundry global at runtime, so every rule runs in node on plain fixtures. Glue files import
+ * from here; nothing here imports glue. One topic per file in core/, this file is their barrel.
  */
 
 export const MODULE = "pentaryn-stash";
@@ -15,34 +14,28 @@ export const I18N = "PENTARYN_STASH";
 export const CSS = "pst-";
 export const FLAG_SCOPE = MODULE;
 
-/** Events this module emits. New names are `pentaryn-<short>.<camelEvent>`; pre-hooks are vetoable. */
+/** Events this module emits. */
 export const HOOKS = Object.freeze({
-  noteChanged: Object.freeze({ name: "pentaryn-stash.noteChanged", pre: false, args: "(actor, note)" }),
+  changed: Object.freeze({ name: "pentaryn-stash.changed", pre: false, args: "({ kinds: (\"items\"|\"load\"|\"reach\"|\"party\"|\"combat\")[] })" }),
 });
 
-/** Longest note kept. */
-export const NOTE_MAX = 200;
-
-/**
- * The example rule: a GM note, normalised — trimmed, inner whitespace collapsed, capped at
- * NOTE_MAX characters. Empty or non-string → null (meaning "no note").
- * @param {*} text
- * @returns {string|null}
- */
-export function noteText(text) {
-  if (typeof text !== "string") return null;
-  const s = text.replace(/\s+/g, " ").trim();
-  if (!s) return null;
-  return s.length > NOTE_MAX ? `${s.slice(0, NOTE_MAX - 1)}…` : s;
-}
-
-/**
- * HP from a dnd5e actor-like object: `{ value, max, bloodied }`, or null when it has none.
- * Pure — it reads the object it is given, never a global.
- */
-export function hpOf(actorLike) {
-  const hp = actorLike?.system?.attributes?.hp;
-  if (!hp || !Number.isFinite(hp.value)) return null;
-  const max = Number.isFinite(hp.max) && hp.max > 0 ? hp.max : null;
-  return { value: hp.value, max, bloodied: max !== null && hp.value <= max / 2 };
-}
+export { REACH, connected, placeProblem, reachOf, sightPoints } from "./core/reach.mjs";
+export { rayPasses, wallSegment, wallSegmentsOf } from "./core/sight.mjs";
+export { hashId, isRequestId, newItemId, requestTime, seededRandom } from "./core/ids.mjs";
+export {
+  COINS_PER_LB, PHYSICAL, byId, chainOf, coinCount, coinsOf, contentsOf, inUse, isShared, isStashable, itemOf,
+  knownTo, stashFlag, totalWeight,
+} from "./core/item.mjs";
+export { GROUPS, MOVE_GROUPS, groupFromName, groupOf, kindCounts, kindOf } from "./core/groups.mjs";
+export { KIND_CAP, LIGHT_WEIGHT, draw, drawWeight, shareCoins, shareTheLoad } from "./core/split.mjs";
+export {
+  LOAD_WARN, isNew, knownByMap, knows, loadOf, loadStrip, rowsFor, sinceOf, tellBar, withKnowers,
+} from "./core/known.mjs";
+export { GROUP_KEYS, KIT_REFUSALS, REACH_KEYS, REFUSALS, no, yes } from "./core/refusals.mjs";
+export {
+  LOOT_MODES, checkClaim, checkGroup, checkLoot, checkPurse, checkShare, checkTell, checkUnshare,
+} from "./core/claim.mjs";
+export { MOVE_OPTION, canMerge, copyData, decideIntent, flagFor, planMove, purseData } from "./core/move.mjs";
+export { inventoryIds, markerFor, markerList, matchesMarker, planMarkers } from "./core/markers.mjs";
+export { HISTORY_KINDS, HISTORY_MAX, addHistory, historyFor } from "./core/history.mjs";
+export { buildView, compareRows, searchRows } from "./core/view.mjs";
