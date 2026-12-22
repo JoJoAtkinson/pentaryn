@@ -1,7 +1,7 @@
 ---
 title: Pentaryn Stash
 status: active
-last_modified: 2026-12-21
+last_modified: 2026-12-22
 tags: [foundry, module, pentaryn-stash, loot, inventory]
 ---
 
@@ -107,4 +107,9 @@ Every write takes `dryRun`, and answers `{ ok: false, code, reason }` with a sen
 - No button makes an empty Party Purse: it comes with the first looted coins, or from `stash.purse.put({ coins: { gp: 1 }, actor: "Marwen" })`.
 - Taking a thing out of a shared bag on the sheet makes it private.
 - Where containers in the world set no Item Piles distance, they can be looted from anywhere on their floor, as before.
+- **Two stacks of the same thing** on one person stay two rows when different people knew of them, also after *Tell them* has made that equal.
+- **A stack used in the very moment it is claimed:** the numbers are written as they were a blink before, so a potion drunk within about a quarter of a second of somebody taking part of the stack can come back (seen at 1 of 12 timings between 200 and 450 ms, by script). Correct the number on the sheet.
+- **The other group's characters** show in the strip as small grey faces. Their loads are not told.
+- **Item Piles' own ways to hand things over** (*Give to character* in a sheet's item menu, a drop onto a token on the map) skip the stash. A D&D Beyond item given that way leaves no marker, so a sync could bring it back (from the code, not tried).
+- **Every other dialog in the light theme** still has near-black words on a black bar; that comes from the MCP bridge's CSS (`.form-footer` in its two style files) and only the stash's own questions work around it.
 - If the active GM changes in the very moment of a move, its History line can be missing. The move itself is right.

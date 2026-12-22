@@ -1,7 +1,7 @@
 ---
 title: pentaryn-stash 0.1 — the shared party stash
-status: built on party-stash/S6, live tests pending
-last_modified: 2026-12-21
+status: built and live-tested on party-stash/S6, not merged
+last_modified: 2026-12-22
 tags: [foundry, module, pentaryn-stash, pentaryn-dropbin, pentaryn-importer, loot, inventory, plan]
 ---
 
@@ -65,7 +65,7 @@ In both cases nobody goes over their limit because of an item; what does not fit
 - An unidentified item always sits in Unidentified, under its unidentified name and its two-character code. A magic weapon stays with weapons.
 - **Grouping:** type and subtype first, then words in the name, else Tools & gear. 60 of the party's 208 items are plain `loot` with no subtype [C], so the guess will miss; right-click → *Move to…* fixes it for good (a flag on the item).
 - **One search box** (name, code, carrier, group) and **one switch** (by kind / by carrier). No filter panels, no tags.
-- **Load strip**, always at the top: each party member's portrait with a small bar (carried of limit), and one for the party. Orange from 80 %, red over the limit; hover gives the pounds. Red also names the fix: "Marwen is 12 lb over". People out of reach are greyed and left out of the party bar. Display only: it changes nobody's speed, since this world runs dnd5e's encumbrance rule off.
+- **Load strip**, always at the top: each party member's portrait with a small bar (carried of limit), and one for the party. Orange from 80 %, red over the limit; hover gives the pounds. Red also names the fix: "Marwen is 12 lb over". People out of reach are greyed and left out of the party bar. Since the visual review: yourself first, then those in reach, the party's bar, then the rest as small faces without a load; the order is made when the window opens and kept. Display only: it changes nobody's speed, since this world runs dnd5e's encumbrance rule off.
 - After a loot or a claim that leaves someone over their limit, the chat line says so.
 - By carrier, each header shows the load: "Bazgar · 141 of 270 lb". That is the carrier's total only; private items are never listed.
 - Row: icon, name, quantity, weight, carrier portrait, **New** pill, *I'll carry it*. Clicking a row opens a read-only description card, never the owner's item sheet.
@@ -218,3 +218,12 @@ Per [`../foundry/browser-testing.md`](../foundry/browser-testing.md): one browse
 - **Table (Fable):** build with changes. Taken: chat and history leaks, items in use, combat scope, coins per button, unpin notice, eyes only for people in reach. Not taken: letting others claim from an absent player's character, because Joe decided an absent carrier is not there. Consequence, put to him the same day: that player's share of the loot waits unless the GM moves it.
 - **Code (Opus):** no decision of Joe's is unworkable. Taken: freeze on share, when markers clear, exactly-once writes, our own pile transfer, pile access checks, ledger exception, `knownBy` as a map, reuse of the sight code. Confirmed: no code collision with movement 0.12.
 - **Consequences to know:** *Share the load* gives heavy things to the strongest first; light ones lean toward whoever already carries that kind, more so over time until the cap.
+
+## 11. Live testing, 2026-12-22
+
+TESTED
+
+- **Found by the first runs and fixed:** no share icon on bags, the first opening waited for its templates, strangers in the red line, a strip that scrolled the party's bar away, *Never loot this* without effect in a chest.
+- **Found by a player tester and a visual review and fixed:** a double press did the thing twice; a row dragged from the loot window onto a sheet doubled the item (older than the stash, also without it); prompts unreadable in the light theme (the bridge's unscoped CSS); a wrong number closed the question without a word; *Take…* on a line of its own; tooltips over open menus; cut-off reasons, counts and codes; the strip's order and the red of people nobody can help; a narrow window; share icons where a press could only be refused; sentences that did not fit. Each has an offline test or a suite case (L17 to L22), most have both.
+- **Left as it is, with the reason:** see *Known gaps* in [`../foundry/stash.md`](../foundry/stash.md).
+- **For Joe:** the strip still shows every pinned character, the other group as small grey faces. Hiding them would be one line (`stripOrder` in `core/panel.mjs`).
