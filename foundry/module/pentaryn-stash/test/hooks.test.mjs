@@ -32,11 +32,18 @@ test("only lifecycle hooks are registered at module scope", () => {
   assert.deepEqual(atLoad.map(h => h.name), ["init", "setup", "ready"]);
 });
 
-test("registry labels (describe().hooks): one listener per document reach, load and rows are read from", () => {
+const WATCHED = ["createItem", "updateItem", "deleteItem", "updateActor", "createToken", "updateToken", "deleteToken",
+  "createWall", "updateWall", "deleteWall", "updateUser", "userConnected", "deleteActor", "createSetting", "updateSetting", "createCombatant", "deleteCombatant", "updateCombat", "deleteCombat"];
+
+test("registry labels (describe().hooks): the watcher's documents, then the window's and the sheet's hooks", () => {
   const hooks = api.describe().hooks;
-  assert.deepEqual(hooks.map(h => h.name), ["createItem", "updateItem", "deleteItem", "updateActor", "createToken", "updateToken", "deleteToken",
-    "createWall", "updateWall", "deleteWall", "updateUser", "userConnected", "deleteActor", "createSetting", "updateSetting", "createCombatant", "deleteCombatant", "updateCombat", "deleteCombat"]);
-  assert.ok(hooks.every(h => h.label === `watch: ${h.name}`));
+  assert.deepEqual(hooks.map(h => [h.name, h.label]), [
+    ...WATCHED.map(name => [name, `watch: ${name}`]),
+    ["getSceneControlButtons", "toolbar: stash button"],
+    ["pentaryn-stash.changed", "window: refresh"],
+    ["renderBaseActorSheet", "sheet: stash button and row icons"],
+    ["dnd5e.getItemContextOptions", "sheet: share menu"],
+  ]);
 });
 
 test("every feature file exports install and uninstall", async () => {

@@ -60,7 +60,7 @@ test("every relayed write is a query with a dry run and a coded refusal list; th
 
 test("not built yet: reads throw it, writes return it, nobody else's error is hidden", async () => {
   for (const path of ["view", "reach", "canLoot", "history"]) assert.equal(await code(() => at(path)()), "NOT_BUILT", path);
-  for (const path of [...RELAYED, "open", "resume"]) {
+  for (const path of [...RELAYED, "resume"]) {
     const out = await at(path)({});
     assert.deepEqual([out.ok, out.code, out.reason], [false, "NOT_BUILT", "This part of the party stash is not built yet."], path);
   }
@@ -187,7 +187,7 @@ test("the key opens the window", () => {
 
 test("selftest names exactly what is missing, and a live D&D Beyond sync", () => {
   const failing = out => out.checks.filter(c => !c.ok).map(c => c.label);
-  assert.deepEqual(failing(api.selftest()), ["pentaryn-pins is there", "reads and writes built", "the window is built"]);
+  assert.deepEqual(failing(api.selftest()), ["pentaryn-pins is there", "reads and writes built"]);
   game.actors.get(IDS.mira).flags.ddbimporter.activeUpdate = true;
   const sync = api.selftest().checks.at(-1);
   assert.deepEqual([sync.ok, sync.detail], [false, "Mira"]);

@@ -34,7 +34,7 @@ export const KEYBINDINGS = Object.freeze([
     name: "PENTARYN_STASH.Keybind.open.Name",
     hint: "PENTARYN_STASH.Keybind.open.Hint",
     onDown: () => {
-      game.modules.get(MODULE)?.api?.open?.();
+      game.modules.get(MODULE)?.api?.open?.({ toggle: true });
       return true;
     },
     doc: "Open or close the party stash (Alt+S; rebind it in Configure Controls).",

@@ -8,6 +8,8 @@
  *   api.mjs            routes every row to a read, or to the active GM
  *   party-adapter.mjs  documents → plain data · text-adapter.mjs  codes → sentences
  *   watch.mjs          a feature: `pentaryn-stash.changed` on this client
+ *   window.mjs         a feature: the window (stash-app, card-app, ask-dialog), its toolbar button
+ *   sheet.mjs          a feature: the sheet button, Share with party in the item menu and on the row
  *   lib/*.mjs          vendored kit — never edited here (scripts/foundry/blueprint/vendor.py)
  *
  * Lifecycle: init → settings and CONFIG.queries · setup → features install · ready → build the
@@ -32,9 +34,11 @@ import { registerSettings, setting } from "./settings.mjs";
 import { MANIFEST } from "./api-manifest.mjs";
 import { buildApiFor } from "./api.mjs";
 import * as watch from "./watch.mjs";
+import * as windowFeature from "./window.mjs";
+import * as sheet from "./sheet.mjs";
 
 /** Features in load order. */
-const FEATURES = [watch];
+const FEATURES = [watch, windowFeature, sheet];
 
 const log = makeLog(MODULE);
 const reg = hookRegistry(MODULE, log);

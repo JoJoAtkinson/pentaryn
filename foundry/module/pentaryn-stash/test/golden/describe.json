@@ -530,6 +530,22 @@
     {
       "name": "deleteCombat",
       "label": "watch: deleteCombat"
+    },
+    {
+      "name": "getSceneControlButtons",
+      "label": "toolbar: stash button"
+    },
+    {
+      "name": "pentaryn-stash.changed",
+      "label": "window: refresh"
+    },
+    {
+      "name": "renderBaseActorSheet",
+      "label": "sheet: stash button and row icons"
+    },
+    {
+      "name": "dnd5e.getItemContextOptions",
+      "label": "sheet: share menu"
     }
   ],
   "patches": [],

@@ -86,5 +86,21 @@
   {
     "kind": "on",
     "name": "deleteCombat"
+  },
+  {
+    "kind": "on",
+    "name": "getSceneControlButtons"
+  },
+  {
+    "kind": "on",
+    "name": "pentaryn-stash.changed"
+  },
+  {
+    "kind": "on",
+    "name": "renderBaseActorSheet"
+  },
+  {
+    "kind": "on",
+    "name": "dnd5e.getItemContextOptions"
   }
 ]
