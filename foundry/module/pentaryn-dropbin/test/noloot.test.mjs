@@ -137,6 +137,35 @@ test("A2: marking an item on a corpse pile made before 0.3.0 writes the pile's f
   assert.equal(API.isValidItemPile(tok), true, "the pile is untouched otherwise");
 });
 
+test("A2: marking an item in a chest writes the filter too, after the chest's own rows; not on a merchant, not when unmarking", async () => {
+  const chest = (id, data) => {
+    const tok = addScene(F, { id: `sceneChest${id}`, name: `Vault ${id}`, tokens: [
+      { id: `tokChest${id}`, name: "Chest", actorId: ancient.id, actor: null, sight: { enabled: false }, flags: ip({ enabled: true, ...data }) },
+    ] }).tokens.get(`tokChest${id}`);
+    const synthetic = Object.create(ancient);
+    Object.defineProperties(synthetic, { isToken: { value: true }, token: { value: tok }, items: { value: ancient.items } });
+    tok.actor = synthetic;
+    const item = Object.create(blade());
+    Object.defineProperties(item, { parent: { value: synthetic }, uuid: { value: `${tok.uuid}.Actor.${ancient.id}.Item.${blade().id}` } });
+    return { tok, item };
+  };
+  const row = { path: "flags.pentaryn-dropbin.noLoot", filters: "true" };
+  const mark = async (item, on) => { let r; await quiet(async () => { r = await api.noLoot(item, { on }); }); return r.filterWritten; };
+  const plain = chest("000001", { type: "container", overrideItemFilters: false });
+  assert.equal(await mark(plain.item, true), true);
+  assert.deepEqual(plain.tok.flags["item-piles"].data.overrideItemFilters, [...V5, row]);
+  assert.equal(await mark(plain.item, false), false);
+  const own = chest("000002", { type: "pile", overrideItemFilters: [{ path: "type", filters: "spell" }] });
+  assert.equal(await mark(own.item, true), true);
+  assert.deepEqual(own.tok.flags["item-piles"].data.overrideItemFilters, [{ path: "type", filters: "spell" }, row]);
+  await mark(own.item, false);
+  const shop = chest("000003", { type: "merchant" });
+  assert.equal(await mark(shop.item, true), false);
+  const later = chest("000004", { type: "container" });
+  assert.equal(await mark(later.item, false), false, "unmarking hides nothing, so it writes nothing on the chest");
+  assert.equal(later.tok.flags["item-piles"].data.overrideItemFilters, undefined);
+});
+
 /* ── A2: the pile inventory's context menu ──────────────────────────────────────────────────────── */
 
 const row = item => {

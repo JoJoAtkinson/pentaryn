@@ -426,10 +426,10 @@
       "query": false,
       "sideEffects": [
         "flags.pentaryn-dropbin.noLoot (Item)",
-        "flags.item-piles.data.overrideItemFilters (a corpse pile made before 0.3.0)"
+        "flags.item-piles.data.overrideItemFilters (a pile without that filter row: a chest, a corpse made before 0.3.0)"
       ],
       "since": "0.3.0",
-      "doc": "GM: 'Never loot this' on an item — it stays on the actor but never shows in a corpse pile (the pile menu and the item sheet header call this)."
+      "doc": "GM: 'Never loot this' on an item — it stays on the actor but never shows in a pile (the pile menu and the item sheet header call this)."
     },
     {
       "path": "selftest",

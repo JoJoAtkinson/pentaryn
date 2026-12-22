@@ -145,7 +145,7 @@ published at `ready`. Ask it: `game.pentaryn.dropbin.describe()` (offline: `test
 | `export()` | yes | the mirror | `true`, or `false` for a player or a failed upload |
 | `clear()` | yes | `log`, the mirror | `false` unless confirmed; **keeps the counter** |
 | `inspect(ref, { sceneId })` | — | — | a token's (or an actor's tokens') corpse state: `dead, summoned, corpse, noLoot, pile, saved {sight, ownership}` |
-| `noLoot(ref, { on })` | yes | item `noLoot` flag; a pre-0.3.0 corpse pile's filters | `{ ok: true, uuid, noLoot, filterWritten }` or `{ ok: false, code: "NOT_GM" \| "BAD_ARGS" \| "NOT_FOUND" \| "AMBIGUOUS", reason }`; `ref` is an Item, its uuid (`Actor.<id>.Item.<id>`), or a world item's id or exact name; no `on` flips |
+| `noLoot(ref, { on })` | yes | item `noLoot` flag; the filters of a pile without that row (a chest, a pre-0.3.0 corpse) | `{ ok: true, uuid, noLoot, filterWritten }` or `{ ok: false, code: "NOT_GM" \| "BAD_ARGS" \| "NOT_FOUND" \| "AMBIGUOUS", reason }`; `ref` is an Item, its uuid (`Actor.<id>.Item.<id>`), or a world item's id or exact name; no `on` flips |
 | `corpses.sync/toCorpse/fromCorpse/revive/migrateLegacyEyes` | yes | see Data written | legacy; run on the active GM; without Item Piles, or given the wrong document (`sync` an Actor, the others a TokenDocument), one console warning and nothing done |
 | `corpses.isDead/paintEye/paintAllEyes` | — | — | legacy |
 | `loot.install(app)` / `loot.refreshAll()` / `loot.recipientFor(app)` | — | — | legacy |
@@ -274,8 +274,8 @@ and the four patches above get their own rows (`adjustments-batch.md`, dropbin s
 - **Locks, directory filters, the eye and its fade, Loot all:** each client, for itself.
 - **The stash's buttons:** each client greys its own; the move runs once on the active GM, in
   pentaryn-stash. A window sends one request at a time.
-- **Never loot this:** the GM who clicks writes the item flag (and, on a pre-0.3.0 corpse, the pile's
-  filters) from their own tab; the hide is Item Piles' filter, so every open loot window follows.
+- **Never loot this:** the GM who clicks writes the item flag (and, on a pile without that filter row, the
+  pile's filters) from their own tab; the hide is Item Piles' filter, so every open loot window follows.
   The headless GM is not involved.
 
 ## Extending

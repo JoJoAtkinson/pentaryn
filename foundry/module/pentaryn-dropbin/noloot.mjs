@@ -17,8 +17,9 @@
  * What is written: `flags.pentaryn-dropbin.noLoot = true` on the Item (deleted when unmarked). How it
  * hides: every corpse pile carries the world's item filters plus a row on that flag as its Item Piles
  * `overrideItemFilters` (corpses.mjs), so Item Piles itself filters the item out of the window, out of
- * Loot all and out of "is the pile empty" (the eye). A corpse made before 0.3.0 has no such row; the
- * toggle writes it on that pile when it finds it missing, so the click always shows at once.
+ * Loot all and out of "is the pile empty" (the eye). A chest, any other pile that is not a corpse of
+ * ours, and a corpse made before 0.3.0 have no such row; marking an item writes it on that pile when it
+ * is missing (after the pile's own rows, when it has some), so the click always shows at once.
  *
  * Nothing else changes on the player's screen: no prompt, no toast, no mode.
  *
@@ -26,7 +27,7 @@
  * players too, when pentaryn-stash is active (0.5.0; the entries are stash-ui.mjs's).
  */
 
-import { MODULE, isNoLootItem, isOurCorpse, pileFlags, isPileFlagged, hasNoLootFilter, corpseItemFilters } from "./dropbin-core.mjs";
+import { MODULE, isNoLootItem, pileFlags, isPileFlagged, hasNoLootFilter, corpseItemFilters } from "./dropbin-core.mjs";
 import { actorClassType, itemFilters, itemOfRow as itemOf, stampRow as stamp, STAMPED_ROW } from "./piles.mjs";
 import { stashApi } from "./stash-adapter.mjs";
 import { MORE, addMore, itemMenu } from "./stash-ui.mjs";
@@ -45,14 +46,15 @@ const del = () => new foundry.data.operators.ForcedDeletion();
 const pileDocOf = actor => (actor?.isToken && actor.token ? actor.token : actor ?? null);
 
 /**
- * Our corpse pile lacking the noLoot filter row (made before 0.3.0): write the pile's filters now, so
- * the GM's click hides the item at once instead of on the body's next sync. Returns whether it wrote.
+ * A pile or container lacking the noLoot filter row (a chest, a corpse made before 0.3.0): write its
+ * filters now, or the item the GM marked would still be there to take. Returns whether it wrote.
  */
 async function ensureNoLootFilter(actor) {
   const doc = pileDocOf(actor);
-  if (!doc || !isOurCorpse(doc) || !isPileFlagged(doc)) return false;
-  if (hasNoLootFilter(pileFlags(doc)?.overrideItemFilters)) return false;
-  await doc.update({ "flags.item-piles.data.overrideItemFilters": corpseItemFilters(itemFilters()) });
+  if (!doc || !isPileFlagged(doc)) return false;
+  const { type = "pile", overrideItemFilters: own } = pileFlags(doc);
+  if (!["pile", "container"].includes(type) || hasNoLootFilter(own)) return false;
+  await doc.update({ "flags.item-piles.data.overrideItemFilters": corpseItemFilters(Array.isArray(own) ? own : itemFilters()) });
   return true;
 }
 
@@ -65,7 +67,7 @@ async function set(item, { on } = {}) {
   if (item?.documentName !== "Item") return fail("BAD_ARGS", `expected an Item, got ${item?.documentName ?? typeof item}`);
   const want = on === undefined ? !isNoLootItem(item) : !!on;
   if (want !== isNoLootItem(item)) await item.update({ [`flags.${MODULE}.noLoot`]: want ? true : del() });
-  const filterWritten = await ensureNoLootFilter(item.parent?.documentName === "Actor" ? item.parent : null);
+  const filterWritten = want && await ensureNoLootFilter(item.parent?.documentName === "Actor" ? item.parent : null);
   log.info("noLoot", { uuid: item.uuid, noLoot: want, by: game.user.id });
   return ok({ uuid: item.uuid, noLoot: want, filterWritten });
 }

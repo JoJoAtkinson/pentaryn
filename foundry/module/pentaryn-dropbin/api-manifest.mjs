@@ -117,8 +117,8 @@ export const MANIFEST = Object.freeze({
         { name: "opts", type: "{ on? }", optional: true, doc: "on: true marks, false unmarks; omitted flips" }],
       returns: '{ ok: true, uuid, noLoot, filterWritten } | { ok: false, code: "NOT_GM" | "BAD_ARGS" | "NOT_FOUND" | "AMBIGUOUS", reason }',
       gm: true, writes: true, since: "0.3.0",
-      sideEffects: ["flags.pentaryn-dropbin.noLoot (Item)", "flags.item-piles.data.overrideItemFilters (a corpse pile made before 0.3.0)"],
-      doc: "GM: 'Never loot this' on an item — it stays on the actor but never shows in a corpse pile (the pile menu and the item sheet header call this).",
+      sideEffects: ["flags.pentaryn-dropbin.noLoot (Item)", "flags.item-piles.data.overrideItemFilters (a pile without that filter row: a chest, a corpse made before 0.3.0)"],
+      doc: "GM: 'Never loot this' on an item — it stays on the actor but never shows in a pile (the pile menu and the item sheet header call this).",
     },
     {
       path: "selftest", params: [], returns: "{ ok, checks: [{ label, ok, detail }] }", gm: false, writes: false, since: "0.2.2",
