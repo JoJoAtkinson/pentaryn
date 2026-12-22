@@ -1,0 +1,48 @@
+# Party stash: headless Chrome suite
+
+The live table of `context/plans/party-stash-2026-12.md` §6 (L1 to L16 with every sub-row, 26 cases) for `pentaryn-stash`, with real clicks and typing in one browser context per player. How browser tests work here: `context/foundry/browser-testing.md`.
+
+## What it needs
+
+`pentaryn-stash` synced and enabled, `pentaryn-dropbin` with the three loot buttons, the headless GM restarted since (its tab answers the writes), pinning on (it already is), and the BOSS GPU Chrome running (`automation/browser-test/wingpu-start.sh` starts it; the runner only connects and opens its own contexts, it never restarts or closes the shared browser). Node 24 and puppeteer-core from `automation/headless-gm`.
+
+No real user may be online (`--force` overrides). Its own documents only: users "ZZ Stash A" to "E" (player role) and "ZZ Stash GM", "ZZ Stash GM0" (Assistant GM, L13a), no passwords; heroes "ZZ Stash Hero A" to "E"; scenes "ZZ Stash Cellar" and "ZZ Stash Loft"; piles "ZZ Stash Pile …". No vault scene, no real character, nothing of the movement tests. No world setting is changed (an already paused game is unpaused for the run and paused again).
+
+## Run
+
+First time, and again after a teardown: paste `setup.js` into `mcp__foundry__eval-js` (timeoutMs 60000). It creates the users, including the GM login the runner uses. Then:
+
+    node run.mjs --list
+    node run.mjs all                    # every case, L4 with 50 same-instant runs
+    node run.mjs L4 --runs 50           # one case
+    node run.mjs L1,L7a,L12             # several
+    node run.mjs L11 --stop-bot         # also the real "no GM": stops and starts foundry-headless-gm
+    node run.mjs all --keep             # leave the documents afterwards, to look
+
+Other flags: `--browser-url http://<gateway>:9334`, `--out <dir>`, `--bot <name of the headless GM user>`.
+
+Results: `out/<time>/results.json` (per case: status pass/fail/error/skip, every check with its detail, notes, page errors, screenshot paths) and `out/<time>/shots/`. The exit code is 1 when anything failed. `out/` is not committed.
+
+At the end the runner runs `teardown.js`, which removes everything except the "ZZ Stash GM" user it is logged in as. To remove that too, paste `teardown.js` into `mcp__foundry__eval-js` (with `globalThis.ZZSTASH = { dryRun: true };` in front it only lists what it would remove).
+
+## Files
+
+| File | Role |
+|---|---|
+| `setup.js` | body: users, scenes with walls and doors, heroes; holds the layout (the single source of the geometry) |
+| `reset.js` | body: one case's start state from a spec (items, tokens, pins, doors, piles, fights; clears History, chat lines and move records of the suite) |
+| `teardown.js` | body: removes everything the suite made |
+| `lib.mjs` | CDP, one context per user, real mouse and keys, window and document readers |
+| `cases.mjs` | the cases |
+| `run.mjs` | preflight, run-one and run-all, screenshots, JSON, teardown |
+| `geometry-check.mjs` | offline: the corridor's sight premises, by the module's own reach core |
+
+## Things to know
+
+Every case resets its own state, so any one runs alone. A case that ends in an exception closes all player contexts, so the next starts clean.
+
+A player's actions are real input (click, double click, right click, drag, keys). The GM's preparation (moving a token to another map, unpinning, starting a fight, crafting a date) goes through the API on the suite's GM page, and "a crafted request" is by nature a call from a player's page.
+
+L11 "no GM" is by default simulated on the player's client (`game.users.activeGM` answers null there); `--stop-bot` does it for real and takes the MCP bridge away for that moment. L11 and L13f close the suite's GM page so that only the headless bot is GM. L13a needs "ZZ Stash GM0" to be the active GM: it is skipped when a GM of higher role (the movement tests' "ZZ GM8", or "Gamemaster") is online.
+
+L2 ("within a second") and L16 ("within 300 ms") are timings: run them on the GPU Chrome and not under load. L16's latency is added on the players' sockets (150 ms each way), because CDP throttling does not reach websockets.
