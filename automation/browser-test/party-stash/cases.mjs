@@ -633,6 +633,8 @@ add("L13", "A fight starts with the window open; another group's fight elsewhere
     await t.p("A").openPile(t.fx.piles.Spoils);
     const buttons = await t.p("A").lootButtons();
     t.check(buttons.share.off && !buttons.carry.off && !buttons.keep.off, "Share the load is off in a fight; Keep it and I'll carry it work", buttons);
+    const may = await crafted(t.p("B"), `api.canLoot({ pile: ${JSON.stringify(t.fx.piles.Spoils.token)} })`);
+    t.check(may.share?.code === "IN_COMBAT", "B, connected to the one in the fight, cannot share the load either", may);
     await t.p("A").loot("carry");
     await waitDocs(t, x => has(x, "A", "ZZ Spoil").length === 1, "I'll carry it in a fight").then(() => t.check(true, "I'll carry it works in a fight"), e => t.check(false, "I'll carry it in a fight", e.message));
     await t.p("A").closeLoot();
@@ -650,6 +652,7 @@ add("L13", "A fight starts with the window open; another group's fight elsewhere
         return { from: { x: from.x + from.width / 2, y: from.y + from.height / 2 }, to: { x: to.x + to.width / 2, y: to.y + to.height / 2 } };`, LAYOUT.users.C.hero);
       await t.gm.page.mouse.dragAndDrop(at.from, at.to);
       await waitDocs(t, x => has(x, "C", "ZZ A Gem").length === 1, "the GM's drag to move it").then(() => t.check(true, "the GM moves a fighter's thing by dragging the row"), e => t.check(false, "the GM's drag", e.message));
+      await waitFor(async () => (await t.p("C").chat()).some(l => l.includes(`The GM moved ZZ A Gem from ${hero("A")} to ${hero("C")}`)), "the chat line naming the GM").then(() => t.check(true, "the chat line says the GM moved it"), e => t.check(false, "the chat line says the GM moved it", e.message));
     } finally {
       await t.gm.page.setDragInterception(false);
       await t.gm.closeWindows();
@@ -769,7 +772,7 @@ add("L13d", "A shared item is equipped, then claimed: \"in use\", refused", ["A"
     await t.p("A").equip("ZZ Parry Knife");
     await waitDocs(t, x => has(x, "A", "ZZ Parry Knife")[0]?.equipped, "the knife equipped");
     const b = await t.p("B").waitStash(x => row(x, "ZZ Parry Knife")?.take === "off", "the claim greyed");
-    t.check(row(b, "ZZ Parry Knife").reason === `${hero("A")} is using it`, "still listed, \"Hero A is using it\"", row(b, "ZZ Parry Knife"));
+    t.check(row(b, "ZZ Parry Knife").reason === `${hero("A")} is using it.`, "still listed, \"Hero A is using it\"", row(b, "ZZ Parry Knife"));
     const no = await crafted(t.p("B"), `api.claim({ item: "Actor.${LAYOUT.users.A.hero}.Item.${t.fx.items.A["ZZ Parry Knife"]}" })`);
     t.check(no.ok === false && no.code === "IN_USE", "the GM refuses", no);
     const d = await t.docs();
