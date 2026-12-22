@@ -51,10 +51,10 @@ export const MANIFEST = Object.freeze({
     legacyRow("corpses.migrateLegacyEyes", [], "Promise<void>",
       "Active GM: remove the pre-overlay 'Lootable' effects and make Dead the overlay. Runs once at ready.",
       { gm: true, writes: true, sideEffects: ["ActiveEffect (Lootable, removed)", "flags.core.overlay"] }),
-    legacyRow("loot.install", [APP], "boolean", "Add (or repaint) the Loot all button in one open loot window; false when it cannot."),
-    legacyRow("loot.refreshAll", [], "void", "Repaint every tracked Loot all button."),
+    legacyRow("loot.install", [APP], "boolean", "Add (or repaint) the Loot all button in one open loot window, or with pentaryn-stash active its three buttons; false when it cannot."),
+    legacyRow("loot.refreshAll", [], "void", "Repaint every tracked Loot all button, or the party stash's."),
     legacyRow("loot.recipientFor", [APP], "Actor | null",
-      "Who Loot all would loot into: the window's recipient, else the user's character, else their first owned character (players)."),
+      "Who Loot all, and the party stash's buttons, loot into: the window's recipient, else the user's character, else their first owned character (players)."),
     {
       path: "all", params: [], returns: "Entry[]", gm: false, writes: false, legacy: true,
       doc: "The whole ledger, oldest first. Each entry carries the item's complete source (large).",
@@ -129,6 +129,6 @@ export const MANIFEST = Object.freeze({
     writes: ["flags.pentaryn-dropbin.corpse", "flags.pentaryn-dropbin.sight", "flags.pentaryn-dropbin.ownership",
       "flags.pentaryn-dropbin.dead", "flags.pentaryn-dropbin.noLoot", "flags.item-piles.data.lockedSound", "flags.item-piles.data.enabled",
       "flags.item-piles.data.overrideItemFilters"],
-    reads: ["flags.item-piles.data", "flags.dnd5e.summon"],
+    reads: ["flags.item-piles.data", "flags.dnd5e.summon", "api:pentaryn-stash.canLoot", "api:pentaryn-stash.item", "api:pentaryn-stash.loot"],
   },
 });

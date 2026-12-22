@@ -1,4 +1,4 @@
-// The hook manifest (guide step 1.6): the 52 load-time registrations, in today's order, pinned in
+// The hook manifest (guide step 1.6): the 53 load-time registrations, in today's order, pinned in
 // golden/hooks.json (the post-ready sequence is pinned in glue.test as golden/hooks-after-ready.json).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -21,7 +21,7 @@ test("load-time registrations equal golden/hooks.json", () => {
     "on:refreshToken", "on:destroyToken", "on:drawToken", "on:createToken", "on:updateToken", "on:deleteToken", "on:updateActor",
     "on:createActiveEffect", "on:deleteActiveEffect", "on:updateActiveEffect", "on:canvasReady", "on:canvasTearDown",
     // loot
-    "on:renderItemPileInventoryApp", "on:item-piles-openInterface", "on:updateActor", "on:createItem", "on:updateItem", "on:deleteItem", "on:updateToken",
+    "on:renderItemPileInventoryApp", "on:item-piles-openInterface", "on:updateActor", "on:createItem", "on:updateItem", "on:deleteItem", "on:updateToken", "on:pentaryn-stash.changed",
     // noloot (0.3.0): the row stamp, the loot-window menu, the item sheet control
     "on:item-piles-renderPileItem", "on:renderItemPileInventoryApp", "on:getHeaderControlsItemSheet5e",
     // shim, entry, ledger, item piles

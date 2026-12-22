@@ -1,8 +1,8 @@
 {
   "id": "pentaryn-dropbin",
   "title": "Pentaryn Drop Bin",
-  "description": "An append-only ledger of every item that leaves a character. Records Item Piles drops to the ground and outright deletions from a sheet, in the order they happened, with the item's complete source data — so a two-hander dropped in a corridor three sessions ago can be handed back exactly as it was. Writes to a world setting and mirrors to assets/drop-bin/drop-log.json. GM is the only writer; player clients route their entries through socketlib. Exposes game.pentaryn.dropbin. Also turns dead NPCs into lootable piles (Dead as the full-body overlay, a drawn eye while there is loot) and adds a Loot all button to Item Piles loot windows. The GM marks an item 'Never loot this' from the loot window's right-click menu or the item sheet; dnd5e summons never become corpses. The active GM adds dnd5e's Dead to a 0-HP NPC combatant (not Important) that dnd5e missed, so its turn is skipped.",
-  "version": "0.4.5",
+  "description": "An append-only ledger of every item that leaves a character. Records Item Piles drops to the ground and outright deletions from a sheet, in the order they happened, with the item's complete source data — so a two-hander dropped in a corridor three sessions ago can be handed back exactly as it was. Writes to a world setting and mirrors to assets/drop-bin/drop-log.json. GM is the only writer; player clients route their entries through socketlib. Exposes game.pentaryn.dropbin. Also turns dead NPCs into lootable piles (Dead as the full-body overlay, a drawn eye while there is loot) and adds a Loot all button to Item Piles loot windows. The GM marks an item 'Never loot this' from the loot window's right-click menu or the item sheet; dnd5e summons never become corpses. The active GM adds dnd5e's Dead to a 0-HP NPC combatant (not Important) that dnd5e missed, so its turn is skipped. With Pentaryn Stash active, its three buttons (Share the load, I'll carry it, Keep it) stand in the loot window in place of Loot all, Split and Take, and its moves are not entered in the ledger as losses.",
+  "version": "0.5.0",
   "compatibility": {
     "minimum": "14",
     "verified": "14.370"
@@ -14,6 +14,9 @@
   ],
   "esmodules": [
     "dropbin.mjs"
+  ],
+  "styles": [
+    "styles/dropbin.css"
   ],
   "languages": [
     {
@@ -51,6 +54,11 @@
         "id": "itempilesdnd5e",
         "type": "module",
         "reason": "The rarity i18n shim targets the Item Piles dnd5e system module's labels."
+      },
+      {
+        "id": "pentaryn-stash",
+        "type": "module",
+        "reason": "The party stash: its three loot buttons replace Loot all, Split and Take in the loot window."
       }
     ]
   },
@@ -65,6 +73,7 @@
         "Already enabled? A browser RELOAD (F5) picks up .mjs changes; module.json needs a restart.",
         "Item Piles loot windows get a 'Loot all' button; corpses show Dead as the overlay plus a drawn eye.",
         "  game.pentaryn.dropbin.corpses.migrateLegacyEyes()",
+        "With pentaryn-stash on: Share the load, I'll carry it and Keep it instead of Loot all, Split and Take.",
         "GM right-click on a loot window's item row: Never loot this. selftest() reports a stale item-piles.itemFilters natural-weapon path."
       ]
     }

@@ -18,10 +18,15 @@
  * else the first character they own (an actor of Item Piles' character type, its ACTOR_CLASS_TYPE;
  * `character` without Item Piles). A player with none sees the button greyed out with
  * the reason in its tooltip. A GM with none does not see it.
+ *
+ * With pentaryn-stash active (0.5.0) this button is never made: the same hooks put the stash's three
+ * buttons there instead (stash-ui.mjs), for the same character.
  */
 
 import { MODULE, lootAllState } from "./loot-core.mjs";
-import { api as itemPilesApi, actorClassType, isValidItemPile, isItemPileEmpty, getActorFlagData, transferEverything, storeOf, SELECTORS } from "./piles.mjs";
+import { api as itemPilesApi, actorClassType, footerOf, isValidItemPile, isItemPileEmpty, getActorFlagData, transferEverything, storeOf, SELECTORS } from "./piles.mjs";
+import { stashApi } from "./stash-adapter.mjs";
+import { addStashButtons, forgetStashButtons, hasStashButtons, refreshStashButtons } from "./stash-ui.mjs";
 
 const BTN = "pd-loot-all";
 /** lootAllState's reasons → their full lang keys (literal, so the i18n gate proves each). */
@@ -45,13 +50,6 @@ function recipientFor(app) {
   // Item Piles' character type (as the ledger's delete capture); "character" only without Item Piles.
   const type = actorClassType() ?? "character";
   return game.actors.find(a => a.type === type && usable(a)) ?? null;
-}
-
-function footerOf(app) {
-  const root = app?.element?.[0] ?? app?.element;
-  if (!(root instanceof HTMLElement)) return null;
-  const all = root.querySelectorAll(SELECTORS.footer);
-  return all[all.length - 1] ?? null;
 }
 
 function stateFor(app, footer) {
@@ -80,6 +78,7 @@ function addButton(app) {
     if (!app?.actor || !itemPilesApi()) return false;
     const footer = footerOf(app);
     if (!footer) return false;
+    if (stashApi()) return addStashButtons(app, () => recipientFor(app));
     let btn = footer.querySelector(`.${BTN}`);
     if (!btn) {
       btn = document.createElement("button");
@@ -124,6 +123,7 @@ async function lootAll(app, btn) {
 }
 
 function refreshAll() {
+  refreshStashButtons();
   for (const entry of live) {
     if (!entry.btn.isConnected) { live.delete(entry); continue; }
     try { paint(entry.app, entry.btn, footerOf(entry.app)); } catch (err) { warn("refresh", err); }
@@ -132,7 +132,7 @@ function refreshAll() {
 
 let queued = 0;
 function scheduleRefresh() {
-  if (!live.size || queued) return;
+  if ((!live.size && !hasStashButtons()) || queued) return;
   queued = setTimeout(() => { queued = 0; refreshAll(); }, 50);
 }
 
@@ -148,7 +148,7 @@ const isInventoryApp = app => app?.constructor?.name === "ItemPileInventoryApp"
 /** The legacy API object; `loot.install(app)` adds the button to one open window. */
 export const loot = { install: addButton, refreshAll, recipientFor };
 
-/** Registration order (golden/hooks.json): the two window hooks, then the refresh triggers. */
+/** Registration order (golden/hooks.json): the two window hooks, then the refresh triggers (the stash's last). */
 export function install(reg, ctx) {
   ctx.expose({ loot });
   reg.on("renderItemPileInventoryApp", app => installSoon(app), { label: "loot: render" });
@@ -158,11 +158,14 @@ export function install(reg, ctx) {
   for (const h of ["updateActor", "createItem", "updateItem", "deleteItem", "updateToken"]) {
     reg.on(h, scheduleRefresh, { label: `loot: ${h}` });
   }
+  // walls, doors, fights, logins, pinning: whatever else can grey the party stash's buttons
+  reg.on("pentaryn-stash.changed", scheduleRefresh, { label: "loot: stash changed" });
 }
 
 /** Forget tracked buttons and a queued refresh. */
 export function uninstall() {
   live.clear();
+  forgetStashButtons();
   clearTimeout(queued);
   queued = 0;
 }

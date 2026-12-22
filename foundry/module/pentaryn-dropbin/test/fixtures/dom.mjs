@@ -1,6 +1,6 @@
 /**
  * Just enough DOM for the dropbin glue (no jsdom): elements with classes, dataset, children, the few
- * selectors the module uses (`tag`, `.a.b`, `tag.a`, `[data-x]`, `:scope > tag`), events and removal.
+ * selectors the module uses (`tag`, `.a.b`, `tag.a`, `[data-x]`, `:scope > tag`, a comma list), events and removal.
  * An unsupported selector matches nothing — e.g. loot's `button:not(.pd-loot-all) i.fa-fist-raised`
  * (native Take All present) always reads "absent" here.
  */
@@ -17,6 +17,13 @@ export class FakeElement {
     this.disabled = false;
     this.listeners = {};
     for (const c of children) this.append(c);
+  }
+  get parentElement() {
+    return this.parent;
+  }
+  closest(sel) {
+    for (let n = this; n; n = n.parent) if (n.matches(sel)) return n;
+    return null;
   }
   get classList() {
     const el = this;
@@ -70,6 +77,7 @@ export class FakeElement {
     for (const fn of this.listeners.click ?? []) fn(ev);
   }
   matches(sel) {
+    if (sel.includes(",")) return sel.split(",").some(s => this.matches(s));
     const m = /^([a-z]*)((?:\.[\w-]+)*)(?:\[([\w-]+)\])?$/i.exec(sel.trim());
     if (!m) return false;
     const [, tag, classes, attr] = m;
