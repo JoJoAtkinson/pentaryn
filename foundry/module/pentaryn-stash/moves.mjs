@@ -149,7 +149,7 @@ function setGroup({ requestId, item: ref, group = null, actor }, { sender, now }
 
 /* ── things that change hands ──────────────────────────────────────────── */
 
-const giver = m => ({ uuid: m.uuid, id: m.id, ddb: m.ddb, items: signedItems(m.id) });
+const giver = m => ({ uuid: m.uuid, id: m.id, ddb: m.ddb, items: signedItems(m.id), markers: m.markers });
 const receiver = m => ({ uuid: m.uuid, items: signedItems(m.id), markers: m.markers });
 
 /** "I'll carry it", and the GM dragging a row onto a carrier. */

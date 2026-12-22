@@ -62,7 +62,7 @@ Every write returns `{ ok: true, … }` or `{ ok: false, code, reason, data }` a
 | Item `flags.pentaryn-stash.group` | the group *Move to…* chose; wins over the guess |
 | Item `flags.pentaryn-stash.purse` | `true` on a Party Purse |
 | Item and Actor `flags.pentaryn-stash.stamp` | the request id of the last move that wrote this quantity or these coins |
-| Actor `flags.pentaryn-stash.markers` | D&D Beyond items that left this character, by D&D Beyond id |
+| Actor `flags.pentaryn-stash.markers` | D&D Beyond items that left this character, by D&D Beyond id: how many are `away`, and `part` when the rest of the stack stayed. Dropped when all of it is back |
 | User `flags.pentaryn-stash.intents` | on GM users only: moves in progress and done in the last ten minutes (`core/settle.mjs`: an `Intent` with its flag rows, History lines, chat line and answer; names as players see them) |
 | User `flags.pentaryn-stash.layout` | `{ by: "kind"\|"carrier" }`, the window's switch |
 | Item `flags.ddbimporter.ignoreItemImport` | `true` from the moment an item is shared or given: a sync leaves it alone. Never taken off |
@@ -75,7 +75,7 @@ Things inside a shared bag carry no flag of their own; the bag's counts for them
 
 | Reader | What | Shape |
 |---|---|---|
-| `pentaryn-importer` | Actor `flags.pentaryn-stash.markers`, through `markers.plan`; it deletes the keys that call names | `{ "<ddbId>": { id, definitionId, name, type, item, at } }`, `ddbId` = `String(item.flags.ddbimporter.id)` |
+| `pentaryn-importer` | Actor `flags.pentaryn-stash.markers`, through `markers.plan`; it deletes the keys that call names | `{ "<ddbId>": { id, definitionId, name, type, item, at, away, part? } }`, `ddbId` = `String(item.flags.ddbimporter.id)` |
 | `pentaryn-dropbin` | the operation option `pentarynStash` on `deleteItem`: a move, not a loss, so not in the ledger | the request id, or `true` |
 
 The marker rows both sides test against: `test/fixtures/markers.json`.

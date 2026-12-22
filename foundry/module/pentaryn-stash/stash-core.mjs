@@ -40,7 +40,7 @@ export { goesWhenEmpty, isEmptied, isNear, sharesAfter, squaresApart } from "./c
 export {
   flagApplied, flagRecord, goesBefore, isGiving, isMove, lastTaker, rawFlag, receiversOf, stillToDo, withoutReceivers,
 } from "./core/settle.mjs";
-export { inventoryIds, markerFor, markerList, matchesMarker, planMarkers } from "./core/markers.mjs";
+export { inventoryIds, markerBack, markerFor, markerList, matchesMarker, planMarkers } from "./core/markers.mjs";
 export { HISTORY_KINDS, HISTORY_MAX, addHistory, historyFor } from "./core/history.mjs";
 export { buildView, compareRows, searchRows } from "./core/view.mjs";
 export {

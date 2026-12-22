@@ -28,6 +28,7 @@ const MOVES = {
   "Move to…": [{ items: { bram: [rope({ flag: shared(ALL) })] } }, "setGroup", uSol, { item: itemUuid("bram", "Rope"), group: "arms" }],
   "claim one": [{ items: { bram: [rope({ flag: shared(ALL) })] } }, "claim", uSol, { item: itemUuid("bram", "Rope") }],
   "claim some": [{ items: { bram: [potions(5, shared(ALL))], sol: [potions(1, shared(ALL))] } }, "claim", uSol, { item: itemUuid("bram", "Potion"), quantity: 2 }],
+  "claim some of a D&D Beyond stack": [{ items: { mira: [potions(5, shared(ALL))].map(i => ({ ...i, flags: { ...i.flags, ddbimporter: { id: 3 } } })) }, actors: { mira: ddb } }, "claim", uSol, { item: itemUuid("mira", "Potion"), quantity: 3 }],
   "claim a bag": [{ items: { mira: [bag({ flag: shared(ALL), ddb: { id: 1 } }), rope({ container: inBag, ddb: { id: 2 } })] }, actors: { mira: ddb } }, "claim", uSol, { item: itemUuid("mira", "Bag") }],
   "share the load": [loot, "loot", uSol, { pile: PILE_UUID, mode: "share" }],
   "carry, a new purse": [loot, "loot", uSol, { pile: PILE_UUID, mode: "carry" }],

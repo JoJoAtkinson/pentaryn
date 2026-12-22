@@ -679,8 +679,9 @@ export function stashRemovals(actor) {
 const stashGivenAway = {
   id: "stash-given-away",
   label: "Items given away in the party stash that a sync put back",
-  doc: "A D&D Beyond item that left its character whole (claimed, looted over, handed to someone) is still "
-    + "listed on D&D Beyond, so the next sync puts a fresh copy back. pentaryn-stash leaves a marker on the "
+  doc: "A D&D Beyond item that left its character (claimed, looted over, handed to someone) is still "
+    + "listed on D&D Beyond, so the next sync puts a fresh copy back; of a stack given in part, once the "
+    + "rest is used up. pentaryn-stash leaves a marker on the "
     + "character and its markers.plan names those copies (same D&D Beyond id and definition, never a frozen "
     + "item): they are deleted with the option pentarynStash, so they are not logged as lost. Anything left "
     + "inside a removed bag moves out of it. A marker is dropped only in the sync's own run: when the "

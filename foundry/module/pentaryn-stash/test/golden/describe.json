@@ -172,7 +172,7 @@
         "BAD_ARGS"
       ],
       "since": "0.1.0",
-      "doc": "For pentaryn-importer's correction pass: the copies a D&D Beyond sync put back of items that were given away (delete them, with the option { pentarynStash: true }), and the markers to drop (delete flags.pentaryn-stash.markers.<ddbId>, only in the sync's own run). Never names a frozen item. Run it after every sync and on every other correction run."
+      "doc": "For pentaryn-importer's correction pass: the copies a D&D Beyond sync put back of items that were given away, of a stack given in part once the rest is used up (delete them, with the option { pentarynStash: true }), and the markers to drop (delete flags.pentaryn-stash.markers.<ddbId>, only in the sync's own run). Never names a frozen item. Run it after every sync and on every other correction run."
     },
     {
       "path": "selftest",

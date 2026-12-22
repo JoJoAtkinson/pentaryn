@@ -1,7 +1,7 @@
 // D&D Beyond markers (plan 4): one fixture, shared with pentaryn-importer's side of the contract.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inventoryIds, itemOf, markerFor, markerList, planMarkers } from "../stash-core.mjs";
+import { inventoryIds, itemOf, markerBack, markerFor, markerList, planMarkers } from "../stash-core.mjs";
 import { readJSON } from "./kit/harness.mjs";
 import { NOW, cut } from "./fixtures/party.mjs";
 
@@ -9,7 +9,7 @@ const { flag, rows } = readJSON(new URL("./fixtures/markers.json", import.meta.u
 
 test("planMarkers: which copies go, which markers go, and when neither may", () => {
   for (const row of rows) {
-    const out = planMarkers(flag, row.items.map(i => itemOf(i)), row.inventory);
+    const out = planMarkers(row.flag ?? flag, row.items.map(i => itemOf(i)), row.inventory);
     assert.deepEqual(out.remove.map(r => r.item), row.remove, row.label);
     assert.deepEqual(out.clear.map(c => [c.marker, c.why]), row.clear, row.label);
   }
@@ -22,6 +22,18 @@ test("the marker an item leaves is the flag's exact shape", () => {
   assert.equal(markerFor(cut("Fist", { type: "weapon", ddb: { id: 1, action: true } }), NOW), null);
   const secret = cut("Real Name", { type: "equipment", identified: false, unidentified: { name: "Odd Ring" }, ddb: { id: 4 } });
   assert.equal(markerFor(secret, NOW).name, "Odd Ring");
+});
+
+test("part of a stack: how many are away counts on, and back; a marker of a thing that came back by hand starts again", () => {
+  const potion = cut("Potion", { type: "consumable", quantity: 5, ddb: { id: 990 } });
+  const first = markerFor(potion, NOW, { gone: 3, part: true });
+  assert.deepEqual([first.away, first.part], [3, true]);
+  assert.equal(markerFor(potion, NOW, { gone: 1, part: true, before: first }).away, 4);
+  const whole = markerFor(potion, NOW, { gone: 2, before: first });
+  assert.deepEqual([whole.away, "part" in whole], [5, false]);
+  assert.equal(markerFor(potion, NOW, { gone: 2, before: { ...first, part: false, away: 5 } }).away, 2);
+  assert.deepEqual(markerBack(whole, 2), { ...whole, away: 3, part: true });
+  assert.deepEqual([markerBack(first, 3), markerBack(first, 4), markerBack({ ...first, away: null }, 1)], [null, null, null]);
 });
 
 test("a malformed flag is skipped, not guessed at", () => {

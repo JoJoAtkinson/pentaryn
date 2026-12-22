@@ -19,7 +19,7 @@
  * @property {{ carried: number, limit: number|null }} load  pounds
  * @property {Record<string, number>} coins  the character's own purse
  * @property {import("./item.mjs").ItemCut[]} items  every physical item, bag contents included
- * @property {string[]} markers  D&D Beyond ids marked as gone (core/markers.mjs)
+ * @property {object[]} markers  what of D&D Beyond's is with somebody else (core/markers.mjs markerList)
  *
  * @typedef {object} PartyCut
  * @property {boolean} enabled  pinning is on

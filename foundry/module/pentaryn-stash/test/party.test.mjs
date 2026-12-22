@@ -28,7 +28,7 @@ test("the party: everybody pinned to a player, by name, with load, coins, owners
     data => { data.users[0].pin = "chestbase0000000"; data.users.find(u => u._id === uBram).active = false; });
   assert.deepEqual(cut.members.map(m => m.name), ["Bram", "Dell", "Mira", "Sol"], "the GM's own pin is nobody's character");
   const me = cut.members[3];
-  assert.deepEqual([me.uuid, me.users, me.online, me.inCombat, me.ddb, me.markers, me.load, me.coins], [`Actor.${sol}`, [uSol], true, false, true, ["7"], { carried: 7, limit: 90 }, { gp: 100 }]);
+  assert.deepEqual([me.uuid, me.users, me.online, me.inCombat, me.ddb, me.markers.map(m => m.id), me.load, me.coins], [`Actor.${sol}`, [uSol], true, false, true, ["7"], { carried: 7, limit: 90 }, { gp: 100 }]);
   assert.ok(me.owners.includes(uSol) && me.owners.includes(gm) && !me.owners.includes(uBram));
   assert.deepEqual(me.items.map(i => [i.name, i.flag.shared, i.sig]), [["Rope", true, undefined]]);
   assert.deepEqual([cut.members[0].online, cut.enabled, Object.keys(cut.scenes)], [false, true, [scene]]);

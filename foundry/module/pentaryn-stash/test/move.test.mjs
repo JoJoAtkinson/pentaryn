@@ -74,16 +74,18 @@ test("L13e: looted shared potions do not mix with private ones", () => {
   assert.deepEqual([keep.create.length, keep.raise[0].quantity], [0, 6]);
 });
 
-test("D&D Beyond: a marker for each thing that leaves whole, none for part of a stack, dropped when it comes back", () => {
+test("D&D Beyond: a marker for each thing that leaves, saying how many of a stack; dropped when all of it is back", () => {
   const ddb = id => ({ id, definitionId: 9 });
   const items = [cut("Bag", { type: "container", ddb: ddb(1), flag: shared([mira]) }), cut("Rope", { ddb: ddb(2), container: "Bag0000000000000" }), cut("Arrows", { quantity: 20, ddb: ddb(3), flag: shared([mira]) })];
   const from = { uuid: uuid(mira), items, ddb: true };
   const p = plan(from, { [sol]: [] }, [{ id: items[0].id, to: sol, quantity: 1 }, { id: items[2].id, to: sol, quantity: 5 }]);
-  assert.deepEqual(p.mark.map(m => [m.actor, m.marker.id, m.marker.name]), [[uuid(mira), "1", "Bag"], [uuid(mira), "2", "Rope"]]);
+  assert.deepEqual(p.mark.map(m => [m.actor, m.marker.id, m.marker.name]), [[uuid(mira), "1", "Bag"], [uuid(mira), "2", "Rope"], [uuid(mira), "3", "Arrows"]]);
+  assert.deepEqual(p.mark.map(m => [m.marker.away, m.marker.part]), [[1, undefined], [1, undefined], [5, true]]);
   assert.equal(plan({ ...from, ddb: false }, { [sol]: [] }, [{ id: items[0].id, to: sol, quantity: 1 }]).mark.length, 0);
-  const back = planMove({ requestId: REQ, kind: "claim", by: "u", now: NOW, how: "shared", from: { uuid: uuid(sol), items }, to: { [mira]: { uuid: uuid(mira), items: [], markers: ["2", "8"] } },
-    gives: [{ id: items[0].id, to: mira, quantity: 1 }] });
+  const back = planMove({ requestId: REQ, kind: "claim", by: "u", now: NOW, how: "shared", from: { uuid: uuid(sol), items }, to: { [mira]: { uuid: uuid(mira), items: [], markers: [{ id: "2", away: 1 }, { id: "3", item: "x", away: 12, part: true }, { id: "8", away: 1 }] } },
+    gives: [{ id: items[0].id, to: mira, quantity: 1 }, { id: items[2].id, to: mira, quantity: 7 }] });
   assert.deepEqual(back.unmark, [{ actor: uuid(mira), id: "2" }]);
+  assert.deepEqual(back.mark, [{ actor: uuid(mira), marker: { id: "3", item: "x", away: 5, part: true } }], "seven of the twelve are home");
 });
 
 test("the copy: nothing worn, the link remapped, our flag whole, frozen; the original untouched", () => {

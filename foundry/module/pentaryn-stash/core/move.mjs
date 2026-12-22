@@ -20,7 +20,7 @@
 import { hashId, newItemId } from "./ids.mjs";
 import { byId, coinsOf, contentsOf, inUse } from "./item.mjs";
 import { knownByMap, sinceOf, withKnowers } from "./known.mjs";
-import { markerFor } from "./markers.mjs";
+import { markerBack, markerFor } from "./markers.mjs";
 
 /** The operation option on every stash write; dropbin's ledger skips a delete that carries it. */
 export const MOVE_OPTION = "pentarynStash";
@@ -44,8 +44,8 @@ export const MOVE_OPTION = "pentarynStash";
  * @property {{ id: string, was: number, quantity: number }[]} reduce  on `from`; quantity 0: delete, else stackData
  * @property {{ doc: string, side: "in"|"out", was: Record<string, number>, set: Record<string, number> }[]} coins
  *   doc: uuid of an actor or of a container item; set: absolute amounts. Written with coinData
- * @property {{ actor: string, marker: object }[]} mark      D&D Beyond markers to leave (core/markers.mjs)
- * @property {{ actor: string, id: string }[]} unmark        markers to drop: the item came back
+ * @property {{ actor: string, marker: object }[]} mark      D&D Beyond markers to write whole (core/markers.mjs)
+ * @property {{ actor: string, id: string }[]} unmark        markers to drop: all of it came back
  * @property {string|null} tab  the socket id of the tab that writes it; the glue fills it in as it stores the record
  * @property {"open"|"done"} state
  * @property {object|null} result  the answer, once done: a repeated request gets it again
@@ -90,10 +90,10 @@ function coinChange(have, coins, sign) {
  * Plan one move.
  * @param {object} p
  * @param {string} p.requestId  @param {string} p.kind  @param {string} p.by  @param {number} p.now
- * @param {{ uuid: string, id?: string, ddb?: boolean, items: import("./item.mjs").ItemCut[] }} p.from
+ * @param {{ uuid: string, id?: string, ddb?: boolean, items: import("./item.mjs").ItemCut[], markers?: object[] }} p.from
  *   items cut with `{ sig: true }`; id: the giving member's (none for a pile), who goes on knowing what
- *   they gave away; ddb: a D&D Beyond character, who keeps a marker for what leaves whole
- * @param {Record<string, { uuid: string, items: import("./item.mjs").ItemCut[], markers?: string[] }>} p.to  by member id
+ *   they gave away; ddb: a D&D Beyond character, who keeps a marker for what leaves; markers: markerList
+ * @param {Record<string, { uuid: string, items: import("./item.mjs").ItemCut[], markers?: object[] }>} p.to  by member id
  * @param {{ id: string, to: string, quantity: number }[]} p.gives  top-level items; a bag brings its contents
  * @param {"shared"|"private"} p.how
  * @param {string[]} [p.knownBy]  added to each item's own list (claim: the receiver; loot: everyone in reach)
@@ -107,6 +107,7 @@ export function planMove({ requestId, kind, by, now, from, to, gives, how, known
   const intent = { v: 1, id: requestId, kind, by, at: now, from: from.uuid, create: [], raise: [], reduce: [], coins: [], mark: [], unmark: [], tab: null, state: "open", result: null };
   const learns = from.id ? [...knownBy, from.id] : knownBy;
   const taken = new Map();                         // source id → pieces leaving
+  const back = new Map();                          // `${receiver} ${ddb id}` → { actor, marker, n }: pieces coming home
 
   for (const g of gives) {
     const item = map.get(g.id);
@@ -139,7 +140,11 @@ export function planMove({ requestId, kind, by, now, from, to, gives, how, known
       }
     }
     for (const i of [item, ...contents]) {
-      if (i.ddb && receiver.markers?.includes(i.ddb.id)) intent.unmark.push({ actor: receiver.uuid, id: i.ddb.id });
+      const marker = i.ddb && receiver.markers?.find(m => m.id === i.ddb.id);
+      if (!marker) continue;
+      const key = `${receiver.uuid} ${marker.id}`;
+      const row = back.get(key) ?? back.set(key, { actor: receiver.uuid, marker, n: 0 }).get(key);
+      row.n += i === item ? g.quantity : i.quantity;
     }
   }
 
@@ -153,8 +158,13 @@ export function planMove({ requestId, kind, by, now, from, to, gives, how, known
     const quantity = item.quantity - n;
     if (quantity < 0) throw new RangeError(`planMove: ${id} gives ${n} of ${item.quantity}`);
     intent.reduce.push({ id, was: item.quantity, quantity });
-    const marker = quantity === 0 && from.ddb ? markerFor(item, now) : null;
+    const marker = from.ddb ? markerFor(item, now, { gone: n, part: quantity > 0, before: from.markers?.find(m => m.id === item.ddb?.id) }) : null;
     if (marker) intent.mark.push({ actor: from.uuid, marker });
+  }
+  for (const { actor, marker, n } of back.values()) {
+    const left = markerBack(marker, n);
+    if (left) intent.mark.push({ actor, marker: left });
+    else intent.unmark.push({ actor, id: marker.id });
   }
   for (const c of coins) {
     const moved = coinsOf(c.coins);

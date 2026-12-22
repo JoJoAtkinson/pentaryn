@@ -80,7 +80,7 @@ export const MANIFEST = Object.freeze({
         doc: "only inside the sync's own hook: the ddbCharacter it hands over, or the ids it lists. Without either nothing is cleared as gone" }],
       "{ remove: [{ item: id, marker: ddbId, name }], clear: [{ marker: ddbId, why: gone|back }] }",
       ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
-      "For pentaryn-importer's correction pass: the copies a D&D Beyond sync put back of items that were given away (delete them, with the option { pentarynStash: true }), and the "
+      "For pentaryn-importer's correction pass: the copies a D&D Beyond sync put back of items that were given away, of a stack given in part once the rest is used up (delete them, with the option { pentarynStash: true }), and the "
       + "markers to drop (delete flags.pentaryn-stash.markers.<ddbId>, only in the sync's own run). Never names a frozen item. Run it after every sync and on every other correction run."),
     read("selftest", [], "{ ok, checks: [{ label, ok, detail }] }", undefined,
       "Live smoke checks after a sync: published, hooks, pentaryn-pins there, Item Piles readable, no move left half done, D&D Beyond live sync off on every character."),
@@ -147,7 +147,8 @@ export const MANIFEST = Object.freeze({
    *
    *   Actor.flags.pentaryn-stash = {
    *     stamp: "<request id>",            // the last move that wrote this actor's coins
-   *     markers: { "<ddbId>": { id: "<ddbId>", definitionId: "<id>"|null, name, type, item: "<old item id>", at: ms } },
+   *     markers: { "<ddbId>": { id: "<ddbId>", definitionId: "<id>"|null, name, type, item: "<old item id>", at: ms,
+   *                             away: how many are with somebody else, part: true (only while, or after, the rest stayed here) } },
    *   }
    *   ddbId = String(item.flags.ddbimporter.id), the character's D&D Beyond inventory row. The
    *   importer deletes one with update({ "flags.pentaryn-stash.markers.<ddbId>": _del }).

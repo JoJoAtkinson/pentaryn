@@ -74,6 +74,7 @@ Start with `game.pentaryn.stash.selftest()` in the GM's console: every line shou
 | "Somebody else is moving that right now" | Two requests met. Press again. If it stays, run `await game.pentaryn.stash.resume()` as GM; `selftest()` names a move left half done. |
 | "The GM's client did not answer" | It may still have gone through: look first. Then check the headless GM ([`headless-gm.md`](headless-gm.md)). |
 | An item she gave away is back after a D&D Beyond sync | The importer removes such copies after every sync and at GM login. By hand: `game.pentaryn.importer.ddbCorrections.apply("Marwen")` ([`importer.md`](importer.md)). |
+| Her stack does not come back after a sync, though D&D Beyond lists it | She gave part of it away and used up the rest: the stack D&D Beyond still counts is partly with somebody else. Take it off on D&D Beyond, or add new ones there as a new row. |
 | A changed item on D&D Beyond does not update | It is frozen since it was shared. Edit it in Foundry. |
 | The loot window still has *Loot all* and *Split* | The stash is not active, or `pentaryn-dropbin` is older than 0.5.0. |
 | A thing looted by dragging it onto a sheet is private | A drag is Item Piles' own transfer and skips the stash. Share it on the sheet. |

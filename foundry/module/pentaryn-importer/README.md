@@ -46,7 +46,7 @@ of lingering as Expired, and a Goliath's Large Form that grows the token. Nothin
 remember: the fixes land before the sheet is next opened, and come back after every re-sync. The GMs get
 one whispered chat line listing what changed (nothing when nothing changed).
 
-**The party stash (1.5.0, with `pentaryn-stash` active).** A D&D Beyond item given away whole is still on D&D Beyond, so a sync puts a copy back: the corrections delete it ("<item>: the sync's copy removed"), with the option `pentarynStash` so dropbin's ledger does not log a loss, and move anything left inside a removed bag out of it. The stash names the copies (`markers.plan`). A marker is dropped only by the sync's own run, against the inventory that sync handed over (`ddbCharacter`) or because the item is back; the GM-login sweep, a version bump, the API and a relay delete copies and keep every marker. Without the stash, or with no marker, nothing changes.
+**The party stash (1.5.0, with `pentaryn-stash` active).** A D&D Beyond item given away is still on D&D Beyond, so a sync puts a copy back (of a stack given in part, only once the rest is used up): the corrections delete it ("<item>: the sync's copy removed"), with the option `pentarynStash` so dropbin's ledger does not log a loss, and move anything left inside a removed bag out of it. The stash names the copies (`markers.plan`). A marker is dropped only by the sync's own run, against the inventory that sync handed over (`ddbCharacter`) or because the item is back; the GM-login sweep, a version bump, the API and a relay delete copies and keep every marker. Without the stash, or with no marker, nothing changes.
 
 ## Settings
 

@@ -88,7 +88,7 @@ export function actorCut(actor) {
     online: false, inCombat: false, ddb: isDdb(actor), tokens: [],
     load: { carried: Number(value) || 0, limit: Number.isFinite(max) ? max : null },
     coins: coinsOf(actor.system.currency), items: itemCuts(actor),
-    markers: markerList(readFlag(actor, MODULE, "markers")).map(m => m.id),
+    markers: markerList(readFlag(actor, MODULE, "markers")),
   };
 }
 

@@ -267,14 +267,15 @@ test("a bag with contents: bag and contents go in one delete; what D&D Beyond ad
   assert.deepEqual(markers(marwen), ["10", "11", "12"]);
 });
 
-test("a divided stack: no marker, the frozen rest is not refilled; given whole it is cleaned up", async () => {
+test("a divided stack: the frozen rest is not refilled and the marker waits; given whole it is cleaned up", async () => {
   const rows = [row(20, "Arrows", { type: "consumable", quantity: 20 })];
   const marwen = character(rows);
   const friend = bazgar();
   seed(marwen, friend);
   give(marwen, friend, [["Arrows", 5]]);
-  assert.deepEqual(markers(marwen), []);
+  assert.deepEqual(markers(marwen), ["20"]);
   await sync(marwen);
+  assert.deepEqual(markers(marwen), ["20"], "five are away, so it waits");
   assert.deepEqual(names(marwen), ["Arrows x15"]);
   assert.deepEqual(names(friend), ["Arrows x5"]);
   assert.deepEqual(deletes(marwen), []);
@@ -284,6 +285,20 @@ test("a divided stack: no marker, the frozen rest is not refilled; given whole i
   await sync(marwen);
   assert.deepEqual(names(marwen), [], "D&D Beyond's full 20 are not put back");
   assert.deepEqual(markers(marwen), ["20"]);
+});
+
+test("a divided stack whose rest was used up: the sync's full stack goes, the part given away is not doubled", async () => {
+  const marwen = character([row(20, "Potion", { type: "consumable", quantity: 5 }), row(21, "Lamp")]);
+  const friend = bazgar();
+  seed(marwen, friend);
+  give(marwen, friend, [["Potion", 3]]);
+  marwen.items.delete(byName(marwen, "Potion").id);     // she drinks her two; dnd5e deletes the empty stack
+  await sync(marwen);
+  assert.deepEqual(names(marwen), ["Lamp x1"]);
+  assert.deepEqual(names(friend), ["Potion x3"]);
+  assert.deepEqual(markers(marwen), ["20"]);
+  await sync(marwen, [row(21, "Lamp")]);                // and takes them off on D&D Beyond
+  assert.deepEqual(markers(marwen), []);
 });
 
 /* ── what it must leave alone ────────────────────────────────────────────────────────────────── */
@@ -375,7 +390,7 @@ test("the stash's shared marker rows: the importer deletes exactly what they say
   const shared = readJSON(new URL("fixtures/markers.json", STASH_TESTS));
   for (const r of shared.rows) {
     const snap = { id: "a", name: "A", ddb: true, items: r.items.map(i => ({ ...i, system: {}, effects: [] })) };
-    snap.stash = markersPlan(shared.flag, snap.items, r.inventory);
+    snap.stash = markersPlan(r.flag ?? shared.flag, snap.items, r.inventory);
     assert.deepEqual([snap.stash.remove.map(x => x.item), snap.stash.clear.map(c => [c.marker, c.why])], [r.remove, r.clear], `the stand-in: ${r.label}`);
     const out = planCorrections(snap);
     assert.deepEqual(out.changes.filter(c => c.op === "deleteItem").map(c => c.itemId), r.remove, r.label);

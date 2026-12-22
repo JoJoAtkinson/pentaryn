@@ -100,7 +100,7 @@ export async function give(record, d) {
 export async function takeAway(record, d, pileUpdate = null) {
   const from = docAt(record.from);
   const updates = new Updates();
-  for (const { actor, marker } of d.mark) updates.add(docAt(actor), { [flagPath(MODULE, `markers.${marker.id}`)]: marker });
+  for (const { actor, marker } of d.mark) updates.add(docAt(actor), { [flagPath(MODULE, `markers.${marker.id}`)]: _replace(marker) });
   for (const { actor, id } of d.unmark) {
     const doc = docAt(actor);
     if (readFlag(doc, MODULE, `markers.${id}`)) updates.add(doc, { [flagPath(MODULE, `markers.${id}`)]: _del });

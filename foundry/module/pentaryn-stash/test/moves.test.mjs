@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DAY, IDS, NOW, rawItem, shared, wall } from "./fixtures/party.mjs";
 import { PILE_UUID, REQ, Table, itemUuid, play, sitDown, world } from "./fixtures/table.mjs";
-import { MODULE, REFUSALS } from "../stash-core.mjs";
+import { MODULE, REFUSALS, itemOf, planMarkers } from "../stash-core.mjs";
 
 await sitDown();
 const { bram, dell, mira, sol, uBram, uDell, uMira, uSol, gm } = IDS;
@@ -116,6 +116,25 @@ test("claim: a bag with its contents and coins; D&D Beyond markers on the charac
   assert.equal(table.writes.filter(w => w.op.action === "delete").length, 1, "bag and contents in one delete");
   await play(table, () => tab.ask("claim", uMira, { requestId: "request000000002", item: `Actor.${sol}.Item.${got._id}` }));
   assert.deepEqual([table.actor(mira).flags[MODULE].markers, table.actor(mira).items.length, table.actor(sol).items.length], [{}, 2, 0]);
+});
+
+test("D&D Beyond: part of a stack given, the rest drunk, a sync: its fresh stack is named; all of it back, the marker goes", async () => {
+  const mine = potions(5, shared(ALL), { ddb: { id: 40, definitionId: 7 } });
+  const table = new Table(world({ items: { mira: [mine] }, actors: { mira: { flags: { ddbimporter: { importId: "x" } } } } })), tab = table.open();
+  const claim = (n, sender, item, quantity) => play(table, () => tab.ask("claim", sender, { requestId: `request00000000${n}`, item, quantity }));
+  const markers = () => table.actor(mira).flags[MODULE]?.markers ?? {};
+  const plan = (...items) => planMarkers(markers(), [...table.actor(mira).items, ...items].map(i => itemOf(i)), ["40"]);
+  const fresh = { ...potions(5, null, { ddb: { id: 40, definitionId: 7 } }), _id: "fromthesync00000" };
+  const [[got]] = [await claim(1, uSol, itemUuid("mira", "Potion"), 3)];
+  assert.deepEqual([markers()["40"].away, markers()["40"].part, plan()], [3, true, { remove: [], clear: [] }]);
+  for (const w of [table.world, tab.world]) w.actors.find(a => a._id === mira).items = [];                  // she drinks her two
+  assert.deepEqual(plan(fresh), { remove: [{ item: fresh._id, marker: "40", name: "Potion" }], clear: [] });
+  await claim(2, uMira, got.item, 1);
+  assert.deepEqual([markers()["40"].away, markers()["40"].part, plan()], [2, true, { remove: [], clear: [] }], "one is home, two are out");
+  await claim(3, uMira, got.item, 2);
+  assert.deepEqual([markers(), table.item(mira, "Potion").system.quantity], [{}, 3]);
+  await claim(4, uSol, itemUuid("mira", "Potion").replace(mine._id, table.item(mira, "Potion")._id), 3);
+  assert.deepEqual([markers()["40"].away, "part" in markers()["40"]], [3, false], "all three, and none of the old marker's words");
 });
 
 test("claim: every refusal, and nothing written", async () => {
