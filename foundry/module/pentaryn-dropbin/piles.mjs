@@ -12,6 +12,8 @@
  * loot window's Change-recipient button; it fails soft (null) when that shape changes.
  */
 
+import { htmlRoot } from "./lib/api.mjs";
+
 const itempiles = () => globalThis.game?.itempiles;
 
 /**
@@ -28,6 +30,35 @@ export const SELECTORS = Object.freeze({
   itemRow: ".item-piles-item-row",
 });
 
+/** The loot window's footer, or null while Svelte has not mounted it. */
+export function footerOf(app) {
+  const all = htmlRoot(app?.element)?.querySelectorAll(SELECTORS.footer) ?? [];
+  return all[all.length - 1] ?? null;
+}
+
+/** A stamped item row: the selector its menu opens on (noloot.mjs). */
+export const STAMPED_ROW = `${SELECTORS.itemRow}[data-pd-item-uuid]`;
+
+/** Stamp an inventory row with the uuid of the item it shows. */
+export function stampRow(element, item) {
+  element.dataset.pdItemUuid = item.uuid;
+}
+
+/** The Item behind a stamped row, or behind something inside one; null when it is gone. */
+export function itemOfRow(target) {
+  return itemOfUuid((target?.closest?.(STAMPED_ROW) ?? target)?.dataset?.pdItemUuid);
+}
+
+/** The Item of a uuid, or null: not one, gone, or in a compendium. */
+export function itemOfUuid(uuid) {
+  if (!uuid || typeof uuid !== "string") return null;
+  try {
+    const doc = fromUuidSync(uuid);
+    return doc?.documentName === "Item" ? doc : null;
+  } catch {
+    return null;
+  }
+}
 
 /** `game.itempiles.API`, or undefined when Item Piles is not active. */
 export const api = () => itempiles()?.API;
@@ -64,6 +95,12 @@ export const turnTokensIntoItemPiles = (docs, opts) => api().turnTokensIntoItemP
 
 /** Turn piles back into plain tokens. */
 export const revertTokensFromItemPiles = docs => api().revertTokensFromItemPiles(docs);
+
+/**
+ * No recipient: Item Piles shows its editing window (quantities, Remove, Update) instead of Take. The
+ * store knows best, it follows the Change button.
+ */
+export const isEditingWindow = app => !(storeOf(app) ?? app)?.recipient;
 
 /** Item Piles' Svelte store for this loot window, if we can reach it: it tracks the Change button. */
 export function storeOf(app) {

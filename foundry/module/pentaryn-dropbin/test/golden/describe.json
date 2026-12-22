@@ -195,7 +195,7 @@
       "query": false,
       "sideEffects": [],
       "legacy": true,
-      "doc": "Add (or repaint) the Loot all button in one open loot window; false when it cannot."
+      "doc": "Add (or repaint) the Loot all button in one open loot window, or with pentaryn-stash active its three buttons; false when it cannot."
     },
     {
       "path": "loot.refreshAll",
@@ -206,7 +206,7 @@
       "query": false,
       "sideEffects": [],
       "legacy": true,
-      "doc": "Repaint every tracked Loot all button."
+      "doc": "Repaint every tracked Loot all button, or the party stash's."
     },
     {
       "path": "loot.recipientFor",
@@ -224,7 +224,7 @@
       "query": false,
       "sideEffects": [],
       "legacy": true,
-      "doc": "Who Loot all would loot into: the window's recipient, else the user's character, else their first owned character (players)."
+      "doc": "Who Loot all, and the party stash's buttons, loot into: the window's recipient, else the user's character, else their first owned character (players)."
     },
     {
       "path": "all",
@@ -426,10 +426,10 @@
       "query": false,
       "sideEffects": [
         "flags.pentaryn-dropbin.noLoot (Item)",
-        "flags.item-piles.data.overrideItemFilters (a corpse pile made before 0.3.0)"
+        "flags.item-piles.data.overrideItemFilters (a pile without that filter row: a chest, a corpse made before 0.3.0)"
       ],
       "since": "0.3.0",
-      "doc": "GM: 'Never loot this' on an item — it stays on the actor but never shows in a corpse pile (the pile menu and the item sheet header call this)."
+      "doc": "GM: 'Never loot this' on an item — it stays on the actor but never shows in a pile (the pile menu and the item sheet header call this)."
     },
     {
       "path": "selftest",
@@ -629,6 +629,18 @@
       "label": "loot: updateToken"
     },
     {
+      "name": "pentaryn-stash.changed",
+      "label": "loot: stash changed"
+    },
+    {
+      "name": "dropActorSheetData",
+      "label": "loot: drag onto a sheet"
+    },
+    {
+      "name": "dnd5e.dropItemSheetData",
+      "label": "loot: drag into a bag"
+    },
+    {
       "name": "item-piles-renderPileItem",
       "label": "noLoot: row stamp"
     },
@@ -715,7 +727,10 @@
     ],
     "reads": [
       "flags.item-piles.data",
-      "flags.dnd5e.summon"
+      "flags.dnd5e.summon",
+      "api:pentaryn-stash.canLoot",
+      "api:pentaryn-stash.item",
+      "api:pentaryn-stash.loot"
     ]
   },
   "errors": [

@@ -1,0 +1,183 @@
+/**
+ * Pentaryn Stash — the API manifest: THE CONTRACT. PURE DATA: node imports it without a Foundry
+ * stub, describe() reports it, and buildApi() refuses to load when it and api.mjs drift apart.
+ *
+ * Who else relies on it: pentaryn-dropbin uses canLoot, loot and item, and its ledger skips a delete
+ * whose options carry `pentarynStash`; pentaryn-importer uses markers.plan, and deletes the copies it
+ * names and, in a sync's own run, the marker keys.
+ *
+ * Every relayed write runs on the active GM, takes `dryRun` (the same answer with `dryRun: true`), and carries `requestId` and `at`,
+ * filled in on the asking client: the same requestId gives the same answer and moves nothing twice.
+ * Refusals: `{ ok: false, code, reason, data }`, reason ready to show (core/refusals.mjs lists the codes).
+ */
+
+import { CONTRACT, MODULE, NS, VERSION } from "./stash-core.mjs";
+
+const ACTOR = "actor?: Actor|uuid|id|exact name (default: the caller's own pinned character)";
+const RELAY = "requestId?: string, at?: number, dryRun?: boolean";
+const FAIL = "{ ok: false, code, reason, data }";
+const ITEM_FLAG = "flags.pentaryn-stash (Item)";
+const FREEZE = "flags.ddbimporter.ignoreItemImport (Item)";
+const HISTORY = "setting pentaryn-stash.history";
+const INTENT = "flags.pentaryn-stash.intents (the GM's User)";
+const CHAT = "a whispered ChatMessage";
+const COMMON = "PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL";
+
+/** A write any player may ask for: relayed to the active GM, who checks everything again. */
+const write = (path, type, returns, sideEffects, doc) => ({
+  path, params: [{ name: "opts", type }], returns: `Promise<${returns} | ${FAIL}>`,
+  gm: false, writes: true, query: true, relay: true, dryRun: true, since: "0.1.0", sideEffects, doc,
+});
+
+const read = (path, params, returns, throws, doc) => ({ path, params, returns, gm: false, writes: false, since: "0.1.0", throws, doc });
+const PARTY = "a GM without an actor sees all of the party that is playing (core/met.mjs gmParty: who is logged in and whom they have met, else who stands on the viewed scene, else everybody). "
+  + "For such a GM: everyone: every pinned character; party: these ids, nothing worked out";
+const OPTS = (type, doc) => [{ name: "opts", type, optional: true, ...(doc ? { doc } : {}) }];
+
+export const MANIFEST = Object.freeze({
+  module: MODULE,
+  namespace: NS,
+  version: VERSION,
+  contract: CONTRACT,
+  flagScope: MODULE,
+  rows: [
+    /* ── reads ─────────────────────────────────────────────────────────── */
+    read("view", OPTS(`{ ${ACTOR}, everyone?: boolean, party?: ids }`, PARTY),
+      "{ code, message, viewer, party: ids | null, self, inCombat, groups: [{ id, title, count }], rows: Row[], "
+      + "carriers: [{ id, name, img, inReach, reach, reachText, load: Load, rows: number }], load: Load, bar: { count, who: [{ id, name }] } }",
+      ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
+      "Everything the window shows, in its fixed order: group, then name; reach never moves a row. "
+      + "code/message: PINNING_OFF or NOT_PINNED (rows empty), else null. viewer: root actor id, null for a GM looking at all; self: why the viewer itself has no reach "
+      + "(a REACH code) or null. "
+      + "Row = { uuid, id, name, img, code (two characters of an unidentified find), group, guessed (Move to… would help), quantity, weight (lb, whole stack with contents), "
+      + "carrier: { id, name, img }, mine, inReach, reach, reachText, inUse, claim: { ok, code, reason?, over? } (over: lb past the limit if taken whole), "
+      + "isNew, since, knownTo: ids, unknownTo: ids in reach who do not know it (the crossed-out eye), purse: { coins } | null, container, "
+      + "contents: [{ uuid, id, name, img, code, quantity, weight, parent, inUse, isNew, claim: as the row's }] }. "
+      + "carriers: the viewer, everybody in reach and everybody else they have met (been in reach of once, or both know a shared item). "
+      + "party: whose stash it is about when a GM looks at no one character's, else null (also: everybody). "
+      + "Load = { carried, limit, pct, state: ok|warn|over|none, over } in pounds; the top-level load is the party's, people in reach only. "
+      + "bar: how many of these somebody in reach does not know, and who."),
+    read("reach", OPTS(`{ ${ACTOR} }`), "{ from, code, inReach: ids, out: { [id]: code }, via: { [id]: id }, names: { [id]: name } }",
+      ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS", "NOT_PINNED"],
+      "Who is connected to a character by line of sight, and why the rest are not: NOT_PINNED, OFFLINE, NO_TOKEN, MANY_TOKENS, OTHER_MAP, OTHER_LEVEL, NO_SIGHT."),
+    read("item", [{ name: "ref", kind: "item", type: "Item|uuid", doc: "an item on a character (Actor.<id>.Item.<id>)" }],
+      "{ uuid, name, stashable, shared, inherited, mine, canShare: { ok, code, reason? }, canUnshare: { ok, code, reason? }, group, guessed, isNew, since, knownBy: ids, purse, frozen }",
+      ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
+      "One item's stash state from its own flags, cheap enough for a sheet row: shared (itself or by a bag it is in: inherited), and whether Share / Make private would be offered."),
+    read("canLoot", OPTS(`{ pile: Token|Actor|uuid, ${ACTOR} }`),
+      `{ share: { ok, code, reason? }, carry: { ok, code, reason? }, keep: { ok, code, reason? }, inReach: ids }`,
+      ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
+      "The loot window's three buttons (share: Share the load; carry: I'll carry it; keep: Keep it) with the reason each is grey, by the same checks loot() runs."),
+    read("history", OPTS(`{ ${ACTOR}, limit?: number, everyone?: boolean, party?: ids }`, `limit: at most this many, default 200. ${PARTY}`),
+      "[{ id, at, kind: shared|taken|looted|private|used|gone|told|fund, by, from, to: ids, items: [{ name, quantity }], coins, knownBy: ids }]",
+      ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
+      "The History tab, newest first: only events about things the reader knew at the time, under the names players see. A GM without an actor reads all that concerns the party. by null: a GM did it. "
+      + "fund: from set, coins put in; to set, coins taken out. used: used up; gone: off its carrier's sheet in some other way, and not by a move."),
+    read("inspect", [{ name: "ref", kind: "actor", type: "Actor|Token|uuid|id|exact name", doc: "never a substring" },
+      { name: "opts", type: "{ sceneId?, base?, as? }", optional: true }],
+      "{ actor, root, shared: [{ id, name, group, since, purse, knownBy: ids }], markers: [{ id, name, type }] | null, frozen: number }",
+      ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
+      "Read-only stash state of one actor from its flags, plain JSON, depth ≤ 4. opts.as = a user ref answers with that user's view: only items a character of theirs carries or "
+      + "knows, and markers (D&D Beyond items that left) only for an owner."),
+    read("markers.plan", [{ name: "ref", kind: "actor", type: "Actor|uuid|id|exact name" },
+      { name: "opts", type: "{ ddbCharacter?: object, inventory?: string[] }", optional: true,
+        doc: "only inside the sync's own hook: the ddbCharacter it hands over, or the ids it lists. Without either nothing is cleared as gone" }],
+      "{ remove: [{ item: id, marker: ddbId, name }], clear: [{ marker: ddbId, why: gone|back }] }",
+      ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
+      "For pentaryn-importer's correction pass: the copies a D&D Beyond sync put back of items that were given away, of a stack given in part once the rest is used up (delete them, with the option { pentarynStash: true }), and the "
+      + "markers to drop (delete flags.pentaryn-stash.markers.<ddbId>, only in the sync's own run). Never names a frozen item. Run it after every sync and on every other correction run."),
+    read("selftest", [], "{ ok, checks: [{ label, ok, detail }] }", undefined,
+      "Live smoke checks after a sync: published, hooks, pentaryn-pins there, Item Piles readable, no move left half done, D&D Beyond live sync off on every character."),
+
+    /* ── the window ────────────────────────────────────────────────────── */
+    { path: "open", params: OPTS(`{ ${ACTOR}, tab?: stash|history, toggle?: boolean }`, "toggle: close it when it is open (the key does)"),
+      returns: `Promise<{ ok: true, open: boolean } | ${FAIL}>`, gm: false, writes: false, since: "0.1.0",
+      doc: "Open the party stash on this client." },
+
+    /* ── writes, relayed to the active GM ──────────────────────────────── */
+    write("share", `{ items: Item|uuid | (Item|uuid)[], ${RELAY} }`,
+      "{ ok: true, shared: uuids, unchanged: uuids, refused: [{ item: uuid, code, reason }], knownBy: [{ id, name }] }",
+      [ITEM_FLAG, FREEZE, HISTORY],
+      `Share with party: everyone in reach of the carrier learns of it. ok when at least one is shared now. Refusals: TAKE_IT_OFF (equipped or attuned, itself or something in the bag), NOT_STASHABLE, NOT_CARRIER, ${COMMON}.`),
+    write("unshare", `{ items: Item|uuid | (Item|uuid)[], ${RELAY} }`,
+      "{ ok: true, private: uuids, unchanged: uuids, refused: [{ item: uuid, code, reason }] }",
+      [ITEM_FLAG, HISTORY],
+      `Make private: the carrier (or a GM) only. Clears who knows it, on a bag's contents too; the date and the freeze stay. Refusals: IN_SHARED_BAG (take it out of the bag first), NOT_CARRIER, ${COMMON}.`),
+    write("tell", `{ ${ACTOR}, ${RELAY} }`, "{ ok: true, count, who: [{ id, name }] }",
+      ["flags.pentaryn-stash.knownBy (Item)", HISTORY],
+      `Tell them: everyone in reach learns of every item the actor knows. count 0 when they knew already. Refusals: ${COMMON}.`),
+    write("claim", `{ item: Item|uuid, ${ACTOR}, quantity?: number (default: the whole stack), ${RELAY} }`,
+      "{ ok: true, item: uuid of it now, name, quantity, from: { id, name }, to: { id, name }, over: number }",
+      [ITEM_FLAG, FREEZE, "Item created on the receiver, reduced or deleted on the carrier", "flags.pentaryn-stash.markers (Actor)", INTENT, HISTORY, CHAT],
+      "I'll carry it: move a shared item, or part of a stack, to the actor; it stays shared. over: pounds past their limit (allowed, warned). A GM may name any party member as actor "
+      + "(dragging a row onto a carrier) and is not held by reach, combat or in use. "
+      + `Refusals: ALREADY_TAKEN (data.name: who), NOT_SHARED, ALREADY_YOURS, IN_USE, IN_COMBAT, OUT_OF_REACH (data.reach), NOT_ENOUGH (data.left), WHOLE_BAG, NOT_STASHABLE, ${COMMON}.`),
+    write("loot", `{ pile: Token|Actor|uuid, mode: share|carry|keep, ${ACTOR}, items?: ids|null (null: everything, coins too), ${RELAY} }`,
+      "{ ok: true, mode, got: [{ id, name, items: [{ name, quantity }], coins, over }], left: [{ name, quantity }], emptied: boolean }",
+      [ITEM_FLAG, FREEZE, "Item created on the receivers, reduced or deleted on the pile", "system.currency (Actor, Party Purse)", "Item Piles share data; an emptied pile that deletes itself", INTENT, HISTORY, CHAT],
+      "A loot button. share: Share the load (coins evenly, heavy to the most room, light leaning to its kind; left names what fits nobody). carry: all to the actor, shared, coins in "
+      + "their Party Purse. keep: all to the actor, private, coins in their own purse; tells only the GM; works for any character of the caller's. "
+      + `Refusals: NOT_A_PILE, PILE_LOCKED, PILE_CLOSED, PILE_FAR, NOT_LOOTABLE, ALREADY_LOOTED (one named item is not in the pile any more), EMPTY, both with data.unseen when the GM's client knows of nobody who took it (it may be behind), IN_COMBAT (share only: the looter or anybody it would go to), ${COMMON}.`),
+    write("setGroup", `{ item: Item|uuid, group: potions|arms|magic|gear|treasure|null (null: back to the guess), ${ACTOR}, ${RELAY} }`,
+      "{ ok: true, item: uuid, group }", ["flags.pentaryn-stash.group (Item)"],
+      `Move to…: the group an item shows in, for everyone. Anyone who knows the item may; a GM without a character passes the carrier as actor. Refusals: BAD_GROUP, NOT_SHARED, ${COMMON}.`),
+    write("purse.put", `{ coins: { gp: 5 }, purse?: Item|uuid (default: the actor's own, made when missing), ${ACTOR}, ${RELAY} }`,
+      "{ ok: true, purse: uuid, coins: what is in it now }",
+      ["system.currency (Actor, Party Purse)", ITEM_FLAG, INTENT, HISTORY],
+      `Put coins from the actor's purse into the party fund. Refusals: NO_COINS, NO_PURSE, IN_COMBAT, OUT_OF_REACH, ${COMMON}.`),
+    write("purse.take", `{ coins: { gp: 5 }, purse?: Item|uuid (default: the actor's own), ${ACTOR}, ${RELAY} }`,
+      "{ ok: true, purse: uuid, coins: what is in it now }",
+      ["system.currency (Actor, Party Purse)", INTENT, HISTORY],
+      `Take coins out of the party fund into the actor's purse. Refusals: NO_COINS, NO_PURSE, IN_COMBAT, OUT_OF_REACH, ${COMMON}.`),
+
+    /* ── GM ────────────────────────────────────────────────────────────── */
+    { path: "resume", params: OPTS("{ dryRun?: boolean }"), gm: true, writes: true, dryRun: true, since: "0.1.0",
+      returns: `Promise<{ ok: true, finished: ids, undone: ids } | ${FAIL}>`,
+      sideEffects: ["whatever an unfinished move still needs", INTENT],
+      doc: "Finish or undo moves a reload left half done. The active GM (nobody else may) runs it by itself at login, and when another GM's tab goes." },
+  ],
+  /**
+   * Flag shapes, exactly:
+   *
+   *   Item.flags.pentaryn-stash = {
+   *     shared: true,                     // absent or false: private
+   *     since: 1790000000000,             // ms: looted or first shared, whichever is earlier; never reset, kept when private
+   *     knownBy: { "<root actorId>": true },   // deleted when made private; the carrier always knows
+   *     group: "gear",                    // only after Move to… (MOVE_GROUPS)
+   *     purse: true,                      // only on a Party Purse
+   *     stamp: "<request id>",            // the last move that wrote this quantity or these coins
+   *   }
+   *   Things in a shared bag carry no flag of their own: the bag's counts for them.
+   *
+   *   Actor.flags.pentaryn-stash = {
+   *     stamp: "<request id>",            // the last move that wrote this actor's coins
+   *     met: { "<root actorId>": true },  // who has been in reach once: whose face the window shows. On both; written by the active GM
+   *     markers: { "<ddbId>": { id: "<ddbId>", definitionId: "<id>"|null, name, type, item: "<old item id>", at: ms,
+   *                             away: how many are with somebody else, part: true (only while, or after, the rest stayed here) } },
+   *   }
+   *   ddbId = String(item.flags.ddbimporter.id), the character's D&D Beyond inventory row. The
+   *   importer deletes one with update({ "flags.pentaryn-stash.markers.<ddbId>": _del }).
+   *
+   *   User.flags.pentaryn-stash = {
+   *     intents: { "<request id>": Intent },   // each GM user their own, core/move.mjs Intent; done ones kept ten minutes for repeats.
+   *                                       // Read those of EVERY GM user: the active GM can change half-way
+   *     layout: { by: "kind"|"carrier" },      // the window's switch, each user's own
+   *   }
+   *
+   * Every create, update and delete of a move carries the operation option `pentarynStash: "<request id>"`.
+   */
+  flags: {
+    writes: [
+      "flags.pentaryn-stash.shared", "flags.pentaryn-stash.since", "flags.pentaryn-stash.knownBy", "flags.pentaryn-stash.group",
+      "flags.pentaryn-stash.purse", "flags.pentaryn-stash.stamp", "flags.pentaryn-stash.markers", "flags.pentaryn-stash.met", "flags.pentaryn-stash.intents",
+      "flags.pentaryn-stash.layout", "flags.ddbimporter.ignoreItemImport", "flags.item-piles.sharing",
+    ],
+    reads: [
+      "flags.ddbimporter.id", "flags.ddbimporter.definitionId", "flags.ddbimporter.action", "flags.ddbimporter.ignoreItemImport",
+      "flags.ddbimporter.activeUpdate", "flags.world.idCode", "flags.dnd5e.originalActor", "flags.dnd5e.previousActorIds",
+      "flags.item-piles.sharing",
+      "api:pentaryn-pins.pins", "api:pentaryn-pins.settings",
+    ],
+  },
+  unlisted: [],
+});

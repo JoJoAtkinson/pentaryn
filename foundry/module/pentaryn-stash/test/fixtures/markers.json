@@ -1,0 +1,445 @@
+{
+  "doc": "D&D Beyond marker rows (plan 4). pentaryn-stash runs them against core/markers.mjs planMarkers; pentaryn-importer's test/stash.test.mjs reads this file and holds its own side to it. `items` are Item source data; `inventory` null means: not the sync's own hook. A row's own `flag` is used instead of the common one: `part` markers, a stack handed over in part.",
+  "flag": {
+    "983": {
+      "id": "983",
+      "definitionId": "12",
+      "name": "Rope",
+      "type": "consumable",
+      "item": "oldrope000000000",
+      "at": 1790000000000,
+      "away": 1
+    }
+  },
+  "rows": [
+    {
+      "label": "the sync put a fresh copy back",
+      "items": [
+        {
+          "_id": "fresh",
+          "name": "Rope",
+          "type": "consumable",
+          "flags": {
+            "ddbimporter": {
+              "id": 983,
+              "definitionId": 12
+            }
+          }
+        }
+      ],
+      "inventory": [
+        "983",
+        "984"
+      ],
+      "remove": [
+        "fresh"
+      ],
+      "clear": []
+    },
+    {
+      "label": "corrected to another type since: still that row",
+      "items": [
+        {
+          "_id": "fresh",
+          "name": "Rope (50 ft)",
+          "type": "loot",
+          "flags": {
+            "ddbimporter": {
+              "id": "983",
+              "definitionId": "12"
+            }
+          }
+        }
+      ],
+      "inventory": [
+        "983"
+      ],
+      "remove": [
+        "fresh"
+      ],
+      "clear": []
+    },
+    {
+      "label": "GM login: the copy goes, the marker stays",
+      "items": [
+        {
+          "_id": "fresh",
+          "name": "Rope",
+          "type": "consumable",
+          "flags": {
+            "ddbimporter": {
+              "id": 983
+            }
+          }
+        }
+      ],
+      "inventory": null,
+      "remove": [
+        "fresh"
+      ],
+      "clear": []
+    },
+    {
+      "label": "GM login with nothing there: nothing is cleared",
+      "items": [],
+      "inventory": null,
+      "remove": [],
+      "clear": []
+    },
+    {
+      "label": "D&D Beyond no longer lists it",
+      "items": [],
+      "inventory": [
+        "984"
+      ],
+      "remove": [],
+      "clear": [
+        [
+          "983",
+          "gone"
+        ]
+      ]
+    },
+    {
+      "label": "an empty D&D Beyond inventory lists nothing",
+      "items": [],
+      "inventory": [],
+      "remove": [],
+      "clear": [
+        [
+          "983",
+          "gone"
+        ]
+      ]
+    },
+    {
+      "label": "it was given back: frozen, so kept",
+      "items": [
+        {
+          "_id": "back",
+          "name": "Rope",
+          "type": "consumable",
+          "flags": {
+            "ddbimporter": {
+              "id": 983,
+              "definitionId": 12,
+              "ignoreItemImport": true
+            }
+          }
+        }
+      ],
+      "inventory": [
+        "983"
+      ],
+      "remove": [],
+      "clear": [
+        [
+          "983",
+          "back"
+        ]
+      ]
+    },
+    {
+      "label": "a feature or action with the same number",
+      "items": [
+        {
+          "_id": "feat",
+          "name": "Second Wind",
+          "type": "feat",
+          "flags": {
+            "ddbimporter": {
+              "id": 983
+            }
+          }
+        },
+        {
+          "_id": "fist",
+          "name": "Unarmed Strike",
+          "type": "weapon",
+          "flags": {
+            "ddbimporter": {
+              "id": 983,
+              "action": true
+            }
+          }
+        }
+      ],
+      "inventory": [
+        "983"
+      ],
+      "remove": [],
+      "clear": []
+    },
+    {
+      "label": "the same number, another definition",
+      "items": [
+        {
+          "_id": "other",
+          "name": "Lamp",
+          "type": "consumable",
+          "flags": {
+            "ddbimporter": {
+              "id": 983,
+              "definitionId": 77
+            }
+          }
+        }
+      ],
+      "inventory": [
+        "983"
+      ],
+      "remove": [],
+      "clear": []
+    },
+    {
+      "label": "another item altogether",
+      "items": [
+        {
+          "_id": "lamp",
+          "name": "Rope",
+          "type": "consumable",
+          "flags": {
+            "ddbimporter": {
+              "id": 985,
+              "definitionId": 12
+            }
+          }
+        },
+        {
+          "_id": "plain",
+          "name": "Rope",
+          "type": "consumable"
+        }
+      ],
+      "inventory": [
+        "983"
+      ],
+      "remove": [],
+      "clear": []
+    },
+    {
+      "label": "part of a stack given, the rest still here, frozen: both stay",
+      "flag": {
+        "990": {
+          "id": "990",
+          "definitionId": "40",
+          "name": "Potion of Healing",
+          "type": "consumable",
+          "item": "oldpotion0000000",
+          "at": 1790000000000,
+          "away": 3,
+          "part": true
+        }
+      },
+      "items": [
+        {
+          "_id": "oldpotion0000000",
+          "name": "Potion of Healing",
+          "type": "consumable",
+          "system": {
+            "quantity": 2
+          },
+          "flags": {
+            "ddbimporter": {
+              "id": 990,
+              "definitionId": 40,
+              "ignoreItemImport": true
+            }
+          }
+        }
+      ],
+      "inventory": [
+        "990"
+      ],
+      "remove": [],
+      "clear": []
+    },
+    {
+      "label": "part given, the rest used up, the sync put the whole stack back",
+      "flag": {
+        "990": {
+          "id": "990",
+          "definitionId": "40",
+          "name": "Potion of Healing",
+          "type": "consumable",
+          "item": "oldpotion0000000",
+          "at": 1790000000000,
+          "away": 3,
+          "part": true
+        }
+      },
+      "items": [
+        {
+          "_id": "fresh",
+          "name": "Potion of Healing",
+          "type": "consumable",
+          "system": {
+            "quantity": 5
+          },
+          "flags": {
+            "ddbimporter": {
+              "id": 990,
+              "definitionId": 40
+            }
+          }
+        }
+      ],
+      "inventory": [
+        "990"
+      ],
+      "remove": [
+        "fresh"
+      ],
+      "clear": []
+    },
+    {
+      "label": "part given, the rest used up, GM login: the copy goes, the marker stays",
+      "flag": {
+        "990": {
+          "id": "990",
+          "definitionId": "40",
+          "name": "Potion of Healing",
+          "type": "consumable",
+          "item": "oldpotion0000000",
+          "at": 1790000000000,
+          "away": 3,
+          "part": true
+        }
+      },
+      "items": [
+        {
+          "_id": "fresh",
+          "name": "Potion of Healing",
+          "type": "consumable",
+          "system": {
+            "quantity": 5
+          },
+          "flags": {
+            "ddbimporter": {
+              "id": 990,
+              "definitionId": 40
+            }
+          }
+        }
+      ],
+      "inventory": null,
+      "remove": [
+        "fresh"
+      ],
+      "clear": []
+    },
+    {
+      "label": "part given, some came back as another item: it is the rest now",
+      "flag": {
+        "990": {
+          "id": "990",
+          "definitionId": "40",
+          "name": "Potion of Healing",
+          "type": "consumable",
+          "item": "oldpotion0000000",
+          "at": 1790000000000,
+          "away": 3,
+          "part": true
+        }
+      },
+      "items": [
+        {
+          "_id": "cameback",
+          "name": "Potion of Healing",
+          "type": "consumable",
+          "system": {
+            "quantity": 1
+          },
+          "flags": {
+            "ddbimporter": {
+              "id": 990,
+              "definitionId": 40,
+              "ignoreItemImport": true
+            }
+          }
+        }
+      ],
+      "inventory": null,
+      "remove": [],
+      "clear": []
+    },
+    {
+      "label": "part given, the rest unfrozen by hand: never taken for a sync's copy",
+      "flag": {
+        "990": {
+          "id": "990",
+          "definitionId": "40",
+          "name": "Potion of Healing",
+          "type": "consumable",
+          "item": "oldpotion0000000",
+          "at": 1790000000000,
+          "away": 3,
+          "part": true
+        }
+      },
+      "items": [
+        {
+          "_id": "oldpotion0000000",
+          "name": "Potion of Healing",
+          "type": "consumable",
+          "system": {
+            "quantity": 2
+          },
+          "flags": {
+            "ddbimporter": {
+              "id": 990,
+              "definitionId": 40
+            }
+          }
+        }
+      ],
+      "inventory": [
+        "990"
+      ],
+      "remove": [],
+      "clear": []
+    },
+    {
+      "label": "part given, D&D Beyond no longer lists it",
+      "flag": {
+        "990": {
+          "id": "990",
+          "definitionId": "40",
+          "name": "Potion of Healing",
+          "type": "consumable",
+          "item": "oldpotion0000000",
+          "at": 1790000000000,
+          "away": 3,
+          "part": true
+        }
+      },
+      "items": [
+        {
+          "_id": "oldpotion0000000",
+          "name": "Potion of Healing",
+          "type": "consumable",
+          "system": {
+            "quantity": 2
+          },
+          "flags": {
+            "ddbimporter": {
+              "id": 990,
+              "definitionId": 40,
+              "ignoreItemImport": true
+            }
+          }
+        }
+      ],
+      "inventory": [
+        "983"
+      ],
+      "remove": [],
+      "clear": [
+        [
+          "990",
+          "gone"
+        ]
+      ]
+    }
+  ]
+}

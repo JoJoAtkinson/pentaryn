@@ -1,0 +1,80 @@
+/*
+ * Pentaryn Drop Bin — the party stash's buttons in Item Piles' loot window (stash-ui.mjs).
+ *
+ * Every rule needs a .pd-… class that only stash-ui.mjs sets, so without pentaryn-stash nothing here
+ * matches. Item Piles' own controls (Split, Take All, a row's Take and its quantity box) are hidden, not
+ * removed: Svelte owns them. adjustments.yml: itempiles-dropbin-stash-window.
+ */
+
+.pd-loot-stash:not([hidden]) {
+  display: flex;
+  flex: 1 0 100%;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.pd-loot-stash > button {
+  flex: 1;
+}
+
+.pd-stash-window footer.sheet-footer > button:has(> i.fa-handshake),
+.pd-stash-window footer.sheet-footer > button:has(> i.fa-fist-raised),
+.pd-stash-rows footer.sheet-footer > button:has(> i.fa-save),
+.pd-stash-rows.pd-stash-heap a.item-piles-clickable:has(> i.fa-plus),
+.pd-stash-rows .item-piles-item-row > .item-piles-item-take-button {
+  display: none;
+}
+
+/* the name already says (x5); coins without that keep their number, without the box to type in */
+.pd-stash-rows .item-piles-item-row:has(.item-piles-name .item-piles-small-text) > .item-piles-quantity-container,
+.pd-stash-rows .item-piles-item-row .item-piles-quantity-container input {
+  display: none;
+}
+
+/* Item Piles greys a row whose share this character has had; the stash knows no shares */
+.pd-stash-rows .item-piles-item-row.item-piles-disabled[data-pd-item-uuid]:not(.pd-loot-gone) {
+  opacity: 1;
+  background-color: transparent;
+}
+
+.pd-loot-more {
+  display: none;
+}
+
+/* the item, then Take… at the end of its line: Item Piles wraps a row and lets its first part not shrink */
+.pd-stash-rows .item-piles-item-row[data-pd-item-uuid] {
+  flex-wrap: nowrap;
+}
+
+/* its flex is an inline style, so the room for the button is kept by a width; a long name wraps */
+.pd-stash-rows .item-piles-item-row[data-pd-item-uuid]:not(.pd-loot-gone) > :first-child {
+  max-width: calc(100% - 5rem);
+}
+
+.pd-stash-rows .item-piles-item-row[data-pd-item-uuid] .item-piles-name {
+  min-width: 0;
+}
+
+.pd-stash-rows .item-piles-item-row[data-pd-item-uuid] .item-piles-name-container p {
+  flex: 0 1 auto;
+}
+
+.pd-stash-rows .item-piles-item-row[data-pd-item-uuid] .item-piles-name-container .item-piles-small-text {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.pd-stash-rows .item-piles-item-row:not(.pd-loot-gone) > .pd-loot-more {
+  display: block;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 4rem;
+  height: 22px;
+  padding: 1px 6px;
+  margin: 3px;
+  line-height: inherit;
+}
+
+.pd-loot-off {
+  opacity: 0.6;
+}

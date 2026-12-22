@@ -51,7 +51,7 @@ function applyToSnapshot(snap, plan) {
 }
 
 test("the rule table: ids in run order, each with label and doc", () => {
-  assert.deepEqual(RULES.map(r => r.id), ["apparel-as-equipment", "freecast-innate", "cast-self-uses", "stale-cast-cache", "transmuters-stone",
+  assert.deepEqual(RULES.map(r => r.id), ["stash-given-away", "apparel-as-equipment", "freecast-innate", "cast-self-uses", "stale-cast-cache", "transmuters-stone",
     "reaction-expiry", "large-form-size", "activity-effect-levels", "upcast-target-counts"]);
   for (const r of RULES) {
     assert.equal(typeof r.match, "function", r.id);

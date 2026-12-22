@@ -10,23 +10,23 @@
  * `MODULE` is defined once, in loot-core.mjs (the legacy suite imports it from there).
  */
 
-import { MODULE, LOOTABLE_TYPES, lootAllState, showEye, eyePlacement } from "./loot-core.mjs";
+import { MODULE, LOOTABLE_TYPES, LOOT_MODES, lootAllState, stashLootGate, showEye, eyePlacement } from "./loot-core.mjs";
 import {
-  DIR, FILE, DEDUPE_MS, MIRROR_DEBOUNCE_MS, ledgerKB, dedupeKey, duplicateOfTail, appendEntry, isEntryShape, isPlausibleSender, makeEntry, normaliseDeltas, listLast, findEntry,
+  DIR, FILE, DEDUPE_MS, MIRROR_DEBOUNCE_MS, ledgerKB, STASH_OPTION, dedupeKey, duplicateOfTail, appendEntry, isEntryShape, isPlausibleSender, makeEntry, normaliseDeltas, listLast, findEntry,
   briefOf, searchLog, shouldCaptureDelete, restoreTarget, pileScene, resolvePile, dropReplacesTail, movedSourceId, takeMoved, rememberTransfer, TRANSFERS_KEPT,
 } from "./ledger-core.mjs";
 import { pinnedEntryIds } from "./lib/pins.mjs";
 
 // Imported, then exported by name (not `export … from`), so the import-graph tools see both files.
 export {
-  MODULE, LOOTABLE_TYPES, lootAllState, showEye, eyePlacement,
-  DIR, FILE, DEDUPE_MS, MIRROR_DEBOUNCE_MS, ledgerKB, dedupeKey, duplicateOfTail, appendEntry, isEntryShape, isPlausibleSender, makeEntry, normaliseDeltas, listLast, findEntry,
+  MODULE, LOOTABLE_TYPES, LOOT_MODES, lootAllState, stashLootGate, showEye, eyePlacement,
+  DIR, FILE, DEDUPE_MS, MIRROR_DEBOUNCE_MS, ledgerKB, STASH_OPTION, dedupeKey, duplicateOfTail, appendEntry, isEntryShape, isPlausibleSender, makeEntry, normaliseDeltas, listLast, findEntry,
   briefOf, searchLog, shouldCaptureDelete, restoreTarget, pileScene, resolvePile, dropReplacesTail, movedSourceId, takeMoved, rememberTransfer, TRANSFERS_KEPT,
 };
 
 export const SHORT = "dropbin";
 export const NS = "dropbin";
-export const VERSION = "0.4.5";                        // === module.json version (a test pins it)
+export const VERSION = "0.5.0";                        // === module.json version (a test pins it)
 export const CONTRACT = "pentaryn-dropbin/api@1";
 export const I18N = "PENTARYN_DROPBIN";
 export const CSS = "pd-";

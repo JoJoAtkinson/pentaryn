@@ -7,12 +7,15 @@
  * Reads only `_source` data (never derived data, which dnd5e and active effects change). Writes are
  * batched: one `updateEmbeddedDocuments("Item")` for every plain item update, one Item update per type
  * change (a type change cannot be batched with others), one effect create per item, one effect update
- * batch per item, one `deleteEmbeddedDocuments("Item")` for every stale cached spell copy, one actor
- * update that carries the base-data resets and the correction stamp together.
+ * batch per item, one `deleteEmbeddedDocuments("Item")` for every stale cached spell copy (and its own
+ * for the party stash's removals, with the option pentarynStash), one actor update that carries the
+ * base-data resets, the dropped stash markers and the correction stamp together.
  */
 
-import { PHB_SPELLS, STAMP_KEY, STAMP_PATH, spellUuidsNeeded } from "./ddb-core.mjs";
+import { PHB_SPELLS, STAMP_KEY, STAMP_PATH, STASH, spellUuidsNeeded } from "./ddb-core.mjs";
 import { MODULE } from "./importer-core.mjs";
+import { flagPath } from "./lib/flags.mjs";
+import { apiOf } from "./lib/publish.mjs";
 
 const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const sourceOf = doc => doc?._source ?? (typeof doc?.toObject === "function" ? doc.toObject() : doc);
@@ -115,6 +118,26 @@ export async function lookupsFor(snap, { g = globalThis } = {}) {
 }
 
 /**
+ * What the party stash says about this actor (ddb-core's `actor.stash`), or null without the stash.
+ * Only the sync's own run (`synced`) hands it the D&D Beyond character the sync fetched, and only that
+ * run drops markers: a GM-login sweep, the API and a relay delete the copies and keep every marker.
+ * A stash that throws is reported in `error`, never thrown: the other rules still run.
+ * @param {Actor} actor
+ * @param {{ synced?: boolean, ddbCharacter?: object, g?: object }} [opts]
+ * @returns {Promise<{ remove: object[], clear: object[], error?: string } | null>}
+ */
+export async function stashPlanOf(actor, { synced = false, ddbCharacter, g = globalThis } = {}) {
+  const plan = apiOf(STASH, { g })?.markers?.plan;
+  if (typeof plan !== "function") return null;
+  try {
+    const out = await plan(actor, synced && ddbCharacter ? { ddbCharacter } : {});
+    return { remove: out?.remove ?? [], clear: synced ? out?.clear ?? [] : [] };
+  } catch (err) {
+    return { remove: [], clear: [], error: String(err?.message ?? err) };
+  }
+}
+
+/**
  * Carry out a plan on the live actor. Never throws for one failed write: each failure lands in
  * `errors` and the rest still run. The stamp goes on only when nothing failed, so the next GM-ready
  * sweep retries a partial run.
@@ -178,17 +201,24 @@ export async function applyPlan(actor, plan, stamp) {
   }
 
   const deletes = plan.changes.filter(c => c.op === "deleteItem" && actor.items.get(c.itemId));
-  if (deletes.length) {
+  let removalFailed = false;
+  for (const stash of [true, false]) {
+    const group = deletes.filter(c => !!c.stash === stash);
+    if (!group.length) continue;
     try {
-      await deleteItems(actor, [...new Set(deletes.map(c => c.itemId))]);
-      applied.push(...deletes.map(say));
+      // pentaryn-dropbin's ledger skips a delete that carries pentarynStash: a move, not a loss
+      await deleteItems(actor, [...new Set(group.map(c => c.itemId))], stash ? { pentarynStash: true } : undefined);
+      applied.push(...group.map(say));
     } catch (err) {
+      removalFailed ||= stash;
       errors.push(`item deletes: ${err?.message ?? err}`);
     }
   }
 
-  const actorChanges = plan.changes.filter(c => c.op === "updateActor");
-  const data = Object.assign({}, ...actorChanges.map(c => c.data));
+  // a copy that could not be deleted keeps its marker, or nothing would name it again
+  const clears = removalFailed ? [] : plan.changes.filter(c => c.op === "clearMarker");
+  const actorChanges = [...plan.changes.filter(c => c.op === "updateActor"), ...clears];
+  const data = Object.assign({}, ...actorChanges.map(c => c.data ?? { [flagPath(STASH, `markers.${c.marker}`)]: _del }));
   const stamped = !!stamp && !errors.length;
   if (stamped) data[STAMP_PATH] = stamp;
   if (Object.keys(data).length) {
@@ -211,12 +241,12 @@ const isMissing = err => /does not exist/i.test(String(err?.message ?? err));
  * exist" refusal (the item went between the check and the server) counts as done: what is left is
  * tried once more, and a second "does not exist" is success too. Any other error is thrown.
  */
-async function deleteItems(actor, ids) {
+async function deleteItems(actor, ids, options) {
   for (let attempt = 0; attempt < 2; attempt++) {
     const live = ids.filter(id => actor.items.get(id));
     if (!live.length) return;
     try {
-      await actor.deleteEmbeddedDocuments("Item", live);
+      await actor.deleteEmbeddedDocuments("Item", live, ...(options ? [options] : []));
       return;
     } catch (err) {
       if (!isMissing(err)) throw err;

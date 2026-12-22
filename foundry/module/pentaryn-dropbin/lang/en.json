@@ -7,6 +7,25 @@
       "empty": "Nothing left to take.",
       "failed": "Loot all failed. The GM's client must be connected; see the console."
     },
+    "stashLoot": {
+      "share": "Share the load",
+      "carry": "I'll carry it",
+      "keep": "Keep it",
+      "shareTip": "Split between everyone in reach, by who can carry it. It goes in the party stash; coins are split evenly.",
+      "carryTip": "You carry it for the party. It goes in the party stash; coins go in the Party Purse.",
+      "keepTip": "Yours alone, not shared with the party. Coins go in your own purse.",
+      "take": "Take…",
+      "refused": "{label}: {reason}",
+      "notLootable": "That cannot be taken from here.",
+      "left": "Left behind: {items}",
+      "over": "{name} is now {over} lb over the carrying limit.",
+      "amount": "{quantity} × {name}",
+      "failed": "That did not work. Look before you try again; the console says more."
+    },
+    "drag": {
+      "stash": "Dragging does not take it. Press Take… on it, and choose: share it, carry it for the party, or keep it.",
+      "window": "Dragging does not take it. Use the buttons in its window."
+    },
     "restore": {
       "gmOnly": "Only the GM can restore from the drop bin.",
       "noEntry": "Drop bin: no entry #{n}.",

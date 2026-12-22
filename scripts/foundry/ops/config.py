@@ -330,6 +330,13 @@ MODULES = {
         # pure; the glue suites drive the Dice So Nice sidebar helpers on a synthetic tab and dice3d.
         check=ALL_GATES,
     ),
+    "stash": ModuleSpec(
+        "pentaryn-stash",
+        # node-test: core/*.mjs behind the stash-core.mjs barrel (reach, the split, who knows, what may be
+        # claimed, exactly-once moves) is pure; the glue suites run the moves over a simulated server with
+        # several tabs, and every flow from a press in one window to the other players' windows.
+        check=ALL_GATES,
+    ),
     # The actor pipeline stages this one, not module-sync (which refuses it by name) —
     # but the static gates are free and it is real code, so it gets them.
     # node-test: test/run.mjs (the blueprint's fixed body) runs the characterisation suites

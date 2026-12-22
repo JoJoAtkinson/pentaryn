@@ -165,6 +165,18 @@
   },
   {
     "kind": "on",
+    "name": "pentaryn-stash.changed"
+  },
+  {
+    "kind": "on",
+    "name": "dropActorSheetData"
+  },
+  {
+    "kind": "on",
+    "name": "dnd5e.dropItemSheetData"
+  },
+  {
+    "kind": "on",
     "name": "item-piles-renderPileItem"
   },
   {

@@ -2,7 +2,7 @@
   "id": "pentaryn-importer",
   "title": "Pentaryn Importer",
   "description": "Headless importer for generated Pentaryn NPC Actors (game.pentaryn.import(), see foundry/CONTRACT.md), and DDB corrections: re-applies the table's fixes to D&D Beyond characters after every ddb-importer sync (one world setting, no UI).",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "compatibility": {
     "minimum": "14",
     "verified": "14"
@@ -31,6 +31,13 @@
           "minimum": "6.0.0",
           "verified": "6.1.1"
         }
+      }
+    ],
+    "recommends": [
+      {
+        "id": "pentaryn-stash",
+        "type": "module",
+        "reason": "After a D&D Beyond sync, deletes the copies it put back of items given away in the party stash; without it that step is skipped."
       }
     ]
   },

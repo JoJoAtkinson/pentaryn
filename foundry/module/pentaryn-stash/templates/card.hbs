@@ -1,0 +1,17 @@
+<div class="pst-card">
+  <header class="pst-card-head">
+    <img class="pst-card-img" src="{{img}}" alt="">
+    <div>
+      <h2 class="pst-card-name">{{name}}{{#if code}} <span class="pst-code">{{code}}</span>{{/if}}</h2>
+      <p class="pst-card-meta">{{#if group}}{{group}} · {{/if}}{{weight}}{{#if quantity}} · {{quantity}}{{/if}}</p>
+      {{#if carrier}}<p class="pst-card-meta">{{carrier}}</p>{{/if}}
+    </div>
+  </header>
+  {{#if contents.length}}
+  <section class="pst-card-inside">
+    <h3>{{contentsTitle}}</h3>
+    <ul>{{#each contents}}<li><img src="{{img}}" alt=""> <span>{{name}}</span>{{#if quantity}} <span>{{quantity}}</span>{{/if}}</li>{{/each}}</ul>
+  </section>
+  {{/if}}
+  {{#if description}}<div class="pst-card-text">{{{description}}}</div>{{else}}<p class="pst-card-text pst-empty">{{noDescription}}</p>{{/if}}
+</div>

@@ -46,11 +46,13 @@ of lingering as Expired, and a Goliath's Large Form that grows the token. Nothin
 remember: the fixes land before the sheet is next opened, and come back after every re-sync. The GMs get
 one whispered chat line listing what changed (nothing when nothing changed).
 
+**The party stash (1.5.0, with `pentaryn-stash` active).** A D&D Beyond item given away is still on D&D Beyond, so a sync puts a copy back (of a stack given in part, only once the rest is used up): the corrections delete it ("<item>: the sync's copy removed"), with the option `pentarynStash` so dropbin's ledger does not log a loss, and move anything left inside a removed bag out of it. The stash names the copies (`markers.plan`). A marker is dropped only by the sync's own run, against the inventory that sync handed over (`ddbCharacter`) or because the item is back; the GM-login sweep, a version bump, the API and a relay delete copies and keep every marker. Without the stash, or with no marker, nothing changes.
+
 ## Settings
 
 | Key | Scope | Default | Does |
 |---|---|---|---|
-| `ddbCorrections` | world | on | the automatic DDB corrections (after a sync, and the GM-ready sweep). Read live. `ddbCorrections.apply` runs regardless |
+| `ddbCorrections` | world | on | the automatic DDB corrections (after a sync, and the GM-ready sweep), the party stash clean-up included: off, a sync's copies of given-away items stay. Read live. `ddbCorrections.apply` runs regardless |
 
 ## API — game.pentaryn.importer
 
@@ -141,7 +143,9 @@ in the same run is left to dnd5e, which deletes the old copy itself), Item field
 darkvision / CON-save proficiency while they are still the stone's (darkvision left, with a note,
 when another feature evidently grants it), and the stamp
 `flags.pentaryn-importer.ddbCorrections = { importId, at, version, changes }` (written only by a run
-with no errors). A whispered ChatMessage to the GMs when something changed.
+with no errors, and only when the party stash answered). A whispered ChatMessage to the GMs when something changed.
+
+With `pentaryn-stash`: deletion of the copies it names (their own delete, option `pentarynStash`), `system.container` of what stays when its bag is one of them, and, in the sync's own run only, the removal of `flags.pentaryn-stash.markers.<ddbId>` (kept when that delete failed).
 
 Each guarantee is an active check: `{cache: "no-cache"}` on the fetch (`express.static` would serve
 the previous build); the three-way version gate (JSON, `module.json` `flags.pentaryn`, live game),
@@ -156,7 +160,7 @@ JSON differs between Python and JS).
 ## Flags other modules read
 
 No other module reads `flags.pentaryn.*` (the generator writes them, the importer reads them back) or
-`flags.pentaryn-importer.ddbCorrections`. The importer reads `flags.ddbimporter.importId` and the
+`flags.pentaryn-importer.ddbCorrections`. The stash's markers are read through `pentaryn-stash`'s `markers.plan`, never off the actor. The importer reads `flags.ddbimporter.importId` and the
 freeze flag `ignoreItemImport` (ddb-importer's), dnd5e's `flags.dnd5e.cachedFor` on cached spell
 copies, and `flags.pentaryn-riders.stone` (its own effects' key).
 
@@ -275,7 +279,7 @@ so the next run retries it. An empty diff is a real no-op and still counts as up
 | `documents-adapter.mjs` | Foundry glue: fetch, gate/lint refusals, readback assertions, writes, summary, the logger |
 | `api-manifest.mjs` | the API rows (pure data) |
 | `settings.mjs` | `SETTINGS` (`ddbCorrections`), `setting()` |
-| `ddb-core.mjs` | pure: the DDB-correction rules, `planCorrections`, the stamp |
+| `ddb-core.mjs` | pure: the DDB-correction rules (the party stash's removals among them), `planCorrections`, the stamp |
 | `ddb-adapter.mjs` | a live Actor → the rules' snapshot, the lookups (spells, PHB index), the writes |
 | `ddb-corrections.mjs` | feature: the ddb-importer listener, the relay, the GM-ready sweep, the summary |
 | `api.mjs` | `importActors`, `buildApiFor`, `legacyRoot`, `selftest` |
@@ -285,7 +289,7 @@ so the next run retries it. An empty diff is a real no-op and still counts as up
 
 From this folder: `node test/run.mjs` (also `make foundry-importer-check`). `core.test` runs every
 table against the verbatim oracle (`test/fixtures/legacy-importer.mjs`) and the core;
-`ddb-core.test` (bare) and `ddb.test` cover the DDB corrections; `glue.test` and `write.test` load the entry under the kit's Foundry stub and pin toasts, console
+`ddb-core.test` (bare) and `ddb.test` cover the DDB corrections; `stash.test` runs the party stash clean-up against `../pentaryn-stash`'s real planner, API and shared marker rows; `glue.test` and `write.test` load the entry under the kit's Foundry stub and pin toasts, console
 lines, results and Document writes; `hooks`, `api`, `i18n`, `version-gate` and `sites` cover the
 rest; `index` pins the slug index. One golden at a time: `GOLDEN_UPDATE=1 node --test test/<file>.test.mjs`,
 then read the diff. `node test/bench.mjs` prints the slug-lookup timing curve (index vs the old per-entry scan).

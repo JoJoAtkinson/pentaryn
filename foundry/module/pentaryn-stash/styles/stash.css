@@ -1,0 +1,489 @@
+/*
+ * Pentaryn Stash — every selector sits under .pentaryn-stash or the module's prefix (.pst-…),
+ * so nothing here can restyle another package's DOM. Colours come from core's variables and from
+ * currentColor mixes, so light and dark themes both read. No !important in new rules.
+ *
+ * Every line under the load strip and every row has a FIXED height: a change of reach recolours and
+ * rewords, it never moves a row.
+ */
+
+/* red words: core's red is a bar's colour, too dark to read as text on the dark theme */
+.pentaryn-stash { --pst-red-text: #a80c0c; }
+.theme-dark .pentaryn-stash,
+.pentaryn-stash.theme-dark { --pst-red-text: #ff7b7b; }
+.pentaryn-stash.theme-light { --pst-red-text: #a80c0c; }
+
+.pentaryn-stash .pst-out {
+  color: var(--color-text-secondary);
+}
+.pentaryn-stash .pst-plain {
+  display: block;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1.2;
+  text-align: left;
+}
+
+/* ── the window: strip, tools, then the list takes what is left and scrolls ── */
+
+/* narrower than this the rows say nothing any more; core keeps a dragged window to it */
+.pentaryn-stash.pst-window {
+  min-width: 480px;
+  min-height: 320px;
+}
+.pentaryn-stash.pst-window .window-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  overflow: hidden;
+  padding: 0.5rem;
+}
+.pentaryn-stash .pst-top,
+.pentaryn-stash .pst-tools {
+  flex: 0 0 auto;
+}
+.pentaryn-stash .pst-list {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* ── load strip ── */
+
+.pentaryn-stash .pst-strip {
+  display: flex;
+  gap: 0.5rem;
+  min-height: 3.6rem;   /* no fixed height: when it has to scroll, the scrollbar goes under the names, not over them */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+.pentaryn-stash .pst-member {
+  flex: 1 1 4rem;   /* a big party gets narrower portraits, never a strip that scrolls the party bar away */
+  min-width: 2.2rem;
+  max-width: 7rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.pentaryn-stash .pst-member.pst-out { opacity: 0.45; }
+/* who was out of reach when the window opened, after the party's bar: a small face, the name is in its tooltip */
+.pentaryn-stash .pst-member.pst-far {
+  flex: 0 1 2.2rem;
+  min-width: 1.8rem;
+}
+.pentaryn-stash .pst-member.pst-far .pst-who { visibility: hidden; }
+.pentaryn-stash .pst-face {
+  flex: 0 0 auto;
+  width: 1.8rem;
+  height: 1.8rem;
+  border: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.pentaryn-stash i.pst-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pentaryn-stash .pst-who {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--font-size-12, 12px);
+  line-height: 1.25;
+}
+.pentaryn-stash .pst-bar {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 20%, transparent);
+}
+.pentaryn-stash .pst-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--color-level-success, #3b8a4a);
+}
+.pentaryn-stash .pst-bar.pst-warn > span { background: var(--color-level-warning, #d97a18); }
+.pentaryn-stash .pst-bar.pst-over > span { background: var(--color-level-error, #c62f2f); }
+.pentaryn-stash .pst-bar.pst-none > span { visibility: hidden; }
+.pentaryn-stash .pst-line {
+  height: 1.5rem;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 1.5rem;
+  font-size: var(--font-size-13, 13px);
+}
+.pentaryn-stash .pst-overs {
+  color: var(--pst-red-text);
+  font-weight: bold;
+}
+.pentaryn-stash .pst-status {
+  font-style: italic;
+  color: var(--color-text-secondary);
+}
+/* History says nothing about reach or loads: no empty lines above it */
+.pentaryn-stash .pst-top.pst-on-history .pst-line { display: none; }
+.pentaryn-stash .pst-tell button {
+  display: inline-block;
+  width: auto;
+  min-height: 0;
+  height: 1.4rem;
+  line-height: 1.2;
+  padding: 0 0.5rem;
+}
+.pentaryn-stash .pst-message {
+  margin: 1rem 0;
+  text-align: center;
+}
+
+/* ── tabs, search, switch ── */
+
+.pentaryn-stash .pst-tools {
+  display: flex;
+  flex-wrap: wrap;   /* a narrow window puts the switch on a line of its own */
+  align-items: center;
+  gap: 0.35rem;
+}
+.pentaryn-stash .pst-tools .pst-tab {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 0 0.6rem;
+}
+.pentaryn-stash .pst-tools .pst-tab[aria-selected="true"] {
+  outline: 2px solid var(--color-text-hyperlink, #5a4bc4);
+  outline-offset: -2px;
+}
+.pentaryn-stash .pst-tools .pst-search {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+.pentaryn-stash .pst-switch {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+.pentaryn-stash .pst-switch label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  cursor: pointer;
+}
+.pentaryn-stash .pst-tools.pst-on-history .pst-search,
+.pentaryn-stash .pst-tools.pst-on-history .pst-switch {
+  visibility: hidden;
+}
+
+/* ── sections and rows ── */
+
+.pentaryn-stash .pst-head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 1.8rem;
+  padding: 0 0.25rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  font-weight: bold;
+}
+.pentaryn-stash .pst-head .pst-face {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+.pentaryn-stash .pst-head-load {
+  font-weight: normal;
+}
+.pentaryn-stash .pst-head.pst-over .pst-head-load {
+  color: var(--pst-red-text);
+}
+.pentaryn-stash .pst-rows,
+.pentaryn-stash .pst-contents,
+.pentaryn-stash .pst-history,
+.pentaryn-stash .pst-card-inside ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pentaryn-stash .pst-item,
+.pentaryn-stash .pst-inner,
+.pentaryn-stash .pst-history li,
+.pentaryn-stash .pst-card-inside li { margin: 0; }
+.pentaryn-stash .pst-row,
+.pentaryn-stash .pst-inner {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 2.7rem;
+  padding: 0 0.25rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  cursor: pointer;
+}
+.pentaryn-stash .pst-inner {
+  padding-left: 3rem;
+}
+.pentaryn-stash .pst-row:hover,
+.pentaryn-stash .pst-inner:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.pentaryn-stash .pst-open {
+  flex: 0 0 1rem;
+  text-align: center;
+}
+.pentaryn-stash .pst-icon {
+  flex: 0 0 2rem;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  object-fit: contain;
+}
+.pentaryn-stash .pst-row.pst-out .pst-icon,
+.pentaryn-stash .pst-row.pst-out .pst-carrier,
+.pentaryn-stash .pst-inner.pst-out .pst-icon {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.pentaryn-stash .pst-text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* only the name gives way to a narrow row: its code and how many there are stay */
+.pentaryn-stash .pst-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+}
+.pentaryn-stash .pst-title > .pst-code,
+.pentaryn-stash .pst-title > .pst-qty { flex: 0 0 auto; }
+.pentaryn-stash .pst-name {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.pentaryn-stash .pst-name,
+.pentaryn-stash .pst-sub {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pentaryn-stash .pst-sub {
+  font-size: var(--font-size-12, 12px);
+  color: var(--color-text-secondary);
+}
+.pentaryn-stash .pst-reason {
+  font-style: italic;
+}
+.pentaryn-stash .pst-code {
+  padding: 0 0.25rem;
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  border-radius: 3px;
+  font-family: var(--font-monospace, monospace);
+  font-size: var(--font-size-11, 11px);
+}
+.pentaryn-stash .pst-new-slot {
+  flex: 0 0 2.4rem;
+  text-align: center;
+}
+.pentaryn-stash .pst-new {
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  font-size: var(--font-size-11, 11px);
+  font-weight: bold;
+  color: #ffffff;
+  background: #5b3fb0;
+}
+.pentaryn-stash .pst-eye-slot {
+  flex: 0 0 1.2rem;
+  text-align: center;
+}
+/* the purse's own two buttons stand before the pill, so eye, portrait and the last button line up in every row */
+.pentaryn-stash .pst-purse {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.25rem;
+}
+.pentaryn-stash .pst-actions {
+  display: flex;
+  flex: 0 0 6.5rem;
+  justify-content: flex-end;
+}
+.pentaryn-stash .pst-purse button,
+.pentaryn-stash .pst-actions button {
+  width: auto;
+  min-height: 0;
+  height: 1.8rem;
+  line-height: 1.2;
+  padding: 0 0.5rem;
+  white-space: nowrap;
+}
+.pentaryn-stash .pst-purse button { padding: 0 0.35rem; }
+.pentaryn-stash .pst-purse button:disabled,
+.pentaryn-stash .pst-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.pentaryn-stash .pst-empty {
+  margin: 1rem 0;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+/* ── history ── */
+
+.pentaryn-stash .pst-history li {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.25rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+.pentaryn-stash .pst-history time {
+  flex: 0 0 7.5rem;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-12, 12px);
+}
+
+/* ── the description card and the questions ── */
+
+.pentaryn-stash.pst-card-window .window-content {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.pentaryn-stash .pst-card-head {
+  display: flex;
+  gap: 0.6rem;
+}
+.pentaryn-stash .pst-card-img {
+  flex: 0 0 4rem;
+  width: 4rem;
+  height: 4rem;
+  object-fit: contain;
+}
+.pentaryn-stash .pst-card-name {
+  margin: 0;
+  border: 0;
+  font-size: var(--font-size-18, 18px);
+}
+.pentaryn-stash .pst-card-meta {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+.pentaryn-stash .pst-card-inside li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.pentaryn-stash .pst-card-inside img {
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 0;
+}
+/* foundry-mcp-bridge's unscoped .form-footer rule (enhanced-creature-index.css, module.css) puts a black bar behind
+   every dialog's buttons, and in the light theme their words are black too */
+.pentaryn-stash.pst-ask .form-footer {
+  padding: 0;
+  border-top: 0;
+  background: none;
+}
+.pentaryn-stash .pst-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.pentaryn-stash .pst-coins {
+  display: flex;
+  gap: 0.35rem;
+}
+.pentaryn-stash .pst-coins label {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+}
+.pentaryn-stash .pst-coins input {
+  width: 100%;
+}
+
+/* ── our whispered chat lines: whom they went to is longer than what they say ── */
+
+.chat-message:has(.pst-chat) .message-header .whisper-to,
+.chat-message:has(.pst-chat) .message-header .name-stacked .subtitle {
+  display: none;
+}
+
+/* ── the character sheet: the header button and the row icon (elements this module creates) ── */
+
+.pst-share.pentaryn-stash {
+  flex: 0 0 auto;
+  width: 1.6rem;
+  height: 1.6rem;
+  min-height: 0;
+  margin: 0 0.15rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font-size: var(--font-size-12, 12px);
+  opacity: 0.3;
+  cursor: pointer;
+}
+.pst-share.pentaryn-stash:hover,
+.pst-share.pentaryn-stash:focus-visible {
+  opacity: 0.85;
+}
+.pst-share.pentaryn-stash.pst-on {
+  opacity: 1;
+  color: #ffffff;
+  background: #5b3fb0;
+}
+.pst-share.pentaryn-stash.pst-locked {
+  cursor: help;
+}
+/* pressed, and the GM's answer on its way */
+.pst-share.pentaryn-stash.pst-pending {
+  opacity: 0.85;
+  border: 1px dashed currentColor;
+  cursor: progress;
+}
+.pst-share.pentaryn-stash.pst-pending i {
+  animation: pst-pending 0.7s ease-in-out infinite alternate;
+}
+@keyframes pst-pending {
+  to { opacity: 0.25; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pst-share.pentaryn-stash.pst-pending i { animation: none; }
+}
+/* on a bag's picture (dnd5e gives .container position: relative) */
+.pst-share.pentaryn-stash.pst-on-bag {
+  position: absolute;
+  top: 8px;
+  left: 2px;
+  margin: 0;
+  color: #ffffff;
+  background: #2a2433;
+  opacity: 0.6;
+}
+.pst-share.pentaryn-stash.pst-on-bag:hover,
+.pst-share.pentaryn-stash.pst-on-bag:focus-visible,
+.pst-share.pentaryn-stash.pst-on-bag.pst-pending,
+.pst-share.pentaryn-stash.pst-on-bag.pst-on {
+  opacity: 1;
+}
+.pst-share.pentaryn-stash.pst-on-bag.pst-on {
+  background: #5b3fb0;
+}

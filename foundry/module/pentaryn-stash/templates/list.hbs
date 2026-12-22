@@ -1,0 +1,58 @@
+<div class="pst-list">
+  {{#if message}}
+  {{else if onHistory}}
+  <ol class="pst-history">
+    {{#each history}}<li><time>{{when}}</time><span>{{text}}</span></li>{{/each}}
+  </ol>
+  {{#unless history.length}}<p class="pst-empty">{{noHistory}}</p>{{/unless}}
+  {{else}}
+  {{#each sections}}
+  <section class="pst-section" data-section="{{id}}">
+    <header class="pst-head{{#if out}} pst-out{{/if}}{{#if over}} pst-over{{/if}}"{{#if drop}} data-drop-actor="{{drop}}"{{/if}}{{#if reachText}} data-tooltip-text="{{reachText}}"{{/if}}>
+      {{#if img}}<img class="pst-face" src="{{img}}" alt="" draggable="false">{{/if}}
+      <span class="pst-head-title">{{title}}</span>{{#if load}}<span class="pst-head-load">· {{load}}</span>{{/if}}
+    </header>
+    <ul class="pst-rows">
+      {{#each rows}}
+      <li class="pst-item" data-uuid="{{uuid}}">
+        <div class="pst-row{{#if out}} pst-out{{/if}}{{#if blocked}} pst-blocked{{/if}}{{#if mine}} pst-mine{{/if}}" data-uuid="{{uuid}}" data-action="card"{{#if @root.gm}} draggable="true"{{/if}}>
+          <span class="pst-open">{{#if expandable}}<button type="button" class="pst-plain" data-action="expand" data-tooltip-text="{{@root.labels.inside}}" aria-expanded="{{expanded}}"><i class="fa-solid {{#if expanded}}fa-chevron-down{{else}}fa-chevron-right{{/if}}" inert></i></button>{{/if}}</span>
+          <img class="pst-icon" src="{{img}}" alt="" draggable="false">
+          <button type="button" class="pst-plain pst-text" data-action="card">
+            <span class="pst-title"><span class="pst-name">{{name}}</span>{{#if code}} <span class="pst-code">{{code}}</span>{{/if}}{{#if quantityText}} <span class="pst-qty">{{quantityText}}</span>{{/if}}</span>
+            <span class="pst-sub">{{sub}}{{#if reason}} · <em class="pst-reason">{{reason}}</em>{{/if}}</span>
+          </button>
+          {{#if purse.state}}
+          <span class="pst-purse">
+            <button type="button" data-action="purseIn"{{#if purseOff}} disabled{{/if}}>{{@root.labels.putIn}}</button>
+            <button type="button" data-action="purseOut"{{#if purseOff}} disabled{{/if}}>{{@root.labels.takeOut}}</button>
+          </span>
+          {{/if}}
+          <span class="pst-new-slot">{{#if isNew}}<span class="pst-new">{{@root.labels.isNew}}</span>{{/if}}</span>
+          <span class="pst-eye-slot">{{#if eyeText}}<i class="fa-solid fa-eye-slash pst-eye" data-tooltip-text="{{eyeText}}" aria-label="{{eyeText}}"></i>{{/if}}</span>
+          <img class="pst-face pst-carrier" src="{{carrier.img}}" alt="{{carrier.name}}" data-tooltip-text="{{carrier.name}}" draggable="false">
+          <span class="pst-actions">{{#if takeShown}}<button type="button" class="pst-take" data-action="take" data-tooltip-text="{{takeTip}}"{{#if takeOff}} disabled{{/if}}>{{@root.labels.take}}</button>{{/if}}</span>
+        </div>
+        {{#if expanded}}
+        <ul class="pst-contents">
+          {{#each contents}}
+          <li class="pst-inner{{#if out}} pst-out{{/if}}" data-uuid="{{uuid}}" data-action="card"{{#if @root.gm}} draggable="true"{{/if}}>
+            <img class="pst-icon" src="{{img}}" alt="" draggable="false">
+            <button type="button" class="pst-plain pst-text" data-action="card">
+              <span class="pst-title"><span class="pst-name">{{name}}</span>{{#if code}} <span class="pst-code">{{code}}</span>{{/if}}{{#if quantityText}} <span class="pst-qty">{{quantityText}}</span>{{/if}}</span>
+              <span class="pst-sub">{{sub}}{{#if reason}} · <em class="pst-reason">{{reason}}</em>{{else if inUse}} · {{@root.labels.inUse}}{{/if}}</span>
+            </button>
+            <span class="pst-new-slot">{{#if isNew}}<span class="pst-new">{{@root.labels.isNew}}</span>{{/if}}</span>
+            <span class="pst-actions">{{#if takeShown}}<button type="button" class="pst-take" data-action="take" data-tooltip-text="{{takeTip}}"{{#if takeOff}} disabled{{/if}}>{{@root.labels.take}}</button>{{/if}}</span>
+          </li>
+          {{/each}}
+        </ul>
+        {{/if}}
+      </li>
+      {{/each}}
+    </ul>
+  </section>
+  {{/each}}
+  {{#if empty}}<p class="pst-empty">{{empty}}</p>{{/if}}
+  {{/if}}
+</div>

@@ -1,0 +1,154 @@
+[
+  {
+    "kind": "once",
+    "name": "init"
+  },
+  {
+    "kind": "once",
+    "name": "setup"
+  },
+  {
+    "kind": "once",
+    "name": "ready"
+  },
+  {
+    "kind": "on",
+    "name": "createItem"
+  },
+  {
+    "kind": "on",
+    "name": "updateItem"
+  },
+  {
+    "kind": "on",
+    "name": "deleteItem"
+  },
+  {
+    "kind": "on",
+    "name": "updateActor"
+  },
+  {
+    "kind": "on",
+    "name": "createToken"
+  },
+  {
+    "kind": "on",
+    "name": "updateToken"
+  },
+  {
+    "kind": "on",
+    "name": "deleteToken"
+  },
+  {
+    "kind": "on",
+    "name": "createWall"
+  },
+  {
+    "kind": "on",
+    "name": "updateWall"
+  },
+  {
+    "kind": "on",
+    "name": "deleteWall"
+  },
+  {
+    "kind": "on",
+    "name": "updateUser"
+  },
+  {
+    "kind": "on",
+    "name": "userConnected"
+  },
+  {
+    "kind": "on",
+    "name": "deleteActor"
+  },
+  {
+    "kind": "on",
+    "name": "createSetting"
+  },
+  {
+    "kind": "on",
+    "name": "updateSetting"
+  },
+  {
+    "kind": "on",
+    "name": "createCombatant"
+  },
+  {
+    "kind": "on",
+    "name": "deleteCombatant"
+  },
+  {
+    "kind": "on",
+    "name": "updateCombat"
+  },
+  {
+    "kind": "on",
+    "name": "deleteCombat"
+  },
+  {
+    "kind": "on",
+    "name": "userConnected"
+  },
+  {
+    "kind": "once",
+    "name": "ready"
+  },
+  {
+    "kind": "on",
+    "name": "updateUser"
+  },
+  {
+    "kind": "on",
+    "name": "deleteUser"
+  },
+  {
+    "kind": "on",
+    "name": "createItem"
+  },
+  {
+    "kind": "on",
+    "name": "updateItem"
+  },
+  {
+    "kind": "on",
+    "name": "deleteItem"
+  },
+  {
+    "kind": "on",
+    "name": "updateItem"
+  },
+  {
+    "kind": "once",
+    "name": "ready"
+  },
+  {
+    "kind": "on",
+    "name": "pentaryn-stash.changed"
+  },
+  {
+    "kind": "on",
+    "name": "getSceneControlButtons"
+  },
+  {
+    "kind": "on",
+    "name": "canvasReady"
+  },
+  {
+    "kind": "on",
+    "name": "pentaryn-stash.changed"
+  },
+  {
+    "kind": "on",
+    "name": "renderBaseActorSheet"
+  },
+  {
+    "kind": "on",
+    "name": "pentaryn-stash.changed"
+  },
+  {
+    "kind": "on",
+    "name": "dnd5e.getItemContextOptions"
+  }
+]

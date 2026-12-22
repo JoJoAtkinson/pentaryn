@@ -1,0 +1,18 @@
+{
+  "claim": {
+    "ok": false,
+    "code": "BAD_ARGS",
+    "reason": "BAD_ARGS: item",
+    "data": {
+      "what": "item"
+    }
+  },
+  "claimNoRequestId": {
+    "ok": false,
+    "code": "BAD_ARGS",
+    "reason": "BAD_ARGS: requestId",
+    "data": {
+      "what": "requestId"
+    }
+  }
+}

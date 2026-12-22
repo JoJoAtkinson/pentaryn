@@ -1,7 +1,7 @@
 ---
 title: "Importing generated NPCs (pentaryn-importer)"
 status: active
-last_modified: 2026-10-19
+last_modified: 2026-12-21
 tags: [context, foundry, dnd5e, module, importer]
 ---
 
@@ -136,8 +136,11 @@ game.pentaryn.importer.ddbCorrections.rules()                           // what 
 
 ### The rules (feedback tiDvFa, ixcdvA, tNdOEx)
 
+The stash rule runs first: a copy it deletes gets no other correction.
+
 | Rule | Fixes |
 |---|---|
+| `stash-given-away` | An item given away through the party stash (claimed, looted over, handed to another character) is still on D&D Beyond, so the sync puts a fresh copy back. The stash leaves a marker on the character and names that copy (same D&D Beyond id and definition, never a frozen item; of a stack given in part, only once the rest is used up): it is deleted, not logged as lost, and whatever is left inside a removed bag moves out of it. A marker is dropped only right after a sync, when D&D Beyond no longer lists the item or the item is back; the GM-login sweep and a run by hand delete copies and keep the markers. Needs `pentaryn-stash` active; does nothing without a marker (1.5.0, `../plans/party-stash-2026-12.md` §4). |
 | `apparel-as-equipment` | Custom D&D Beyond "Adventuring Gear" arrives as a consumable trinket: robes, clothes, cloaks become equipment (clothing), notes and journals equipment (trinket) — the word must end the name, so "Cloak Clasp" and "Dress Sword" are not apparel. Quantity, weight, description, container, equipped state, properties, attunement, identifier and magical bonus are kept, and the item id; the consumable's default single use and its "use" activity are dropped. An item that is magical, needs attunement, or has real uses or other activities is only reported in `notes` (since 1.2.1). |
 | `freecast-innate` | A feat's 1/day free cast (Shadow Touched, Magic Initiate) arrives as method `atwill` with 1 use per long rest, so dnd5e lists it under At-Will. It becomes `innate` (Innate Spellcasting, 1/day kept). Its slot-cast copy stays under its level. |
 | `cast-self-uses` | A wand's Cast activity points at a DDB copy of the spell that spends its *own* (absent) uses: "No uses on Magic Missile available", and the wand's charges are never spent. It is repointed at the PHB spell of the same name, slot on — what the DMG's own wands do. No PHB spell of that name → reported in `notes`, not changed: freeze it (below). |

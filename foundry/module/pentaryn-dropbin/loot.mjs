@@ -18,10 +18,19 @@
  * else the first character they own (an actor of Item Piles' character type, its ACTOR_CLASS_TYPE;
  * `character` without Item Piles). A player with none sees the button greyed out with
  * the reason in its tooltip. A GM with none does not see it.
+ *
+ * A row dragged from a pile onto a character sheet (0.5.0) is refused with a word on how to take it: Item
+ * Piles puts the item's uuid on the drag and leaves the drop to the sheet, and dnd5e only copies what comes
+ * from another actor. The player had the thing and the pile still did.
+ *
+ * With pentaryn-stash active (0.5.0) this button is never made: the same hooks put the stash's three
+ * buttons there instead (stash-ui.mjs), for the same character.
  */
 
 import { MODULE, lootAllState } from "./loot-core.mjs";
-import { api as itemPilesApi, actorClassType, isValidItemPile, isItemPileEmpty, getActorFlagData, transferEverything, storeOf, SELECTORS } from "./piles.mjs";
+import { api as itemPilesApi, actorClassType, footerOf, isValidItemPile, itemOfUuid, isItemPileEmpty, getActorFlagData, transferEverything, storeOf, SELECTORS } from "./piles.mjs";
+import { stashApi } from "./stash-adapter.mjs";
+import { addStashButtons, forgetStashButtons, hasStashButtons, refreshStashButtons } from "./stash-ui.mjs";
 
 const BTN = "pd-loot-all";
 /** lootAllState's reasons → their full lang keys (literal, so the i18n gate proves each). */
@@ -29,6 +38,8 @@ const REASON_KEYS = Object.freeze({
   noCharacter: "PENTARYN_DROPBIN.lootAll.noCharacter",
   empty: "PENTARYN_DROPBIN.lootAll.empty",
 });
+/** Item Piles types that have the loot window; the others (merchant, vault) have their own. */
+const LOOTED = ["pile", "container"];
 const reasonText = reason => _loc(REASON_KEYS[reason]);
 const warn = (label, err) => console.warn(`${MODULE} | loot all ${label}`, err);
 
@@ -45,13 +56,6 @@ function recipientFor(app) {
   // Item Piles' character type (as the ledger's delete capture); "character" only without Item Piles.
   const type = actorClassType() ?? "character";
   return game.actors.find(a => a.type === type && usable(a)) ?? null;
-}
-
-function footerOf(app) {
-  const root = app?.element?.[0] ?? app?.element;
-  if (!(root instanceof HTMLElement)) return null;
-  const all = root.querySelectorAll(SELECTORS.footer);
-  return all[all.length - 1] ?? null;
 }
 
 function stateFor(app, footer) {
@@ -80,6 +84,7 @@ function addButton(app) {
     if (!app?.actor || !itemPilesApi()) return false;
     const footer = footerOf(app);
     if (!footer) return false;
+    if (stashApi()) return addStashButtons(app, () => recipientFor(app));
     let btn = footer.querySelector(`.${BTN}`);
     if (!btn) {
       btn = document.createElement("button");
@@ -124,6 +129,7 @@ async function lootAll(app, btn) {
 }
 
 function refreshAll() {
+  refreshStashButtons();
   for (const entry of live) {
     if (!entry.btn.isConnected) { live.delete(entry); continue; }
     try { paint(entry.app, entry.btn, footerOf(entry.app)); } catch (err) { warn("refresh", err); }
@@ -132,8 +138,21 @@ function refreshAll() {
 
 let queued = 0;
 function scheduleRefresh() {
-  if (!live.size || queued) return;
+  if ((!live.size && !hasStashButtons()) || queued) return;
   queued = setTimeout(() => { queued = 0; refreshAll(); }, 50);
+}
+
+/**
+ * A player's drop on an actor's or a bag's sheet: false (nothing happens) for a thing out of a pile, a chest or a
+ * shop, which would be doubled. The GM may copy; a drop onto the pile's own sheet is no taking.
+ */
+function refuseDrag(data, onto) {
+  if (game.user.isGM || data?.type !== "Item") return;
+  const pile = itemOfUuid(data.uuid)?.parent;
+  if (pile?.documentName !== "Actor" || pile === onto || !isValidItemPile(pile)) return;
+  const loot = LOOTED.includes(getActorFlagData(pile)?.type ?? "pile");
+  ui.notifications.warn(loot && stashApi() ? _loc("PENTARYN_DROPBIN.drag.stash") : _loc("PENTARYN_DROPBIN.drag.window"));
+  return false;
 }
 
 /** The Svelte footer may mount a frame after the render hook; retry briefly. */
@@ -148,7 +167,7 @@ const isInventoryApp = app => app?.constructor?.name === "ItemPileInventoryApp"
 /** The legacy API object; `loot.install(app)` adds the button to one open window. */
 export const loot = { install: addButton, refreshAll, recipientFor };
 
-/** Registration order (golden/hooks.json): the two window hooks, then the refresh triggers. */
+/** Registration order (golden/hooks.json): the two window hooks, then the refresh triggers (the stash's last), then the two vetoes. */
 export function install(reg, ctx) {
   ctx.expose({ loot });
   reg.on("renderItemPileInventoryApp", app => installSoon(app), { label: "loot: render" });
@@ -158,11 +177,16 @@ export function install(reg, ctx) {
   for (const h of ["updateActor", "createItem", "updateItem", "deleteItem", "updateToken"]) {
     reg.on(h, scheduleRefresh, { label: `loot: ${h}` });
   }
+  // walls, doors, fights, logins, pinning: whatever else can grey the party stash's buttons
+  reg.on("pentaryn-stash.changed", scheduleRefresh, { label: "loot: stash changed" });
+  reg.on("dropActorSheetData", (actor, _sheet, data) => refuseDrag(data, actor), { label: "loot: drag onto a sheet" });
+  reg.on("dnd5e.dropItemSheetData", (item, _sheet, data) => refuseDrag(data, item?.parent), { label: "loot: drag into a bag" });
 }
 
 /** Forget tracked buttons and a queued refresh. */
 export function uninstall() {
   live.clear();
+  forgetStashButtons();
   clearTimeout(queued);
   queued = 0;
 }

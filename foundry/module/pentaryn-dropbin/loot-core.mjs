@@ -33,6 +33,24 @@ export function lootAllState({ pileData, empty = false, hasRecipient = false, is
   return { show: true, disabled: false, reason: "" };
 }
 
+/** The party stash's loot modes, in button order: Share the load, I'll carry it, Keep it. */
+export const LOOT_MODES = Object.freeze(["share", "carry", "keep"]);
+
+/**
+ * Whether the party stash's three buttons stand in one open loot window (0.5.0, pentaryn-stash active).
+ * Same rules as lootAllState, with two differences: "empty" is left to the stash's own answer, and a
+ * player looking at a chest that is locked or closed under their eyes keeps the buttons, grey with the
+ * stash's reason, so that Item Piles' own Take never stands in for them. A GM's stay away from it.
+ *
+ * Returns { show, reason }: reason "noCharacter" greys all three without asking the stash.
+ */
+export function stashLootGate({ pileData, hasRecipient = false, isGM = false } = {}) {
+  const hide = { show: false, reason: "" };
+  if (!pileData?.enabled || !LOOTABLE_TYPES.has(pileData.type)) return hide;
+  if (isGM && (!hasRecipient || (pileData.type === "container" && (pileData.locked || pileData.closed)))) return hide;
+  return { show: true, reason: hasRecipient ? "" : "noCharacter" };
+}
+
 /**
  * Whether a corpse token shows the "lootable" eye. All four must hold: it is a corpse we made,
  * Item Piles still treats it as a pile, it still holds something, and it is not secret/revived.

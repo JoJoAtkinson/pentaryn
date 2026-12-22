@@ -1,0 +1,179 @@
+{
+  "PENTARYN_STASH": {
+    "Title": "Party stash",
+    "PartyPurse": "Party Purse",
+    "Unnamed": "Unidentified item",
+    "Setting": {
+      "lightWeight": {
+        "Name": "Light loot, up to (lb)",
+        "Hint": "Share the load: things of this weight or less (potions, scrolls, wands, gems, daggers) lean toward whoever already carries their kind. Heavier things go to whoever has the most room."
+      },
+      "newDays": {
+        "Name": "Days an item stays New",
+        "Hint": "How many real days the New pill shows in the party stash after the party got an item. 0 turns the pill off."
+      }
+    },
+    "Keybind": {
+      "open": {
+        "Name": "Party stash",
+        "Hint": "Open or close the party stash."
+      }
+    },
+    "Group": {
+      "unidentified": "Unidentified",
+      "potions": "Potions & scrolls",
+      "arms": "Weapons & armor",
+      "magic": "Magic items & wands",
+      "gear": "Tools & gear",
+      "treasure": "Treasure"
+    },
+    "Reach": {
+      "NOT_PINNED": "{name} is not in the party.",
+      "OFFLINE": "{name} is not here today.",
+      "NO_TOKEN": "{name} has no token on any map.",
+      "MANY_TOKENS": "{name} has more than one token. Ask the GM to remove the extra one.",
+      "OTHER_MAP": "{name} is on another map.",
+      "OTHER_LEVEL": "{name} is on another floor.",
+      "NO_SIGHT": "{name} is out of sight."
+    },
+    "Refusal": {
+      "PINNING_OFF": "Pinning is switched off, so there is no party. Ask the GM to switch it on.",
+      "NOT_PINNED": "Only a character pinned to a player is in the party.",
+      "NOT_OWNER": "{name} is not your character.",
+      "NOT_CARRIER": "{name} does not carry that.",
+      "NOT_SHARED": "That is not in the stash any more.",
+      "ALREADY_TAKEN": "{name} already took it.",
+      "ALREADY_YOURS": "{name} already carries it.",
+      "NOT_STASHABLE": "That cannot be shared.",
+      "IN_USE": "{name} is using it.",
+      "TAKE_IT_OFF": "Take it off first: something equipped or attuned cannot be shared.",
+      "IN_SHARED_BAG": "It is in {name}, which is shared. Take it out first.",
+      "OUT_OF_REACH": "{name} is out of reach.",
+      "IN_COMBAT": "In a fight, ask the GM.",
+      "NOT_ENOUGH": "There are only {left} left.",
+      "WHOLE_BAG": "A bag moves whole.",
+      "BAD_GROUP": "There is no such group.",
+      "NOT_A_PILE": "There is nothing here to loot.",
+      "PILE_LOCKED": "{name} is locked.",
+      "PILE_CLOSED": "{name} is closed.",
+      "PILE_FAR": "{name} is too far away.",
+      "NOT_LOOTABLE": "That cannot be taken from here.",
+      "ALREADY_LOOTED": "Somebody already took that.",
+      "EMPTY": "{name} is empty.",
+      "NO_COINS": "There are not enough coins.",
+      "NO_PURSE": "There is no party fund there.",
+      "NO_GM": "No GM connected.",
+      "TIMEOUT": "The GM's client did not answer. Look before you try again.",
+      "CONFLICT": "Somebody else is moving that right now. Try again."
+    },
+    "Unseen": "The GM's side doesn't see that in the pile. If it is still there, ask the GM to reload.",
+    "NotEnough": {
+      "one": "There is only 1 left.",
+      "none": "There is none left."
+    },
+    "Chat": {
+      "amount": "{quantity} × {name}",
+      "claim": "{to} took {item} from {from}.",
+      "claimGM": "The GM moved {item} from {from} to {to}.",
+      "share": "{name} shares out what was in {pile}:",
+      "carry": "{name} carries what was in {pile} for the party:",
+      "keep": "{name} kept what was in {pile}:",
+      "left": "Left behind",
+      "over": "{name} is {over} lb over their limit.",
+      "unpinned": "{name} is no longer pinned to a player, and {count} shared things leave the party stash with them. Pin them again to bring these back:"
+    },
+    "Window": {
+      "Title": "Party stash",
+      "Stash": "Stash",
+      "History": "History",
+      "Search": "Search name, code, carrier or group",
+      "ByKind": "By kind",
+      "ByCarrier": "By carrier",
+      "Take": "I'll carry it",
+      "TakeOver": "Taking it puts you {over} lb over your limit.",
+      "Tell": "Tell them",
+      "TellOne": "{who} doesn't know about {count} of these",
+      "TellMany": "{who} don't know about {count} of these",
+      "UnknownOne": "{who} doesn't know about this",
+      "UnknownMany": "{who} don't know about this",
+      "New": "New",
+      "Weight": "{weight} lb",
+      "Quantity": "×{quantity}",
+      "InUse": "In use",
+      "Empty": "Nothing is shared yet. Right-click an item on your sheet and choose Share with party.",
+      "NoMatch": "Nothing matches.",
+      "Load": "{name}: {carried} of {limit} lb",
+      "LoadNoLimit": "{name}: {carried} lb",
+      "Party": "Party: {carried} of {limit} lb",
+      "PartyNoLimit": "Party: {carried} lb",
+      "PartyName": "Party",
+      "Over": "{name} is {over} lb over",
+      "Carrying": "{carried} of {limit} lb",
+      "CarryingNoLimit": "{carried} lb",
+      "Inside": "Show what is inside",
+      "PutIn": "Put in",
+      "TakeOut": "Take out"
+    },
+    "History": {
+      "shared": "{by} shared {items}.",
+      "taken": "{to} took {items} from {from}.",
+      "takenGM": "The GM moved {items} from {from} to {to}.",
+      "looted": "{to} looted {items} from {from}.",
+      "private": "{by} made {items} private.",
+      "used": "{from} used up {items}.",
+      "gone": "{from} no longer has {items}.",
+      "told": "{by} told {to} about {items}.",
+      "fundPut": "{from} put {coins} into the party purse.",
+      "fundTake": "{to} took {coins} from the party purse.",
+      "More": "and {n} more",
+      "Someone": "Someone",
+      "GM": "The GM",
+      "Empty": "Nothing has happened yet."
+    },
+    "Menu": {
+      "share": "Share with party",
+      "private": "Make private",
+      "move": "Move to…",
+      "everyone": "Show everyone",
+      "party": "Show only the party"
+    },
+    "Ask": {
+      "Ok": "OK",
+      "QuantityTitle": "I'll carry it",
+      "GiveTitle": "Give to {name}",
+      "Quantity": "How many of {name}? (1 to {max})",
+      "PutTitle": "Put coins into the party purse",
+      "TakeTitle": "Take coins out of the party purse",
+      "PutHave": "You have {coins}.",
+      "TakeHave": "The purse holds {coins}.",
+      "NoCoins": "nothing",
+      "TellTitle": "Tell them",
+      "TellContent": "Tell {who} about every stash item you know?",
+      "MoveTitle": "Move to…",
+      "Move": "Show {name} under",
+      "Guess": "Let the stash guess"
+    },
+    "Notify": {
+      "Over": "{name} is now {over} lb over the carrying limit.",
+      "Shared": "Shared. {who} can see it.",
+      "SharedAlone": "Shared. Nobody else is in reach to hear of it.",
+      "Told": "Told {who} about {count} things.",
+      "ToldOne": "Told {who} about 1 thing.",
+      "ToldNone": "They knew already."
+    },
+    "Control": {
+      "Title": "Party stash"
+    },
+    "Sheet": {
+      "Open": "Party stash",
+      "Share": "Share with party",
+      "Shared": "Shared with the party. Click to make private."
+    },
+    "Card": {
+      "Title": "Item",
+      "Carrier": "Carried by {name}",
+      "Contents": "Inside",
+      "NoDescription": "No description."
+    }
+  }
+}

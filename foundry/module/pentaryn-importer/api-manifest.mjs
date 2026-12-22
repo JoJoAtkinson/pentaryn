@@ -10,7 +10,8 @@
  * NEVER migrated: moving it would change every slug lookup and contentHash and force a full
  * re-import (decision D5, 2026-10-11). The DDB corrections (1.2.0) write the module's own
  * `flags.pentaryn-importer.ddbCorrections` stamp on a corrected character, and pentaryn-riders'
- * `stone` / `choice` flags on the Transmuter's Stone effects (riders reads `choice`).
+ * `stone` / `choice` flags on the Transmuter's Stone effects (riders reads `choice`). They also drop
+ * pentaryn-stash's D&D Beyond markers (`flags.pentaryn-stash.markers.<id>`, as its contract asks).
  */
 
 import { CONTRACT, MODULE, NS, VERSION } from "./importer-core.mjs";
@@ -99,6 +100,8 @@ export const MANIFEST = Object.freeze({
       sideEffects: [
         "updates/retypes the character's Items",
         "deletes stale cached spell copies (flags.dnd5e.cachedFor) of repointed Cast activities",
+        "with pentaryn-stash: deletes the copies a sync put back of items given away (operation option pentarynStash) and moves what is left out of a removed bag",
+        "in the sync's own run only: drops pentaryn-stash markers (flags.pentaryn-stash.markers.<ddbId>)",
         "creates ActiveEffects (flags.pentaryn-riders.stone, flags.pentaryn-riders.choice)",
         "updates the actor's base data",
         "stamps flags.pentaryn-importer.ddbCorrections",
@@ -125,12 +128,14 @@ export const MANIFEST = Object.freeze({
       "flags.pentaryn-importer.ddbCorrections",
       "flags.pentaryn-riders.stone",
       "flags.pentaryn-riders.choice",
+      "flags.pentaryn-stash.markers",
     ],
     reads: [
       "flags.ddbimporter.importId",
       "flags.ddbimporter.ignoreItemImport",
       "flags.dnd5e.cachedFor",
       "flags.pentaryn-riders.stone",
+      "api:pentaryn-stash.markers.plan",
     ],
   },
   // published without a row (buildApi publishes a frozen copy of a plain object):

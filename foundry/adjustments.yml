@@ -169,11 +169,66 @@ adjustments:
     modules: [pentaryn-importer]
     files: [foundry/module/pentaryn-importer/ddb-corrections.mjs, foundry/module/pentaryn-importer/ddb-core.mjs, foundry/module/pentaryn-importer/ddb-adapter.mjs]
     markers: ["ddb-importer.characterProcessDataComplete", "ignoreItemImport", "importId"]
-    what: the DDB corrections listen on ddb-importer's `ddb-importer.characterProcessDataComplete` ({actor, ddbCharacter}; Hooks.callAll on the syncing client, after the import is written) and re-apply the table's rules; they read `flags.ddbimporter.importId` (a fresh randomID per import — ddb-importer stores no sync timestamp) to find actors synced since their last correction, and skip items carrying ddb-importer's `ignoreItemImport` freeze flag (the only per-item flag its import path honours; `ignoreItemUpdate` only stops the push back to D&D Beyond)
+    what: the DDB corrections listen on ddb-importer's `ddb-importer.characterProcessDataComplete` ({actor, ddbCharacter}; Hooks.callAll on the syncing client, after the import is written) and re-apply the table's rules; they read `flags.ddbimporter.importId` (a fresh randomID per import — ddb-importer stores no sync timestamp) to find actors synced since their last correction, and skip items carrying ddb-importer's `ignoreItemImport` freeze flag (the only per-item flag its import path honours; `ignoreItemUpdate` only stops the push back to D&D Beyond). The hook's `ddbCharacter` is handed on to pentaryn-stash's `markers.plan` (row ddb-importer-stash-freeze), which decides which re-created copies the corrections delete and which markers they drop
     why: ddb-importer puts its own shapes back on every re-sync (apparel as consumables, 1/day feat casts as At-Will, self-spending Cast spells, the Transmuter's Stone baked into base data); the hook cannot change data in flight, so the module corrects right after it (checked in ddb-importer 7.5.8 dist/main.mjs, 2026-10-19)
     native_when: ddb-importer imports these shapes correctly itself (item types for custom gear, innate method for feat free casts, PHB spells on item Cast activities), or renames / drops the hook or the importId flag
     retire_class: guarded
     check: make foundry-importer-check
+
+  - id: ddb-importer-stash-freeze
+    packages: [ddb-importer]
+    modules: [pentaryn-stash]
+    files: [foundry/module/pentaryn-stash/core/item.mjs, foundry/module/pentaryn-stash/core/move.mjs, foundry/module/pentaryn-stash/core/markers.mjs, foundry/module/pentaryn-stash/party-adapter.mjs, foundry/module/pentaryn-stash/write-adapter.mjs]
+    markers: ["ignoreItemImport", "ddbimporter", "customItems", "activeUpdate"]
+    what: the party stash sets ddb-importer's per-item freeze `flags.ddbimporter.ignoreItemImport` on every item it shares or moves, reads `flags.ddbimporter.id` / `definitionId` / `action` to leave a marker on the character an item left, reads the inventory a finished sync hands over (`ddbCharacter.source.ddb.character.inventory[].id` and `customItems[].id`) to know when a marker may go, and its selftest reports an actor with `flags.ddbimporter.activeUpdate` on
+    why: a sync deletes found loot it does not list, puts back an item that was given away and refills a stack that was divided, and strips our flags from an item it re-creates; the freeze does not stop the live sync from pushing (checked in ddb-importer 7.5.9 dist/main.mjs, 2026-12-21)
+    native_when: ddb-importer keeps items and flags it did not create and offers a per-item "given away" state, or renames the freeze flag, the item ids or the sync payload
+    retire_class: guarded
+    check: make foundry-stash-check
+
+  - id: itempiles-stash-own-transfer
+    packages: [item-piles]
+    modules: [pentaryn-stash]
+    files: [foundry/module/pentaryn-stash/pile-adapter.mjs, foundry/module/pentaryn-stash/core/pile.mjs, foundry/module/pentaryn-stash/moves.mjs, foundry/module/pentaryn-stash/settings.mjs]
+    markers: ["itempiles", "flags.item-piles.sharing", "deleteWhenEmpty", "deleteEmptyPiles"]
+    what: the party stash's loot buttons read a pile through Item Piles' API (isValidItemPile, getActorFlagData, isItemPileLocked/Closed, getActorItems, getActorCurrencies, ITEM_SIMILARITIES) and do the transfer themselves; they keep its share records (`flags.item-piles.sharing`, items by similarity, coins by path) and delete an emptied pile's token by its own deleteWhenEmpty and the world's deleteEmptyPiles
+    why: Item Piles gives to one actor at a time, takes from the pile before it creates on the receiver, merges stacks by name and type (which would mix shared and private potions), and deletes an empty pile only on a client that draws it, never on the headless GM (read in 3.3.4 private-api.js, pile-utilities.js and sharing-utilities.js, 2026-12-21)
+    native_when: Item Piles splits by weight over several actors with a merge the caller decides, and deletes empty piles without a canvas; or it renames the API methods, the sharing shape or the two delete settings
+    retire_class: guarded
+    check: make foundry-stash-check
+
+  - id: bridge-stash-dialog-footer
+    packages: [foundry-mcp-bridge]
+    modules: [pentaryn-stash]
+    files: [foundry/module/pentaryn-stash/styles/stash.css]
+    markers: [".pentaryn-stash.pst-ask .form-footer"]
+    what: the stash's questions take back the padding, border and near-black background that the bridge's unscoped `.form-footer` rules put on every dialog's footer (its styles/enhanced-creature-index.css and styles/module.css)
+    why: in the light theme the buttons' words are near-black too, so OK, Yes and No could not be read (seen live 2026-12-22 on core dialogs as well; every other dialog still has it)
+    native_when: the bridge fork scopes `.form-footer` to its own windows; then drop this rule
+    retire_class: safe
+    check: live, light theme, press I'll carry it on a stack, OK is dark words on a light button
+
+  - id: dnd5e-stash-whisper-line
+    packages: [dnd5e, core]
+    modules: [pentaryn-stash]
+    files: [foundry/module/pentaryn-stash/styles/stash.css, foundry/module/pentaryn-stash/text-adapter.mjs]
+    markers: [".chat-message:has(.pst-chat)", "name-stacked", "whisper-to"]
+    what: on the stash's own chat lines CSS hides the list of who they were whispered to, core's `.whisper-to`, which dnd5e 6 moves into `.name-stacked .subtitle`
+    why: the list names every receiver and every GM account and is longer than the line itself
+    native_when: core or dnd5e shortens a long whisper list
+    retire_class: safe
+    check: live, take something from the stash, the card has no "To:" line
+
+  - id: dnd5e-stash-sheet-rows
+    packages: [dnd5e]
+    modules: [pentaryn-stash]
+    files: [foundry/module/pentaryn-stash/sheet.mjs]
+    markers: ["inventory-element", "li.item[data-item-id]", ".item-row .item-name", ".containers .container[data-item-id]", "dnd5e.getItemContextOptions"]
+    what: on renderBaseActorSheet appends a share button the module creates on each bag's picture (.containers .container[data-item-id], which dnd5e positions) and inside each inventory row's name cell (.inventory-element li.item[data-item-id] .item-row .item-name; the click stops there so the cell's own "use" action does not run), and adds Share with party / Make private through dnd5e's dnd5e.getItemContextOptions hook (dnd5e 6.1.1)
+    why: dnd5e offers a hook for the item menu but none for a control on an inventory row
+    native_when: dnd5e adds a per-row control extension point, or renames the inventory element, its row classes or the context hook
+    retire_class: safe
+    check: make foundry-stash-check
 
   - id: dnd5e-legacy-roll-modes
     packages: [dnd5e, core]
@@ -1747,6 +1802,28 @@ adjustments:
     native_when: Item Piles offers a per-item exclusion flag with a row control in the loot window
     retire_class: guarded
     check: make foundry-dropbin-check; live, as GM right-click a row in a loot window → Never loot this hides it from the players' window and Loot all
+
+  - id: itempiles-dropbin-stash-window
+    packages: [item-piles]
+    modules: [pentaryn-dropbin]
+    files: [foundry/module/pentaryn-dropbin/stash-ui.mjs, foundry/module/pentaryn-dropbin/piles.mjs, foundry/module/pentaryn-dropbin/noloot.mjs, foundry/module/pentaryn-dropbin/styles/dropbin.css]
+    markers: ["pd-stash-window", "pd-stash-rows", "fa-handshake", "item-piles-item-take-button", "item-piles-quantity-container", "item-piles-renderPileItem", "fa-save", "fa-plus"]
+    what: with pentaryn-stash active, dropbin puts the stash's three buttons in the loot window's footer and a Take… button in every item row (item-piles-renderPileItem), and hides Item Piles' own Split (i.fa-handshake), Take All (i.fa-fist-raised), row Take and quantity box, Config Update (i.fa-save), Add currency on a pile that is no chest (i.fa-plus), and its "your share is gone" grey, by CSS under two classes on the window; nothing of Item Piles' is removed or patched, and without the classes nothing matches
+    why: Item Piles' own buttons give to one actor by its share records, past the party stash's rules, and it has no option to hide the row Take (read in 3.3.4 item-pile-inventory-shell.svelte and ListEntry.svelte, 2026-12-21)
+    native_when: Item Piles lets a module replace the loot window's actions, or renames these classes and icons
+    retire_class: guarded
+    check: make foundry-dropbin-check; live, with the stash on open a pile as a player, three buttons and no Split or Take
+
+  - id: itempiles-dropbin-drag-doubles
+    packages: [item-piles, dnd5e]
+    modules: [pentaryn-dropbin]
+    files: [foundry/module/pentaryn-dropbin/loot.mjs]
+    markers: ["dropActorSheetData", "dnd5e.dropItemSheetData", "refuseDrag"]
+    what: a player's drop of an item out of any Item Piles actor onto an actor sheet or a container sheet is vetoed (dropActorSheetData, dnd5e.dropItemSheetData) with a toast on how to take it
+    why: Item Piles 3.3.4 makes its loot rows draggable with the item's uuid and handles only drops on the canvas; dnd5e 6.1.1's sheet copies an item of another actor, so the thing was doubled (seen live 2026-12-22, also without pentaryn-stash)
+    native_when: Item Piles handles a drop of its rows on a sheet as a transfer, or stops making them draggable for players
+    retire_class: guarded
+    check: make foundry-dropbin-check; live, as a player drag a row from a pile onto your sheet, a toast and nothing copied
 
   - id: itempiles-dropbin-corpse-item-filters
     packages: [item-piles]

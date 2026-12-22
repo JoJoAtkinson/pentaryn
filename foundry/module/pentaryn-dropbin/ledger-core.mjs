@@ -17,6 +17,9 @@ export const DEDUPE_MS = 2000;
 /** The JSON mirror is written this long after the last entry of a burst (export() writes at once). */
 export const MIRROR_DEBOUNCE_MS = 2000;
 
+/** The operation option every pentaryn-stash write carries: the request's id, or true (its README, "Flags other modules read"). */
+export const STASH_OPTION = "pentarynStash";
+
 /** The ready line's size hint: the ledger as JSON, in whole KB (at least 1 when not empty). */
 export const ledgerKB = log => (log.length ? Math.max(1, Math.round(JSON.stringify(log).length / 1024)) : 0);
 
@@ -211,8 +214,9 @@ export const searchLog = (log, text) => {
 
 /**
  * Whether a `preDeleteItem` is a loss to record: this client's own delete, off an Actor of the
- * character type (Item Piles' ACTOR_CLASS_TYPE) that is not itself a pile, and not one of our
- * own restores.
+ * character type (Item Piles' ACTOR_CLASS_TYPE) that is not itself a pile, not one of our own
+ * restores, and not a party stash move (0.5.0): that item is on another sheet, and restoring it here
+ * would double it.
  */
 export function shouldCaptureDelete({ userId, selfId, actor, characterType, isPile, options }) {
   if (userId !== selfId) return false;                 // one client records, not all
@@ -222,6 +226,7 @@ export function shouldCaptureDelete({ userId, selfId, actor, characterType, isPi
   // Never true in practice (items-journal-27): restore() tags its CREATE with {restoring: true}, and a
   // create never reaches preDeleteItem. Kept as the documented tag on our own restores (no consumer).
   if (options?.[MODULE]?.restoring) return false;
+  if (options?.[STASH_OPTION]) return false;
   return true;
 }
 

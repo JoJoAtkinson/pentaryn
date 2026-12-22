@@ -1,0 +1,71 @@
+{
+  "id": "pentaryn-stash",
+  "title": "Pentaryn Stash",
+  "description": "The shared party stash: a shared item stays on whoever carries it, anyone in connected line of sight can see it and take it over, and loot is shared out by weight. Exposes game.pentaryn.stash.",
+  "version": "0.1.0",
+  "compatibility": {
+    "minimum": "14",
+    "verified": "14.371"
+  },
+  "authors": [
+    {
+      "name": "Joseph Atkinson"
+    }
+  ],
+  "relationships": {
+    "systems": [
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "compatibility": {
+          "minimum": "6.0",
+          "verified": "6.1.1"
+        }
+      }
+    ],
+    "recommends": [
+      {
+        "id": "pentaryn-pins",
+        "type": "module",
+        "reason": "Who is in the party (pinned characters) and where their tokens stand. Without it the stash is empty."
+      },
+      {
+        "id": "item-piles",
+        "type": "module",
+        "reason": "The piles, corpses and chests the three loot buttons take from."
+      },
+      {
+        "id": "ddb-importer",
+        "type": "module",
+        "reason": "Shared items are frozen against its D&D Beyond syncs, and items given away leave a marker so a sync's copy is removed."
+      }
+    ]
+  },
+  "esmodules": [
+    "stash.mjs"
+  ],
+  "styles": [
+    "styles/stash.css"
+  ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    }
+  ],
+  "socket": false,
+  "flags": {
+    "pentaryn": {
+      "tier": "full",
+      "namespace": "stash",
+      "flagScope": "pentaryn-stash",
+      "cssPrefix": "pst-",
+      "generation": 14,
+      "afterSync": [
+        "First install: restart Foundry (module.json is read at startup), enable 'Pentaryn Stash', then reload.",
+        "  game.pentaryn.stash.describe()"
+      ]
+    }
+  }
+}

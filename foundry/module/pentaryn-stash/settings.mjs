@@ -1,0 +1,78 @@
+/**
+ * Pentaryn Stash — settings. The only file outside lib/ that calls game.settings.register/get.
+ *
+ * Every row carries LITERAL `name` and `hint` keys: the i18n gate sees a literal as a definite
+ * reference, so a missing lang key fails the gate instead of showing a raw key in the menu.
+ */
+
+import { COINS_PER_LB, I18N, LIGHT_WEIGHT, MODULE, addHistory } from "./stash-core.mjs";
+import { defineKeybindings, defineSettings, serialStore, settingReader, settingsSnapshot as snapshot } from "./lib/settings.mjs";
+
+/** @type {import("./lib/settings.mjs").SettingRow[]} */
+export const SETTINGS = Object.freeze([
+  {
+    key: "lightWeight", scope: "world", config: true, type: Number, default: LIGHT_WEIGHT, range: { min: 0, max: 10, step: 0.5 },
+    name: "PENTARYN_STASH.Setting.lightWeight.Name",
+    hint: "PENTARYN_STASH.Setting.lightWeight.Hint",
+    doc: "Share the load: a thing of this many pounds or less is light and leans toward whoever carries its kind; heavier goes to whoever has the most room.",
+  },
+  {
+    key: "newDays", scope: "world", config: true, type: Number, default: 9, range: { min: 0, max: 30, step: 1 },
+    name: "PENTARYN_STASH.Setting.newDays.Name",
+    hint: "PENTARYN_STASH.Setting.newDays.Hint",
+    doc: "Real days an item shows the New pill after the party got it (0: never). Read live; nothing is written when it expires.",
+  },
+  {
+    key: "history", store: true, type: Array, default: [],
+    doc: "The last 200 stash events, oldest first (core/history.mjs HistoryEvent). Written by the active GM only.",
+  },
+]);
+
+export const KEYBINDINGS = Object.freeze([
+  {
+    key: "open", editable: [{ key: "KeyS", modifiers: ["Alt"] }], restricted: false,
+    name: "PENTARYN_STASH.Keybind.open.Name",
+    hint: "PENTARYN_STASH.Keybind.open.Hint",
+    onDown: () => {
+      game.modules.get(MODULE)?.api?.open?.({ toggle: true });
+      return true;
+    },
+    doc: "Open or close the party stash (Alt+S; rebind it in Configure Controls).",
+  },
+]);
+
+/** Called from the entry's `init` handler, and again by a hot patch (both kit calls skip what exists). */
+export function registerSettings({ log } = {}) {
+  defineSettings(MODULE, SETTINGS, { i18nRoot: I18N, log });
+  defineKeybindings(MODULE, KEYBINDINGS, { i18nRoot: I18N, log });
+}
+
+/** The live value; the row default when unregistered or unreadable. */
+export const setting = settingReader(MODULE, SETTINGS);
+
+export function settingsSnapshot() {
+  return snapshot(MODULE, SETTINGS);
+}
+
+let store = null;
+
+/** Add events to the History list (the active GM only). An event already there is not added again. */
+export function recordHistory(events) {
+  store ??= serialStore(MODULE, "history", { anyGM: false });
+  return store.write(log => addHistory(log, events));
+}
+
+/** A setting of the system or of Item Piles; `fallback` when that package is not there. */
+function foreign(scope, key, fallback) {
+  try {
+    return game.settings.get(scope, key);
+  } catch {
+    return fallback;
+  }
+}
+
+/** Coins to the pound; 0 while dnd5e's own currency-weight rule is off. */
+export const coinsPerLb = () => (foreign("dnd5e", "currencyWeight", true) ? COINS_PER_LB : 0);
+
+/** Item Piles' world default for a pile that says nothing itself: does it go when it is empty? */
+export const emptyPilesGo = () => foreign("item-piles", "deleteEmptyPiles", false) === true;

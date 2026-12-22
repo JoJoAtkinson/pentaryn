@@ -10,11 +10,13 @@
  *   settings.mjs         SETTINGS (the ledger's log and counter store rows), readLog, appendLedger, clearLog
  *   piles.mjs            ADAPTER: every game.itempiles touch (API, drop hook, Svelte store)
  *   socketlib-adapter.mjs ADAPTER: the player → GM ledger relay
+ *   stash-adapter.mjs    ADAPTER: pentaryn-stash's API, when it is active
+ *   stash-ui.mjs         WIDGET: the party stash's three buttons, in place of Loot all, Split and Take
  *   corpses.mjs          FEATURE: dead NPCs become lootable piles, the drawn eye, the GM HUD
  *   deadmark.mjs         FEATURE: dnd5e's Dead on a 0-HP NPC combatant dnd5e missed (any combat, 0.4.1)
  *   fade.mjs             FEATURE: a body's Dead overlay and eye fade while a living token stands on it
  *   loot.mjs             FEATURE: the Loot all button
- *   noloot.mjs           FEATURE: the GM's "Never loot this" on an item (pile menu, sheet header, API)
+ *   noloot.mjs           FEATURE: the GM's "Never loot this" on an item (pile menu, sheet header, API); a loot row's menu
  *   i18n-shim.mjs        FEATURE: the DND5E.ItemRarity* keys itempilesdnd5e still reads
  *   ledger.mjs           FEATURE: capture, record, restore, the JSON mirror
  *   itempiles.mjs        FEATURE: attunement repair, container locks, directory filters, in-view rule
