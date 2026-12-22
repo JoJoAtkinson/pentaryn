@@ -1,7 +1,6 @@
 # Pentaryn Stash (`pentaryn-stash`)
 
-**Read this when:** a shared item does not show, shows to the wrong player or will not move, loot was shared out oddly, a D&D Beyond sync brought something back, or you are changing or calling `pentaryn-stash`. **Not this file:** corpses, locks, the loot window's footer and the ledger → [`pentaryn-dropbin`](../pentaryn-dropbin/README.md) · D&D Beyond corrections → `context/foundry/importer.md` · why it is built this way → `context/plans/party-stash-2026-12.md` · how every addon is built → `context/foundry/addon-blueprint.md`
-
+**Read this when:** a shared item does not show, shows to the wrong player or will not move, loot was shared out oddly, a D&D Beyond sync brought something back, or you are changing or calling `pentaryn-stash`. **Not this file:** using it at the table, settings, what to do when something looks wrong → [`context/foundry/stash.md`](../../../context/foundry/stash.md) · corpses, locks, the loot window's footer and the ledger → [`pentaryn-dropbin`](../pentaryn-dropbin/README.md) · D&D Beyond corrections → `context/foundry/importer.md` · why it is built this way → `context/plans/party-stash-2026-12.md` · how every addon is built → `context/foundry/addon-blueprint.md`
 
 ## What the player sees
 
@@ -37,19 +36,19 @@ Key: **Alt+S** opens the stash (`open`, rebindable).
 
 Canonical: `game.modules.get("pentaryn-stash").api`. The full contract, row by row, is `api-manifest.mjs`; live: `game.pentaryn.stash.describe()`; offline: `test/golden/describe.json`.
 
-| Method | Does | Built |
-|---|---|---|
-| `view({ actor })` | everything the window shows, in its order | yes |
-| `reach({ actor })` | who is connected, and why the rest are not | yes |
-| `canLoot({ pile, actor })` | the three loot buttons, each with why it is grey | yes |
-| `history({ actor, limit })` | the History tab for one reader | yes |
-| `item(ref)` | one item's stash state, cheap enough for a sheet row | yes |
-| `inspect(ref, { as })` | one actor's shared items and markers | yes |
-| `markers.plan(ref, { ddbCharacter })` | which copies a D&D Beyond sync put back, which markers to drop | yes |
-| `open({ actor, tab, toggle })` | the window; Alt+S passes `toggle` | — |
-| `share` `unshare` `tell` `claim` `loot` `setGroup` `purse.put` `purse.take` | the writes, relayed to the active GM | yes |
-| `resume({ dryRun })` | GM: finish or undo what a reload cut off | yes |
-| `selftest()` | live checks | yes |
+| Method | Does |
+|---|---|
+| `view({ actor })` | everything the window shows, in its order |
+| `reach({ actor })` | who is connected, and why the rest are not |
+| `canLoot({ pile, actor })` | the three loot buttons, each with why it is grey |
+| `history({ actor, limit })` | the History tab for one reader |
+| `item(ref)` | one item's stash state, cheap enough for a sheet row |
+| `inspect(ref, { as })` | one actor's shared items and markers |
+| `markers.plan(ref, { ddbCharacter })` | which copies a D&D Beyond sync put back, which markers to drop |
+| `open({ actor, tab, toggle })` | the window; Alt+S passes `toggle` |
+| `share` `unshare` `tell` `claim` `loot` `setGroup` `purse.put` `purse.take` | the writes, relayed to the active GM |
+| `resume({ dryRun })` | GM: finish or undo what a reload cut off |
+| `selftest()` | live checks |
 
 Every write returns `{ ok: true, … }` or `{ ok: false, code, reason, data }` and never throws; `reason` is the sentence to show. Every write takes `dryRun`: the answer the move would give, with `dryRun: true`, and nothing written. `requestId` and `at` are filled in on the asking client; the same `requestId` gives the same answer and moves nothing twice. In `inspect`, `markers` is only there for an owner of the actor, and `shared` leaves out what the `as` user's characters do not know.
 
@@ -121,7 +120,7 @@ That makes ONE move safe to repeat. It does not make two different moves safe to
    - Give `planMove` the giving member's `id` in `from` (none for a pile): they go on knowing what they gave away.
    - A flag on an item that stays goes in as a flag row, never as an update of its own.
 4. The window draws `view()` through `core/panel.mjs` (`listModel`, `loadModel`, `historyModel`) and only calls API writes. A new state goes into `core/panel.mjs` with a row in `test/panel.test.mjs`; its words into `lang/en.json`. It takes the api, the log, the questions and the card through `configureStashApp()`: a ui file imports no other ui file. The tests run the real templates against `test/fixtures/party.mjs` (`test/fixtures/window.mjs`).
-5. History lines: `fund` reads as put when `from === by`, as taken when `to` includes `by`; `from` is a root actor id or a pile's own name.
+5. History lines: `by: null` reads as "The GM"; `fund` is put in when `from` is set, taken out when `to` is; `from` is a root actor id or a pile's own name.
 6. A row → `api-manifest.mjs` + `api.mjs`, then `GOLDEN_UPDATE=1 node --test test/api.test.mjs` and read the diff.
 
 ## Pitfalls
@@ -131,7 +130,6 @@ That makes ONE move safe to repeat. It does not make two different moves safe to
 - Taking a thing out of a shared bag on the sheet makes it private: it had no flag of its own.
 - The search box stays through a change because a change re-renders the `load` and `list` parts only. Do not add `tools` to `refresh()`.
 - Templates get finished sentences from `stash-app.mjs`: keys built or read in a `.hbs` are invisible to the i18n gate. The only `{{{ }}}` is the card's cleaned, enriched description.
-- What is inside a shared bag has no `claim` in `view()`: the window greys its button by the bag's reach, the fight and its own use; the GM checks again.
 - Never pass `inventory` to `markers.plan` outside the sync's own hook: it would drop markers still needed.
 - `core/sight.mjs` is a copy of pentaryn-prompts' ray test. Fix both.
 - The active GM is usually the headless bot, on another scene or none: no `canvas`, no `token.object`, and never `token.actor` for a party member's token (it builds a synthetic actor); positions come from the token's source.
@@ -171,13 +169,13 @@ That makes ONE move safe to repeat. It does not make two different moves safe to
 ## Tests
 
 ```
-make foundry-stash-check        # once it is in config.py; until then, from the module folder:
+make foundry-stash-check              # every gate; or, from the module folder:
 FOUNDRY_APP_ROOT=/home/joe/foundry/app/current/resources/app node test/run.mjs
 ./.venv/bin/python scripts/foundry/blueprint/conformance.py --module stash
 ```
 
-`test/fixtures/table.mjs` is a small server with tabs that each have their own copy of the world, and a virtual clock: `desk.test.mjs` cuts every move off after each single write, runs two tabs with every latency, and counts every unit and coin at the end. `test/fixtures/carried.mjs` is what the party really carried on 2026-12-21, names and types only.
+`test/fixtures/table.mjs` is a small server with tabs that each have their own copy of the world, and a virtual clock: `desk.test.mjs` cuts every move off after each single write, runs two tabs with every latency, and counts every unit and coin at the end; `flow.test.mjs` opens each player's real window in its own tab and follows every flow from the press to the other players' screens. `test/fixtures/carried.mjs` is what the party really carried on 2026-12-21, names and types only.
 
 ## Sync
 
-First install: restart Foundry (module.json is read at startup), enable "Pentaryn Stash", reload. After that `.mjs`, `.css` and `lang/` need a reload only. Check: `game.pentaryn.stash.describe().version`, then `selftest()`.
+`make foundry-stash-sync`. First install: restart Foundry (module.json is read at startup), enable "Pentaryn Stash", reload. After that `.mjs`, `.css` and `lang/` need a reload only. Check: `game.pentaryn.stash.describe().version`, then `selftest()`.
