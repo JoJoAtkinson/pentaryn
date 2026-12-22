@@ -701,7 +701,21 @@ test("the toolbar button toggles the window; api.open and the key do the same", 
   const controls = { tokens: { tools: {} } };
   F.fire("getSceneControlButtons", controls);
   const tool = controls.tokens.tools.pentarynStash;
-  assert.deepEqual([tool.button, tool.title, tool.icon], [true, "PENTARYN_STASH.Control.Title", "fa-solid fa-sack-dollar"]);
+  assert.deepEqual([tool.button, tool.icon], [true, "pst-tug"]);
+  assert.match(tool.title, /^Party stash/);
+  const keys = game.keybindings, apps = foundry.applications.sidebar;
+  try {
+    game.keybindings = { get: (module, action) => (module === MODULE && action === "open" ? [{ key: "KeyK", modifiers: ["Shift"] }] : []) };
+    foundry.applications.sidebar = { apps: { ControlsConfig: { humanizeBinding: b => `${b.modifiers[0]} + ${b.key.slice(3)}` } } };
+    F.fire("getSceneControlButtons", controls);
+    assert.equal(controls.tokens.tools.pentarynStash.title, "Party stash (Shift + K)", "the key this user has bound");
+    game.keybindings = { get: () => [] };
+    F.fire("getSceneControlButtons", controls);
+    assert.equal(controls.tokens.tools.pentarynStash.title, "Party stash", "no key: the name alone");
+  } finally {
+    game.keybindings = keys;
+    foundry.applications.sidebar = apps;
+  }
   F.fire("getSceneControlButtons", {});
 
   assert.deepEqual(await published.open({ toggle: true }), { ok: true, open: true });

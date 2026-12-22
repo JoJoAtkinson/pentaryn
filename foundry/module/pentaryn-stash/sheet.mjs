@@ -83,7 +83,7 @@ function headerButton(ctx, actor, root) {
   if (!header) return;
   const button = document.createElement("button");
   button.type = "button";
-  button.className = `header-control icon fa-solid fa-sack-dollar ${OPEN}`;
+  button.className = `header-control icon ${CSS}tug ${OPEN}`;
   button.dataset.tooltipText = _loc("PENTARYN_STASH.Sheet.Open");
   button.setAttribute("aria-label", _loc("PENTARYN_STASH.Sheet.Open"));
   button.addEventListener("click", event => {

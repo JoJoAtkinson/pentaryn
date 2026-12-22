@@ -2,7 +2,7 @@
   "id": "pentaryn-stash",
   "title": "Pentaryn Stash",
   "description": "The shared party stash: a shared item stays on whoever carries it, anyone in connected line of sight can see it and take it over, and loot is shared out by weight. Exposes game.pentaryn.stash.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "compatibility": {
     "minimum": "14",
     "verified": "14.371"

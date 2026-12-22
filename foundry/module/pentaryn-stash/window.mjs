@@ -7,7 +7,7 @@
  * reach follows tokens and doors while the player looks somewhere else). It writes nothing.
  */
 
-import { HOOKS } from "./stash-core.mjs";
+import { HOOKS, MODULE } from "./stash-core.mjs";
 import { StashApp, configureStashApp } from "./stash-app.mjs";
 import { CardApp } from "./card-app.mjs";
 import { askCoins, askConfirm, askGroup, askQuantity } from "./ask-dialog.mjs";
@@ -43,6 +43,17 @@ async function open({ actor, tab, toggle } = {}) {
   return ok({ open: true });
 }
 
+/** "Party stash (Alt+S)", with the key this user has bound; the name alone when there is none. */
+function toolTitle() {
+  const name = _loc("PENTARYN_STASH.Control.Title");
+  try {
+    const bound = game.keybindings.get(MODULE, "open")?.[0];
+    return bound ? `${name} (${foundry.applications.sidebar.apps.ControlsConfig.humanizeBinding(bound)})` : name;
+  } catch {
+    return name;                                       // no key bound yet, or core moved the helper
+  }
+}
+
 export function install(reg, ctx) {
   configureStashApp({
     api: () => ctx.api,
@@ -61,8 +72,8 @@ export function install(reg, ctx) {
     tools.pentarynStash = {
       name: "pentarynStash",
       order: 89,
-      title: "PENTARYN_STASH.Control.Title",
-      icon: "fa-solid fa-sack-dollar",
+      title: toolTitle(),
+      icon: "pst-tug",
       button: true,
       onChange: () => void ctx.api?.open({ toggle: true }),
     };

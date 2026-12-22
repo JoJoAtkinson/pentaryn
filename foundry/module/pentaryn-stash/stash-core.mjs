@@ -8,7 +8,7 @@
 export const MODULE = "pentaryn-stash";
 export const SHORT = "stash";
 export const NS = "stash";
-export const VERSION = "0.1.0";                       // === module.json version (core.test pins it)
+export const VERSION = "0.1.1";                       // === module.json version (core.test pins it)
 export const CONTRACT = "pentaryn-stash/api@1";   // bump the major on a published-shape change
 export const I18N = "PENTARYN_STASH";
 export const CSS = "pst-";

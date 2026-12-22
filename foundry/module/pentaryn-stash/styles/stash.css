@@ -487,3 +487,20 @@
 .pst-share.pentaryn-stash.pst-on-bag.pst-on {
   background: #5b3fb0;
 }
+
+/* Two people tugging at one backpack: the toolbar tool, the sheet's button and the window's title. The mask goes on
+   ::before, where a Font Awesome glyph would be, and takes the text colour. Wider than a glyph, or it is a blot. */
+.pst-tug::before {
+  content: "";
+  display: inline-block;
+  width: 1.45em;
+  height: 1.25em;
+  vertical-align: middle;
+  background-color: currentColor;
+  -webkit-mask: url("../icons/tug.svg") center / contain no-repeat;
+  mask: url("../icons/tug.svg") center / contain no-repeat;
+}
+#scene-controls button.tool.pst-tug::before {
+  width: 27px;
+  height: 24px;
+}

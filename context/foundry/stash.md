@@ -13,7 +13,7 @@ tags: [foundry, module, pentaryn-stash, loot, inventory]
 
 The stash is a **view, not a box**. A shared item stays on whoever carries it, with its weight. The window lists every shared item the player's character knows of and says who has it, and anyone in reach can take it over without asking.
 
-**Open it** with Alt+S, the sack button on the token toolbar, or the sack button in the title bar of a character sheet.
+**Open it** with Alt+S, the button with two people tugging at a backpack on the token toolbar (its tooltip names your key), or the same picture in the title bar of a character sheet.
 
 - **Share something:** right-click the item on the sheet → *Share with party*, or press the small icon on its row (a bag has it on its picture, above the rows). *Make private* takes it back; only the carrier (or you) can. Equipped or attuned things must come off first.
 - **Take something:** *I'll carry it* on its row. A stack asks how many. It stays shared. Going over the carrying limit is allowed, with a warning.

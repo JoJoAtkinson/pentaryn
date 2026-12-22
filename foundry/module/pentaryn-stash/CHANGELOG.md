@@ -1,5 +1,9 @@
 # Changelog — Pentaryn Stash (`pentaryn-stash`)
 
+## 0.1.1 — 2026-12-22
+
+- **An icon of its own** (`icons/tug.svg`, Joe's idea): two people tugging at one backpack, on the token toolbar, the character sheet's button and the window's title. The toolbar's tooltip names the key: "Party stash (Alt+S)", or whatever the player has bound.
+
 ## 0.1.0 — 2026-12-21
 
 First version. Generated from the Pentaryn addon blueprint (tier `full`, kit vendored in `lib/`).

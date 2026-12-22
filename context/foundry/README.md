@@ -89,7 +89,7 @@ The table is generated from each `module.json`, the module's code and its
 | `resume` | `pentaryn-resume` | 0.2.1 | small tier | — (no describe golden yet) | [`resume.md`](resume.md) · [README](../../foundry/module/pentaryn-resume/README.md) |
 | `riders` | `pentaryn-riders` | 0.8.0 | full tier | `arcaneRecovery`, `restCard`, `readOmen`, `featuresOf`, `report`, `setType`, `retireManual`, `spendHitDie` … (+5) | [README](../../foundry/module/pentaryn-riders/README.md) |
 | `chain`, `senses` | `pentaryn-senses` | 0.5.2 | full tier | `syncLight`, `carriedLight`, `resetSight`, `light.cast`, `light.end`, `light.pick`, `light.toggle`, `light.hood` … (+14) | [README](../../foundry/module/pentaryn-senses/README.md) |
-| `stash` | `pentaryn-stash` | 0.1.0 | full tier | `view`, `reach`, `item`, `canLoot`, `history`, `markers.plan`, `open`, `share` … (+8) | [`stash.md`](stash.md) · [README](../../foundry/module/pentaryn-stash/README.md) |
+| `stash` | `pentaryn-stash` | 0.1.1 | full tier | `view`, `reach`, `item`, `canLoot`, `history`, `markers.plan`, `open`, `share` … (+8) | [`stash.md`](stash.md) · [README](../../foundry/module/pentaryn-stash/README.md) |
 | `ties` | `pentaryn-ties` | 0.19.6 | full tier | `show`, `showAll`, `showOne`, `cards`, `clear`, `closeAllCards`, `edit`, `addTie` … (+101) | [README](../../foundry/module/pentaryn-ties/README.md) |
 | `transform` | `pentaryn-transform` | 0.4.0 | full tier | `shift`, `revert`, `forms`, `wildShapeActivity`, `original`, `isRevertItem`, `sweepSpentForms`, `formImage` … (+4) | [README](../../foundry/module/pentaryn-transform/README.md) |
 
