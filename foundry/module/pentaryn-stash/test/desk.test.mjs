@@ -102,6 +102,59 @@ test("two tabs of the active GM get the same request: one writes, both give the 
   }
 });
 
+test("property: 400 times a slow second tab stakes when the first has already given and stands still: it finishes that move, never a second split", async () => {
+  const rnd = seededRandom("the slow tab");
+  const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+  const heap = [...pile, rawItem("Axe", { type: "weapon", weight: 4 })];
+  let met = 0;
+  for (let run = 0; run < 400; run++) {
+    // the first row is the mildest case found by hand: 57 ms, 156 ms, 364 ms
+    const [a, b, gap, stall] = run ? [int(2, 61), int(150, 300), int(0, 300), int(300, 2500)] : [57, 156, 0, 364];
+    const name = ["share the load", "share the load", "claim a bag", "carry, a new purse"][run % 4];
+    const [w, path, sender, request] = name === "share the load" ? [{ ...loot, pile: heap }, ...MOVES[name].slice(1)] : MOVES[name];
+    const table = new Table(world(w)), tabs = [table.open({ latency: a }), table.open({ latency: b })];
+    tabs[0].holdAfterGiving = stall;
+    const before = table.count(), requestId = `run${String(run).padStart(5, "0")}abcdef`;
+    const answers = await play(table, () => tabs[0].ask(path, sender, { requestId, ...request }), async () => {
+      await new Promise(resolve => tabs[1].do(() => setTimeout(resolve, gap)));
+      return tabs[1].ask(path, sender, { requestId, ...request });
+    });
+    const at = `run ${run}, ${name}: ${a} and ${b} ms, ${gap} ms apart, held up ${stall} ms`;
+    assert.deepEqual(table.count(), before, at);
+    settled(table, at);
+    assert.equal(answers[0].ok, true, at);
+    assert.deepEqual(answers[0], answers[1], at);
+    assert.deepEqual([table.history.length, table.world.messages.length], [1, 1], at);
+    if (new Set(table.writes.filter(x => x.op.documentName !== "User").map(x => x.tab)).size > 1) met++;
+  }
+  assert.ok(met > 20, `the second tab took over ${met} times, or this proves nothing`);
+});
+
+test("property: 600 times two different requests at almost the same moment, the first tab held up in the middle of one, the second slow: neither writes on what the other has not finished", async () => {
+  const rnd = seededRandom("held up");
+  const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+  const some = [() => ["claim", { item: itemUuid("bram", "Potion"), quantity: int(1, 3) }], () => ["claim", { item: itemUuid("bram", "Rope") }],
+    () => ["loot", { pile: PILE_UUID, mode: ["share", "carry", "keep"][int(0, 2)] }], () => ["loot", { pile: PILE_UUID, mode: "share" }], () => ["purse.put", { coins: { gp: int(1, 5) } }]];
+  for (let run = 0; run < 600; run++) {
+    const w = { ...loot, coins: { sol: { gp: 9 } }, items: { bram: [potions(int(2, 6), shared(ALL)), rope({ flag: shared(ALL) })], sol: [potions(1, shared(ALL))] } };
+    const table = new Table(world(w)), tabs = [table.open({ latency: int(2, 60) }), table.open({ latency: int(120, 300) })];
+    tabs[0].holdAfterGiving = int(0, 2500);
+    const before = table.count(), start = table.clock.now;
+    // a player's request reaches both tabs, what a GM does by hand is only in their own
+    const asks = [0, 1].map(n => {
+      const [path, request] = some[int(0, some.length - 1)](), gap = int(0, 600);
+      return { path, sender: [uBram, uDell, uMira, uSol][int(0, 3)], gap, in: run % 2 ? tabs : [tabs[int(0, 1)]], request: { requestId: `run${String(run).padStart(5, "0")}req${n}`, at: start + gap, ...request } };
+    });
+    await play(table, ...asks.flatMap(({ path, sender, request, gap, in: where }) => where.map(tab => async () => {
+      await new Promise(resolve => tab.do(() => setTimeout(resolve, gap + tab.latency)));
+      return tab.ask(path, sender, { ...request });
+    })));
+    const at = `run ${run}, ${tabs.map(t => t.latency)} ms: ${JSON.stringify(asks.map(a => [a.path, a.gap, a.in.length, a.request]))}`;
+    assert.deepEqual(table.count(), before, at);
+    settled(table, at);
+  }
+});
+
 test("one of two tabs goes in the middle, after any write: the other finishes it and answers in time", async () => {
   for (const name of ["claim a bag", "share the load", "into the fund", "share"]) {
     const want = await smooth(name);

@@ -42,6 +42,10 @@ export function makeDesk({ log, seen, give, takeAway, after, timing = TIMING }) 
   const line = fn => (queue ??= new foundry.utils.Semaphore(1)).add(fn);
   const tab = () => game.socket?.id ?? "";
   const write = (user, id, changes) => user.update(changes, { [MOVE_OPTION]: id });
+  /** Is this open record of ours still in our name? */
+  const isMine = r => r !== null && isOpen(r) && r.record.tab === tab();
+  /** Has any of it been written, by whichever tab? */
+  const begun = ({ record }) => isMove(record) && stillToDo(record, seen).action !== "undo";
   const drop = ({ user, record }) => write(user, record.id, { [pathOf(record.id)]: _del });
 
   async function store(record) {
@@ -49,18 +53,26 @@ export function makeDesk({ log, seen, give, takeAway, after, timing = TIMING }) 
     await write(game.user, record.id, { ...Object.fromEntries(old.map(r => [pathOf(r.id), _del])), [pathOf(record.id)]: _replace({ ...record, tab: tab() }) });
   }
 
-  /** Write whatever the record still needs, looking at the world again after every write. */
+  /**
+   * Write whatever the record still needs, looking at the world again after every write. A page held up
+   * in the middle (a scene drawing) knows an old world: when a write took longer than a stake stands, it
+   * hears what has come in, and stops (`null`) if another tab has taken the record over or closed it.
+   */
   async function settle(record, start) {
     const stuck = new Set(), lost = new Set();
     let d = stillToDo(record, seen, { start });
     for (let n = 0; d.action === "finish"; n++) {
       if (n >= 12) throw new Error(`${record.kind} ${record.id} does not settle`);
       for (const uuid of d.lost) lost.add(uuid);
-      const giving = isGiving(d), before = rowsOf(d);
+      const giving = isGiving(d), before = rowsOf(d), sent = Date.now();
       try {
         await (giving ? give : takeAway)(record, d);
       } catch (err) {
         log.warn(`${record.kind}: a write was refused, looking again`, err);
+      }
+      if (Date.now() - sent > timing.stake) {
+        await sleep(timing.poll);
+        if (!isMine(find(record.id))) return null;
       }
       const now = stillToDo(record, withoutReceivers(seen, record, stuck));
       // nothing at all came of it: some other module will not have it. It stays where it is
@@ -75,9 +87,11 @@ export function makeDesk({ log, seen, give, takeAway, after, timing = TIMING }) 
     return { action: d.action, lost: [...lost] };
   }
 
-  /** @returns {Promise<{ how: "finished"|"undone", answer: object }>} */
+  /** @returns {Promise<{ how: "finished"|"undone", answer: object }|null>}  null: it is another tab's now, or closed */
   async function finish({ user, record }, { start = false } = {}) {
-    const { action, lost } = await settle(record, start);
+    const settled = await settle(record, start);
+    if (!settled) return null;
+    const { action, lost } = settled;
     if (action === "undo") {
       await drop({ user, record });
       return { how: "undone", answer: no("CONFLICT") };
@@ -103,9 +117,9 @@ export function makeDesk({ log, seen, give, takeAway, after, timing = TIMING }) 
       await sleep(timing.stake);
     }
     const mine = find(record.id);
-    if (!mine || !isOpen(mine) || mine.record.tab !== tab()) return null;
-    const { how } = await finish(mine);
-    log.info(`${record.kind}: ${how} a move left open`, { ids: [record.id], by: record.by });
+    if (!isMine(mine)) return null;
+    const { how = null } = await finish(mine) ?? {};
+    if (how) log.info(`${record.kind}: ${how} a move left open`, { ids: [record.id], by: record.by });
     return how;
   }
 
@@ -136,13 +150,17 @@ export function makeDesk({ log, seen, give, takeAway, after, timing = TIMING }) 
       if (!planned.record) return planned.answer;
       // a request nobody has a record of cannot have moved anything yet: an old id again, or its copy or stamp made
       // beforehand. Taken for its own, the giver would lose what nobody gets
-      if (isMove(planned.record) && stillToDo(planned.record, seen).action !== "undo") return no("CONFLICT");
+      if (begun(planned)) return no("CONFLICT");
       await store(planned.record);
       await sleep(timing.stake);
       const mine = find(id);
-      if (!mine || !isOpen(mine) || mine.record.tab !== tab()) continue;
-      if (records().some(r => isOpen(r) && r.record.id !== id && goesBefore(r.record, mine.record) < 0)) {
-        await drop(mine);                                      // two requests at the same moment in two tabs: the older first
+      if (!isMine(mine)) continue;
+      // our stake came in over that of a slower tab which had begun to write: a new plan would see the things
+      // where they are now and share out what the giver still has once more. Finish what is stored (`closed`)
+      if (begun(mine)) continue;
+      // two requests at the same moment in two tabs: the older first, unless the other is being written already
+      if (records().some(r => isOpen(r) && r.record.id !== id && (goesBefore(r.record, mine.record) < 0 || begun(r)))) {
+        await drop(mine);
         continue;
       }
       const now = plan();
@@ -151,7 +169,8 @@ export function makeDesk({ log, seen, give, takeAway, after, timing = TIMING }) 
         return now.answer;
       }
       if (!same(now.record, mine.record)) await store(now.record);
-      return (await finish({ user: game.user, record: now.record }, { start: true })).answer;
+      const done = await finish({ user: game.user, record: now.record }, { start: true });
+      if (done) return done.answer;
     }
     return no("CONFLICT");
   }

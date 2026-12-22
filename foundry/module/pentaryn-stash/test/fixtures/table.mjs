@@ -32,8 +32,9 @@ class Clock {
   #timers = [];
   #seq = 0;
 
-  set(fn, ms = 0) {
-    const t = { at: this.now + Math.max(0, ms), n: ++this.#seq, fn: AsyncLocalStorage.bind(fn) };
+  /** `tab`: whose page this happens on, when it is one: it waits while that page is held up. */
+  set(fn, ms = 0, tab = null) {
+    const t = { at: this.now + Math.max(0, ms), n: ++this.#seq, tab, fn: AsyncLocalStorage.bind(fn) };
     this.#timers.push(t);
     return t;
   }
@@ -50,6 +51,12 @@ class Clock {
       const next = this.#timers.sort((a, b) => a.at - b.at || a.n - b.n).shift();
       if (!next) { idle++; continue; }
       idle = 0;
+      if (next.tab?.heldUntil > Math.max(this.now, next.at)) {
+        next.at = next.tab.heldUntil;                      // it keeps its place among what waits
+        this.#timers.push(next);
+        idle = 0;
+        continue;
+      }
       this.now = Math.max(this.now, next.at);
       next.fn();
     }
@@ -219,6 +226,9 @@ class Tab {
   notices = [];
   /** Operations another module on this tab vetoes in its pre-hooks: `(op) => true`. */
   veto = () => false;
+  /** ms its page stands still (a scene drawing) once the server has its first copies: it hears nothing and does nothing. */
+  holdAfterGiving = 0;
+  heldUntil = 0;
   /** Called after this tab's copy of the world has changed. */
   changed = () => {};
 
@@ -247,7 +257,7 @@ class Tab {
       if (this.dead) return;
       for (const op of done) apply(this.world, op);
       this.changed();
-    }, this.latency);
+    }, this.latency, this);
   }
 
   /** User#query: it reaches every tab of that user, and the first answer is the answer. Text is all that crosses for an error. */
@@ -282,12 +292,16 @@ class Tab {
         if (this.dead) return;
         const { errors, done } = this.table.receive(this, ops);
         for (const t of this.table.tabs) if (t !== this) t.hear(done);
+        if (this.holdAfterGiving && done.some(op => op.action === "create" && op.documentName === "Item")) {
+          this.heldUntil = clock.now + this.holdAfterGiving;
+          this.holdAfterGiving = 0;
+        }
         clock.set(() => {
           if (this.dead) return;
           for (const op of done) apply(this.world, op);
           this.changed();
           resolve(errors);
-        }, this.latency);
+        }, this.latency, this);
       }, this.latency);
     });
     if (answer.length) {
@@ -395,7 +409,7 @@ export async function sitDown() {
     define("ChatMessage", () => ({ implementation: { create: (data, options) => tabNow().modify([{ ...options, action: "create", documentName: "ChatMessage", data: [data] }], { alone: true }) } }));
     foundry.documents.modifyBatch = operations => tabNow().modify(operations);
     const define2 = (key, fn) => define(key, () => (tabNow() ? fn : real[key]));
-    define2("setTimeout", (fn, ms) => tabNow().table.clock.set(fn, ms));
+    define2("setTimeout", (fn, ms) => tabNow().table.clock.set(fn, ms, tabNow()));
     define2("clearTimeout", t => tabNow().table.clock.clear(t));
     Date.now = () => tabNow()?.table.clock.now ?? real.dateNow();
     return F;
