@@ -56,11 +56,22 @@ function stable(v) {
 /** `system` fields that differ between two otherwise identical stacks. */
 const VOLATILE = new Set(["quantity", "container", "equipped", "attuned", "prepared"]);
 
-/** What makes two stacks "the same item": name, type and every lasting system field. dnd5e puts "gear" on what a monster carries and takes it off a character's. */
+/** What an effect does; its id, origin and dates differ between two copies of one item. */
+const effectOf = ({ _id, _stats, origin, sort, start, flags, ...effect }) => effect;
+
+/** The flags that make a thing another thing: a find's code, the light it gives, whose bond it carries. */
+const lastingFlags = ({ world, "pentaryn-senses": light, "pentaryn-attunement": attunement } = {}) =>
+  ({ ...(world ? { world } : {}), ...(light ? { light } : {}), ...(attunement?.bond ? { bond: attunement.bond } : {}) });
+
+/**
+ * What makes two stacks "the same item": name, type, every lasting system field, its effects and the
+ * flags above. A joined stack keeps only one of the two, so what differs would be lost. dnd5e puts
+ * "gear" on what a monster carries and takes it off a character's.
+ */
 function signature(raw) {
   const system = Object.fromEntries(Object.entries(raw.system ?? {}).filter(([k]) => !VOLATILE.has(k)));
   if (system.properties) system.properties = [...system.properties].filter(p => p !== "gear").sort();
-  return stable({ name: raw.name, type: raw.type, system });
+  return stable({ name: raw.name, type: raw.type, system, effects: (raw.effects ?? []).map(effectOf), flags: lastingFlags(raw.flags) });
 }
 
 /**
@@ -128,6 +139,9 @@ export function itemOf(raw, { sig = false, unnamed = "?" } = {}) {
 
 /** Can this kind of thing be in the stash at all? */
 export const isStashable = item => PHYSICAL.includes(item?.type) && !item.natural;
+
+/** A Party Purse in the stash. Only a container keeps coins: put into anything else they would be gone. */
+export const isPurse = item => item.type === "container" && item.flag.purse && item.flag.shared;
 
 /** Worn, wielded or attuned: its carrier is using it. */
 export const inUse = item => item.equipped || item.attuned;

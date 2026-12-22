@@ -1,7 +1,7 @@
 // Moving things exactly once (plan 5): the plan, then the same plan cut off anywhere and run twice.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canMerge, checkLoot, coinData, copyData, decideIntent, flagFor, kindOf, planMove, purseData, seededRandom, shareTheLoad, stackData, totalWeight } from "../stash-core.mjs";
+import { canMerge, checkLoot, coinData, copyData, decideIntent, flagFor, itemOf, kindOf, planMove, purseData, seededRandom, shareTheLoad, stackData, totalWeight } from "../stash-core.mjs";
 import { DAY, IDS, NOW, cut, member, party, rawItem, shared, token } from "./fixtures/party.mjs";
 import { World } from "./fixtures/sim.mjs";
 
@@ -43,6 +43,7 @@ test("merging: only the same thing, shared the same way with the same list", () 
   const list = shared([bram, sol]);
   const moved = potions(1, list);
   const flag = flagFor("shared", { existing: moved.flag, now: NOW, knownBy: [bram, sol] });
+  const potion = ({ effects = [], flags = {} }) => itemOf({ ...rawItem("Potion", { type: "consumable", subtype: "potion", quantity: 3, weight: 0.5, flag: list, flags }), effects }, { sig: true });
   const table = [
     ["the same", potions(3, list), true],
     ["off a monster", cut("Potion", { type: "consumable", subtype: "potion", quantity: 3, weight: 0.5, props: ["gear"], flag: list }), true],
@@ -53,6 +54,11 @@ test("merging: only the same thing, shared the same way with the same list", () 
     ["in a bag", { ...potions(3, list), container: "Bag" }, false],
     ["in use", { ...potions(3, list), equipped: true }, false],
     ["D&D Beyond lists it", { ...potions(3, list), ddb: { id: "7", definitionId: null, action: false } }, false],
+    ["with an effect of its own", potion({ effects: [{ _id: "e1", name: "Giant's strength", changes: [{ key: "x", value: "1" }] }] }), false],
+    ["another find's code", potion({ flags: { world: { idCode: "Q7" } } }), false],
+    ["it gives light", potion({ flags: { "pentaryn-senses": { light: { dim: 5 } } } }), false],
+    ["bound to somebody", potion({ flags: { "pentaryn-attunement": { bond: { key: "k" } } } }), false],
+    ["only the importers' marks differ", potion({ flags: { ddbimporter: { x: 1 }, "scene-packer": { y: 2 } } }), true],
   ];
   for (const [label, target, want] of table) assert.equal(canMerge(target, moved, flag), want, label);
   const p = plan({ uuid: uuid(bram), items: [moved] }, { [sol]: [potions(3, list)] }, [{ id: moved.id, to: sol, quantity: 1 }], { knownBy: [sol] });

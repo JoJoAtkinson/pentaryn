@@ -23,7 +23,7 @@ export { REACH, connected, placeProblem, reachOf, sightPoints } from "./core/rea
 export { rayPasses, wallSegment, wallSegmentsOf } from "./core/sight.mjs";
 export { hashId, isRequestId, newItemId, requestTime, seededRandom } from "./core/ids.mjs";
 export {
-  COINS_PER_LB, PHYSICAL, byId, chainOf, coinCount, coinsOf, contentsOf, inUse, isShared, isStashable, itemOf,
+  COINS_PER_LB, PHYSICAL, byId, chainOf, coinCount, coinsOf, contentsOf, inUse, isPurse, isShared, isStashable, itemOf,
   knownTo, stashFlag, totalWeight,
 } from "./core/item.mjs";
 export { GROUPS, MOVE_GROUPS, groupFromName, groupOf, kindCounts, kindOf } from "./core/groups.mjs";
