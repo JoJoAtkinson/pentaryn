@@ -82,7 +82,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   open = new Set();
   /** uuids with a write on its way: their buttons do not press twice. */
   busy = new Set();
-  /** Questions that are open, by what they are about → their dialog (null until it is drawn). */
+  /** Questions that are open, by what they are about → what brings them to the front (null until drawn). */
   asking = new Map();
   /** Who stands where in the load strip, from the moment the window opened (core/panel.mjs stripOrder). */
   order = null;
@@ -298,12 +298,12 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
    */
   async #ask(about, question) {
     if (this.asking.has(about)) {
-      this.asking.get(about)?.bringToFront();
+      this.asking.get(about)?.();
       return null;
     }
     this.asking.set(about, null);
     try {
-      return await question(dialog => this.asking.set(about, dialog));
+      return await question(show => this.asking.set(about, show));
     } finally {
       this.asking.delete(about);
     }

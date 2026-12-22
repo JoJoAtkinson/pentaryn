@@ -1,7 +1,8 @@
 /**
  * Pentaryn Stash — UI: the four small questions the window asks (DialogV2). Each resolves to the
  * answer, or null when the dialog is dismissed. Every sentence comes in localised from the caller;
- * anything that came from a document is escaped here. `onOpen(dialog)`: called once it is drawn.
+ * anything that came from a document is escaped here. `onOpen(show)`: called once it is drawn; `show()` brings
+ * it back in front.
  *
  * A number that cannot be is answered in the dialog, by the browser's own words at the box: DialogV2 takes a
  * press on OK itself and never asks the form, so it would close as if nothing had been asked for.
@@ -16,7 +17,14 @@ const dialog = () => foundry.applications.api.DialogV2;
 /** Is every box of this form filled in as asked? If not, the browser says so at the box. */
 const fits = form => typeof form?.reportValidity !== "function" || form.reportValidity();
 
-/** Once a dialog is drawn: keep OK from closing over a wrong number, and mark the number that is there, so typing replaces it. */
+/** The keyboard goes to the dialog, not to the hotbar; the number that is there is marked, so typing replaces it. */
+function focus(dialog) {
+  const first = dialog.element?.querySelector?.("[autofocus]");
+  first?.focus();
+  if (first?.type === "number") first.select();
+}
+
+/** Once a dialog is drawn: keep OK from closing over a wrong number. */
 function ready(dialog) {
   const form = dialog.element?.querySelector?.("form");
   if (!form) return;
@@ -25,12 +33,15 @@ function ready(dialog) {
     event.preventDefault();
     event.stopPropagation();
   }, { capture: true });
-  form.querySelector('input[type="number"][autofocus]')?.select();
+  focus(dialog);
 }
 
 const opened = onOpen => (_event, dialog) => {
   ready(dialog);
-  onOpen?.(dialog);
+  onOpen?.(() => {
+    dialog.bringToFront();
+    focus(dialog);
+  });
 };
 
 const ask = ({ title, content, value, onOpen }) => dialog().prompt({

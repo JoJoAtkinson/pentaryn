@@ -63,6 +63,7 @@ export class El {
   }
   get className() { return this.attrs.class ?? ""; }
   set className(v) { this.attrs.class = v; }
+  get type() { return this.attrs.type; }
   set type(v) { this.attrs.type = v; }
   get value() { return this.attrs.value ?? ""; }
   set value(v) { this.attrs.value = String(v); }
@@ -105,6 +106,7 @@ export class El {
   }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
   select() { this.selected = true; }
+  focus() { this.focused = (this.focused ?? 0) + 1; }
   addEventListener(type, fn, { capture = false } = {}) { (this.listeners[type] ??= []).push(Object.assign(event => fn(event), { capture })); }
   /** Dispatch: down through the capturing listeners, then bubbling up; returns the event. */
   fire(type, over = {}) {

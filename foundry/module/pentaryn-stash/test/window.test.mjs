@@ -236,6 +236,8 @@ test("a double press asks once: the second one brings the open question to the f
     await settle(5);
     await Promise.all([app.click(button(app)), app.click(button(app))]);
     assert.deepEqual([F.dialogs.length, F.dialogs[0].dialog.fronts, api.calls.length], [1, 2, 0], label);
+    const box = F.dialogs[0].dialog.element.querySelector("[autofocus]");
+    if (dismiss === undefined) assert.equal(box.focused, 3, "and the keyboard goes back to it each time, or a typed 3 would be the hotbar's");
     reply(answer);
     await first;
     assert.deepEqual(api.calls, [want], `${label}: done once`);
