@@ -158,6 +158,13 @@ const replaced = changes => {
   return changes["==system"];
 };
 
+/** A `_del` update: the key at the path goes. */
+function unsetPath(obj, path) {
+  const keys = path.split(".");
+  const last = keys.pop();
+  delete keys.reduce((o, k) => o?.[k], obj)?.[last];
+}
+
 /**
  * A Document-like actor from a snapshot. `writes` records every write; `failRetype` makes the
  * type change throw (the recreate fallback then runs); `owners` are the user ids that own it
@@ -179,6 +186,7 @@ export function liveActor(snap, { isOwner = true, failRetype = false, writes = [
   const mkItem = data => {
     const it = {
       id: data._id, name: data.name, type: data.type, effects: new Coll(),
+      get system() { return this._source.system; },
       _source: { system: clone(data.system), flags: clone(data.flags ?? {}), _stats: { compendiumSource: data.source ?? null } },
       get flags() { return this._source.flags; },
       toObject() { return clone({ _id: this.id, name: this.name, type: this.type, system: this._source.system, flags: this._source.flags }); },
@@ -232,8 +240,8 @@ export function liveActor(snap, { isOwner = true, failRetype = false, writes = [
         for (const id of gone) actor.items.delete(id);
       }
     },
-    async deleteEmbeddedDocuments(kind, ids) {
-      writes.push(["items.delete", ids]);
+    async deleteEmbeddedDocuments(kind, ids, opts) {
+      writes.push(opts ? ["items.delete", ids, clone(opts)] : ["items.delete", ids]);
       const missing = ids.find(id => !actor.items.has(id));
       if (missing) throw new Error(`Item "${missing}" does not exist!`);
       for (const id of ids) actor.items.delete(id);
@@ -245,7 +253,8 @@ export function liveActor(snap, { isOwner = true, failRetype = false, writes = [
     async update(changes) {
       writes.push(["actor.update", clone(changes)]);
       for (const [k, v] of Object.entries(changes)) {
-        if (k.startsWith("flags.")) setPath(actor, k, clone(v));
+        if (globalThis._del && v === globalThis._del) unsetPath(actor, k);
+        else if (k.startsWith("flags.")) setPath(actor, k, clone(v));
         else setPath(actor._source, k, v);
       }
     },

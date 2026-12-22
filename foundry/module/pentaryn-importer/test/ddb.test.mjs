@@ -325,7 +325,7 @@ test("inspect: the stamp, needsCorrection and frozen items; depth ≤ 4", () => 
 });
 
 test("api.ddbCorrections.rules lists the rule ids", () => {
-  assert.deepEqual(api.ddbCorrections.rules().map(r => r.id), ["apparel-as-equipment", "freecast-innate", "cast-self-uses", "stale-cast-cache", "transmuters-stone",
+  assert.deepEqual(api.ddbCorrections.rules().map(r => r.id), ["stash-given-away", "apparel-as-equipment", "freecast-innate", "cast-self-uses", "stale-cast-cache", "transmuters-stone",
     "reaction-expiry", "large-form-size", "activity-effect-levels", "upcast-target-counts"]);
 });
 

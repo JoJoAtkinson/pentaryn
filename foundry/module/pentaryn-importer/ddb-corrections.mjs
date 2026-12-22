@@ -17,10 +17,14 @@
  * nothing says nothing (debug only).
  *
  * The rules are ddb-core.mjs; reading the actor and writing the plan, ddb-adapter.mjs.
+ *
+ * With pentaryn-stash active, every run also asks it which copies a sync put back of items that were
+ * given away. Only the sync listener's own run hands it the sync's `ddbCharacter`, and only that run
+ * drops a marker.
  */
 
 import { needsCorrection, planCorrections, stampFor, summaryLine, RULES } from "./ddb-core.mjs";
-import { applyPlan, isDdbActor, lookupsFor, snapshotOf } from "./ddb-adapter.mjs";
+import { applyPlan, isDdbActor, lookupsFor, snapshotOf, stashPlanOf } from "./ddb-adapter.mjs";
 import { MODULE, VERSION } from "./importer-core.mjs";
 import { setting } from "./settings.mjs";
 import { codedError, fail, ok } from "./lib/errors.mjs";
@@ -55,13 +59,13 @@ export function uninstall() {
 function onSynced(payload) {
   const actor = payload?.actor;
   if (!actor || !isDdbActor(actor) || setting("ddbCorrections") === false) return;
-  void afterSync(actor);
+  void afterSync(actor, payload.ddbCharacter);
 }
 
-async function afterSync(actor) {
+async function afterSync(actor, ddbCharacter) {
   try {
     if (actor.isOwner) {
-      conflictSeen(actor, await correct(actor, { reason: "sync" }), "sync");
+      conflictSeen(actor, await correct(actor, { reason: "sync", ddbCharacter }), "sync");
       return;
     }
     const out = await queryGM(APPLY_QUERY, { ref: actor.uuid ?? actor.id });
@@ -94,8 +98,7 @@ function rules() {
  */
 async function plan(actor) {
   if (!isDdbActor(actor)) throw codedError("BAD_ARGS", `${actor?.name} is not a D&D Beyond character (no flags.ddbimporter)`);
-  const snap = snapshotOf(actor);
-  const out = planCorrections(snap, await lookupsFor(snap));
+  const { snap, planned: out } = await planFor(actor);
   return { ...out, needsCorrection: needsCorrection(snap), enabled: setting("ddbCorrections") !== false };
 }
 
@@ -125,22 +128,36 @@ async function apply(actor, opts = {}, qctx = undefined) {
 }
 
 /**
+ * The snapshot and the plan for one actor, the party stash's answer included. The stash is asked after
+ * the first await: at GM login our ready hook runs before the stash has published its API.
+ */
+async function planFor(actor, { synced = false, ddbCharacter } = {}) {
+  const snap = snapshotOf(actor);
+  const lookups = await lookupsFor(snap);
+  snap.stash = await stashPlanOf(actor, { synced, ddbCharacter });
+  return { snap, planned: planCorrections(snap, lookups) };
+}
+
+/**
  * Plan, write, stamp and report one actor. A clean run with nothing to change writes only the stamp,
  * and only when the actor's import is newer than it.
  */
-async function correct(actor, { reason }) {
+async function correct(actor, { reason, ddbCharacter }) {
   if (running.has(actor.id)) return fail("CONFLICT", `${actor.name}: corrections already running on this tab`);
   running.add(actor.id);
   try {
-    const snap = snapshotOf(actor);
-    const planned = planCorrections(snap, await lookupsFor(snap));
-    const stamp = stampFor(snap, { at: Date.now(), version: VERSION, changes: planned.changes.length });
+    const { snap, planned } = await planFor(actor, { synced: reason === "sync", ddbCharacter });
+    // a stash that did not answer leaves the actor unstamped, so the next GM-ready sweep asks again
+    const unanswered = snap.stash?.error ? [`party stash: ${snap.stash.error}`] : [];
+    const stamp = unanswered.length ? null : stampFor(snap, { at: Date.now(), version: VERSION, changes: planned.changes.length });
     if (!planned.changes.length) {
       if (needsCorrection(snap)) await applyPlan(actor, planned, stamp);
-      LOG?.debug(`DDB corrections — ${actor.name}: nothing to change (${reason})`);
-      return ok({ ...planned, applied: [], errors: [], reason });
+      if (unanswered.length) LOG?.warn(`DDB corrections — ${actor.name}: ${unanswered[0]} (${reason})`);
+      else LOG?.debug(`DDB corrections — ${actor.name}: nothing to change (${reason})`);
+      return { ok: !unanswered.length, ...planned, applied: [], errors: unanswered, reason };
     }
     const result = await applyPlan(actor, planned, stamp);
+    result.errors.push(...unanswered);
     await report(actor, planned, result, reason);
     return { ok: !result.errors.length, ...planned, ...result, reason };
   } finally {
@@ -150,7 +167,12 @@ async function correct(actor, { reason }) {
 
 /** The one summary line of a run that changed something: console, and a chat whisper to the GMs. */
 async function report(actor, planned, result, reason) {
-  const line = summaryLine(actor.name, planned.changes.filter(c => result.applied.includes(c.summary)), result.errors);
+  const loud = planned.changes.filter(c => !c.quiet && result.applied.includes(c.summary));
+  if (!loud.length && !result.errors.length) {
+    LOG?.debug(`DDB corrections — ${actor.name}: ${result.applied.join("; ")} (${reason})`);
+    return;
+  }
+  const line = summaryLine(actor.name, loud, result.errors);
   if (result.errors.length) LOG?.warn(`${line} (${reason})`, result.errors);
   else LOG?.info(`${line} (${reason})`);
   const g = globalThis;
@@ -158,7 +180,7 @@ async function report(actor, planned, result, reason) {
   const ChatMessage = g.getDocumentClass?.("ChatMessage");
   if (!gms.length || typeof ChatMessage?.create !== "function") return;
   const esc = s => g.foundry?.utils?.escapeHTML?.(String(s)) ?? String(s);
-  const items = [...result.applied, ...result.errors.map(e => `error: ${e}`)].map(s => `<li>${esc(s)}</li>`).join("");
+  const items = [...result.applied.filter(s => loud.some(c => c.summary === s)), ...result.errors.map(e => `error: ${e}`)].map(s => `<li>${esc(s)}</li>`).join("");
   try {
     await ChatMessage.create({
       content: `<p><strong>DDB corrections — ${esc(actor.name)}</strong></p><ul>${items}</ul>`,
