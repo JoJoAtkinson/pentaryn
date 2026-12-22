@@ -3,7 +3,8 @@
  *
  *  - a button in the sheet's window header that opens the stash as that character;
  *  - "Share with party" / "Make private" in an item's right-click menu;
- *  - a small icon on each inventory row: faint while private, lit while shared, pressed to change.
+ *  - a small icon on each inventory row, and on each bag (dnd5e draws a bag as a picture above the
+ *    rows): faint while private, lit while shared, pressed to change.
  *
  * Everything it knows about an item comes from `api.item()` (its own flags and its bag's); a press
  * goes to the GM through `share`/`unshare`, which checks it all again. Owners only.
@@ -74,8 +75,11 @@ function headerButton(ctx, actor, root) {
 }
 
 function rowIcons(ctx, actor, root) {
-  for (const row of root.querySelectorAll(".inventory-element li.item[data-item-id]")) {
-    const slot = row.querySelector(".item-row .item-name");
+  const places = [
+    ...[...root.querySelectorAll(".inventory-element li.item[data-item-id]")].map(row => ({ row, slot: row.querySelector(".item-row .item-name") })),
+    ...[...root.querySelectorAll(".containers .container[data-item-id]")].map(row => ({ row, slot: row, bag: true })),
+  ];
+  for (const { row, slot, bag } of places) {
     if (!slot || slot.querySelector(`.${ROW}`)) continue;
     const item = actor.items.get(row.dataset.itemId);
     const info = item && stateOf(ctx, item);
@@ -83,7 +87,7 @@ function rowIcons(ctx, actor, root) {
     const { on, off, tip } = rowIcon(info);
     const button = document.createElement("button");
     button.type = "button";
-    button.className = `pentaryn-stash ${ROW}${on ? ` ${CSS}on` : ""}${off ? ` ${CSS}locked` : ""}`;
+    button.className = `pentaryn-stash ${ROW}${on ? ` ${CSS}on` : ""}${off ? ` ${CSS}locked` : ""}${bag ? ` ${CSS}on-bag` : ""}`;
     button.dataset.tooltipText = tip;
     button.setAttribute("aria-label", tip);
     button.setAttribute("aria-pressed", String(on));
@@ -91,7 +95,7 @@ function rowIcons(ctx, actor, root) {
     icon.className = "fa-solid fa-users";
     icon.setAttribute("inert", "");
     button.append(icon);
-    // the name it sits in is dnd5e's "use this item" control
+    // the name it sits in is dnd5e's "use this item" control, a bag's picture opens the bag
     button.addEventListener("click", event => {
       event.preventDefault();
       event.stopPropagation();

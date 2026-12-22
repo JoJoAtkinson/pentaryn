@@ -89,14 +89,15 @@ const bar = load => ({ state: load.state, width: Math.min(100, Math.max(0, load.
 
 /**
  * The load strip: each member's bar and the party's (people in reach only, as `view()` sums it).
- * `overs`: the sentences naming the fix, one per member past their limit.
+ * `overs`: the sentences naming the fix, one per member past their limit. Like the party's bar it leaves out who
+ * is out of reach: another group's packs are nobody's business here.
  */
 export function loadModel(view) {
   if (!view.load) return null;
   const members = (view.carriers ?? []).map(c => ({
     id: c.id, name: c.name, img: c.img, inReach: c.inReach, reachText: c.reachText ?? null, ...bar(c.load), tip: barTip(c.name, c.load),
   }));
-  const overs = (view.carriers ?? []).filter(c => c.load.state === "over")
+  const overs = (view.carriers ?? []).filter(c => c.load.state === "over" && (c.inReach || c.id === view.viewer))
     .map(c => say("PENTARYN_STASH.Window.Over", { name: c.name, over: fmtWeight(c.load.over) }));
   return { members, overs, party: { ...bar(view.load), tip: view.load.limit === null
     ? say("PENTARYN_STASH.Window.PartyNoLimit", { carried: fmtWeight(view.load.carried) })

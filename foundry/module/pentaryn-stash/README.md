@@ -18,7 +18,7 @@ The stash is a view, not a container: a shared item stays on whoever carries it,
 
 **The window:** the load strip (green, orange from 80 %, red over the limit, with "Marwen is 12 lb over"; people out of reach greyed and left out of the party bar), the "don't know about N of these · Tell them" line, the Stash and History tabs, one search box (name, code, carrier, group, what is in a bag), the By kind / By carrier switch (remembered per user), then the rows. A row: icon, name, quantity, weight, carrier, New pill, crossed-out eye, *I'll carry it* (asks how many for a stack), and why it cannot be pressed. A bag opens in place. A click reads about the item in a small card, never the owner's sheet. Right-click: *Move to…*, and *Make private* for the carrier. The Party Purse row has *Put in* and *Take out*. The GM drags a row onto a portrait in the strip, or onto a carrier's header, to move it.
 
-**On the character sheet** (owners, `character` actors): *Share with party* / *Make private* in an item's right-click menu, and a small icon on each inventory row (faint: private; lit: shared; a press changes it).
+**On the character sheet** (owners, `character` actors): *Share with party* / *Make private* in an item's right-click menu, and a small icon on each inventory row and on each bag's picture above the rows (faint: private; lit: shared; a press changes it).
 
 **Nothing moves when reach changes:** the order is fixed, and every row and every line under the strip has a fixed height.
 

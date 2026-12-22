@@ -357,7 +357,7 @@ function pilesOf(tab) {
     isItemPileLocked: actor => container(actor, "locked"),
     isItemPileClosed: actor => container(actor, "closed"),
     getActorFlagData: data,
-    getActorItems: actor => actor.items.filter(i => !["feat", "spell"].includes(i.type) && i._source.system.type?.value !== "natural" && !i.flags["pentaryn-dropbin"]?.noLoot),
+    getActorItems: actor => actor.items.filter(i => !["feat", "spell"].includes(i.type) && i._source.system.type?.value !== "natural"),   // a chest: only dropbin's corpses filter "Never loot this" here
     getActorCurrencies: actor => ["pp", "gp", "ep", "sp", "cp"].map(d => ({ type: "attribute", path: `system.currency.${d}`, quantity: actor._source.system.currency?.[d] ?? 0 })).filter(c => c.quantity > 0),
     tab,
   };

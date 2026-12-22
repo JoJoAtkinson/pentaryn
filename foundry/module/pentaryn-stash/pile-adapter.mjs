@@ -10,6 +10,8 @@ import { sharesAfter } from "./stash-core.mjs";
 import { readFlag } from "./lib/flags.mjs";
 
 const LOOTABLE = ["pile", "container"];
+/** The GM's "Never loot this" (pentaryn-dropbin). Its corpses hide such a thing by a filter; a chest it was put into has none. */
+const neverLoot = item => readFlag(item, "pentaryn-dropbin", "noLoot") === true;
 const COIN_PATH = /^system\.currency\.(\w+)$/;
 
 const api = () => globalThis.game?.itempiles?.API ?? null;
@@ -32,7 +34,7 @@ export function readPile(actor) {
     if (denom) coins[denom] = c.quantity;
   }
   return { isPile: LOOTABLE.includes(data.type), locked: !!ip.isItemPileLocked(actor), closed: !!ip.isItemPileClosed(actor),
-    distance: data.distance, deletes: data.deleteWhenEmpty, items: [...ip.getActorItems(actor)], coins };
+    distance: data.distance, deletes: data.deleteWhenEmpty, items: [...ip.getActorItems(actor)].filter(i => !neverLoot(i)), coins };
 }
 
 /** The update of a pile's own share records after `taken` (core/pile.mjs sharesAfter); {} when it keeps none. */

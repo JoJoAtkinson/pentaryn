@@ -35,15 +35,24 @@ function actorOf(id, type = "character") {
 }
 const item = (hero, name) => actorOf(hero).items.find(i => i.name === name);
 
-/** What dnd5e draws, as far as this module looks. */
+/** What dnd5e draws, as far as this module looks: a bag is a picture above the rows, never a row (dnd5e 6 containers.hbs). */
 function sheet(actor) {
   const root = new El("div", { class: "application" });
   body.append(root);
   const header = new El("header", { class: "window-header" });
   header.append(new El("h1"), new El("button", { "data-action": "toggleControls" }));
   const inventory = new El("dnd5e-inventory", { class: "inventory-element" });
+  const bags = new El("ul", { class: "containers" });
   const used = [];
   for (const doc of actor.items) {
+    if (doc.type === "container") {
+      const tile = new El("li", { class: "container", "data-item-id": doc.id });
+      const open = new El("a", { class: "item-action", "data-action": "showDocument" });
+      tile.addEventListener("click", () => used.push(doc.name));
+      tile.append(open);
+      bags.append(tile);
+      continue;
+    }
     const li = new El("li", { class: "item", "data-item-id": doc.id });
     const row = new El("div", { class: "item-row" });
     const name = new El("div", { class: "item-name item-action", "data-action": "use" });
@@ -52,7 +61,7 @@ function sheet(actor) {
     li.append(row);
     inventory.append(li);
   }
-  root.append(header, inventory);
+  root.append(header, bags, inventory);
   const app = { actor, document: actor, element: root };
   const render = () => F.fire("renderBaseActorSheet", app, root);
   const icon = name => root.querySelector(`[data-item-id="${actor.items.find(i => i.name === name).id}"]`).querySelector(".pst-share");
@@ -112,6 +121,23 @@ test("row icons: lit when shared, faint when private, none for what cannot be in
   assert.deepEqual([d.icon("Bedroll").classList.contains("pst-on"), d.icon("Bedroll").classList.contains("pst-locked")], [true, true]);
   assert.equal(d.icon("Bedroll").dataset.tooltipText, "It is in Backpack, which is shared. Take it out first.");
   assert.equal(d.icon("Cloak").dataset.tooltipText, "Take it off first: something equipped or attuned cannot be shared.");
+});
+
+test("a bag has its icon on its picture, once, and a press shares it without opening it", async () => {
+  F.become({ userId: uDell });
+  sent.length = 0;
+  reply = { ok: true };
+  const d = sheet(actorOf(dell));
+  d.render();
+  d.render();
+  const tile = d.root.querySelector(`.containers [data-item-id="${item(dell, "Backpack").id}"]`);
+  assert.equal(tile.querySelectorAll(".pst-share").length, 1);
+  const icon = d.icon("Backpack");
+  assert.deepEqual([icon.classList.contains("pst-on"), icon.classList.contains("pst-on-bag")], [true, true]);
+  icon.fire("click");
+  await settle(5);
+  assert.deepEqual(sent, [["unshare", item(dell, "Backpack").uuid]]);
+  assert.deepEqual(d.used, []);
 });
 
 test("pressing an icon shares or unshares through the GM, and never uses the item", async () => {

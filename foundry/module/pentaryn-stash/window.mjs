@@ -49,6 +49,9 @@ export function install(reg, ctx) {
     card: CardApp,
   });
   ctx.expose({ window: { open } });
+  // three files the first opening would wait for, one trip to the server
+  foundry.applications.handlebars?.loadTemplates?.([StashApp, CardApp].flatMap(app => Object.values(app.PARTS).map(part => part.template)))
+    ?.catch(err => ctx.log.warn("window: templates", err));
 
   reg.on("getSceneControlButtons", controls => {
     const tools = controls?.tokens?.tools;

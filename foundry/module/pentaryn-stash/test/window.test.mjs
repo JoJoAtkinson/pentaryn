@@ -34,6 +34,12 @@ const rows = app => app.$$(".pst-row").map(r => r.querySelector(".pst-name").tex
 const rowEl = (app, name) => app.$$(".pst-row").find(r => r.querySelector(".pst-name").text.startsWith(name));
 const takeOf = (app, name) => rowEl(app, name).querySelector(".pst-take");
 
+test("the templates of the window and the card are fetched at load, so the first opening waits for no server", () => {
+  const all = [StashApp, CardApp].flatMap(app => Object.values(app.PARTS).map(part => part.template));
+  assert.equal(all.length, 4);
+  assert.deepEqual(F.preloaded.slice(0, 4), all);
+});
+
 test("a player's window: the strip, the lines under it, the tools, the rows in their groups", async () => {
   const { app } = await show();
   assert.deepEqual(app.renders, [["load", "tools", "list"]]);

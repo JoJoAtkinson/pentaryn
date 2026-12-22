@@ -30,6 +30,8 @@ export function stubApps(F) {
     },
     confirm: async config => reply("confirm", config) ?? false,
   };
+  F.preloaded = [];
+  F.foundry.applications.handlebars = { loadTemplates: async paths => F.preloaded.push(...paths) };
   F.foundry.applications.ux = { TextEditor: { implementation: { enrichHTML: async (html, opts) => { F.enriched = opts; return html; } } } };
 }
 

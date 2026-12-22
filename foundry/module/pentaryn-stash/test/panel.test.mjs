@@ -112,6 +112,8 @@ test("the load strip: bars capped at full, the party over people in reach, the f
   const shut = loadModel(see("bram", party({ walls: DOOR })));
   assert.deepEqual(shut.members.map(x => x.inReach), [true, true, false, false]);
   assert.deepEqual(shut.party.tip.data, { carried: "311", limit: "450" });
+  assert.deepEqual(shut.overs, [], "Mira is behind the door: her weight is not this player's news");
+  assert.equal(loadModel(see("mira", party({ walls: DOOR }))).overs.length, 1, "her own window says it");
   assert.equal(loadModel(see("bram", party({ enabled: false }))), null);
 });
 

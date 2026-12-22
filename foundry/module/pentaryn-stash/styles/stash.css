@@ -55,7 +55,8 @@
   overflow-y: hidden;
 }
 .pentaryn-stash .pst-member {
-  flex: 1 0 4rem;
+  flex: 1 1 4rem;   /* a big party gets narrower portraits, never a strip that scrolls the party bar away */
+  min-width: 2.2rem;
   max-width: 7rem;
   display: flex;
   flex-direction: column;
@@ -82,7 +83,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   font-size: var(--font-size-12, 12px);
-  line-height: 1.1;
+  line-height: 1.25;
 }
 .pentaryn-stash .pst-bar {
   display: block;
@@ -395,4 +396,22 @@
 }
 .pst-share.pentaryn-stash.pst-locked {
   cursor: help;
+}
+/* on a bag's picture (dnd5e gives .container position: relative) */
+.pst-share.pentaryn-stash.pst-on-bag {
+  position: absolute;
+  top: 8px;
+  left: 2px;
+  margin: 0;
+  color: #ffffff;
+  background: #2a2433;
+  opacity: 0.6;
+}
+.pst-share.pentaryn-stash.pst-on-bag:hover,
+.pst-share.pentaryn-stash.pst-on-bag:focus-visible,
+.pst-share.pentaryn-stash.pst-on-bag.pst-on {
+  opacity: 1;
+}
+.pst-share.pentaryn-stash.pst-on-bag.pst-on {
+  background: #5b3fb0;
 }
