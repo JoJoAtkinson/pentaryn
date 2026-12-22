@@ -45,6 +45,7 @@ test("merging: only the same thing, shared the same way with the same list", () 
   const flag = flagFor("shared", { existing: moved.flag, now: NOW, knownBy: [bram, sol] });
   const table = [
     ["the same", potions(3, list), true],
+    ["off a monster", cut("Potion", { type: "consumable", subtype: "potion", quantity: 3, weight: 0.5, props: ["gear"], flag: list }), true],
     ["private", potions(3, null), false],
     ["another list", potions(3, shared([bram])), false],
     ["another group", potions(3, shared([bram, sol], NOW, { group: "gear" })), false],

@@ -56,9 +56,10 @@ function stable(v) {
 /** `system` fields that differ between two otherwise identical stacks. */
 const VOLATILE = new Set(["quantity", "container", "equipped", "attuned", "prepared"]);
 
-/** What makes two stacks "the same item": name, type and every lasting system field. */
+/** What makes two stacks "the same item": name, type and every lasting system field. dnd5e puts "gear" on what a monster carries and takes it off a character's. */
 function signature(raw) {
   const system = Object.fromEntries(Object.entries(raw.system ?? {}).filter(([k]) => !VOLATILE.has(k)));
+  if (system.properties) system.properties = [...system.properties].filter(p => p !== "gear").sort();
   return stable({ name: raw.name, type: raw.type, system });
 }
 

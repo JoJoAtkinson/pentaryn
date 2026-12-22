@@ -36,6 +36,10 @@ export {
   LOOT_MODES, checkClaim, checkGroup, checkLoot, checkPurse, checkShare, checkTell, checkUnshare,
 } from "./core/claim.mjs";
 export { MOVE_OPTION, canMerge, coinData, copyData, decideIntent, flagFor, planMove, purseData, stackData } from "./core/move.mjs";
+export { goesWhenEmpty, isEmptied, isNear, sharesAfter, squaresApart } from "./core/pile.mjs";
+export {
+  flagApplied, flagRecord, goesBefore, isGiving, isMove, lastTaker, rawFlag, receiversOf, stillToDo, withoutReceivers,
+} from "./core/settle.mjs";
 export { inventoryIds, markerFor, markerList, matchesMarker, planMarkers } from "./core/markers.mjs";
 export { HISTORY_KINDS, HISTORY_MAX, addHistory, historyFor } from "./core/history.mjs";
 export { buildView, compareRows, searchRows } from "./core/view.mjs";

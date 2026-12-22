@@ -26,7 +26,8 @@ import { markerFor } from "./markers.mjs";
 export const MOVE_OPTION = "pentarynStash";
 
 /**
- * @typedef {object} Intent  stored as JSON; ids and numbers only, never a name
+ * @typedef {object} Intent  stored as JSON; ids and numbers only. The glue stores it inside a whole
+ *   record (core/settle.mjs), whose History lines and answer carry the names players see
  * @property {1} v
  * @property {string} id      the request id
  * @property {string} kind    "claim" | "loot" | "fund"
