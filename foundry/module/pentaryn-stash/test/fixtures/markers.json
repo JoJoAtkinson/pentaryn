@@ -1,5 +1,5 @@
 {
-  "doc": "D&D Beyond marker rows (plan 4). pentaryn-stash runs them against core/markers.mjs planMarkers; pentaryn-importer may copy this file for its side of the flag contract. `items` are Item source data; `inventory` null means: not the sync's own hook.",
+  "doc": "D&D Beyond marker rows (plan 4). pentaryn-stash runs them against core/markers.mjs planMarkers; pentaryn-importer's test/stash.test.mjs reads this file and holds its own side to it. `items` are Item source data; `inventory` null means: not the sync's own hook.",
   "flag": {
     "983": {
       "id": "983",

@@ -1,15 +1,15 @@
-// The party stash's D&D Beyond clean-up (pentaryn-stash plan 4), end to end in node: the stash's REAL
-// planMove leaves the markers, a stand-in for ddb-importer 7.5.9's sync puts D&D Beyond's inventory
-// back, and the importer's correction pass runs against the stash's REAL markers.plan (built from its
-// own api.mjs). The shared marker rows are read from the stash's fixture, so both sides test one shape.
+// The party stash's D&D Beyond clean-up (party stash plan 4), end to end in node: a move leaves the
+// markers, a stand-in for ddb-importer 7.5.9's sync puts D&D Beyond's inventory back, and the importer's
+// correction pass asks `markers.plan`. The stash is a stand-in too (fixtures/stash.mjs), held to the
+// stash's own shared marker rows and its describe golden, so both sides test one contract.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { installFoundry } from "./kit/foundry-stub.mjs";
 import { manifestOf, readJSON } from "./kit/harness.mjs";
 import { liveActor } from "./fixtures/ddb.mjs";
 import { planCorrections, stashRemovals } from "../ddb-core.mjs";
-import { inventoryIds, itemOf, planMarkers, planMove } from "../../pentaryn-stash/stash-core.mjs";
-import { itemCuts } from "../../pentaryn-stash/party-adapter.mjs";
+import { give, markersPlan, stashApi } from "./fixtures/stash.mjs";
 
 mock.timers.enable({ apis: ["setTimeout"] });
 
@@ -18,7 +18,6 @@ const STASH = "pentaryn-stash";
 const HOOK = "ddb-importer.characterProcessDataComplete";
 const ROOT = new URL("..", import.meta.url);
 const manifest = manifestOf(ROOT);
-const NOW = 1_790_000_000_000;
 
 const F = await installFoundry({
   user: { isGM: true, active: true },
@@ -49,9 +48,6 @@ F.fire("init");
 F.fire("ready");
 const api = game.modules.get(MODULE).api;
 
-const { buildApiFor } = await import("../../pentaryn-stash/api.mjs");
-const stashApi = buildApiFor({ log: { info() {}, warn() {}, error() {}, debug() {}, traces: () => [] }, reg: { ids: () => [] },
-  exposed: {}, contributions: [], setting: () => 0, uninstall() {} });
 const stashModule = { id: STASH, active: true, api: stashApi };
 game.modules.set(STASH, stashModule);
 
@@ -105,46 +101,6 @@ async function sync(actor, rows = actor.rows, { hook = true } = {}) {
     Hooks.callAll(HOOK, { actor, ddbCharacter: ddbCharacter(rows) });
     await flush();
   }
-}
-
-/**
- * The stash moves items off `from` with its real planner; the fake actors get what the Intent says:
- * the creates and raises on the receiver, markers, reduces and deletes on the giver, all frozen.
- */
-function give(from, to, gives, { ddb = true, toDdb = true } = {}) {
-  const cuts = a => itemCuts(a, { sig: true });
-  const intent = planMove({
-    requestId: `req${String(++serial).padStart(13, "0")}`, kind: "claim", by: "gm", now: NOW,
-    from: { uuid: from.uuid, id: from.id, ddb, items: cuts(from) },
-    to: { [to.id]: { uuid: to.uuid, items: cuts(to), markers: toDdb ? markers(to) : [] } },
-    gives: gives.map(([name, quantity]) => {
-      const item = byName(from, name);
-      return { id: item.id, to: to.id, quantity: quantity ?? item.system.quantity };
-    }),
-    how: "shared", knownBy: [to.id],
-  });
-  const copy = (src, c) => ({ ...structuredClone({ _id: c.id, name: src.name, type: src.type, system: src._source.system, flags: src._source.flags }),
-    _id: c.id });
-  const creates = intent.create.map(c => {
-    const data = copy(from.items.get(c.source), c);
-    data.system.quantity = c.quantity;
-    data.system.container = c.parent;
-    data.flags = { ...data.flags, ddbimporter: { ...data.flags.ddbimporter, ignoreItemImport: true }, [STASH]: c.flag };
-    return data;
-  });
-  for (const r of intent.raise) to.items.get(r.id)._source.system.quantity = r.quantity;
-  to.createEmbeddedDocuments("Item", creates, {});
-  for (const m of intent.mark) ((from.flags[STASH] ??= {}).markers ??= {})[m.marker.id] = m.marker;
-  for (const m of intent.unmark) delete to.flags[STASH].markers[m.id];
-  for (const r of intent.reduce) {
-    if (r.quantity === 0) from.items.delete(r.id);
-    else {
-      const item = from.items.get(r.id);
-      item._source.system.quantity = r.quantity;
-      item._source.flags.ddbimporter = { ...item._source.flags.ddbimporter, ignoreItemImport: true };
-    }
-  }
-  return intent;
 }
 
 // already corrected for its own import, so a sweep has nothing to do on him
@@ -413,18 +369,27 @@ test("the dry run names the copy and writes nothing", async () => {
 
 /* ── the rule, on the stash's own shared rows ────────────────────────────────────────────────── */
 
-const shared = readJSON(new URL("../../pentaryn-stash/test/fixtures/markers.json", import.meta.url));
+const STASH_TESTS = new URL("../../pentaryn-stash/test/", import.meta.url);
 
-test("the stash's shared marker rows: the importer deletes exactly what they say and clears only in a sync", () => {
+test("the stash's shared marker rows: the importer deletes exactly what they say and clears only in a sync", { skip: !existsSync(STASH_TESTS) }, () => {
+  const shared = readJSON(new URL("fixtures/markers.json", STASH_TESTS));
   for (const r of shared.rows) {
     const snap = { id: "a", name: "A", ddb: true, items: r.items.map(i => ({ ...i, system: {}, effects: [] })) };
-    const cuts = snap.items.map(i => itemOf(i));
-    snap.stash = planMarkers(shared.flag, cuts, r.inventory);
+    snap.stash = markersPlan(shared.flag, snap.items, r.inventory);
+    assert.deepEqual([snap.stash.remove.map(x => x.item), snap.stash.clear.map(c => [c.marker, c.why])], [r.remove, r.clear], `the stand-in: ${r.label}`);
     const out = planCorrections(snap);
     assert.deepEqual(out.changes.filter(c => c.op === "deleteItem").map(c => c.itemId), r.remove, r.label);
     assert.deepEqual(out.changes.filter(c => c.op === "clearMarker").map(c => c.marker), r.clear.map(c => c[0]), r.label);
   }
-  assert.ok(inventoryIds(ddbCharacter([row(1, "x")])).includes("1"), "the sync stand-in hands over what the stash reads");
+  const marwen = character([row(983, "Rope", { type: "consumable" })]);
+  give(marwen, bazgar(), [["Rope"]]);
+  assert.deepEqual(Object.keys(marwen.flags[STASH].markers["983"]), Object.keys(shared.flag["983"]), "a marker as the stash writes it");
+});
+
+test("the real stash publishes what is asked of it", { skip: !existsSync(STASH_TESTS) }, () => {
+  const plan = readJSON(new URL("golden/describe.json", STASH_TESTS)).methods.find(m => m.path === "markers.plan");
+  assert.equal(plan.returns, "{ remove: [{ item: id, marker: ddbId, name }], clear: [{ marker: ddbId, why: gone|back }] }");
+  assert.match(plan.params[1].type, /ddbCharacter\?: object/);
 });
 
 test("an item about to go gets no other correction, and is no evidence for one; a frozen one is never removed", () => {
