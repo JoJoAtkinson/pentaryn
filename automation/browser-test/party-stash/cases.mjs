@@ -461,8 +461,12 @@ add("L11", "The GM bot on another scene: works; no GM: \"No GM connected\"", ["A
         await t.p("A").ev(`delete game.users.activeGM; Hooks.callAll("pentaryn-stash.changed", { kinds: ["party"] }); return true`);
       }
 
+      const others = () => t.p("A").ev(`return game.users.filter(u => u.isGM && u.active && u.name !== A).map(u => u.name)`, t.options.bot);
       if (!t.options.stopBot) t.note("realNoGm", "not run: pass --stop-bot to restart the headless GM for a moment (the bridge goes away with it)");
-      else {
+      else if (await waitFor(async () => (await others()).length === 0, "the other jobs' GM pages to go", { timeout: 60_000, every: 3000 }).then(() => false, () => true)) {
+        // with another GM online there is no moment without one, whatever happens to the bot
+        t.note("realNoGm", `not possible now: ${(await others()).join(", ")} is online as GM as well; only the simulated part ran`);
+      } else {
         const back = t.options.restartBot();
         try {
           await waitFor(() => t.p("A").ev("return !game.users.activeGM"), "no GM at all", { timeout: 60_000 });
