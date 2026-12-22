@@ -32,9 +32,9 @@ const esc = text => foundry.utils.escapeHTML(String(text));
 const amount = ({ name, quantity }) => (quantity > 1 ? _loc("PENTARYN_STASH.Chat.amount", { quantity, name: esc(name) }) : esc(name));
 const overLine = ({ name, over }) => (over > 0 ? `<p><strong>${_loc("PENTARYN_STASH.Chat.over", { name: esc(name), over })}</strong></p>` : "");
 
-/** A claim: who took what from whom, and whether it is too much for them. */
-export function claimLine({ name, quantity, from, to, over }) {
-  return `<p>${_loc("PENTARYN_STASH.Chat.claim", { to: esc(to.name), item: amount({ name, quantity }), from: esc(from.name) })}</p>${overLine({ name: to.name, over })}`;
+/** A claim: who took what from whom (`byGM`: the GM moved it), and whether it is too much for them. */
+export function claimLine({ name, quantity, from, to, over }, { byGM = false } = {}) {
+  return `<p>${_loc(byGM ? "PENTARYN_STASH.Chat.claimGM" : "PENTARYN_STASH.Chat.claim", { to: esc(to.name), item: amount({ name, quantity }), from: esc(from.name) })}</p>${overLine({ name: to.name, over })}`;
 }
 
 const LOOT_TITLES = Object.freeze({ share: "PENTARYN_STASH.Chat.share", carry: "PENTARYN_STASH.Chat.carry", keep: "PENTARYN_STASH.Chat.keep" });

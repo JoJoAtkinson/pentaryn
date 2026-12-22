@@ -10,7 +10,7 @@ The stash is a view, not a container: a shared item stays on whoever carries it,
 - **You know about an item** only if you were in reach when it was shared or looted, or somebody told you since. What you do not know is not in your window, and a refused request does not hint at it.
 - **Share the load** splits coins evenly, gives heavy things to whoever has the most room, and lets light things lean toward whoever already carries their kind. Nobody goes over their limit; what fits nobody stays and is named.
 - **New** shows for nine real days after the party got a thing, by the clock.
-- **In a fight** a player's claim is refused; the GM may move anything.
+- **In a fight** a player's claim is refused, and *Share the load* when the looter or anybody it would go to is in the fight; the GM may move anything.
 - **One whispered chat line** after a claim or a loot, to the players whose characters know the things and to the GMs; it says who is now over their limit. *Keep it* tells only the GMs.
 - **Unpinning** somebody with shared things on them whispers the GMs what leaves the stash with them.
 
@@ -87,7 +87,7 @@ The marker rows both sides test against: `test/fixtures/markers.json`.
 | `pentaryn-stash.changed` | `({ kinds })`, any of `items` `load` `reach` `party` `combat` `history` | on every client, 80 ms after the first change of a burst; re-read `view()` |
 | `pentaryn-stash.ready` | `(api)` | the API is published |
 
-Listens to the item, token, wall, user, combat, actor and setting hooks in `watch.mjs`; on the active GM to `userConnected` (a GM's tab that goes may leave a move open), `updateUser`/`deleteUser` (unpinned) and `deleteItem`/`updateItem` (used up; put into a shared bag, with `createItem`) in `moves.mjs` and `notices.mjs`; `getSceneControlButtons` and its own `changed` (`window.mjs`); `renderBaseActorSheet` and `dnd5e.getItemContextOptions` (`sheet.mjs`). Order pinned in `test/golden/hooks.json`.
+Listens to the item, token, wall, user, combat, actor and setting hooks in `watch.mjs`; on the active GM to `userConnected` (a GM's tab that goes may leave a move open), `updateUser`/`deleteUser` (unpinned) and `deleteItem`/`updateItem` (used up or gone; put into a shared bag, with `createItem`) in `moves.mjs` and `notices.mjs`; `getSceneControlButtons` and its own `changed` (`window.mjs`); `renderBaseActorSheet` and `dnd5e.getItemContextOptions` (`sheet.mjs`). Order pinned in `test/golden/hooks.json`.
 
 ## Patches and adjustments
 
@@ -121,7 +121,7 @@ That makes ONE move safe to repeat. It does not make two different moves safe to
    - Give `planMove` the giving member's `id` in `from` (none for a pile): they go on knowing what they gave away.
    - A flag on an item that stays goes in as a flag row, never as an update of its own.
 4. The window draws `view()` through `core/panel.mjs` (`listModel`, `loadModel`, `historyModel`) and only calls API writes. A new state goes into `core/panel.mjs` with a row in `test/panel.test.mjs`; its words into `lang/en.json`. It takes the api, the log, the questions and the card through `configureStashApp()`: a ui file imports no other ui file. The tests run the real templates against `test/fixtures/party.mjs` (`test/fixtures/window.mjs`).
-5. History lines: `by: null` reads as "The GM"; `fund` is put in when `from` is set, taken out when `to` is; `from` is a root actor id or a pile's own name.
+5. History lines: `by: null` reads as "The GM" (a `taken` one as "The GM moved …"); `used` is a consumable's last one or a stack at 0, any other way off the sheet is `gone`; `fund` is put in when `from` is set, taken out when `to` is; `from` is a root actor id or a pile's own name.
 6. A row → `api-manifest.mjs` + `api.mjs`, then `GOLDEN_UPDATE=1 node --test test/api.test.mjs` and read the diff.
 
 ## Pitfalls
@@ -137,6 +137,8 @@ That makes ONE move safe to repeat. It does not make two different moves safe to
 - Item Piles reads take the pile's own actor (`Scene.…Token.…Actor.…`), not the world actor behind it.
 - A request on the GM is whatever the sender typed into their console: take a character, pile or item only as a string and look it up here. An object that says it is a Token brings its own items, place and uuid.
 - A request id becomes a flag key and the seed of new item ids. `isRequestId` refuses names every object has, and the desk refuses an id nobody has a record of but whose copy or stamp is there already.
+- Only the pin of a player who owns the character counts (`partyCut`): Foundry lets a player write their own User flags, the pin among them.
+- What comes off a pile is known to those in reach now; an old `knownBy` on it (somebody dropped a shared thing) is not used. Item Piles' own drag copies the flags as they are.
 - Joining two stacks keeps one of them: what only the other had is lost. Whatever makes a thing special goes into `signature` in `core/item.mjs` (effects, a find's code, light, an attunement bond).
 - `modifyBatch` does not throw when the server refuses, it shows a toast: look at the world again, never at the return value.
 - The three loot buttons take a pile the GM hides (`token.hidden`) for no pile at all, for a player.
@@ -157,7 +159,7 @@ That makes ONE move safe to repeat. It does not make two different moves safe to
 | `core/settle.mjs` | the whole record of a request, and what of it is still to be written |
 | `api-manifest.mjs`, `api.mjs` | the contract; the routing |
 | `settings.mjs`, `watch.mjs` | settings, key and the History store; the `changed` event |
-| `moves.mjs`, `notices.mjs` | every write, as plans; unpinned, used up, put into a shared bag |
+| `moves.mjs`, `notices.mjs` | every write, as plans; unpinned, used up or gone, put into a shared bag |
 | `desk-adapter.mjs`, `write-adapter.mjs` | one request at a time, once; what a move writes and reads back |
 | `party-adapter.mjs`, `pile-adapter.mjs`, `text-adapter.mjs` | documents → plain data; Item Piles; codes and answers → sentences and chat lines |
 | `core/panel.mjs` | what the window draws from a view |

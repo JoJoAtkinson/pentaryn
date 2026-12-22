@@ -74,6 +74,16 @@ test("L13e: looted shared potions do not mix with private ones", () => {
   assert.deepEqual([keep.create.length, keep.raise[0].quantity], [0, 6]);
 });
 
+test("looted: only who is there now knows it, whoever knew it before it was left in the pile; the date and the group stay", () => {
+  const old = shared([bram, sol], NOW - 3 * DAY, { group: "arms" });
+  const items = [cut("Rope", { flag: old }), cut("Bag", { type: "container", flag: old }), cut("Gem", { container: "Bag0000000000000", flag: old })];
+  const go = over => plan({ uuid: "Pile", items }, { [dell]: [] }, [{ id: items[0].id, to: dell, quantity: 1 }, { id: items[1].id, to: dell, quantity: 1 }], { kind: "loot", knownBy: [dell], ...over }).create.map(c => c.flag);
+  const flag = { since: NOW - 3 * DAY, group: "arms" };
+  const now = { ...flag, shared: true, knownBy: { [dell]: true } };
+  assert.deepEqual(go(), [now, now, flag], "a thing in the bag has the bag's list");
+  assert.deepEqual(go({ how: "private" }), [flag, flag, flag]);
+});
+
 test("D&D Beyond: a marker for each thing that leaves, saying how many of a stack; dropped when all of it is back", () => {
   const ddb = id => ({ id, definitionId: 9 });
   const items = [cut("Bag", { type: "container", ddb: ddb(1), flag: shared([mira]) }), cut("Rope", { ddb: ddb(2), container: "Bag0000000000000" }), cut("Arrows", { quantity: 20, ddb: ddb(3), flag: shared([mira]) })];

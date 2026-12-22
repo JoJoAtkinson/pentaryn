@@ -149,7 +149,8 @@ test("the GM drags a row onto somebody, in a fight and through a wall: it moves,
   await play(table, () => master.do(() => master.app.$$(".pst-member").find(m => m.dataset.dropActor === sol).fire("drop", { dataTransfer })));
   for (const seat of [master, b, s]) assert.deepEqual(seat.rows, ["Rope: Sol"]);
   await play(table, () => master.do(() => master.tab.api.unshare({ items: table.actor(sol).items.map(i => `Actor.${sol}.Item.${i._id}`) })), () => b.do(() => b.app.setTab("history")));
-  assert.deepEqual(b.history, ["The GM made Rope private.", "Sol took Rope from Bram."]);
+  assert.deepEqual(b.history, ["The GM made Rope private.", "The GM moved Rope from Bram to Sol."]);
+  assert.equal(table.world.messages[0].content, "<p>The GM moved Rope from Bram to Sol.</p>");
 });
 
 test("the three loot buttons, from the player's own tab: the pile, the windows and the chest itself", async () => {

@@ -210,12 +210,14 @@ export function checkLoot(cut, request, { sender, pile, looter = null, reach = n
     if (!who) return no("NOT_PINNED");
     if (!sender.isGM && !who.owners.includes(sender.id)) return no("NOT_OWNER", { name: who.name });
   }
+  const near = mode === "keep" ? [actorId] : (reach ?? reachOf(actorId, cut)).inReach;
   if (!pile?.isPile || (pile.hidden && !sender.isGM)) return no("NOT_A_PILE");      // what the GM hides gives nothing away
   if (!sender.isGM) {
     if (pile.locked) return no("PILE_LOCKED", { name: pile.name });
     if (pile.closed) return no("PILE_CLOSED", { name: pile.name });
     if (!pile.near) return no("PILE_FAR", { name: pile.name });
-    if (mode === "share" && memberOf(cut, actorId).inCombat) return no("IN_COMBAT");
+    // nobody is handed things in a fight, as with a claim: not the looter, not anyone they would share with
+    if (mode === "share" && near.some(id => memberOf(cut, id).inCombat)) return no("IN_COMBAT");
   }
 
   const map = byId(pile.items);
@@ -226,8 +228,7 @@ export function checkLoot(cut, request, { sender, pile, looter = null, reach = n
   const top = wanted.filter(id => !chainOf(map.get(id), map).slice(1).some(bag => wanted.includes(bag.id)));
   const coins = items === null ? coinsOf(pile.coins) : {};
   if (!top.length && !Object.keys(coins).length) return no("EMPTY", { name: pile.name });
-  const inReach = mode === "keep" ? [actorId] : (reach ?? reachOf(actorId, cut)).inReach;
-  return yes({ items: top, coins, inReach });
+  return yes({ items: top, coins, inReach: near });
 }
 
 /**

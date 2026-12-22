@@ -104,7 +104,8 @@ function fighters() {
 
 /**
  * The party now (core/claim.mjs PartyCut): every character pinned to a player, by name, so every
- * client and every GM tab has the same order. Pinning off or absent: nobody.
+ * client and every GM tab has the same order. Pinning off or absent: nobody. A player may write their own
+ * User flags, the pin among them: only the pin of somebody who owns the character counts.
  */
 export function partyCut() {
   const pins = apiOf(PINS);
@@ -113,7 +114,7 @@ export function partyCut() {
   const fighting = fighters();
   for (const { user, actor, tokens } of pins.pins()) {
     const player = game.users.get(user.id), doc = game.actors.get(actor?.id);
-    if (!player || player.isGM || !doc) continue;
+    if (!player || player.isGM || !doc?.testUserPermission(player, "OWNER")) continue;
     let m = members.get(doc.id);
     if (!m) {
       const docs = tokens.map(t => game.scenes.get(t.scene)?.tokens.get(t.id)).filter(Boolean);

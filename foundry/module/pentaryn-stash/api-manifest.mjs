@@ -65,10 +65,10 @@ export const MANIFEST = Object.freeze({
       ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
       "The loot window's three buttons (share: Share the load; carry: I'll carry it; keep: Keep it) with the reason each is grey, by the same checks loot() runs."),
     read("history", OPTS(`{ ${ACTOR}, limit?: number }`, "limit: at most this many, default 200"),
-      "[{ id, at, kind: shared|taken|looted|private|used|told|fund, by, from, to: ids, items: [{ name, quantity }], coins, knownBy: ids }]",
+      "[{ id, at, kind: shared|taken|looted|private|used|gone|told|fund, by, from, to: ids, items: [{ name, quantity }], coins, knownBy: ids }]",
       ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
       "The History tab, newest first: only events about things the reader knew at the time, under the names players see. A GM without an actor reads all. by null: a GM did it. "
-      + "fund: from set, coins put in; to set, coins taken out. used: gone from its carrier's sheet, and not by a move."),
+      + "fund: from set, coins put in; to set, coins taken out. used: used up; gone: off its carrier's sheet in some other way, and not by a move."),
     read("inspect", [{ name: "ref", kind: "actor", type: "Actor|Token|uuid|id|exact name", doc: "never a substring" },
       { name: "opts", type: "{ sceneId?, base?, as? }", optional: true }],
       "{ actor, root, shared: [{ id, name, group, since, purse, knownBy: ids }], markers: [{ id, name, type }] | null, frozen: number }",
@@ -113,7 +113,7 @@ export const MANIFEST = Object.freeze({
       [ITEM_FLAG, FREEZE, "Item created on the receivers, reduced or deleted on the pile", "system.currency (Actor, Party Purse)", "Item Piles share data; an emptied pile that deletes itself", INTENT, HISTORY, CHAT],
       "A loot button. share: Share the load (coins evenly, heavy to the most room, light leaning to its kind; left names what fits nobody). carry: all to the actor, shared, coins in "
       + "their Party Purse. keep: all to the actor, private, coins in their own purse; tells only the GM; works for any character of the caller's. "
-      + `Refusals: NOT_A_PILE, PILE_LOCKED, PILE_CLOSED, PILE_FAR, NOT_LOOTABLE, EMPTY, IN_COMBAT (share only), ${COMMON}.`),
+      + `Refusals: NOT_A_PILE, PILE_LOCKED, PILE_CLOSED, PILE_FAR, NOT_LOOTABLE, EMPTY, IN_COMBAT (share only: the looter or anybody it would go to), ${COMMON}.`),
     write("setGroup", `{ item: Item|uuid, group: potions|arms|magic|gear|treasure|null (null: back to the guess), ${ACTOR}, ${RELAY} }`,
       "{ ok: true, item: uuid, group }", ["flags.pentaryn-stash.group (Item)"],
       `Move to…: the group an item shows in, for everyone. Anyone who knows the item may; a GM without a character passes the carrier as actor. Refusals: BAD_GROUP, NOT_SHARED, ${COMMON}.`),

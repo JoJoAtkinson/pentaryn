@@ -5,7 +5,7 @@
  * @typedef {object} HistoryEvent  the `history` world setting is a list of these, oldest first
  * @property {string} id      `<request id>.<n>`: a second GM tab writing the same event adds nothing
  * @property {number} at      ms
- * @property {"shared"|"taken"|"looted"|"private"|"used"|"told"|"fund"} kind
+ * @property {"shared"|"taken"|"looted"|"private"|"used"|"gone"|"told"|"fund"} kind
  * @property {string|null} by    root actor id of who did it
  * @property {string|null} from  root actor id (or a pile's name) it left
  * @property {string[]} to       root actor ids that got it, or were told
@@ -15,7 +15,7 @@
  */
 
 export const HISTORY_MAX = 200;
-export const HISTORY_KINDS = Object.freeze(["shared", "taken", "looted", "private", "used", "told", "fund"]);
+export const HISTORY_KINDS = Object.freeze(["shared", "taken", "looted", "private", "used", "gone", "told", "fund"]);
 
 /** The log with `events` added: each id once, the newest `cap` kept. */
 export function addHistory(log, events, cap = HISTORY_MAX) {

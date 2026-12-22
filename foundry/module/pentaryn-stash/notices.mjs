@@ -1,7 +1,8 @@
 /**
  * Pentaryn Stash — feature: what the active GM notices by itself.
  *  - unpin   a character leaves the party with shared things on them: a whisper to the GMs (plan 3)
- *  - used up a shared thing is gone from its carrier's sheet, and not by a move: a History line (2.4)
+ *  - gone    a shared thing is off its carrier's sheet, and not by a move: a History line (2.4), "used up"
+ *            only when that is what happened, else "no longer has"
  *  - bags    a thing put into a shared bag of a D&D Beyond character is shared from then on, so it is
  *            frozen against a sync like the rest of the bag (4)
  */
@@ -53,13 +54,16 @@ function handedOver(cut, item, carrier) {
   }));
 }
 
-function usedUp(doc, id, quantity, log) {
+/** dnd5e deletes the last one of a stack that is set to go when it is empty; a stack thrown away was not used. */
+const lastOneUsed = item => item.type === "consumable" && item.system.quantity === 1 && item.system.uses?.autoDestroy === true;
+
+function goneFrom(doc, { id, kind, quantity }, log) {
   const item = cutOf(doc);
   if (!item.flag.shared || !isStashable(item)) return;
   const cut = partyCut(), carrier = rootIdOf(doc.parent);
   if (!cut.members.some(m => m.id === carrier) || handedOver(cut, item, carrier)) return;
-  recordHistory([{ id, at: Date.now(), kind: "used", by: carrier, from: carrier, to: [], items: [{ name: item.name, quantity }], coins: {}, knownBy: withKnowers(item.flag.knownBy, [carrier]) }])
-    .catch(err => log.warn("history: used up", err));
+  recordHistory([{ id, at: Date.now(), kind, by: carrier, from: carrier, to: [], items: [{ name: item.name, quantity }], coins: {}, knownBy: withKnowers(item.flag.knownBy, [carrier]) }])
+    .catch(err => log.warn("history: gone", err));
 }
 
 /** One write per character for everything that lies unfrozen in a shared bag. */
@@ -104,11 +108,11 @@ export function install(reg, ctx) {
   }, { label: "notices: put into a bag" });
   reg.on("deleteItem", (item, options) => {
     if (!isActiveGM() || byMove(options) || item.parent?.documentName !== "Actor" || !(item.system?.quantity > 0)) return;
-    usedUp(item, `used.${item.id}.gone`, item.system.quantity, ctx.log);
+    goneFrom(item, { id: `used.${item.id}.gone`, kind: lastOneUsed(item) ? "used" : "gone", quantity: item.system.quantity }, ctx.log);
   }, { label: "notices: used up, deleted" });
   reg.on("updateItem", (item, changes, options) => {
     if (!isActiveGM() || byMove(options) || item.parent?.documentName !== "Actor" || changes?.system?.quantity !== 0) return;
-    usedUp(item, `used.${item.id}.${item._stats?.modifiedTime ?? 0}`, 1, ctx.log);
+    goneFrom(item, { id: `used.${item.id}.${item._stats?.modifiedTime ?? 0}`, kind: "used", quantity: 1 }, ctx.log);
   }, { label: "notices: used up, none left" });
 }
 

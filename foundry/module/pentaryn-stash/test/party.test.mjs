@@ -35,9 +35,21 @@ test("the party: everybody pinned to a player, by name, with load, coins, owners
 });
 
 test("two players on one character are one member; pinning off is nobody", () => {
-  const cut = party({}, data => { data.users.find(u => u._id === uSol).pin = bram; data.users.find(u => u._id === uBram).active = false; });
+  const cut = party({}, data => { data.users.find(u => u._id === uSol).pin = bram; data.actors[0].ownership[uSol] = 3; data.users.find(u => u._id === uBram).active = false; });
   assert.deepEqual([cut.members.length, cut.members[0].users, cut.members[0].online], [3, [uBram, uSol], true]);
   assert.deepEqual(party({ pinning: false }), { enabled: false, members: [], scenes: {} });
+});
+
+test("a player who pins themself to somebody else's character makes nobody present: only an owner's pin counts", async () => {
+  const change = data => {
+    data.users.find(u => u._id === uBram).active = false;
+    data.users.find(u => u._id === IDS.uMira).pin = bram;                    // written from their own console
+  };
+  const cut = party({}, change);
+  assert.deepEqual(cut.members.map(m => [m.name, m.online, m.users.length]), [["Bram", false, 1], ["Dell", true, 1], ["Sol", true, 1]]);
+  const { table, tab } = seat({ items: { bram: [rope(shared(ALL))] } }, change);
+  const [no] = await play(table, () => tab.ask("claim", uSol, { requestId: REQ, item: itemUuid("bram", "Rope") }));
+  assert.deepEqual([no.code, no.data.reach, table.writes.length], ["OUT_OF_REACH", "OFFLINE", 0]);
 });
 
 test("tokens: where the source says, in pixels; none, two, and a level the scene no longer has", () => {

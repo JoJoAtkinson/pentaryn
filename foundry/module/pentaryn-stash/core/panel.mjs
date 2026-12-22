@@ -163,10 +163,11 @@ export function historyModel(events, nameOf) {
     const items = (e.items ?? []).map(i => (i.quantity > 1 ? `${i.name} ×${i.quantity}` : i.name));
     const key = {
       shared: "PENTARYN_STASH.History.shared",
-      taken: "PENTARYN_STASH.History.taken",
+      taken: e.by ? "PENTARYN_STASH.History.taken" : "PENTARYN_STASH.History.takenGM",
       looted: "PENTARYN_STASH.History.looted",
       private: "PENTARYN_STASH.History.private",
       used: "PENTARYN_STASH.History.used",
+      gone: "PENTARYN_STASH.History.gone",
       told: "PENTARYN_STASH.History.told",
       // coins put in come from somebody; taken out they go to somebody
       fund: e.from ? "PENTARYN_STASH.History.fundPut" : "PENTARYN_STASH.History.fundTake",

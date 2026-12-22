@@ -58,7 +58,7 @@ test("nothing shared on them, a pin that only moves to another player, another c
 
 test("a shared thing used up is a History line for those who knew it; a move, a private thing or a drink is not", async () => {
   const rope = item("bram", "Rope");
-  Object.assign(rope.system, { quantity: 1 });
+  Object.assign(rope.system, { quantity: 1, uses: { autoDestroy: true } });     // dnd5e deletes the last one itself
   F.fire("deleteItem", rope, { [MODULE]: 1, pentarynStash: "request000000001" }, IDS.uBram);
   F.fire("deleteItem", item("bram", "Love Letter"), {}, IDS.uBram);
   F.fire("updateItem", rope, { system: { quantity: 3 } }, {}, IDS.uBram);
@@ -70,6 +70,18 @@ test("a shared thing used up is a History line for those who knew it; a move, a 
   await flush();
   await flush();
   assert.deepEqual(events().map(e => [e.kind, e.by, e.items, e.knownBy.length]), [["used", IDS.bram, [{ name: "Rope", quantity: 1 }], 4], ["used", IDS.mira, [{ name: "Odd Band", quantity: 1 }], 4]]);
+});
+
+test("dropped, given to somebody outside, deleted by the GM: no longer there, but not used up", async () => {
+  const before = events().length, rope = item("bram", "Rope");
+  const lines = [];
+  for (const [n, system] of [{ quantity: 1, uses: { autoDestroy: false } }, { quantity: 4, uses: { autoDestroy: true } }].entries()) {
+    F.fire("deleteItem", { ...rope, parent: rope.parent, id: `rope${n}00000000000`, system: { ...rope.system, ...system } }, {}, IDS.uBram);
+    await flush();
+    lines.push(events().at(-1));
+  }
+  assert.equal(events().length, before + 2);
+  assert.deepEqual(lines.map(e => [e.kind, e.from, e.items[0].quantity]), [["gone", IDS.bram, 1], ["gone", IDS.bram, 4]]);
 });
 
 test("dragged from sheet to sheet: it is on somebody else now, not used up", async () => {

@@ -96,7 +96,7 @@ function coinChange(have, coins, sign) {
  * @param {Record<string, { uuid: string, items: import("./item.mjs").ItemCut[], markers?: object[] }>} p.to  by member id
  * @param {{ id: string, to: string, quantity: number }[]} p.gives  top-level items; a bag brings its contents
  * @param {"shared"|"private"} p.how
- * @param {string[]} [p.knownBy]  added to each item's own list (claim: the receiver; loot: everyone in reach)
+ * @param {string[]} [p.knownBy]  added to each item's own list (claim: the receiver); for kind "loot" the whole list (everyone in reach)
  * @param {{ doc: string, side: "in"|"out", have: Record<string, number>, coins: Record<string, number> }[]} [p.coins]
  * @param {{ to: string, coins: Record<string, number> }|null} [p.newPurse]  a Party Purse to make on
  *   that member with these coins in it (they have none yet); the coins still need their "out" row
@@ -106,6 +106,7 @@ export function planMove({ requestId, kind, by, now, from, to, gives, how, known
   const map = byId(from.items);
   const intent = { v: 1, id: requestId, kind, by, at: now, from: from.uuid, create: [], raise: [], reduce: [], coins: [], mark: [], unmark: [], tab: null, state: "open", result: null };
   const learns = from.id ? [...knownBy, from.id] : knownBy;
+  const found = kind === "loot";                   // off a pile: who knew it before it was left there is old news (plan 3.1)
   const taken = new Map();                         // source id → pieces leaving
   const back = new Map();                          // `${receiver} ${ddb id}` → { actor, marker, n }: pieces coming home
 
@@ -114,7 +115,7 @@ export function planMove({ requestId, kind, by, now, from, to, gives, how, known
     const receiver = to[g.to];
     const contents = contentsOf(item, from.items);
     taken.set(item.id, (taken.get(item.id) ?? 0) + g.quantity);
-    const list = withKnowers(listOf(item, map), learns);
+    const list = withKnowers(found ? [] : listOf(item, map), learns);
     const flag = flagFor(how, { existing: item.flag, now, knownBy: list, group: item.flag.group });
     const stack = item.type === "container" ? null : receiver.items.find(t => canMerge(t, item, flag));
     if (stack) {
@@ -132,7 +133,7 @@ export function planMove({ requestId, kind, by, now, from, to, gives, how, known
       const newId = i => newItemId(requestId, i.id, receiver.uuid);
       intent.create.push({ to: receiver.uuid, id: newId(item), source: item.id, parent: null, quantity: g.quantity, flag });
       for (const i of parentsFirst(contents, map)) {
-        const inner = i.flag.shared && how === "shared"
+        const inner = i.flag.shared && how === "shared" && !found
           ? flagFor("shared", { existing: i.flag, now, knownBy: withKnowers(i.flag.knownBy, learns) })
           : flagFor("private", { existing: i.flag, now });
         intent.create.push({ to: receiver.uuid, id: newId(i), source: i.id, parent: newId(map.get(i.container)), quantity: i.quantity, flag: inner });

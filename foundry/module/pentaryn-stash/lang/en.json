@@ -68,6 +68,7 @@
     "Chat": {
       "amount": "{quantity} × {name}",
       "claim": "{to} took {item} from {from}.",
+      "claimGM": "The GM moved {item} from {from} to {to}.",
       "share": "{name} shares out what was in {pile}:",
       "carry": "{name} carries what was in {pile} for the party:",
       "keep": "{name} kept what was in {pile}:",
@@ -111,9 +112,11 @@
     "History": {
       "shared": "{by} shared {items}.",
       "taken": "{to} took {items} from {from}.",
+      "takenGM": "The GM moved {items} from {from} to {to}.",
       "looted": "{to} looted {items} from {from}.",
       "private": "{by} made {items} private.",
       "used": "{from} used up {items}.",
+      "gone": "{from} no longer has {items}.",
       "told": "{by} told {to} about {items}.",
       "fundPut": "{from} put {coins} into the party purse.",
       "fundTake": "{to} took {coins} from the party purse.",

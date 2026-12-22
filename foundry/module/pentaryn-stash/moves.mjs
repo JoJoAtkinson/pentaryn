@@ -171,7 +171,7 @@ function claim(request, { sender, now }, desk) {
     from: { id: from.id, name: from.name }, to: { id, name: to.name }, over: may.over });
   return { record: { ...intent, flags: [], answer,
     events: [event(requestId, 0, now, { kind: "taken", by: doer(to, sender), from: from.id, to: [id], items: [{ name: item.name, quantity: may.quantity }], knownBy })],
-    chat: { whisper: audience(cut, knownBy), content: claimLine(answer) } } };
+    chat: { whisper: audience(cut, knownBy), content: claimLine(answer, { byGM: doer(to, sender) === null }) } } };
 }
 
 /** The Party Purse a character carries themselves, if any. */

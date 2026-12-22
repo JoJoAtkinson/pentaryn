@@ -22,7 +22,7 @@ The stash is a **view, not a box**. A shared item stays on whoever carries it, w
 - **You know about an item only if you were in reach when it was shared, or somebody told you.** A thing a character does not know is not in their window at all. A line at the top says when somebody in reach does not know some of yours; *Tell them* tells everyone in reach all you know.
 - **In a fight** a player's claim is refused ("In a fight, ask the GM"). Only the people in that fight are held back.
 - **Six groups:** Unidentified, Potions & scrolls, Weapons & armor, Magic items & wands, Tools & gear, Treasure. A wrong guess is fixed for good, for everyone, with right-click → *Move to…*.
-- **New** shows for nine real days after the party got a thing. **History** keeps the last 200 events, each only for those who knew the item then.
+- **New** shows for nine real days after the party got a thing. **History** keeps the last 200 events ("The GM moved …" when you did it), each only for those who knew the item then.
 
 ### Looting
 
@@ -34,15 +34,15 @@ Three buttons stand in the loot window where *Loot all* and *Split* were, and in
 | **I'll carry it** | yes | the looter | into a Party Purse on the looter |
 | **Keep it** | no | the looter | into the looter's own purse |
 
-*Share the load* gives heavy things (over 2 lb) to whoever has the most room, heaviest first. Light things (potions, scrolls, wands, gems) are drawn at random and lean toward whoever already carries that kind, up to 6 to 1. Nobody goes over their limit; what fits nobody stays in the pile and is named. It does not work in a fight; the other two do. A single item brings no coins.
+*Share the load* gives heavy things (over 2 lb) to whoever has the most room, heaviest first. Light things (potions, scrolls, wands, gems) are drawn at random and lean toward whoever already carries that kind, up to 6 to 1. Nobody goes over their limit; what fits nobody stays in the pile and is named. It does not work while the looter, or anybody connected who would get a share, is in a fight; the other two buttons do. A single item brings no coins.
 
 The **Party Purse** is an ordinary container on one person. It appears with the first *I'll carry it* on a pile that has coins. *Put in* and *Take out* are on its row.
 
 ## For the GM
 
-- **Who is the party:** every character pinned to a player ([`pins.md`](pins.md)), and nobody else. Nothing to set up. Unpin somebody and their rows leave every window (you get a whisper with what goes); pin them again and the rows are back. Their items never leave their sheet.
+- **Who is the party:** every character pinned to a player who owns it ([`pins.md`](pins.md)), and nobody else. Nothing to set up. Unpin somebody and their rows leave every window (you get a whisper with what goes); pin them again and the rows are back. Their items never leave their sheet.
 - **Move anything, any time:** open the stash from the toolbar or with Alt+S (you see every shared item) and drag a row onto a portrait at the top, or onto a name in *By carrier*. Walls, fights and equipped things do not stop you.
-- **What you are told:** a whisper for every claim and loot. *Keep it* is whispered to you alone.
+- **What you are told:** a whisper for every claim and loot. *Keep it* is whispered to you alone; the player only gets a warning on their own screen when it is too much to carry.
 - **A GM must be connected** for anything to move; the headless GM is enough. Without one the window still reads and says "No GM connected."
 - **D&D Beyond characters:** sharing or giving an item freezes it, so later edits to it on D&D Beyond do not arrive. That is the price of a sync not deleting or doubling it. Tell the players once. Keep D&D Beyond's live sync off (`selftest()` checks).
 - **Unidentified things** show under the name players see. You see that name in the stash too.
@@ -77,7 +77,7 @@ Start with `game.pentaryn.stash.selftest()` in the GM's console: every line shou
 | Her stack does not come back after a sync, though D&D Beyond lists it | She gave part of it away and used up the rest: the stack D&D Beyond still counts is partly with somebody else. Take it off on D&D Beyond, or add new ones there as a new row. |
 | A changed item on D&D Beyond does not update | It is frozen since it was shared. Edit it in Foundry. |
 | The loot window still has *Loot all* and *Split* | The stash is not active, or `pentaryn-dropbin` is older than 0.5.0. |
-| A thing looted by dragging it onto a sheet is private | A drag is Item Piles' own transfer and skips the stash. Share it on the sheet. |
+| A thing looted by dragging it onto a sheet is private | A drag is Item Piles' own transfer and skips the stash. Share it on the sheet. If the party had shared it before it was dropped, it should come up still shared, known to those who knew it then (from the code, not tried live). |
 
 ## API quick calls
 

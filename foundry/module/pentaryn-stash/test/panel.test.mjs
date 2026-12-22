@@ -135,6 +135,8 @@ test("History lines: who did what, coins, the fund both ways, a long list cut sh
   const line = (kind, over) => historyModel([{ id: kind, at: NOW, kind, by: "a", from: null, to: [], items: [{ name: "Rope", quantity: 1 }], coins: {}, ...over }], nameOf)[0];
   assert.deepEqual([line("taken", { from: "b", to: ["a"] }).key, line("taken", { from: "b", to: ["a"] }).data.to], ["PENTARYN_STASH.History.taken", "Ann"]);
   assert.deepEqual(line("looted", { from: "pile", to: ["a", "b"], coins: { gp: 5 } }).items, ["Rope", "5 gp"]);
+  assert.equal(line("taken", { by: null, from: "b", to: ["a"] }).key, "PENTARYN_STASH.History.takenGM");
+  assert.equal(line("gone", { from: "b" }).key, "PENTARYN_STASH.History.gone");
   assert.equal(line("fund", { by: null, to: ["a"], coins: { gp: 2 } }).key, "PENTARYN_STASH.History.fundTake", "a GM did it: still taken out");
   assert.equal(line("fund", { by: null, from: "a", coins: { gp: 2 } }).data.from, "Ann");
   assert.equal(line("shared", { by: null, from: "a" }).data.by, "The GM");
