@@ -46,8 +46,12 @@ export function stampRow(element, item) {
 
 /** The Item behind a stamped row, or behind something inside one; null when it is gone. */
 export function itemOfRow(target) {
-  const uuid = (target?.closest?.(STAMPED_ROW) ?? target)?.dataset?.pdItemUuid;
-  if (!uuid) return null;
+  return itemOfUuid((target?.closest?.(STAMPED_ROW) ?? target)?.dataset?.pdItemUuid);
+}
+
+/** The Item of a uuid, or null: not one, gone, or in a compendium. */
+export function itemOfUuid(uuid) {
+  if (!uuid || typeof uuid !== "string") return null;
   try {
     const doc = fromUuidSync(uuid);
     return doc?.documentName === "Item" ? doc : null;

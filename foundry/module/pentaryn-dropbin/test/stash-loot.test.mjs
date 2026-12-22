@@ -153,11 +153,14 @@ test("with the stash: three buttons on a line of their own, no Loot all, Item Pi
   assert.equal(w.footer.children.length, 3, "Item Piles' buttons are hidden by the class, not taken out");
   assert.deepEqual(w.buttons.map(b => b.innerHTML.replace(/<.*> /, "")), ["Share the load", "I'll carry it", "Keep it"]);
   assert.deepEqual(looks(w), [
-    ["share", false, "Shared out by weight over everyone Ann can reach. It all goes in the party stash; coins are split evenly."],
-    ["carry", false, "Ann carries it for the party. It goes in the party stash; coins go in the Party Purse."],
-    ["keep", false, "Ann keeps it, not shared with the party."],
+    ["share", false, "Split between everyone in reach, by who can carry it. It goes in the party stash; coins are split evenly."],
+    ["carry", false, "You carry it for the party. It goes in the party stash; coins go in the Party Purse."],
+    ["keep", false, "Yours alone, not shared with the party. Coins go in your own purse."],
   ]);
-  assert.deepEqual([w.root.classList.contains("pd-stash-window"), w.root.classList.contains("pd-stash-rows")], [true, true]);
+  assert.deepEqual([w.root.classList.contains("pd-stash-window"), w.root.classList.contains("pd-stash-rows"), w.root.classList.contains("pd-stash-heap")], [true, true, true]);
+  const chest = await asPlayer(() => openWindow({ data: { enabled: true, type: "container" } }));
+  assert.equal(chest.root.classList.contains("pd-stash-heap"), false, "coins may still be put into a chest");
+  await asPlayer(() => openWindow({ data: PILE }));
   assert.deepEqual(asked.at(-1), { pile: goblin, actor: ann });
   F.fire("renderItemPileInventoryApp", w.app);
   assert.equal(w.footer.querySelectorAll(".pd-loot-stash").length, 1, "a second render adds none");
@@ -313,6 +316,7 @@ test("a body with its own token is named by the token; a linked one by its actor
 test("each row gets one Take… and one menu, for a player too; the GM's keeps Never loot this", async () => {
   withStash();
   const p = await asPlayer(() => openWindow({ data: PILE }));
+  assert.equal("tooltip" in p.rows[0].querySelector(".pd-loot-more").dataset, false, "core would show it again, over the menu");
   assert.deepEqual(p.rows.map(r => [r.dataset.pdItemUuid, r.querySelectorAll(".pd-loot-more").length]), [...goblin.items].map(i => [i.uuid, 1]));
   await asPlayer(() => F.fire("item-piles-renderPileItem", p.rows[0], [...goblin.items][0]));
   assert.equal(p.rows[0].querySelectorAll(".pd-loot-more").length, 1, "Item Piles fires a row's hook on every change");
@@ -385,6 +389,34 @@ test("the real stash publishes what is asked of it", { skip: !existsSync(CONTRAC
   assert.match(rows.loot.params[0].type, /pile: Token\|Actor\|uuid, mode: share\|carry\|keep.*items\?: ids\|null/);
   assert.match(rows.loot.returns, /left: \[\{ name, quantity \}\]/);
   assert.match(rows.item.returns, /stashable/);
+});
+
+test("a pile's thing dragged onto a sheet or into a bag is refused with a word: the sheet would copy it and leave the pile full", async () => {
+  const potion = { type: "Item", uuid: [...goblin.items][0].uuid }, own = { type: "Item", uuid: ann.items.get("itemSword0000001").uuid };
+  const bag = { documentName: "Item", parent: ann };
+  const drop = (data, onto = ann) => Hooks.call("dropActorSheetData", onto, {}, data);
+  goblin.flags["item-piles"].data = PILE;
+  withStash();
+  await asPlayer(() => {
+    const from = F.calls.length;
+    assert.equal(drop(potion), false);
+    assert.equal(Hooks.call("dnd5e.dropItemSheetData", bag, {}, potion), false);
+    assert.deepEqual(toasts(from), Array(2).fill(["warn", "Dragging does not take it. Press Take… on it, and choose: share it, carry it for the party, or keep it."]));
+    for (const type of ["merchant", "vault"]) {
+      goblin.flags["item-piles"].data = { enabled: true, type };
+      assert.equal(drop(potion), false, type);
+    }
+    goblin.flags["item-piles"].data = PILE;
+    withStash(false);
+    assert.equal(drop(potion), false);
+    assert.deepEqual(toasts(from).slice(2), Array(3).fill(["warn", "Dragging does not take it. Use the buttons in its window."]), "a shop's window, and every window without the stash");
+    // everything else is the sheet's own business
+    const quiet = F.calls.length;
+    for (const data of [own, { type: "Item", uuid: "Compendium.dnd5e.items.Item.gone000000000000" }, { type: "Item" }, { type: "ActiveEffect", uuid: potion.uuid }, null]) assert.equal(drop(data), true, JSON.stringify(data));
+    assert.equal(drop(potion, goblin), true, "the pile's own sheet");
+    assert.deepEqual(toasts(quiet), []);
+  });
+  assert.equal(drop(potion), true, "the GM copies as before");
 });
 
 test("uninstall forgets the windows and leaves no hook", () => {

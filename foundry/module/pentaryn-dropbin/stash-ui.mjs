@@ -20,8 +20,10 @@ import { htmlRoot } from "./lib/api.mjs";
 const BOX = "pd-loot-stash";
 /** On the window while the three buttons stand: hides Split and Take All. */
 const WINDOW = "pd-stash-window";
-/** Also on it unless Item Piles shows its editing window: hides each row's Take, shows Take…. */
+/** Also on it unless Item Piles shows its editing window: hides each row's Take and the footer's Config Update, shows Take…. */
 const ROWS = "pd-stash-rows";
+/** Also on it for a pile that is no chest: nobody puts coins into a corpse, so *Add currency* goes too. */
+const HEAP = "pd-stash-heap";
 const GONE = "pd-loot-gone";
 const OFF = "pd-loot-off";
 /** The row button that opens the item's menu. */
@@ -59,11 +61,12 @@ function paint({ app, box, whoFor }) {
   const root = htmlRoot(app.element);
   root.classList.toggle(WINDOW, show);
   root.classList.toggle(ROWS, show && !isEditingWindow(app));
+  root.classList.toggle(HEAP, show && getActorFlagData(app.actor)?.type !== "container");
   box.hidden = !show;
   for (const btn of box.querySelectorAll("button")) {
     const { mode } = btn.dataset;
     btn.disabled = !!reasons[mode] || busy.has(app);
-    btn.dataset.tooltip = reasons[mode] || _loc(TIPS[mode], { name: who?.name ?? "" });
+    btn.dataset.tooltip = reasons[mode] || _loc(TIPS[mode]);
   }
   // Item Piles keeps the row of a thing that was taken while the window is open
   for (const more of root.querySelectorAll(`.${MORE}`)) more.parentElement?.classList.toggle(GONE, !itemOfRow(more.parentElement));
@@ -144,14 +147,13 @@ async function press(app, whoFor, mode, item = null) {
 /*  One item                                    */
 /* -------------------------------------------- */
 
-/** The row's Take… button; Item Piles renders a row's hook again on every change of its item. */
+/** The row's Take… button (no tooltip: core shows it again over the menu the press opens); Item Piles renders a row's hook again on every change of its item. */
 export function addMore(row) {
   if (row.querySelector(`.${MORE}`)) return;
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = MORE;
   btn.innerHTML = _loc("PENTARYN_DROPBIN.stashLoot.take");
-  btn.dataset.tooltip = _loc("PENTARYN_DROPBIN.stashLoot.takeTip");
   row.append(btn);
 }
 

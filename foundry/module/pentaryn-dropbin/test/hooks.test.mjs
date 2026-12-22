@@ -22,6 +22,7 @@ test("load-time registrations equal golden/hooks.json", () => {
     "on:createActiveEffect", "on:deleteActiveEffect", "on:updateActiveEffect", "on:canvasReady", "on:canvasTearDown",
     // loot
     "on:renderItemPileInventoryApp", "on:item-piles-openInterface", "on:updateActor", "on:createItem", "on:updateItem", "on:deleteItem", "on:updateToken", "on:pentaryn-stash.changed",
+    "on:dropActorSheetData", "on:dnd5e.dropItemSheetData",
     // noloot (0.3.0): the row stamp, the loot-window menu, the item sheet control
     "on:item-piles-renderPileItem", "on:renderItemPileInventoryApp", "on:getHeaderControlsItemSheet5e",
     // shim, entry, ledger, item piles

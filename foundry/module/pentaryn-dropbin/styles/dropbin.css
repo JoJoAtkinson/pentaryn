@@ -19,6 +19,8 @@
 
 .pd-stash-window footer.sheet-footer > button:has(> i.fa-handshake),
 .pd-stash-window footer.sheet-footer > button:has(> i.fa-fist-raised),
+.pd-stash-rows footer.sheet-footer > button:has(> i.fa-save),
+.pd-stash-rows.pd-stash-heap a.item-piles-clickable:has(> i.fa-plus),
 .pd-stash-rows .item-piles-item-row > .item-piles-item-take-button {
   display: none;
 }
@@ -39,9 +41,33 @@
   display: none;
 }
 
+/* the item, then Take… at the end of its line: Item Piles wraps a row and lets its first part not shrink */
+.pd-stash-rows .item-piles-item-row[data-pd-item-uuid] {
+  flex-wrap: nowrap;
+}
+
+/* its flex is an inline style, so the room for the button is kept by a width; a long name wraps */
+.pd-stash-rows .item-piles-item-row[data-pd-item-uuid]:not(.pd-loot-gone) > :first-child {
+  max-width: calc(100% - 5rem);
+}
+
+.pd-stash-rows .item-piles-item-row[data-pd-item-uuid] .item-piles-name {
+  min-width: 0;
+}
+
+.pd-stash-rows .item-piles-item-row[data-pd-item-uuid] .item-piles-name-container p {
+  flex: 0 1 auto;
+}
+
+.pd-stash-rows .item-piles-item-row[data-pd-item-uuid] .item-piles-name-container .item-piles-small-text {
+  flex: 0 0 auto;
+  width: auto;
+}
+
 .pd-stash-rows .item-piles-item-row:not(.pd-loot-gone) > .pd-loot-more {
   display: block;
   flex: 0 0 auto;
+  width: auto;
   min-width: 4rem;
   height: 22px;
   padding: 1px 6px;

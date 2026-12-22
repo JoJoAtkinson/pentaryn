@@ -633,6 +633,14 @@
       "label": "loot: stash changed"
     },
     {
+      "name": "dropActorSheetData",
+      "label": "loot: drag onto a sheet"
+    },
+    {
+      "name": "dnd5e.dropItemSheetData",
+      "label": "loot: drag into a bag"
+    },
+    {
       "name": "item-piles-renderPileItem",
       "label": "noLoot: row stamp"
     },

@@ -169,6 +169,14 @@
   },
   {
     "kind": "on",
+    "name": "dropActorSheetData"
+  },
+  {
+    "kind": "on",
+    "name": "dnd5e.dropItemSheetData"
+  },
+  {
+    "kind": "on",
     "name": "item-piles-renderPileItem"
   },
   {
