@@ -1,6 +1,6 @@
 # Party stash: headless Chrome suite
 
-The live table of `context/plans/party-stash-2026-12.md` §6 (L1 to L16 with every sub-row, 26 cases) for `pentaryn-stash`, with real clicks and typing in one browser context per player. How browser tests work here: `context/foundry/browser-testing.md`.
+The live table of `context/plans/party-stash-2026-12.md` §6 (L1 to L16 with every sub-row, 26 cases) for `pentaryn-stash`, and L17 to L22: one case for each thing the player tester and the visual review found on 2026-12-22, with real clicks and typing in one browser context per player. How browser tests work here: `context/foundry/browser-testing.md`.
 
 ## What it needs
 
@@ -21,7 +21,7 @@ First time, and again after a teardown: paste `setup.js` into `mcp__foundry__eva
 
 Other flags: `--browser-url http://<gateway>:9334`, `--out <dir>`, `--bot <name of the headless GM user>`, `--guard <script>` (or `FOUNDRY_GUARD`): when somebody else restarts the same server meanwhile. `<script> epoch` prints something that changes with every restart of the server or its GM bot, `<script> wait` returns when both are up, `<script> bot stash` restarts the bot. A case that a restart hit is thrown away and run again, neither a pass nor a failure (`interrupted` in the results).
 
-The whole suite takes about 10 minutes.
+The whole suite takes about 15 minutes.
 
 Results: `out/<time>/results.json` (per case: status pass/fail/error/skip, every check with its detail, notes, page errors, screenshot paths) and `out/<time>/shots/`. The exit code is 1 when anything failed. `out/` is not committed.
 
@@ -35,7 +35,9 @@ At the end the runner runs `teardown.js`, which removes everything except the "Z
 | `reset.js` | body: one case's start state from a spec (items, tokens, pins, doors, piles, fights; clears History, chat lines and move records of the suite) |
 | `teardown.js` | body: removes everything the suite made |
 | `lib.mjs` | CDP, one context per user, real mouse and keys, window and document readers |
-| `cases.mjs` | the cases |
+| `cases.mjs` | the cases of the plan, L1 to L16 |
+| `cases-findings.mjs` | L17 to L22: double presses, wrong numbers, a drag onto a sheet, icons on an unpinned sheet, what the windows look like (measured, both themes), lost races |
+| `case-kit.mjs` | what the case files share, and the list of cases |
 | `run.mjs` | preflight, run-one and run-all, screenshots, JSON, teardown |
 | `geometry-check.mjs` | offline: the corridor's sight premises, by the module's own reach core |
 
@@ -44,6 +46,8 @@ At the end the runner runs `teardown.js`, which removes everything except the "Z
 What a case must do like a hand, or it tests nothing: press a menu or a tab only once it stands still (`hover` waits for it); hold a move key (core reads the keys 50 ms after the press) and use WASD, because in core 14 the arrows pan the map; end a drag with a few small moves on the target (Chrome drops only where a `dragover` was answered); give a pile's items ids before Item Piles gets them, or only the last one arrives.
 
 The 404 lines and Argon's `_onUpdateCombat … innerHTML` (enhancedcombathud, when a fight starts for somebody who has no HUD open) in `pageErrors` are not the stash's.
+
+Each case records `activeGM`: whose client carried the writes out. Another job's GM page of a higher role ("ZZ GM8") takes over from the bot while it is online. On 2026-12-22 one single loot, answered by such a page, was refused as "already took that" although the thing was in the pile; it did not happen again with the bot, nor with a GM that logged in before or after the pile was made. Look at `activeGM` first when a loot is refused for no reason.
 
 Every case resets its own state, so any one runs alone. A case that ends in an exception closes all player contexts, so the next starts clean.
 

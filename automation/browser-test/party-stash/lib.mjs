@@ -184,6 +184,16 @@ export class Client {
     await this.page.mouse.up();
   }
 
+  /** A double click as a hand makes it: two presses on the same spot, `gap` ms apart, whatever the first one brought up meanwhile. */
+  async doubleClick(finder, arg, what, { gap = 120 } = {}) {
+    await this.hover(finder, arg, what);
+    for (const clickCount of [1, 2]) {
+      await this.page.mouse.down({ clickCount });
+      await this.page.mouse.up({ clickCount });
+      if (clickCount === 1) await sleep(gap);
+    }
+  }
+
   /** The press half of a click already hovered: for two pages pressing at the same instant. */
   async press() {
     await this.page.mouse.down();
@@ -214,6 +224,30 @@ export class Client {
 
   clearMarks() {
     return this.ev("window.__zz.toasts = []; window.__zz.clicks = []; ui.notifications.clear(); return true");
+  }
+
+  /** This client's own interface theme ("dark" or "light"); a client setting, gone with the browser context. */
+  theme(name) {
+    return this.ev(`await game.settings.set("core", "uiConfig", { ...game.settings.get("core", "uiConfig"), colorScheme: { applications: A, interface: A } }); return true`, name);
+  }
+
+  /**
+   * How readable text is: the WCAG contrast of its colour against the first solid background colour behind it. Null when there is none before
+   * a background picture (then a picture has to be looked at).
+   */
+  contrast(selector) {
+    return this.ev(`
+      const el = document.querySelector(A);
+      if (!el) return null;
+      const g = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      const rgba = c => { g.clearRect(0, 0, 1, 1); g.fillStyle = c; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data]; };
+      const light = ([r, g, b]) => { const f = x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+      for (let n = el; n; n = n.parentElement) {
+        const s = getComputedStyle(n), back = rgba(s.backgroundColor);
+        if (back[3] > 200) { const [a, b] = [light(rgba(getComputedStyle(el).color)), light(back)].sort((x, y) => y - x); return Math.round(100 * (a + 0.05) / (b + 0.05)) / 100; }
+        if (s.backgroundImage !== "none") return null;
+      }
+      return null;`, selector);
   }
 
   /** Close every window this client has open (housekeeping between cases, not a player action). */
@@ -253,6 +287,8 @@ function readWindow() {
       isNew: !!r.querySelector(".pst-new"),
       eye: r.querySelector(".pst-eye")?.getAttribute("aria-label") ?? null,
       take: button ? (button.disabled ? "off" : "ok") : null,
+      tip: button?.dataset.tooltipText ?? "",
+      sub: text(r.querySelector(".pst-sub")),
       carrier: r.querySelector("img.pst-carrier")?.alt ?? null,
       section: r.closest(".pst-section")?.dataset.section ?? null,
       top: Math.round(r.getBoundingClientRect().top),

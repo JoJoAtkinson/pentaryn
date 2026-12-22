@@ -3,7 +3,9 @@
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { CASES } from "./cases.mjs";
+import { CASES } from "./case-kit.mjs";
+import "./cases.mjs";
+import "./cases-findings.mjs";
 import { CELLAR, HERE, LAYOUT, KEYS, Gm, Player, connectBrowser, docsOn, sleep, waitFor } from "./lib.mjs";
 
 const argv = process.argv.slice(2);
@@ -178,6 +180,8 @@ async function attempt(c) {
     record.pageErrors = Object.fromEntries(c.online.filter(k => players[k].logs.length).map(k => [k, players[k].logs.slice(-10)]));
     record.ms = Date.now() - started;
     record.at = new Date(started).toISOString();
+    // whose client carried the writes out: other jobs' GM pages come and go on the shared server
+    record.activeGM = gm.online ? await gm.ev("return game.users.activeGM?.name ?? null").catch(() => null) : null;
     console.log(`== ${c.id} ${record.status.toUpperCase()} (${record.checks.filter(x => x.ok).length}/${record.checks.length} checks, ${Math.round(record.ms / 1000)} s)`);
     save();
   }

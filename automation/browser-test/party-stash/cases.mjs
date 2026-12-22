@@ -1,46 +1,7 @@
 // The live table of context/plans/party-stash-2026-12.md §6, one case per row. Each case names who is logged in and its start state (reset.js),
-// then acts with real clicks and keys and asserts on the documents and on the players' screens.
+// then acts with real clicks and keys and asserts on the documents and on the players' screens. What later testing found: cases-findings.mjs.
 import { CELLAR, LOFT, G, LAYOUT, hero, sleep, waitFor, census, coinsAll, has, qty } from "./lib.mjs";
-
-const ABCD = ["A", "B", "C", "D"];
-const gem = (n, extra = {}) => ({ k: "gem", n, ...extra });
-const potion = (n, extra = {}) => ({ k: "potion", n, ...extra });
-const scroll = (n, extra = {}) => ({ k: "scroll", n, ...extra });
-const dagger = (n, extra = {}) => ({ k: "dagger", n, ...extra });
-const names = state => state.rows.map(r => r.name).sort();
-const row = (state, name) => state.rows.find(r => r.name === name);
-const shared = (n, extra) => gem(n, { shared: "all", ...extra });
-const sight = k => `${hero(k)} is out of sight.`;
-
-/** Share an item from the carrier's sheet: "icon" (the row's stash icon), "dots" (the row's menu button) or "right" (right-click). */
-async function shareOnSheet(t, k, name, via = "icon") {
-  const p = t.p(k);
-  await p.openSheet();
-  if (via === "icon") await p.rowIcon(name);
-  else {
-    await p.itemMenu(name, { dots: via === "dots" });
-    await p.menuClick("Share with party");
-  }
-  await waitFor(async () => has(await t.docs(), k, name)[0]?.shared, `${name} to be shared`);
-  await p.closeSheet();
-}
-
-/** Open the stash on each of `keys` and hand back what each shows. */
-async function screens(t, keys) {
-  const out = {};
-  for (const k of keys) out[k] = await t.p(k).openStash();
-  return out;
-}
-
-/** Wait until the documents satisfy `pred`; returns them. */
-const waitDocs = (t, pred, what, opts) => waitFor(async () => { const d = await t.docs(); return pred(d) ? d : null; }, what, opts);
-
-const crafted = (p, call) => p.ev(`
-  const api = game.pentaryn.stash;
-  try { return await (${call}); } catch (err) { return { ok: false, code: "THREW", reason: String(err.message ?? err) }; }`);
-
-export const CASES = [];
-const add = (id, title, online, spec, run, opts = {}) => CASES.push({ id, title, online, spec, run, ...opts });
+import { ABCD, add, crafted, dagger, gem, names, potion, row, screens, scroll, shareOnSheet, shared, sight, waitDocs } from "./case-kit.mjs";
 
 /* ── reach ─────────────────────────────────────────────────────────────── */
 
@@ -630,7 +591,8 @@ add("L13", "A fight starts with the window open; another group's fight elsewhere
       }
       return true;`, { cellar: CELLAR, loft: LOFT });
     const a = await t.p("A").waitStash(x => x.status.includes("In a fight, ask the GM."), "A's window to say it is in a fight");
-    t.check(a.rows.filter(r => !r.mine).every(r => r.take === "off" && r.reason === "In a fight, ask the GM."), "A (in the fight): every claim refused", a.rows);
+    t.check(a.rows.filter(r => !r.mine).every(r => r.take === "off" && r.tip === "In a fight, ask the GM."), "A (in the fight): every claim refused, each button says why", a.rows);
+    t.check(a.rows.every(r => !r.reason), "and the rows do not repeat the line at the top", a.rows.map(r => r.reason));
     const b = await t.p("B").waitStash(x => row(x, "ZZ A Gem")?.take === "off", "the fighter's thing refused to B");
     t.check(row(b, "ZZ A Gem").reason === "In a fight, ask the GM.", "B cannot take from the one in the fight", row(b, "ZZ A Gem"));
     t.check(row(b, "ZZ C Gem").take === "ok" && row(b, "ZZ D Gem").take === "ok" && !b.status.includes("In a fight"), "B (not in it) claims from others as before", b.rows);
