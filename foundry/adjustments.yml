@@ -186,6 +186,17 @@ adjustments:
     retire_class: guarded
     check: make foundry-stash-check
 
+  - id: dnd5e-stash-sheet-rows
+    packages: [dnd5e]
+    modules: [pentaryn-stash]
+    files: [foundry/module/pentaryn-stash/sheet.mjs]
+    markers: ["inventory-element", "li.item[data-item-id]", ".item-row .item-name", "dnd5e.getItemContextOptions"]
+    what: on renderBaseActorSheet appends a share button the module creates inside each inventory row's name cell (.inventory-element li.item[data-item-id] .item-row .item-name; the click stops there so the cell's own "use" action does not run), and adds Share with party / Make private through dnd5e's dnd5e.getItemContextOptions hook (dnd5e 6.1.1)
+    why: dnd5e offers a hook for the item menu but none for a control on an inventory row
+    native_when: dnd5e adds a per-row control extension point, or renames the inventory element, its row classes or the context hook
+    retire_class: safe
+    check: make foundry-stash-check
+
   - id: dnd5e-legacy-roll-modes
     packages: [dnd5e, core]
     modules: [pentaryn-aoe, pentaryn-ties]
