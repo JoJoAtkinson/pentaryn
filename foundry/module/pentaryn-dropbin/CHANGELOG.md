@@ -1,5 +1,15 @@
 # Changelog — Pentaryn Drop Bin (`pentaryn-dropbin`)
 
+## 0.5.0 — 2026-12-21 (the party stash's loot buttons)
+
+Only with `pentaryn-stash` active; without it nothing changes, on screen or in what is written.
+
+- **Three buttons instead of Loot all, Split and Take [declared].** *Share the load*, *I'll carry it* and *Keep it* stand on a line of their own in the loot window's footer for the whole pile with its coins, and in each item's menu (right-click the row, or its new *Take…* button, for players too). Each is grey with the stash's own reason. A press is one request to the stash (`canLoot`, `loot`), which checks it again on the GM and moves the things itself; Item Piles' transfer is not used. Item Piles' Split, Take All, the rows' Take and their quantity boxes are hidden while ours show, and come back when they do not (a GM without a character, a GM at a locked chest, a stash that cannot answer).
+- **A chest locked or closed while a player looks into it [declared]:** the buttons stay, grey, with "… is locked." Loot all hid itself there and left Item Piles' Take.
+- **The ledger skips stash moves [declared].** A delete whose options carry `pentarynStash` is an item on its way to another sheet (or a copy a D&D Beyond sync put back), not a loss: restoring it would double it.
+- *Never loot this*, corpse, lock and range rules are unchanged: the stash reads the pile through Item Piles' own filters.
+- New: `stash-adapter.mjs`, `stash-ui.mjs`, `styles/dropbin.css`. `module.json` changed (a stylesheet, a recommendation), so this version needs a restart.
+
 ## 0.4.5 — 2026-12-13 (PR #9 review, fourth round)
 
 Declared changes:

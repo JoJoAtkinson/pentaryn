@@ -7,7 +7,7 @@ the migration record → `context/plans/addon-blueprint-2026-10/migrate-pentaryn
 
 Four jobs, one module: **the ledger** (every item that leaves a character, with its full source, so
 it can be handed back), **lootable corpses** (with the GM's *Never loot this* on an item), the
-**Loot all** button, and the **Item Piles patches** the world needs (attunement repair, container
+**Loot all** button (or the party stash's three), and the **Item Piles patches** the world needs (attunement repair, container
 locks, directory filters, the in-view rule, the dnd5e 6 rarity keys).
 
 ## What the player sees
@@ -104,6 +104,12 @@ Greyed out with the reason as a tooltip (empty, or no character of their own); n
 merchants, vaults, locked or closed containers, for a GM with no character, or when Item Piles'
 native *Take All* is already there. **Needs a GM online.**
 
+**With `pentaryn-stash` active, three buttons instead** (0.5.0): *Share the load*, *I'll carry it* and *Keep it*, for the character Loot all would have used. What each does is the stash's business → [its README](../pentaryn-stash/README.md).
+- In the footer they take everything, coins too. For one item (its whole stack, no coins): right-click its row, or press the row's *Take…*. A GM finds *Never loot this* in the same menu.
+- Grey ones say why, in the stash's words: in a fight, too far away, locked, not pinned, empty. A press that is refused after all, and anything left behind, is a toast; who got what is the stash's whisper.
+- Item Piles' Split, Take All, Take and quantity boxes are hidden while ours show. Coins alone, or part of a stack, therefore have no button; dragging an item from the window onto a sheet is still Item Piles' own transfer and leaves it private.
+- Not shown, with Item Piles' own controls back: merchants, vaults, a GM with no character, a GM at a locked or closed chest, and a stash that cannot answer (one console warning).
+
 **Locked containers** stay shut from every door: canvas, Actors sidebar, API and Ctrl-click. A
 player hears the lock and reads "<name> is locked." and a floating *Locked* over the chest they
 tried (no float when that chest is not on the canvas). The GM is exempt.
@@ -174,7 +180,7 @@ itemName, itemType, quantity, sceneId, sceneName, x, y, pileUuid, item}`.
 
 ## Flags other modules read
 
-n/a — no other module reads `flags.pentaryn-dropbin.*`. This module reads `flags.item-piles.data`
+n/a — no other module reads `flags.pentaryn-dropbin.*`. (The operation option `pentarynStash`, which pentaryn-stash and pentaryn-importer put on their deletes, is read here: such a delete is not entered in the ledger.) This module reads `flags.item-piles.data`
 (Item Piles' own) and `flags.dnd5e.summon` (dnd5e's summoning stamp, also written by
 pentaryn-creatures on its library copies; `api-manifest.mjs` `flags.reads`), and its own `noLoot` on
 tokens, actors and items, set by the GM.
@@ -183,7 +189,7 @@ tokens, actors and items, set by the GM.
 
 n/a — emits none of its own beyond the kit's `pentaryn-dropbin.ready` (api) and `pentaryn.ready`.
 Listens to the load-time and post-ready hooks pinned in `test/golden/hooks.json` and
-`test/golden/hooks-after-ready.json`.
+`test/golden/hooks-after-ready.json`, `pentaryn-stash.changed` among them (repaints the stash's buttons).
 
 ## Patches and adjustments
 
@@ -200,6 +206,8 @@ Listens to the load-time and post-ready hooks pinned in `test/golden/hooks.json`
 - Loot all reads Item Piles' private Svelte state (`app.svelte.appShell.$$.ctx`) to follow *Change*
 - Loot all finds the loot window's footer, its Close Lid / Leave buttons and the native Take All
   icon through `piles.mjs`'s frozen `SELECTORS` table; re-check it after an Item Piles update
+- The stash's buttons hide Split, Take All, a row's Take and its quantity box by CSS under a class on
+  the window (`styles/dropbin.css`); Svelte owns those nodes, so they are never removed
 - corpse piles: `turnTokensIntoItemPiles` / `revertTokensFromItemPiles`, with `overrideItemFilters`
   built from `ITEM_FILTERS` (the world setting as Item Piles reads it)
 - Never loot this: Item Piles' `item-piles-renderPileItem` hook `(element, item)` stamps the GM's rows
@@ -264,6 +272,8 @@ and the four patches above get their own rows (`adjustments-batch.md`, dropbin s
 - **Ready backfills** (lock sounds, in-view rule): the active GM user — every tab on that account
   (W2-D1); the writes are idempotent.
 - **Locks, directory filters, the eye and its fade, Loot all:** each client, for itself.
+- **The stash's buttons:** each client greys its own; the move runs once on the active GM, in
+  pentaryn-stash. A window sends one request at a time.
 - **Never loot this:** the GM who clicks writes the item flag (and, on a pre-0.3.0 corpse, the pile's
   filters) from their own tab; the hide is Item Piles' filter, so every open loot window follows.
   The headless GM is not involved.
@@ -299,6 +309,11 @@ and the four patches above get their own rows (`adjustments-batch.md`, dropbin s
 - `selftest().ok` is false while the world's natural-weapon filter path is stale (A1); the check's
   `detail.fix` is the line to run in the GM console. The module never writes that setting.
 
+- The stash's buttons ask `canLoot` at every repaint (at most one per 50 ms) and again at the press:
+  never keep its answer. `stash-adapter.mjs` is the only file that may touch the stash.
+- Item Piles greys a row whose *share* the character has had; the stash knows no shares, so
+  `styles/dropbin.css` undoes that grey for a row whose item is still there.
+
 ## Files
 
 | File | Role |
@@ -307,7 +322,8 @@ and the four patches above get their own rows (`adjustments-batch.md`, dropbin s
 | `dropbin-core.mjs` | pure barrel: constants, pile flags, backfill planners |
 | `ledger-core.mjs`, `loot-core.mjs` | pure ledger rules; pure Loot all / eye rules (`MODULE` lives here) |
 | `settings.mjs` | SETTINGS store rows, readLog, the serialised appendLedger |
-| `piles.mjs`, `socketlib-adapter.mjs` | adapters: Item Piles, socketlib |
+| `piles.mjs`, `socketlib-adapter.mjs`, `stash-adapter.mjs` | adapters: Item Piles, socketlib, the party stash's API |
+| `stash-ui.mjs`, `styles/dropbin.css` | the party stash's three buttons: footer, item menu, what they hide |
 | `ledger.mjs`, `itempiles.mjs`, `corpses.mjs`, `deadmark.mjs`, `fade.mjs`, `loot.mjs`, `noloot.mjs`, `i18n-shim.mjs` | features (`noloot.mjs`: the GM's *Never loot this* surfaces; `fade.mjs`: a body's skull and eye under a living token; `deadmark.mjs`: dnd5e's Dead on a combatant dnd5e missed) |
 | `api-manifest.mjs`, `api.mjs` | API rows; implementations, inspect, selftest |
 | `assets/icon-eye.webp` | the corpse eye badge's texture, shipped with the module |
