@@ -9,7 +9,7 @@
 
 import {
   PHYSICAL, byId, checkClaim, checkGroup, checkLoot, checkPurse, checkShare, checkTell, checkUnshare,
-  coinCount, coinsOf, flagFor, flagRecord, goesWhenEmpty, hashId, isEmptied, isNear, kindCounts, kindOf, lastTaker, loadOf, no, planMove,
+  coinCount, coinsOf, flagFor, flagRecord, goesWhenEmpty, hashId, isEmptied, isNear, isPurse, kindCounts, kindOf, lastTaker, loadOf, no, planMove,
   rawFlag, reachOf, seededRandom, shareTheLoad, totalWeight, withKnowers, yes,
 } from "./stash-core.mjs";
 import { coinsPerLb, emptyPilesGo, recordHistory, setting } from "./settings.mjs";
@@ -32,6 +32,7 @@ const event = (requestId, n, now, fields) => ({ id: `${requestId}.${n}`, at: now
 /** Whose character asks: the one named, else the sender's own pinned one. `undefined`: named, but nobody. */
 function acting(cut, ref, sender) {
   if (ref === undefined || ref === null) return cut.members.find(m => m.users.includes(sender.id))?.id ?? null;
+  if (typeof ref !== "string") return undefined;
   return actorIdOf(ref) ?? undefined;
 }
 
@@ -174,18 +175,20 @@ function claim(request, { sender, now }, desk) {
 }
 
 /** The Party Purse a character carries themselves, if any. */
-const ownPurse = m => m.items.find(i => i.flag.purse && i.flag.shared) ?? null;
+const ownPurse = m => m.items.find(isPurse) ?? null;
 
 /** One of the three loot buttons (plan 2.3). */
 function loot(request, { sender, now }) {
-  const { requestId, mode, items = null } = request;
+  const { requestId, mode, items = null, pile: ref } = request;
+  // an object here is not a document but whatever the sender made up: its items, its place, its uuid
+  if (ref !== undefined && ref !== null && typeof ref !== "string") return refuse("BAD_ARGS", { what: "pile" });
   const cut = partyCut();
   const id = acting(cut, request.actor, sender);
   if (id === undefined) return refuse("BAD_ARGS", { what: "actor" });
   const doc = id ? game.actors.get(id) : null;
   const looter = memberOf(cut, id) ?? (doc ? actorCut(doc) : null);
-  const found = pileCut(request.pile, id, { sig: true });
-  const pile = found && ((found.hidden && !sender.isGM) || found.actor === looter?.uuid) ? null : found;      // a pile the GM hides gives nothing away
+  const found = pileCut(ref, id, { sig: true });
+  const pile = found?.actor === looter?.uuid ? null : found;
   const reach = reachOf(id, cut);
   const may = checkLoot(cut, { actor: id, mode, items }, { sender, pile, looter, reach });
   if (!may.ok) return { answer: may };

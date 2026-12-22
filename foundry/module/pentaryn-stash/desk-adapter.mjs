@@ -134,6 +134,9 @@ export function makeDesk({ log, seen, give, takeAway, after, timing = TIMING }) 
       }
       const planned = plan();
       if (!planned.record) return planned.answer;
+      // a request nobody has a record of cannot have moved anything yet: an old id again, or its copy or stamp made
+      // beforehand. Taken for its own, the giver would lose what nobody gets
+      if (isMove(planned.record) && stillToDo(planned.record, seen).action !== "undo") return no("CONFLICT");
       await store(planned.record);
       await sleep(timing.stake);
       const mine = find(id);

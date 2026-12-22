@@ -98,7 +98,7 @@ test("near: the looter's own token, its scene, its level, the pile's distance; n
 const apiOf = tab => tab.do(() => buildApiFor({ log: tab.log, reg: { ids: () => [] }, setting: key => game.settings.get(MODULE, key), contributions: [], exposed: { partyCut, pileCut, moves: tab.moves }, uninstall() {} }));
 
 test("a player's own tab: the view, reach, and the three buttons, by the same checks the GM runs", async () => {
-  const rows = [{}, { pileFlags: { locked: true } }, { pileY: -900 }, { combats: [{ started: true, actors: [sol] }] }, { pinning: false }, { pile: [], pileCoins: {} }];
+  const rows = [{}, { pileFlags: { locked: true } }, { pileY: -900 }, { hidden: true }, { combats: [{ started: true, actors: [sol] }] }, { pinning: false }, { pile: [], pileCoins: {} }];
   for (const w of rows) {
     const { table, tab } = seat({ ...chest, ...w }, () => {}, uSol);
     const buttons = tab.do(() => apiOf(tab).canLoot({ pile: PILE_UUID }));

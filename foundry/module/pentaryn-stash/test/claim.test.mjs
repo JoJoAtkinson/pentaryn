@@ -130,6 +130,8 @@ test("loot: every refusal, for each button", () => {
     ["nothing named", party(), request("keep", { items: [] }), {}, "BAD_ARGS"],
     ["no pile", party(), request("share"), { pile: null }, "NOT_A_PILE"],
     ["not a pile any more", party(), request("share"), { pile: { ...PILE, isPile: false } }, "NOT_A_PILE"],
+    ["hidden by the GM", party(), request("carry"), { pile: { ...PILE, hidden: true } }, "NOT_A_PILE"],
+    ["GM: hidden", party(), request("carry"), { pile: { ...PILE, hidden: true }, ...GM }, "ok"],
     ["locked", party(), request("carry"), { pile: { ...PILE, locked: true } }, "PILE_LOCKED"],
     ["closed", party(), request("carry"), { pile: { ...PILE, closed: true } }, "PILE_CLOSED"],
     ["too far", party(), request("keep"), { pile: { ...PILE, near: false } }, "PILE_FAR"],

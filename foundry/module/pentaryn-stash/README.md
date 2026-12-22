@@ -125,6 +125,9 @@ That makes ONE move safe to repeat. It does not make two different moves safe to
 - `core/sight.mjs` is a copy of pentaryn-prompts' ray test. Fix both.
 - The active GM is usually the headless bot, on another scene or none: no `canvas`, no `token.object`, and never `token.actor` for a party member's token (it builds a synthetic actor); positions come from the token's source.
 - Item Piles reads take the pile's own actor (`Scene.…Token.…Actor.…`), not the world actor behind it.
+- A request on the GM is whatever the sender typed into their console: take a character, pile or item only as a string and look it up here. An object that says it is a Token brings its own items, place and uuid.
+- A request id becomes a flag key and the seed of new item ids. `isRequestId` refuses names every object has, and the desk refuses an id nobody has a record of but whose copy or stamp is there already.
+- Joining two stacks keeps one of them: what only the other had is lost. Whatever makes a thing special goes into `signature` in `core/item.mjs` (effects, a find's code, light, an attunement bond).
 - `modifyBatch` does not throw when the server refuses, it shows a toast: look at the world again, never at the return value.
 - The three loot buttons take a pile the GM hides (`token.hidden`) for no pile at all, for a player.
 - `module.json` is read at Foundry startup: any change to it needs a restart, not a reload.

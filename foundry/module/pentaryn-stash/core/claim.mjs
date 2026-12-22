@@ -29,7 +29,7 @@
  * @typedef {{ id: string, isGM: boolean }} Sender
  */
 
-import { byId, chainOf, coinsOf, contentsOf, inUse, isShared, isStashable, knownTo, totalWeight } from "./item.mjs";
+import { byId, chainOf, coinsOf, contentsOf, inUse, isPurse, isShared, isStashable, knownTo, totalWeight } from "./item.mjs";
 import { MOVE_GROUPS } from "./groups.mjs";
 import { loadOf } from "./known.mjs";
 import { reachOf } from "./reach.mjs";
@@ -184,6 +184,7 @@ export const LOOT_MODES = Object.freeze(["share", "carry", "keep"]);
  * @property {boolean} isPile  a valid, enabled Item Piles pile or container (not a merchant or vault)
  * @property {boolean} locked
  * @property {boolean} closed
+ * @property {boolean} [hidden]  its token is hidden: for a player there is no pile
  * @property {boolean} near    same scene as the looter's token and within the pile's own range
  * @property {import("./item.mjs").ItemCut[]} items  what Item Piles would let them take
  *   (getActorItems: its filters and "Never loot this" already applied), bag contents included
@@ -209,7 +210,7 @@ export function checkLoot(cut, request, { sender, pile, looter = null, reach = n
     if (!who) return no("NOT_PINNED");
     if (!sender.isGM && !who.owners.includes(sender.id)) return no("NOT_OWNER", { name: who.name });
   }
-  if (!pile?.isPile) return no("NOT_A_PILE");
+  if (!pile?.isPile || (pile.hidden && !sender.isGM)) return no("NOT_A_PILE");      // what the GM hides gives nothing away
   if (!sender.isGM) {
     if (pile.locked) return no("PILE_LOCKED", { name: pile.name });
     if (pile.closed) return no("PILE_CLOSED", { name: pile.name });
@@ -246,7 +247,7 @@ export function checkPurse(cut, request, way, { sender, reach = null }) {
 
   const carrierId = request.carrier ?? request.actor;
   const carrier = memberOf(cut, carrierId);
-  const purse = carrier?.items.find(i => i.flag.purse && i.flag.shared && (request.purse ? i.id === request.purse : carrierId === request.actor)) ?? null;
+  const purse = carrier?.items.find(i => isPurse(i) && (request.purse ? i.id === request.purse : carrierId === request.actor)) ?? null;
   if (!purse && (way === "take" || request.purse || carrierId !== request.actor)) return no("NO_PURSE");
   if (purse && !sender.isGM) {
     if (carrierId !== request.actor && !purse.flag.knownBy.includes(request.actor)) return no("NO_PURSE");

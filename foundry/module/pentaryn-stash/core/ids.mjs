@@ -31,9 +31,13 @@ export function newItemId(requestId, sourceId, to) {
   return hashId("item", requestId, sourceId, to);
 }
 
-/** Is this usable as a request id? (Foundry's randomID shape: letters and digits, 8 to 32.) */
+/**
+ * Is this usable as a request id? (Foundry's randomID shape: letters and digits, 8 to 32.) It becomes a
+ * flag key, so never a name every object has ("toString"): Foundry's setProperty would write into the
+ * inherited function, and the record could not be closed.
+ */
 export function isRequestId(id) {
-  return typeof id === "string" && /^[A-Za-z0-9]{8,32}$/.test(id);
+  return typeof id === "string" && /^[A-Za-z0-9]{8,32}$/.test(id) && !(id in Object.prototype);
 }
 
 /** A `() => [0, 1)` source seeded with a string (mulberry32): the same seed gives the same draws. */

@@ -381,3 +381,33 @@ test("two players each want three of five: three, and a clear no", async () => {
   assert.deepEqual([a.quantity, b.code, b.data], [3, "NOT_ENOUGH", { left: 2 }]);
   assert.deepEqual(table.count().things, { Potion: 5 });
 });
+
+/* ── crafted requests ──────────────────────────────────────────────────── */
+
+test("a made-up pile, sent as an object, is no pile: nobody's own coins can be looted", async () => {
+  const gold = { pp: 0, gp: 50, ep: 0, sp: 0, cp: 0 };
+  const stand = { x: 0, y: 0, width: 1, height: 1, flags: {}, actorId: sol, parent: { id: IDS.scene, grid: { size: 100 } } };
+  const dells = { documentName: "Actor", uuid: `Actor.${dell}`, id: dell, name: "x", items: [], flags: { "item-piles": { data: { enabled: true, type: "pile", distance: 0 } } }, system: { currency: gold }, _source: { system: { currency: gold } } };
+  const pile = { documentName: "Token", uuid: "Scene.x.Token.y", name: "x", flags: {}, ...stand, actor: dells, parent: { ...stand.parent, tokens: [stand] } };
+  const { answer, table } = await one({ coins: { dell: { gp: 50 } } }, "loot", uSol, { pile, mode: "keep", actor: sol });
+  assert.deepEqual([answer.code, table.actor(dell).system.currency.gp, table.actor(sol).system.currency.gp], ["BAD_ARGS", 50, 0]);
+  assert.equal(await code({}, "tell", uSol, { actor: { documentName: "Actor", id: sol } }), "BAD_ARGS", "nor an object for a character");
+});
+
+test("a request id used again when its record is gone, or with its copy made beforehand, moves nothing", async () => {
+  const { table, tab } = await one({ items: { bram: [potions(6, shared(ALL))] } }, "claim", uSol, { item: itemUuid("bram", "Potion"), quantity: 2 });
+  await play(table, () => tab.ask("claim", uDell, { requestId: "request000000002", item: itemUuid("bram", "Potion"), quantity: 1 }));
+  table.clock.now += 11 * 60000;
+  await play(table, () => tab.ask("tell", uSol, { requestId: "request000000003" }), () => tab.ask("setGroup", uSol, { requestId: "request000000004", item: itemUuid("bram", "Potion"), group: "gear" }));
+  assert.ok(!table.records.some(r => r.id === REQ), "the first record is gone, or this proves nothing");
+  const [again] = await play(table, () => tab.ask("claim", uSol, { requestId: REQ, item: itemUuid("bram", "Potion"), quantity: 2 }));
+  assert.deepEqual([again.code, table.count().things], ["CONFLICT", { Potion: 6 }]);
+});
+
+test("a purse that is no container takes no coins: they would be gone", async () => {
+  const fake = rawItem("Party Purse", { type: "loot", flag: { ...shared(ALL), purse: true } });
+  const { answer, table } = await one({ coins: { dell: { gp: 9 } }, items: { sol: [fake] } }, "purse.put", uDell, { coins: { gp: 4 }, purse: itemUuid("sol", "Party Purse") });
+  assert.deepEqual([answer.code, table.actor(dell).system.currency.gp], ["NO_PURSE", 9]);
+  const own = await one({ ...chest, items: { sol: [fake] } }, "loot", uSol, { pile: PILE_UUID, mode: "carry" });
+  assert.equal(own.table.actor(sol).items.find(i => i.type === "container").system.currency.gp, 10, "a real one is made");
+});

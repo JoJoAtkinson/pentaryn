@@ -46,7 +46,8 @@ test("ids: 16 characters, the same for the same request, different for another i
 });
 
 test("request ids and times: a made-up one is refused, a wild clock is replaced", () => {
-  for (const [v, want] of [["abcDEF123456wxyz", true], ["short", false], ["bad id with spaces", false], ["a.b.c.d.e.f", false], [null, false], [12345678, false]]) {
+  for (const [v, want] of [["abcDEF123456wxyz", true], ["short", false], ["bad id with spaces", false], ["a.b.c.d.e.f", false], [null, false], [12345678, false],
+    ["constructor", false], ["hasOwnProperty", false], ["toString", false]]) {   // a flag path through these reaches every object's own
     assert.equal(core.isRequestId(v), want, String(v));
   }
   assert.equal(core.requestTime(1000000, 1000500), 1000000);
