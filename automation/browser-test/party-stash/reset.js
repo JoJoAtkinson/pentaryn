@@ -49,11 +49,11 @@ for (const w of cellar.walls.filter(w => w.door)) {
 }
 
 // ---- items
-const base = { gem: ["loot", "gem", 0.1, "icons/commodities/gems/gem-faceted-round-blue.webp"], trinket: ["loot", "", 0.1, "icons/svg/item-bag.svg"],
-  potion: ["consumable", "potion", 0.5, "icons/consumables/potions/potion-round-corked-red.webp"], scroll: ["consumable", "scroll", 0.1, "icons/sundries/scrolls/scroll-bound-brown-white.webp"],
+const base = { gem: ["loot", "gem", 0.1, "icons/commodities/gems/gem-faceted-oval-blue.webp"], trinket: ["loot", "", 0.1, "icons/svg/item-bag.svg"],
+  potion: ["consumable", "potion", 0.5, "icons/consumables/potions/bottle-round-corked-red.webp"], scroll: ["consumable", "scroll", 0.1, "icons/sundries/scrolls/scroll-bound-black-tan.webp"],
   arrows: ["consumable", "ammo", 0.05, "icons/weapons/ammunition/arrows-broadhead-white.webp"], sword: ["weapon", "martialM", 3, "icons/weapons/swords/greatsword-crossguard-steel.webp"],
   dagger: ["weapon", "simpleM", 1, "icons/weapons/daggers/dagger-straight-blue.webp"], claws: ["weapon", "natural", 0, "icons/creatures/claws/claw-hooked-curved.webp"],
-  armor: ["equipment", "heavy", 65, "icons/equipment/chest/breastplate-banded-steel.webp"], ring: ["equipment", "ring", 0.1, "icons/equipment/finger/ring-band-engraved-gold.webp"],
+  armor: ["equipment", "heavy", 65, "icons/equipment/chest/breastplate-banded-steel.webp"], ring: ["equipment", "ring", 0.1, "icons/equipment/finger/ring-band-engraved-lines-gold.webp"],
   junk: ["loot", "gear", 10, "icons/svg/item-bag.svg"], bag: ["container", "", 5, "icons/containers/bags/pack-leather-brown.webp"], purse: ["container", "", 1, "icons/containers/bags/coinpouch-simple-leather-tan.webp"] };
 const since = it => now - (it.days ?? 0) * dayMs - 60000;
 const knowers = list => Object.fromEntries((list === "all" ? KEYS.filter(k => k !== "E") : list).map(k => [L.users[k].hero, true]));
@@ -131,7 +131,8 @@ for (const p of P.piles ?? []) {
   const [c, r] = L.spots.cellar[p.spot];
   const res = await game.itempiles.API.createItemPile({
     sceneId: cellar.id, position: { x: c * G, y: r * G }, createActor: true, actor: `ZZ Stash Pile ${p.key}`,
-    items: (p.items ?? []).map(dataOf),
+    // with ids: Item Piles files what it is handed under each item's `_id`, and without them only the last one arrives
+    items: (p.items ?? []).map(it => ({ _id: foundry.utils.randomID(), ...dataOf(it) })),
     itemPileFlags: { enabled: true, type: p.type ?? "pile", locked: !!p.locked, closed: false, distance: p.distance ?? 10, deleteWhenEmpty: p.deleteWhenEmpty ?? false, shareItemsEnabled: true, shareCurrenciesEnabled: true },
   });
   const token = await fromUuid(res.tokenUuid ?? res);

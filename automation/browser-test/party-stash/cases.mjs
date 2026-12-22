@@ -96,7 +96,7 @@ add("L2", "The middle player steps away: the far side greys within a second, row
         if (window.__lag.grey === null && rows.some(r => r.classList.contains("pst-out"))) window.__lag.grey = performance.now();
       }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
       return true;`, LAYOUT.users.B.token);
-    await t.p("B").walk(["ArrowRight", "ArrowRight"]);
+    await t.p("B").walk(["right", "right"]);
     const s = await t.p("A").waitStash(x => row(x, "ZZ C Gem")?.out && row(x, "ZZ D Gem")?.out, "C and D grey on A's screen");
     const lag = await t.p("A").ev("return window.__lag");
     t.note("greyAfterStepMs", lag.grey - lag.moved);
@@ -110,7 +110,7 @@ add("L2", "The middle player steps away: the far side greys within a second, row
     const c = await t.p("C").stash();
     t.check(row(c, "ZZ A Gem").out && row(c, "ZZ B Gem").out && !row(c, "ZZ D Gem").out, "C's screen: A and B grey, D not", c.rows.map(r => [r.name, r.out]));
     await t.shot("stepped-away", ["A", "C"]);
-    await t.p("B").walk(["ArrowLeft", "ArrowLeft"]);
+    await t.p("B").walk(["left", "left"]);
     const back = await t.p("A").waitStash(x => x.rows.every(r => !r.out), "all in colour again");
     t.check(order(back) === order(before), "rows where they were", order(back));
   });
@@ -267,7 +267,7 @@ add("L7a", "A fifth pinned hero walks in: sees nothing old; sees the new item; a
     t.check(!(await t.p("A").openStash()).tell, "A has no bar while E is out of sight");
     await t.p("E").closeStash();
     await t.p("E").clickDoor("dE", true);
-    await t.p("E").walk(["ArrowRight"]);
+    await t.p("E").walk(["right"]);
     await nothing("after walking in");
     const a = await t.p("A").waitStash(x => x.tell.includes(hero("E")), "the bar naming E");
     t.check(a.tell.startsWith(`${hero("E")} doesn't know about 4 of these`), "the bar counts 4", a.tell);
@@ -491,21 +491,24 @@ add("L11", "The GM bot on another scene: works; no GM: \"No GM connected\"", ["A
         await t.p("A").ev(`delete game.users.activeGM; Hooks.callAll("pentaryn-stash.changed", { kinds: ["party"] }); return true`);
       }
 
-      if (!t.options.stopBot) t.note("realNoGm", "not run: pass --stop-bot to stop the headless GM unit for a moment (the bridge goes away with it)");
+      if (!t.options.stopBot) t.note("realNoGm", "not run: pass --stop-bot to restart the headless GM for a moment (the bridge goes away with it)");
       else {
-        t.options.systemctl("stop");
+        const back = t.options.restartBot();
         try {
-          await waitFor(() => t.p("A").ev("return !game.users.activeGM"), "no GM at all", { timeout: 60_000, every: 1000 });
+          await waitFor(() => t.p("A").ev("return !game.users.activeGM"), "no GM at all", { timeout: 60_000 });
           await t.p("A").openStash();
           await t.p("A").waitStash(x => x.status.includes("No GM connected."), "the window to say there is no GM").then(() => t.check(true, "real: the window says No GM connected"), e => t.check(false, "real: window says no GM", e.message));
           await t.p("A").clearMarks();
           await t.p("A").take("ZZ Second Gem", { carrier: hero("B") });
           await t.p("A").waitToast(/No GM connected\./).then(() => t.check(true, "real: a claim is told No GM connected"), e => t.check(false, "real: claim told no GM", e.message));
+          t.check(await t.p("A").ev("return !game.users.activeGM"), "premise: the GM was still away when the claim was told so");
+          t.check(has(await t.docs(), "B", "ZZ Second Gem").length === 1, "real: nothing moved");
           await t.shot("no-gm-real", ["A"]);
         } finally {
-          t.options.systemctl("start");
+          await back;
           await waitFor(() => t.p("A").ev("return game.users.activeGM?.name === A", t.options.bot), "the headless GM to be back", { timeout: 240_000, every: 2000 });
         }
+        await t.p("A").waitStash(x => !x.status.includes("No GM connected."), "the notice to go with the GM back").then(() => t.check(true, "real: the notice goes when the GM is back"), e => t.check(false, "real: the notice goes", e.message));
       }
     } finally {
       await t.gm.open();
@@ -643,18 +646,12 @@ add("L13", "A fight starts with the window open; another group's fight elsewhere
     await t.gm.ev("return true");
     await t.gm.key("KeyS", "Alt");
     await waitFor(() => t.gm.ev(`return !!document.querySelector('#pentaryn-stash-window .pst-row')`), "the GM's stash window");
-    await t.gm.page.setDragInterception(true);
     try {
-      const at = await t.gm.ev(`
-        const rows = [...document.querySelectorAll("#pentaryn-stash-window .pst-row")];
-        const from = rows.find(r => r.querySelector(".pst-name").childNodes[0].textContent.trim() === "ZZ A Gem").querySelector(".pst-icon").getBoundingClientRect();
-        const to = document.querySelector('#pentaryn-stash-window .pst-member[data-drop-actor="' + A + '"]').getBoundingClientRect();
-        return { from: { x: from.x + from.width / 2, y: from.y + from.height / 2 }, to: { x: to.x + to.width / 2, y: to.y + to.height / 2 } };`, LAYOUT.users.C.hero);
-      await t.gm.page.mouse.dragAndDrop(at.from, at.to);
+      await t.gm.drag(() => [...document.querySelectorAll("#pentaryn-stash-window .pst-row")].find(r => r.querySelector(".pst-name").childNodes[0].textContent.trim() === "ZZ A Gem")?.querySelector(".pst-icon"), null,
+        id => document.querySelector(`#pentaryn-stash-window .pst-member[data-drop-actor="${id}"] .pst-face`), LAYOUT.users.C.hero, "the GM's drag of the gem onto Hero C");
       await waitDocs(t, x => has(x, "C", "ZZ A Gem").length === 1, "the GM's drag to move it").then(() => t.check(true, "the GM moves a fighter's thing by dragging the row"), e => t.check(false, "the GM's drag", e.message));
       await waitFor(async () => (await t.p("C").chat()).some(l => l.includes(`The GM moved ZZ A Gem from ${hero("A")} to ${hero("C")}`)), "the chat line naming the GM").then(() => t.check(true, "the chat line says the GM moved it"), e => t.check(false, "the chat line says the GM moved it", e.message));
     } finally {
-      await t.gm.page.setDragInterception(false);
       await t.gm.closeWindows();
     }
     await t.shot("gm-drag", ["B", "C"]);

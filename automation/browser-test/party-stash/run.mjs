@@ -1,6 +1,6 @@
 // Party stash suite: the runner. See README.md.
-//   node run.mjs [all | L1,L4,L7a] [--list] [--runs 50] [--stop-bot] [--keep] [--force] [--browser-url http://…:9334] [--out <dir>]
-import { execSync } from "node:child_process";
+//   node run.mjs [all | L1,L4,L7a] [--list] [--runs 50] [--stop-bot] [--keep] [--force] [--guard <script>] [--browser-url http://…:9334] [--out <dir>]
+import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CASES } from "./cases.mjs";
@@ -9,7 +9,7 @@ import { CELLAR, HERE, LAYOUT, KEYS, Gm, Player, connectBrowser, docsOn, sleep, 
 const argv = process.argv.slice(2);
 const flag = name => argv.includes(`--${name}`);
 const option = (name, fallback) => (argv.includes(`--${name}`) ? argv[argv.indexOf(`--${name}`) + 1] : fallback);
-const valued = ["--runs", "--browser-url", "--out", "--bot"];
+const valued = ["--runs", "--browser-url", "--out", "--bot", "--guard"];
 const selection = argv.find((a, i) => !a.startsWith("--") && !valued.includes(argv[i - 1])) ?? "all";
 
 if (flag("list")) {
@@ -26,12 +26,23 @@ const out = option("out", join(HERE, "out", stamp));
 const shots = join(out, "shots");
 mkdirSync(shots, { recursive: true });
 
+const guard = option("guard", process.env.FOUNDRY_GUARD ?? null);
+
 const options = {
   runs: Number(option("runs", 50)),
   stopBot: flag("stop-bot"),
   bot: option("bot", "Claude"),
-  systemctl: action => { console.log(`  headless GM unit: ${action}`); execSync(`systemctl --user ${action} foundry-headless-gm`); },
+  /** Restart the headless GM without waiting: until it is back nobody is GM. Resolves when the restart command is done. */
+  restartBot: () => {
+    const [cmd, ...args] = guard ? [guard, "bot", "stash"] : ["systemctl", "--user", "restart", "foundry-headless-gm"];
+    console.log(`  headless GM: ${[cmd, ...args].join(" ")}`);
+    return new Promise((done, no) => spawn(cmd, args, { stdio: "ignore" }).on("error", no).on("exit", code => (code ? no(new Error(`the bot restart ended with ${code}`)) : done())));
+  },
 };
+// The server is shared: `<guard> epoch` prints something that changes with every restart of the server or the bot, `<guard> wait` returns when both are up.
+// A case that a restart hit is thrown away and repeated: neither a pass nor a failure.
+const epoch = () => (guard ? execFileSync(guard, ["epoch"]).toString().trim() : "");
+const waitUp = () => { if (guard) execFileSync(guard, ["wait"], { stdio: "ignore", timeout: 480_000 }); };
 
 const report = { startedAt: new Date().toISOString(), selection, options: { runs: options.runs, stopBot: options.stopBot }, cases: [] };
 const save = () => {
@@ -98,7 +109,27 @@ async function prepare(c) {
   return fx;
 }
 
+/** One case, repeated while a restart of the shared server hits it. */
 async function runCase(c) {
+  for (let n = 1; ; n++) {
+    waitUp();
+    const before = epoch();
+    const record = await attempt(c);
+    const now = epoch();
+    // L11 --stop-bot restarts the bot itself: only the server's part counts there
+    const part = e => (c.id === "L11" && options.stopBot ? e.split("-")[0] : e);
+    if (part(now) === part(before)) return;
+    report.cases.splice(report.cases.indexOf(record), 1);
+    (report.interrupted ??= []).push({ id: c.id, status: record.status });
+    console.log(`== ${c.id} thrown away: the server or its GM bot was restarted meanwhile (${n})`);
+    save();
+    if (n === 5) throw new Error(`${c.id} was interrupted five times`);
+    for (const p of Object.values(players)) await p.close();
+    await gm.close();
+  }
+}
+
+async function attempt(c) {
   const record = { id: c.id, title: c.title, status: "pass", checks: [], notes: {}, screenshots: [], ms: 0 };
   report.cases.push(record);
   const started = Date.now();
@@ -146,13 +177,16 @@ async function runCase(c) {
     for (const client of extra) await client.close();
     record.pageErrors = Object.fromEntries(c.online.filter(k => players[k].logs.length).map(k => [k, players[k].logs.slice(-10)]));
     record.ms = Date.now() - started;
+    record.at = new Date(started).toISOString();
     console.log(`== ${c.id} ${record.status.toUpperCase()} (${record.checks.filter(x => x.ok).length}/${record.checks.length} checks, ${Math.round(record.ms / 1000)} s)`);
     save();
   }
+  return record;
 }
 
 let exit = 1;
 try {
+  waitUp();
   await preflight();
   for (const c of CASES.filter(c => wanted.includes(c.id))) await runCase(c);
   save();

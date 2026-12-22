@@ -128,10 +128,15 @@ export class Client {
       const handle = await this.page.evaluateHandle(finder, arg);
       const el = handle.asElement();
       if (!el) { await handle.dispose(); return null; }
-      const spot = await el.evaluate(node => {
+      const spot = await el.evaluate(async node => {
         if (node.disabled) return { covered: "disabled" };
         node.scrollIntoView({ block: "nearest", inline: "nearest" });
-        const r = node.getBoundingClientRect();
+        // a menu or window still sliding open: a spot measured now is somebody else's by the time of the press
+        let r = node.getBoundingClientRect();
+        await new Promise(done => setTimeout(done, 60));
+        const was = r;
+        r = node.getBoundingClientRect();
+        if (Math.abs(r.x - was.x) + Math.abs(r.y - was.y) + Math.abs(r.width - was.width) + Math.abs(r.height - was.height) > 1) return { covered: "still moving" };
         if (!r.width || !r.height) return { covered: "not visible" };
         const x = r.x + r.width / 2, y = r.y + r.height / 2;
         const top = document.elementFromPoint(x, y);
@@ -153,6 +158,22 @@ export class Client {
     return spot;
   }
 
+  /** A real drag from one element to another (Chrome turns the mouse into dragstart, dragover and drop by itself). */
+  async drag(from, fromArg, to, toArg, what) {
+    const end = await this.hover(to, toArg, `${what}: where it goes`);
+    const start = await this.hover(from, fromArg, `${what}: what is dragged`);
+    await this.page.mouse.down();
+    await this.page.mouse.move(start.x + 8, start.y - 8, { steps: 3 });
+    await this.page.mouse.move(end.x, end.y, { steps: 12 });
+    // the first move onto the target is its dragenter; Chrome drops only where a dragover was answered, so move there like a hand does
+    for (const d of [2, -2, 1, 0]) {
+      await sleep(60);
+      await this.page.mouse.move(end.x + d, end.y);
+    }
+    await sleep(60);
+    await this.page.mouse.up();
+  }
+
   /** The press half of a click already hovered: for two pages pressing at the same instant. */
   async press() {
     await this.page.mouse.down();
@@ -167,9 +188,9 @@ export class Client {
     await this.page.keyboard.type(String(text));
   }
 
-  async key(code, modifier = null) {
+  async key(code, modifier = null, { hold = 0 } = {}) {
     if (modifier) await this.page.keyboard.down(modifier);
-    await this.page.keyboard.press(code);
+    await this.page.keyboard.press(code, { delay: hold });
     if (modifier) await this.page.keyboard.up(modifier);
   }
 
@@ -374,7 +395,8 @@ export class Player extends Client {
   /** The stash icon on an inventory row of the open sheet. */
   async rowIcon(name) {
     const id = await this.itemId(name);
-    await this.click(a => game.actors.get(a.actor).sheet.element.querySelector(`li.item[data-item-id="${a.id}"] .pst-share`), { actor: this.def.hero, id }, `the stash icon of ${name}`);
+    // a bag is a picture above the rows, not a row
+    await this.click(a => game.actors.get(a.actor).sheet.element.querySelector(`[data-tab="inventory"] :is(li.item, .containers .container)[data-item-id="${a.id}"] .pst-share`), { actor: this.def.hero, id }, `the stash icon of ${name}`);
   }
 
   iconState(name) {
@@ -454,15 +476,16 @@ export class Player extends Client {
     await waitFor(() => this.ev(`return canvas.tokens.controlled.some(t => t.document.actorId === A)`, this.def.hero), `${this.label}: the token selected`);
   }
 
-  /** Walk the own token with the arrow keys; `steps` like ["ArrowRight", "ArrowRight"]. Each step is awaited on the document. */
+  /** Walk the own token with core 14's move keys, WASD (the arrows pan the map); `steps` like ["right", "right"]. Each step is awaited on the document. */
   async walk(steps) {
     await this.selectOwnToken();
-    const delta = { ArrowRight: [G, 0], ArrowLeft: [-G, 0], ArrowUp: [0, -G], ArrowDown: [0, G] };
-    for (const code of steps) {
+    const ways = { right: ["KeyD", G, 0], left: ["KeyA", -G, 0], up: ["KeyW", 0, -G], down: ["KeyS", 0, G] };
+    for (const step of steps) {
+      const [code, dx, dy] = ways[step];
       const from = await this.tokenDoc();
-      await this.key(code);
-      const [dx, dy] = delta[code];
-      await waitFor(async () => { const t = await this.tokenDoc(); return t.x === from.x + dx && t.y === from.y + dy; }, `${this.label}: the token to step ${code}`);
+      // core reads the keys that are down 50 ms after the press (ClientKeybindings #handleMovement): a finger holds them longer
+      await this.key(code, null, { hold: 90 });
+      await waitFor(async () => { const t = await this.tokenDoc(); return t.x === from.x + dx && t.y === from.y + dy; }, `${this.label}: the token to step ${step}`);
       await sleep(350);
     }
   }
@@ -509,8 +532,10 @@ export class Player extends Client {
   /** Scene navigation: a click on another map's tab. */
   async clickScene(sceneId) {
     const finder = id => document.querySelector(`#scene-navigation li.scene[data-scene-id="${id}"], #scene-navigation [data-action="viewScene"][data-scene-id="${id}"]`);
-    const shown = await this.ev(`const e = document.querySelector('#scene-navigation li.scene[data-scene-id="' + A + '"]'); return !!e && e.getBoundingClientRect().height > 0`, sceneId);
-    if (!shown) await this.click(() => document.querySelector("#scene-navigation-expand"), null, "expand the scene list");
+    const shown = () => this.ev(`
+      const r = document.querySelector('#scene-navigation li.scene[data-scene-id="' + A + '"]')?.getBoundingClientRect();
+      return !!r?.height && !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('[data-scene-id="' + A + '"]')`, sceneId);
+    if (!(await shown())) await this.click(() => document.querySelector("#scene-navigation-expand"), null, "expand the scene list");
     await this.click(finder, sceneId, "the other map's tab");
     await waitFor(() => this.ev(`return canvas.ready && canvas.scene?.id === A`, sceneId), `${this.label}: the other map`, { timeout: 20_000 });
   }
