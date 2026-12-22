@@ -92,7 +92,7 @@ const bar = load => ({ state: load.state, width: Math.min(100, Math.max(0, load.
 /**
  * Who stands where in the load strip: the reader, then those in reach, then (after the party's bar) the rest.
  * Decided when the window opens and kept (`before`) while it is open, so nobody jumps when reach changes;
- * somebody who joins the party meanwhile goes to the end of their side.
+ * somebody who joins the party meanwhile goes to the end of their side. A GM has them all on one side.
  * @param {{ near: string[], far: string[] }|null} [before]
  */
 export function stripOrder(view, before = null) {
@@ -100,7 +100,7 @@ export function stripOrder(view, before = null) {
   const has = id => all.some(c => c.id === id);
   const near = (before?.near ?? all.filter(c => c.id === view.viewer).map(c => c.id)).filter(has);
   const far = (before?.far ?? []).filter(has);
-  for (const c of all) if (!near.includes(c.id) && !far.includes(c.id)) (c.inReach ? near : far).push(c.id);
+  for (const c of all) if (!near.includes(c.id) && !far.includes(c.id)) (c.inReach || view.viewer === null ? near : far).push(c.id);
   return { near, far };
 }
 
@@ -108,16 +108,17 @@ export function stripOrder(view, before = null) {
  * The load strip: each member's bar (`near`, `far`: see stripOrder) and the party's (people in reach only, as
  * `view()` sums it). `overs`: the sentences naming the fix, one per member past their limit. Like the party's
  * bar it leaves out who is out of reach: another group's packs are nobody's business here, so their bar is
- * plain and their pounds are not told (`tip` null).
+ * plain and their pounds are not told (`tip` null). A GM is told all of it.
  */
 export function loadModel(view, order = stripOrder(view)) {
   if (!view.load) return null;
+  const tells = c => c.inReach || c.id === view.viewer || view.viewer === null;
   const members = new Map((view.carriers ?? []).map(c => {
-    const told = c.inReach || c.id === view.viewer;
+    const told = tells(c);
     return [c.id, { id: c.id, name: c.name, img: c.img, inReach: c.inReach, reachText: c.reachText ?? null, ...bar(c.load),
       ...(told ? {} : { state: "none" }), tip: told ? barTip(c.name, c.load) : null }];
   }));
-  const overs = (view.carriers ?? []).filter(c => c.load.state === "over" && (c.inReach || c.id === view.viewer))
+  const overs = (view.carriers ?? []).filter(c => c.load.state === "over" && tells(c))
     .map(c => say("PENTARYN_STASH.Window.Over", { name: c.name, over: fmtWeight(c.load.over) }));
   const side = ids => ids.map(id => members.get(id)).filter(Boolean);
   return { near: side(order.near), far: side(order.far), overs, party: { ...bar(view.load), tip: view.load.limit === null

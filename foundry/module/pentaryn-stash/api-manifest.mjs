@@ -30,6 +30,8 @@ const write = (path, type, returns, sideEffects, doc) => ({
 });
 
 const read = (path, params, returns, throws, doc) => ({ path, params, returns, gm: false, writes: false, since: "0.1.0", throws, doc });
+const PARTY = "a GM without an actor sees all of the party that is playing (core/met.mjs gmParty: who is logged in and whom they have met, else who stands on the viewed scene, else everybody). "
+  + "For such a GM: everyone: every pinned character; party: these ids, nothing worked out";
 const OPTS = (type, doc) => [{ name: "opts", type, optional: true, ...(doc ? { doc } : {}) }];
 
 export const MANIFEST = Object.freeze({
@@ -40,8 +42,8 @@ export const MANIFEST = Object.freeze({
   flagScope: MODULE,
   rows: [
     /* ── reads ─────────────────────────────────────────────────────────── */
-    read("view", OPTS(`{ ${ACTOR} }`, "a GM without an actor sees every shared item"),
-      "{ code, message, viewer, self, inCombat, groups: [{ id, title, count }], rows: Row[], "
+    read("view", OPTS(`{ ${ACTOR}, everyone?: boolean, party?: ids }`, PARTY),
+      "{ code, message, viewer, party: ids | null, self, inCombat, groups: [{ id, title, count }], rows: Row[], "
       + "carriers: [{ id, name, img, met, inReach, reach, reachText, load: Load, rows: number }], load: Load, bar: { count, who: [{ id, name }] } }",
       ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
       "Everything the window shows, in its fixed order: group, then name; reach never moves a row. "
@@ -51,7 +53,8 @@ export const MANIFEST = Object.freeze({
       + "carrier: { id, name, img }, mine, inReach, reach, reachText, inUse, claim: { ok, code, reason?, over? } (over: lb past the limit if taken whole), "
       + "isNew, since, knownTo: ids, unknownTo: ids in reach who do not know it (the crossed-out eye), purse: { coins } | null, container, "
       + "contents: [{ uuid, id, name, img, code, quantity, weight, parent, inUse, isNew, claim: as the row's }] }. "
-      + "carriers: the viewer, everybody in reach and everybody else they have met (been in reach of once, or both know a shared item); a GM asking gets every pinned character, met says which. "
+      + "carriers: the viewer, everybody in reach and everybody else they have met (been in reach of once, or both know a shared item); with everyone a GM gets every pinned character, met says which. "
+      + "party: whose stash it is about when a GM looks at no one character's, else null (also: everybody). "
       + "Load = { carried, limit, pct, state: ok|warn|over|none, over } in pounds; the top-level load is the party's, people in reach only. "
       + "bar: how many of these somebody in reach does not know, and who."),
     read("reach", OPTS(`{ ${ACTOR} }`), "{ from, code, inReach: ids, out: { [id]: code }, via: { [id]: id }, names: { [id]: name } }",
@@ -65,10 +68,10 @@ export const MANIFEST = Object.freeze({
       `{ share: { ok, code, reason? }, carry: { ok, code, reason? }, keep: { ok, code, reason? }, inReach: ids }`,
       ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
       "The loot window's three buttons (share: Share the load; carry: I'll carry it; keep: Keep it) with the reason each is grey, by the same checks loot() runs."),
-    read("history", OPTS(`{ ${ACTOR}, limit?: number }`, "limit: at most this many, default 200"),
+    read("history", OPTS(`{ ${ACTOR}, limit?: number, everyone?: boolean, party?: ids }`, `limit: at most this many, default 200. ${PARTY}`),
       "[{ id, at, kind: shared|taken|looted|private|used|gone|told|fund, by, from, to: ids, items: [{ name, quantity }], coins, knownBy: ids }]",
       ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
-      "The History tab, newest first: only events about things the reader knew at the time, under the names players see. A GM without an actor reads all. by null: a GM did it. "
+      "The History tab, newest first: only events about things the reader knew at the time, under the names players see. A GM without an actor reads all that concerns the party. by null: a GM did it. "
       + "fund: from set, coins put in; to set, coins taken out. used: used up; gone: off its carrier's sheet in some other way, and not by a move."),
     read("inspect", [{ name: "ref", kind: "actor", type: "Actor|Token|uuid|id|exact name", doc: "never a substring" },
       { name: "opts", type: "{ sceneId?, base?, as? }", optional: true }],

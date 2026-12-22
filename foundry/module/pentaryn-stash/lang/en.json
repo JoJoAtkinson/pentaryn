@@ -132,7 +132,9 @@
     "Menu": {
       "share": "Share with party",
       "private": "Make private",
-      "move": "Move to…"
+      "move": "Move to…",
+      "everyone": "Show everyone",
+      "party": "Show only the party"
     },
     "Ask": {
       "Ok": "OK",

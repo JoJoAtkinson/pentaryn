@@ -44,8 +44,10 @@ The **Party Purse** is an ordinary container on one person. It appears with the 
 ## For the GM
 
 - **Who is the party:** every character pinned to a player who owns it ([`pins.md`](pins.md)), and nobody else. Nothing to set up. Unpin somebody and their rows leave every window (you get a whisper with what goes); pin them again and the rows are back. Their items never leave their sheet.
-- **Move anything, any time:** open the stash from the toolbar or with Alt+S (you see every shared item) and drag a row onto a portrait at the top, or onto a name in *By carrier*. Walls, fights and equipped things do not stop you.
-- **You see every face:** the strip in your own window has all pinned characters, met or not, so you can drag onto any of them. Who has met whom is recorded by itself, also by the headless GM, from the first time both players are logged in and their tokens connect.
+- **Move anything, any time:** open the stash from the toolbar or with Alt+S (you see everything the party shares) and drag a row onto a portrait at the top, or onto a name in *By carrier*. Walls, fights and equipped things do not stop you.
+- **Your window shows the party that is playing,** without you choosing it: whoever is logged in and everybody they have met, so a player who misses the session is there too, grey. Two groups online at once: the one on the map you are looking at. Nobody online (prep): the characters on the map you are looking at and whom they have met; if there are none, everybody. It covers rows, search, the party bar and History as well, and follows by itself.
+- **To see everybody:** the three dots in the window's title bar → *Show everyone*. It is off again the next time you open the window. Opened from a character's sheet, the window is that character's.
+- **Who has met whom** is recorded by itself, also by the headless GM, from the first time both players are logged in and their tokens connect.
 - **What you are told:** a whisper for every claim and loot. *Keep it* is whispered to you alone; the player only gets a warning on their own screen when it is too much to carry.
 - **A GM must be connected** for anything to move; the headless GM is enough. Without one the window still reads and says "No GM connected."
 - **D&D Beyond characters:** sharing or giving an item freezes it, so later edits to it on D&D Beyond do not arrive. That is the price of a sync not deleting or doubling it. Tell the players once. Keep D&D Beyond's live sync off (`selftest()` checks).
@@ -73,7 +75,8 @@ Start with `game.pentaryn.stash.selftest()` in the GM's console: every line shou
 | Everybody is grey for one player | Their own token is the problem, and the line under the load bars says which: no token, or more than one. Delete the extra. |
 | One person is grey but stands right there | A wall or closed door between the tokens, another floor, or their player is not logged in. The row says which. `game.pentaryn.stash.reach({ actor: "Marwen" })` lists everyone with the reason. |
 | "He shared it and I don't see it" | They were not in reach at that moment. Bring them together, then the other player presses *Tell them*. |
-| A face is missing at the top of a player's window | The two characters have not met since this was added (2026-12-22): both players logged in, tokens connected once. It comes by itself then. `game.pentaryn.stash.view({ actor: "Marwen" }).carriers` in your console lists everybody with `met`. |
+| A face is missing at the top of a player's window | The two characters have not met since this was added (2026-12-22): both players logged in, tokens connected once. It comes by itself then. `game.pentaryn.stash.view({ actor: "Marwen" }).carriers` in your console lists whom she has met. |
+| Somebody, or their things, is missing in your own window | They are not in the party that is playing now: see *For the GM*. *Show everyone* has them. |
 | "Marwen is using it" | It is equipped or attuned. She takes it off, or you drag the row. |
 | *Share the load* gave one person nearly everything | Heavy loot goes to the most free pounds. The load bars show who has room. |
 | Something stayed in the chest | It fits nobody under their limit, or another module refused it on that character. It is named in the toast; somebody can still press *I'll carry it*. |

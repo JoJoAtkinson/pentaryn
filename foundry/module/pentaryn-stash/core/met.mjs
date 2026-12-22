@@ -7,6 +7,7 @@
  * character knows, may claim and is told does not depend on it.
  */
 
+import { rowsFor } from "./known.mjs";
 import { placeProblem, reachOf } from "./reach.mjs";
 
 /** `{ "<root actor id>": true }` as the flag holds it → sorted ids. */
@@ -59,4 +60,33 @@ export function metToWrite(pairs, members) {
   const here = id => members.some(m => m.id === id);
   return members.map(m => ({ id: m.id, met: [...new Set(both.filter(([a, b]) => a === m.id && here(b) && !m.met.includes(b)).map(([, b]) => b))].sort() }))
     .filter(row => row.met.length);
+}
+
+/**
+ * Whose stash a GM's own window shows: the party that is playing. The first of these that gives anybody:
+ *  1. the characters whose player is logged in, and everybody each of them has met. Two circles nobody has met
+ *     across are two groups: then those with a token on the scene the GM looks at, or both when none has.
+ *  2. nobody is logged in: the characters with a token on that scene, and everybody they have met.
+ *  3. everybody.
+ * @param {{ members: import("./claim.mjs").MemberCut[], scenes: object }} cut
+ * @param {string|null} [scene]  the scene the GM looks at; null: none (a client without a canvas)
+ * @returns {string[]|null}  root actor ids in member order; null: everybody
+ */
+export function gmParty(cut, scene = null) {
+  const { members } = cut;
+  const circle = m => metWith(members, m.id, { inReach: reachOf(m.id, cut).inReach, rows: rowsFor(members, m.id) });
+  const here = m => scene !== null && m.tokens.some(t => t.sceneId === scene);
+  const online = members.filter(m => m.online);
+  const start = online.length ? online : members.filter(here);
+  if (!start.length) return null;
+
+  let groups = [];
+  for (const m of start) {
+    const mine = circle(m);
+    const touching = groups.filter(g => members.some(x => g.has(x.id) && mine.has(x.id)));
+    groups = [...groups.filter(g => !touching.includes(g)), new Set([mine, ...touching].flatMap(g => [...g]))];
+  }
+  const kept = groups.filter(g => members.some(m => g.has(m.id) && here(m)));
+  const shown = kept.length ? kept : groups;
+  return members.filter(m => shown.some(g => g.has(m.id))).map(m => m.id);
 }

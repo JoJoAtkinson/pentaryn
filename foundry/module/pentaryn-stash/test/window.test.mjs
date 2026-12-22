@@ -394,6 +394,109 @@ test("the GM: every shared row, no buttons, rows drag onto a carrier in the stri
   assert.equal(api.calls.length, 1, "the party bar is no carrier");
 });
 
+/** Bram and Dell play; Mira and Sol are another group, who come (`on`) and go. `apart`: nobody plays, and theirs is another map. */
+function twoGroups({ apart = false } = {}) {
+  const state = { on: apart ? [] : [bram, dell] };
+  const met = { [bram]: [dell], [dell]: [bram], [mira]: [sol], [sol]: [mira] };
+  const known = i => (i.flag.shared ? { ...i, flag: { ...i.flag, knownBy: [] } } : i);
+  const api = fakeApi(() => party({ walls: DOOR, members: party().members.map(m => ({ ...m, met: met[m.id], online: state.on.includes(m.id),
+    tokens: apart && [mira, sol].includes(m.id) ? [token(0, 0, { scene: IDS.other })] : m.tokens, items: m.items.map(known) })) }));
+  return { state, api };
+}
+const strip = app => app.$$(".pst-member").map(m => m.querySelector(".pst-who").text + (m.classList.contains("pst-out") ? "-" : ""));
+const control = app => app._getHeaderControls().find(c => c.label.startsWith("PENTARYN_STASH."));
+
+test("the GM's window is the party that plays; it follows them, and who is away is grey", async () => {
+  const { state, api } = twoGroups();
+  const { app } = await show(api, { as: IDS.gm });
+  assert.deepEqual([strip(app), rows(app).length], [["Bram", "Dell", "Party"], 4]);
+  assert.ok(!rows(app).includes("Garnet ×3"));
+  state.on = [bram];
+  await app.refresh();
+  assert.deepEqual(strip(app), ["Bram", "Dell-", "Party"]);
+  assert.match(app.$$(".pst-member")[1].getAttribute("data-tooltip-text"), /170 of 180 lb.*Dell is not here today\./);
+  state.on = [mira, sol];
+  await app.refresh();
+  assert.deepEqual([strip(app), rows(app).includes("Garnet ×3")], [["Mira", "Sol", "Party"], true]);
+});
+
+test("Show everyone: in the window's menu for a GM only, both ways, off again the next time", async () => {
+  const { api } = twoGroups();
+  const { app } = await show(api, { as: IDS.gm });
+  assert.deepEqual([control(app).visible, control(app).label], [true, "PENTARYN_STASH.Menu.everyone"]);
+  control(app).onClick();
+  await settle(5);
+  assert.deepEqual(strip(app), ["Bram", "Dell", "Mira-", "Sol-", "Party"]);
+  assert.ok(rows(app).includes("Garnet ×3"));
+  assert.equal(control(app).label, "PENTARYN_STASH.Menu.party");
+  control(app).onClick();
+  await settle(5);
+  assert.deepEqual(strip(app), ["Bram", "Dell", "Party"]);
+  await app.showEveryone(true);
+  await app.close();
+  await app.render({ force: true });
+  assert.deepEqual(strip(app), ["Bram", "Dell", "Party"]);
+  assert.equal(control((await show(api)).app).visible, false, "not for a player");
+});
+
+test("a row in the GM's hand: nothing is redrawn until it is let go; then the window catches up", async () => {
+  const { state, api } = twoGroups();
+  const { app } = await show(api, { as: IDS.gm });
+  const dataTransfer = { setData() {}, getData: () => uuid("bram", "Rope"), types: [DRAG_TYPE] };
+  const held = rowEl(app, "Rope"), renders = app.renders.length;
+  held.querySelector(".pst-text").fire("dragstart", { dataTransfer });
+  state.on = [mira, sol];
+  await app.refresh();
+  assert.equal(app.renders.length, renders);
+  assert.equal(rowEl(app, "Rope"), held, "the very same element");
+  app.$$(".pst-member")[1].fire("drop", { dataTransfer });
+  await settle(5);
+  assert.deepEqual(api.calls, [["claim", { item: uuid("bram", "Rope"), actor: dell, quantity: 1 }]], "it lands where it was let go");
+  assert.deepEqual(strip(app), ["Mira", "Sol", "Party"]);
+  state.on = [bram, dell];
+  rowEl(app, "Garnet").querySelector(".pst-text").fire("dragstart", { dataTransfer });
+  await app.refresh();
+  assert.deepEqual(strip(app), ["Mira", "Sol", "Party"]);
+  rowEl(app, "Garnet").querySelector(".pst-text").fire("dragend", {});
+  await settle(5);
+  assert.deepEqual(strip(app), ["Bram", "Dell", "Party"], "let go anywhere else");
+});
+
+test("a question is open: the GM's window keeps its party until it is answered", async () => {
+  const { state, api } = twoGroups();
+  const { app } = await show(api, { as: IDS.gm });
+  let answer;
+  F.answers.push(new Promise(resolve => { answer = resolve; }));
+  const given = app.give(uuid("bram", "Potion of Healing"), dell);
+  await settle(5);
+  state.on = [mira, sol];
+  await app.refresh();
+  assert.deepEqual([strip(app).map(n => n.replace("-", "")), rows(app).length], [["Bram", "Dell", "Party"], 4]);
+  answer({ n: "2" });
+  await given;
+  await settle(5);
+  assert.deepEqual(api.calls, [["claim", { item: uuid("bram", "Potion of Healing"), actor: dell, quantity: 2 }]]);
+  assert.deepEqual(strip(app), ["Mira", "Sol", "Party"]);
+});
+
+test("nobody plays: the map the GM looks at decides, and the window follows it", async () => {
+  const { api } = twoGroups({ apart: true });
+  const before = canvas.scene;
+  try {
+    canvas.scene = null;
+    const { app } = await show(api, { as: IDS.gm });
+    assert.equal(strip(app).length, 5, "no scene: everybody");
+    canvas.scene = { id: IDS.scene };
+    await app.refresh();
+    assert.deepEqual(strip(app), ["Bram", "Dell", "Party"]);
+    canvas.scene = { id: IDS.other };
+    await app.refresh();
+    assert.deepEqual(strip(app), ["Mira", "Sol", "Party"]);
+  } finally {
+    canvas.scene = before;
+  }
+});
+
 test("a player cannot drag, and a forged drop does nothing", async () => {
   const api = fakeApi();
   const { app } = await show(api);

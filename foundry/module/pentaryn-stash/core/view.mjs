@@ -2,8 +2,8 @@
  * pentaryn-stash core — what the window shows (plan 2.4), as plain data. PURE.
  *
  * One list of rows in the fixed order; the window groups it by `row.group` or by `row.carrier.id`.
- * Reach only changes how a row looks, never where it is. `carriers` leaves out who the viewer has not met;
- * a GM gets everybody, to drag things onto.
+ * Reach only changes how a row looks, never where it is. `carriers` leaves out who the viewer has not met.
+ * A GM looking at no one character's stash sees all of the party they are given (core/met.mjs gmParty).
  */
 
 import { byId, contentsOf, inUse, totalWeight } from "./item.mjs";
@@ -11,7 +11,7 @@ import { GROUPS, groupOf } from "./groups.mjs";
 import { checkClaim } from "./claim.mjs";
 import { isNew, loadStrip, rowsFor, tellBar } from "./known.mjs";
 import { metWith } from "./met.mjs";
-import { reachOf } from "./reach.mjs";
+import { REACH, reachOf } from "./reach.mjs";
 
 const byText = (a, b) => a.localeCompare(b, "en", { sensitivity: "base", numeric: true });
 
@@ -22,15 +22,17 @@ export function compareRows(a, b) {
 }
 
 /**
- * @param {import("./claim.mjs").PartyCut} cut
- * @param {{ viewer: string|null, sender: { id: string, isGM: boolean }, now: number, newDays: number }} opts
+ * @param {import("./claim.mjs").PartyCut} whole
+ * @param {{ viewer: string|null, sender: { id: string, isGM: boolean }, now: number, newDays: number, party?: string[]|null, everyone?: boolean }} opts
  *   viewer: the character looking; null: a GM looking at everything
+ *   For a GM only. party: with viewer null, the ids it is about (null: everybody); everyone: also the faces the viewer has not met
  * @returns the `view` API row's shape without the localised texts (documented in api-manifest.mjs)
  */
-export function buildView(cut, { viewer, sender, now, newDays }) {
+export function buildView(whole, { viewer, sender, now, newDays, party = null, everyone = false }) {
+  const cut = viewer === null && party ? { ...whole, members: whole.members.filter(m => party.includes(m.id)) } : whole;
   const member = cut.members.find(m => m.id === viewer);
   const code = !cut.enabled ? "PINNING_OFF" : viewer !== null && !member ? "NOT_PINNED" : null;
-  if (code) return { code, viewer, inCombat: false, rows: [], carriers: [], load: null, bar: { count: 0, who: [] } };
+  if (code) return { code, viewer, inCombat: false, party: null, rows: [], carriers: [], load: null, bar: { count: 0, who: [] } };
 
   const reach = viewer === null
     ? { from: null, code: null, inReach: cut.members.map(m => m.id), out: {}, via: {} }
@@ -74,15 +76,18 @@ export function buildView(cut, { viewer, sender, now, newDays }) {
 
   const met = viewer === null ? null : metWith(cut.members, viewer, { inReach: reach.inReach, rows: known });
   const strip = loadStrip(cut.members, reach.inReach);
+  // a GM has nobody out of reach, but whoever is not here today is grey while others are
+  const away = m => viewer === null && !m.online && cut.members.some(x => x.online);
   const named = id => ({ id, name: members.get(id).name });
   return {
     code: null,
     viewer,
+    party: viewer === null && party ? cut.members.map(m => m.id) : null,
     self: reach.code,
     inCombat: member?.inCombat === true,
     rows,
-    carriers: cut.members.filter(m => sender.isGM || met.has(m.id)).map(m => ({ id: m.id, name: m.name, img: m.img, met: met?.has(m.id) ?? true, inReach: reach.inReach.includes(m.id),
-      reach: reach.out[m.id] ?? null, load: withoutId(strip.members.find(b => b.id === m.id)), rows: rows.filter(r => r.carrier.id === m.id).length })),
+    carriers: cut.members.filter(m => met === null || met.has(m.id) || (sender.isGM && everyone)).map(m => ({ id: m.id, name: m.name, img: m.img, met: met?.has(m.id) ?? true, inReach: reach.inReach.includes(m.id) && !away(m),
+      reach: away(m) ? REACH.OFFLINE : reach.out[m.id] ?? null, load: withoutId(strip.members.find(b => b.id === m.id)), rows: rows.filter(r => r.carrier.id === m.id).length })),
     load: strip.party,
     bar: { count: bar.count, who: bar.who.map(named) },
   };

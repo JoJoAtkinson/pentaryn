@@ -157,6 +157,7 @@ async function attempt(c) {
     note: (key, value) => { record.notes[key] = value; console.log(`  note ${key}: ${JSON.stringify(value)}`); },
     skip: why => { if (record.status === "pass") record.status = "skip"; record.notes.skipped = why; console.log(`  SKIP ${why}`); },
     shot,
+    shotFile: label => { const file = join(shots, `${c.id}-${label}.png`); record.screenshots.push(file); return file; },
   };
   try {
     for (const [k, p] of Object.entries(players)) if (!c.online.includes(k) && p.online) await p.close();

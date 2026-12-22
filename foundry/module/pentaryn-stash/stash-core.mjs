@@ -20,7 +20,7 @@ export const HOOKS = Object.freeze({
 });
 
 export { REACH, connected, placeProblem, reachOf, sightPoints } from "./core/reach.mjs";
-export { metList, metToWrite, metWith, newPairs } from "./core/met.mjs";
+export { gmParty, metList, metToWrite, metWith, newPairs } from "./core/met.mjs";
 export { rayPasses, wallSegment, wallSegmentsOf } from "./core/sight.mjs";
 export { hashId, isRequestId, newItemId, requestTime, seededRandom } from "./core/ids.mjs";
 export {

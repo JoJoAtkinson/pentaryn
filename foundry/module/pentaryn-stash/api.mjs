@@ -9,12 +9,12 @@
  */
 
 import {
-  HOOKS, KIT_REFUSALS, LOOT_MODES, MODULE, NS, REFUSALS, buildView, byId, chainOf, checkLoot, contentsOf, groupOf, historyFor,
+  HOOKS, KIT_REFUSALS, LOOT_MODES, MODULE, NS, REFUSALS, buildView, byId, chainOf, checkLoot, contentsOf, gmParty, groupOf, historyFor,
   inUse, inventoryIds, isNew, isRequestId, isShared, isStashable, knownTo, markerList, no, planMarkers, reachOf, requestTime, yes,
 } from "./stash-core.mjs";
 import { MANIFEST } from "./api-manifest.mjs";
 import { SETTINGS, setting, settingsSnapshot } from "./settings.mjs";
-import { cutOf, dynamicSyncOn, itemCuts, pinnedIds, rootIdOf } from "./party-adapter.mjs";
+import { cutOf, dynamicSyncOn, itemCuts, pinnedIds, rootIdOf, viewedScene } from "./party-adapter.mjs";
 import { groupTitles, reachText, refusalText, say } from "./text-adapter.mjs";
 import { buildApi, toPlain } from "./lib/api.mjs";
 import { CODES, codedError, errorCode, toFail } from "./lib/errors.mjs";
@@ -38,10 +38,20 @@ function viewerIn(cut, actor) {
 const withReason = c => (c.ok || !c.code ? c : { ...c, reason: refusalText(c.code, c.data) });
 const answerOf = r => (r.ok ? { ok: true, code: null } : { ok: false, code: r.code, reason: refusalText(r.code, r.data) });
 
-function view(ctx, { actor } = {}) {
+/**
+ * Whose things a GM looking at no one character is shown: null everybody, else ids. `party`: these, and no
+ * working out (an open window holds on to its own while a row is dragged or a question is open).
+ */
+function partyFor(cut, viewer, { party, everyone }) {
+  if (viewer !== null || everyone === true) return null;
+  return Array.isArray(party) ? party : gmParty(cut, viewedScene());
+}
+
+function view(ctx, { actor, party, everyone } = {}) {
   const cut = ctx.exposed.partyCut();
   const viewer = viewerIn(cut, actor);
-  const v = buildView(cut, { viewer, sender: me(), now: Date.now(), newDays: setting("newDays") });
+  const v = buildView(cut, { viewer, sender: me(), now: Date.now(), newDays: setting("newDays"),
+    party: partyFor(cut, viewer, { party, everyone }), everyone: everyone === true });
   const titles = groupTitles();
   return {
     ...v,
@@ -90,8 +100,10 @@ function canLoot(ctx, { pile, actor } = {}) {
   return { ...Object.fromEntries(LOOT_MODES.map(mode => [mode, button(mode)])), inReach: near.inReach };
 }
 
-function history(ctx, { actor, limit } = {}) {
-  return historyFor(setting("history"), viewerIn(ctx.exposed.partyCut(), actor), limit);
+function history(ctx, { actor, limit, party, everyone } = {}) {
+  const cut = ctx.exposed.partyCut();
+  const viewer = viewerIn(cut, actor);
+  return historyFor(setting("history"), viewer, limit, partyFor(cut, viewer, { party, everyone }));
 }
 
 function inspect(actor, { as } = {}) {

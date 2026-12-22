@@ -86,6 +86,10 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   asking = new Map();
   /** Who stands where in the load strip, from the moment the window opened (core/panel.mjs stripOrder). */
   order = null;
+  /** A GM asked for every pinned character, until the window closes. */
+  everyone = false;
+  /** The GM has a row in hand: nothing is redrawn until it is let go. */
+  dragging = false;
   /** The last `view()`; null when it could not be read. */
   view = null;
   /** uuid → { row, inner }: everything drawn, for the clicks. */
@@ -102,8 +106,22 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /* ── reading ─────────────────────────────────────────────────────────── */
 
+  /** Whose stash to ask for. While a question is open a GM's window stays with the party it has. */
+  #asked() {
+    const actor = this.actor ? { actor: this.actor } : {};
+    if (this.everyone) return { ...actor, everyone: true };
+    if (this.asking.size && !this.actor && game.user.isGM && this.view) return this.#shown();
+    return actor;
+  }
+
+  /** The very same party the last view was about. */
+  #shown() {
+    const actor = this.actor ? { actor: this.actor } : {};
+    return this.view?.party ? { ...actor, party: this.view.party } : { ...actor, everyone: true };
+  }
+
   #read() {
-    const opts = this.actor ? { actor: this.actor } : {};
+    const opts = this.#asked();
     try {
       this.view = deps.api().view(opts);
       this.index = new Map(this.view.rows.flatMap(row => [[row.uuid, { row, inner: null }], ...row.contents.map(inner => [inner.uuid, { row, inner }])]));
@@ -119,7 +137,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   #history(view) {
     let events = [];
     try {
-      events = deps.api().history(this.actor ? { actor: this.actor } : {});
+      events = deps.api().history(this.#shown());
     } catch (err) {
       deps.log.warn("window: history", err);
     }
@@ -208,7 +226,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
    * row, but may be on the card.)
    */
   refresh() {
-    if (!this.rendered) return undefined;
+    if (!this.rendered || this.dragging) return undefined;
     if (this.#drawn !== null && JSON.stringify(this.buildContext()) === this.#drawn) {
       deps.card.sync(uuid => this.cardInfo(uuid));
       return undefined;
@@ -230,6 +248,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   async _onFirstRender(context, options) {
     await super._onFirstRender?.(context, options);
     this.element.addEventListener("dragstart", event => this.dragStart(event));
+    this.element.addEventListener("dragend", () => this.dragEnd());
     this.element.addEventListener("dragover", event => this.dragOver(event));
     this.element.addEventListener("drop", event => void this.drop(event));
     this._createContextMenu(this.menuEntries, ".pst-row[data-uuid]", { hookName: "get{}ContextOptions", fixed: true });
@@ -253,6 +272,8 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     clearTimeout(this.#searchTimer);
     this.busy.clear();
     this.order = null;
+    this.everyone = false;
+    this.dragging = false;
     void deps.card.closeCard();
     return super._onClose?.(options);
   }
@@ -306,6 +327,8 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
       return await question(show => this.asking.set(about, show));
     } finally {
       this.asking.delete(about);
+      // the party it held on to may be another by now
+      if (game.user.isGM) void this.refresh();
     }
   }
 
@@ -439,6 +462,21 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     ];
   }
 
+  /** The three dots: a GM's way out of the party that is playing, and back. */
+  _getHeaderControls() {
+    return [...super._getHeaderControls(), {
+      icon: this.everyone ? "fa-solid fa-user-group" : "fa-solid fa-users", visible: game.user.isGM === true,
+      label: this.everyone ? "PENTARYN_STASH.Menu.party" : "PENTARYN_STASH.Menu.everyone",
+      onClick: () => void this.showEveryone(!this.everyone),
+    }];
+  }
+
+  showEveryone(on) {
+    this.everyone = on === true;
+    this.order = null;
+    return this.refresh();
+  }
+
   /* ── the GM's drag ───────────────────────────────────────────────────── */
 
   dragStart(event) {
@@ -446,6 +484,14 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!row || !game.user.isGM) return;
     event.dataTransfer.setData(DRAG_TYPE, row.dataset.uuid);
     event.dataTransfer.effectAllowed = "move";
+    this.dragging = true;
+  }
+
+  /** Let go, wherever that was: catch up with what happened meanwhile. */
+  dragEnd() {
+    if (!this.dragging) return;
+    this.dragging = false;
+    void this.refresh();
   }
 
   dragOver(event) {
@@ -459,7 +505,9 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!onto || !uuid) return null;
     event.preventDefault();
     event.stopPropagation();
-    return this.give(uuid, onto.dataset.dropActor);
+    const given = this.give(uuid, onto.dataset.dropActor);
+    this.dragEnd();
+    return given;
   }
 
   /* ── data-action ─────────────────────────────────────────────────────── */

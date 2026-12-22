@@ -15,9 +15,11 @@ The stash is a view, not a container: a shared item stays on whoever carries it,
 - **One whispered chat line** after a claim or a loot, to the players whose characters know the things and to the GMs; it says who is now over their limit. *Keep it* tells only the GMs.
 - **Unpinning** somebody with shared things on them whispers the GMs what leaves the stash with them.
 
-**Opening it:** the sack button on the token toolbar, the sack button in a character sheet's header (as that character), or Alt+S. A player sees it as their pinned character; a GM from the toolbar or the key sees every shared item.
+**Opening it:** the sack button on the token toolbar, the sack button in a character sheet's header (as that character), or Alt+S. A player sees it as their pinned character; a GM from the toolbar or the key sees all that the party that is playing shares, and from a sheet that character's stash.
 
-**The window:** the load strip (green, orange from 80 %, red over the limit, with "Marwen is 12 lb over"; the reader first, then those in reach, the party's bar, then the others they have met, as small grey faces without a load; somebody never met is not there; a GM's window has every pinned character), the "don't know about N of these · Tell them" line, the Stash and History tabs, one search box (name, code, carrier, group, what is in a bag), the By kind / By carrier switch (remembered per user), then the rows. A row: icon, name, quantity, weight, carrier, New pill, crossed-out eye, *I'll carry it* (asks how many for a stack; a second press brings the open question back instead of asking twice), and why it cannot be pressed. A bag opens in place. A click reads about the item in a small card, never the owner's sheet. Right-click: *Move to…*, and *Make private* for the carrier. The Party Purse row has *Put in* and *Take out*. The GM drags a row onto a portrait in the strip, or onto a carrier's header, to move it.
+**The party a GM sees** (`gmParty` in `core/met.mjs`) is worked out at every look, first rule that gives anybody: those logged in and whom they have met (two groups at once: the one with a token on the viewed scene); nobody logged in: those with a token on the viewed scene and whom they have met; else everybody. Faces, rows, search, party bar and History are about them only; who is away is grey, with their load. *Show everyone* in the window's three dots lifts it until the window closes. While a row is dragged nothing is redrawn, and while a question is open the party stays. It is display only: no write asks it.
+
+**The window:** the load strip (green, orange from 80 %, red over the limit, with "Marwen is 12 lb over"; the reader first, then those in reach, the party's bar, then the others they have met, as small grey faces without a load; somebody never met is not there), the "don't know about N of these · Tell them" line, the Stash and History tabs, one search box (name, code, carrier, group, what is in a bag), the By kind / By carrier switch (remembered per user), then the rows. A row: icon, name, quantity, weight, carrier, New pill, crossed-out eye, *I'll carry it* (asks how many for a stack; a second press brings the open question back instead of asking twice), and why it cannot be pressed. A bag opens in place. A click reads about the item in a small card, never the owner's sheet. Right-click: *Move to…*, and *Make private* for the carrier. The Party Purse row has *Put in* and *Take out*. The GM drags a row onto a portrait in the strip, or onto a carrier's header, to move it.
 
 **On the character sheet** (owners, `character` actors): *Share with party* / *Make private* in an item's right-click menu, and a small icon on each inventory row and on each bag's picture above the rows (faint: private; lit: shared; a press changes it).
 
@@ -39,10 +41,10 @@ Canonical: `game.modules.get("pentaryn-stash").api`. The full contract, row by r
 
 | Method | Does |
 |---|---|
-| `view({ actor })` | everything the window shows, in its order |
+| `view({ actor, everyone })` | everything the window shows, in its order; for a GM without `actor` of the party that is playing, or `everyone` |
 | `reach({ actor })` | who is connected, and why the rest are not |
 | `canLoot({ pile, actor })` | the three loot buttons, each with why it is grey |
-| `history({ actor, limit })` | the History tab for one reader |
+| `history({ actor, limit, everyone })` | the History tab for one reader |
 | `item(ref)` | one item's stash state, cheap enough for a sheet row |
 | `inspect(ref, { as })` | one actor's shared items and markers |
 | `markers.plan(ref, { ddbCharacter })` | which copies a D&D Beyond sync put back, which markers to drop |
@@ -89,7 +91,7 @@ The marker rows both sides test against: `test/fixtures/markers.json`.
 | `pentaryn-stash.changed` | `({ kinds })`, any of `items` `load` `reach` `party` `combat` `history` | on every client, 80 ms after the first change of a burst that concerns the party (`partyFilter`: a pinned character's token, sheet or item, a wall on a map one of them stands on); re-read `view()` |
 | `pentaryn-stash.ready` | `(api)` | the API is published |
 
-Listens to the item, token, wall, user, combat, actor and setting hooks in `watch.mjs`; on the active GM to `userConnected` (a GM's tab that goes may leave a move open), `updateUser`/`deleteUser` (unpinned) and `deleteItem`/`updateItem` (used up or gone; put into a shared bag, with `createItem`) in `moves.mjs` and `notices.mjs`; `getSceneControlButtons` and its own `changed` (`window.mjs`; `met.mjs`, on the active GM); `renderBaseActorSheet` and `dnd5e.getItemContextOptions` (`sheet.mjs`). Order pinned in `test/golden/hooks.json`.
+Listens to the item, token, wall, user, combat, actor and setting hooks in `watch.mjs`; on the active GM to `userConnected` (a GM's tab that goes may leave a move open), `updateUser`/`deleteUser` (unpinned) and `deleteItem`/`updateItem` (used up or gone; put into a shared bag, with `createItem`) in `moves.mjs` and `notices.mjs`; `getSceneControlButtons` `canvasReady` and its own `changed` (`window.mjs`; `met.mjs`, on the active GM); `renderBaseActorSheet` and `dnd5e.getItemContextOptions` (`sheet.mjs`). Order pinned in `test/golden/hooks.json`.
 
 ## Patches and adjustments
 
@@ -155,7 +157,7 @@ That makes ONE move safe to repeat. It does not make two different moves safe to
 | `stash.mjs` | entry: wiring, load order |
 | `stash-core.mjs` | constants, HOOKS, the barrel of `core/` |
 | `core/sight.mjs`, `core/reach.mjs` | line of sight over plain walls; who is in reach |
-| `core/met.mjs`, `met.mjs` | who has met whom: the rule; the feature that records it |
+| `core/met.mjs`, `met.mjs` | who has met whom, whose stash a GM sees: the rules; the feature that records who has met |
 | `core/item.mjs`, `core/groups.mjs` | an item as plain data, bags; the six groups, kinds |
 | `core/known.mjs`, `core/history.mjs`, `core/view.mjs` | who knows, New, load; the event list; the window's rows and search |
 | `core/claim.mjs`, `core/refusals.mjs` | may this go ahead; every no and its lang key |

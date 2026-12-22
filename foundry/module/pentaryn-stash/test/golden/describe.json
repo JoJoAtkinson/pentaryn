@@ -9,12 +9,12 @@
       "params": [
         {
           "name": "opts",
-          "type": "{ actor?: Actor|uuid|id|exact name (default: the caller's own pinned character) }",
+          "type": "{ actor?: Actor|uuid|id|exact name (default: the caller's own pinned character), everyone?: boolean, party?: ids }",
           "optional": true,
-          "doc": "a GM without an actor sees every shared item"
+          "doc": "a GM without an actor sees all of the party that is playing (core/met.mjs gmParty: who is logged in and whom they have met, else who stands on the viewed scene, else everybody). For such a GM: everyone: every pinned character; party: these ids, nothing worked out"
         }
       ],
-      "returns": "{ code, message, viewer, self, inCombat, groups: [{ id, title, count }], rows: Row[], carriers: [{ id, name, img, met, inReach, reach, reachText, load: Load, rows: number }], load: Load, bar: { count, who: [{ id, name }] } }",
+      "returns": "{ code, message, viewer, party: ids | null, self, inCombat, groups: [{ id, title, count }], rows: Row[], carriers: [{ id, name, img, met, inReach, reach, reachText, load: Load, rows: number }], load: Load, bar: { count, who: [{ id, name }] } }",
       "gm": false,
       "writes": false,
       "query": false,
@@ -25,7 +25,7 @@
         "BAD_ARGS"
       ],
       "since": "0.1.0",
-      "doc": "Everything the window shows, in its fixed order: group, then name; reach never moves a row. code/message: PINNING_OFF or NOT_PINNED (rows empty), else null. viewer: root actor id, null for a GM looking at all; self: why the viewer itself has no reach (a REACH code) or null. Row = { uuid, id, name, img, code (two characters of an unidentified find), group, guessed (Move to… would help), quantity, weight (lb, whole stack with contents), carrier: { id, name, img }, mine, inReach, reach, reachText, inUse, claim: { ok, code, reason?, over? } (over: lb past the limit if taken whole), isNew, since, knownTo: ids, unknownTo: ids in reach who do not know it (the crossed-out eye), purse: { coins } | null, container, contents: [{ uuid, id, name, img, code, quantity, weight, parent, inUse, isNew, claim: as the row's }] }. carriers: the viewer, everybody in reach and everybody else they have met (been in reach of once, or both know a shared item); a GM asking gets every pinned character, met says which. Load = { carried, limit, pct, state: ok|warn|over|none, over } in pounds; the top-level load is the party's, people in reach only. bar: how many of these somebody in reach does not know, and who."
+      "doc": "Everything the window shows, in its fixed order: group, then name; reach never moves a row. code/message: PINNING_OFF or NOT_PINNED (rows empty), else null. viewer: root actor id, null for a GM looking at all; self: why the viewer itself has no reach (a REACH code) or null. Row = { uuid, id, name, img, code (two characters of an unidentified find), group, guessed (Move to… would help), quantity, weight (lb, whole stack with contents), carrier: { id, name, img }, mine, inReach, reach, reachText, inUse, claim: { ok, code, reason?, over? } (over: lb past the limit if taken whole), isNew, since, knownTo: ids, unknownTo: ids in reach who do not know it (the crossed-out eye), purse: { coins } | null, container, contents: [{ uuid, id, name, img, code, quantity, weight, parent, inUse, isNew, claim: as the row's }] }. carriers: the viewer, everybody in reach and everybody else they have met (been in reach of once, or both know a shared item); with everyone a GM gets every pinned character, met says which. party: whose stash it is about when a GM looks at no one character's, else null (also: everybody). Load = { carried, limit, pct, state: ok|warn|over|none, over } in pounds; the top-level load is the party's, people in reach only. bar: how many of these somebody in reach does not know, and who."
     },
     {
       "path": "reach",
@@ -100,9 +100,9 @@
       "params": [
         {
           "name": "opts",
-          "type": "{ actor?: Actor|uuid|id|exact name (default: the caller's own pinned character), limit?: number }",
+          "type": "{ actor?: Actor|uuid|id|exact name (default: the caller's own pinned character), limit?: number, everyone?: boolean, party?: ids }",
           "optional": true,
-          "doc": "limit: at most this many, default 200"
+          "doc": "limit: at most this many, default 200. a GM without an actor sees all of the party that is playing (core/met.mjs gmParty: who is logged in and whom they have met, else who stands on the viewed scene, else everybody). For such a GM: everyone: every pinned character; party: these ids, nothing worked out"
         }
       ],
       "returns": "[{ id, at, kind: shared|taken|looted|private|used|gone|told|fund, by, from, to: ids, items: [{ name, quantity }], coins, knownBy: ids }]",
@@ -116,7 +116,7 @@
         "BAD_ARGS"
       ],
       "since": "0.1.0",
-      "doc": "The History tab, newest first: only events about things the reader knew at the time, under the names players see. A GM without an actor reads all. by null: a GM did it. fund: from set, coins put in; to set, coins taken out. used: used up; gone: off its carrier's sheet in some other way, and not by a move."
+      "doc": "The History tab, newest first: only events about things the reader knew at the time, under the names players see. A GM without an actor reads all that concerns the party. by null: a GM did it. fund: from set, coins put in; to set, coins taken out. used: used up; gone: off its carrier's sheet in some other way, and not by a move."
     },
     {
       "path": "inspect",
@@ -570,6 +570,10 @@
     {
       "name": "getSceneControlButtons",
       "label": "toolbar: stash button"
+    },
+    {
+      "name": "canvasReady",
+      "label": "window: the GM looks at another scene"
     },
     {
       "name": "pentaryn-stash.changed",

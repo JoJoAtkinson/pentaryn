@@ -1,6 +1,6 @@
-// L17 to L22: one case for each thing the player tester and the visual review found on 2026-12-22, so that it stays fixed. L23: who has met whom.
-import { CELLAR, LAYOUT, hero, sleep, waitFor, census, has, qty } from "./lib.mjs";
-import { ABCD, add, gem, potion, row, shared, waitDocs } from "./case-kit.mjs";
+// L17 to L22: one case for each thing the player tester and the visual review found on 2026-12-22, so that it stays fixed. L23, L24: who has met whom, whose stash the GM sees.
+import { CELLAR, LAYOUT, LOFT, hero, sleep, waitFor, census, has, qty } from "./lib.mjs";
+import { ABCD, add, crafted, gem, names, potion, row, shared, waitDocs } from "./case-kit.mjs";
 
 /* ── what the player tester and the visual review found ────────────────── */
 
@@ -295,7 +295,7 @@ add("L23", "Two groups on two maps see only themselves; one walks over: both str
       await game.scenes.get(A.loft).deleteEmbeddedDocuments("Token", [L.users.C.token]);
       const td = (await c.getTokenDocument({ x: 1300, y: 800 }, { parent: cellar })).toObject();
       await cellar.createEmbeddedDocuments("Token", [{ ...td, _id: L.users.C.token, actorLink: true }], { keepId: true });
-      return true;`, { cellar: CELLAR, loft: LAYOUT.scenes.loft.id });
+      return true;`, { cellar: CELLAR, loft: LOFT });
     await t.p("C").view(CELLAR);
     await sleep(1000);
     await expect("on one map, a door between", { A: "A,B", C: "C,D-" });
@@ -317,8 +317,85 @@ add("L23", "Two groups on two maps see only themselves; one walks over: both str
     await t.p("A").view(CELLAR);
     await t.p("A").openStash();
     await expect("parted, after logging in again", { A: "A,B,C-" });
-    const gmFaces = await t.gm.ev(`return game.pentaryn.stash.view().carriers.map(c => c.name)`);
-    t.check(Object.keys(LAYOUT.users).every(k => gmFaces.includes(hero(k))), "the GM still has everybody to drag onto", gmFaces);
+    const gmFaces = await t.gm.ev(`return game.pentaryn.stash.view({ everyone: true }).carriers.map(c => c.name)`);
+    t.check(Object.keys(LAYOUT.users).every(k => gmFaces.includes(hero(k))), "a GM who asks for everyone gets them", gmFaces);
     const writes = await t.gm.ev("return window.__met");
     t.check(writes <= 3, "one write on each of A, B and C for the meeting, none for all the walking", writes);
+  });
+
+add("L24", "The GM's window shows the party that plays: one group with a player away, nobody online on each map, both online, Show everyone; a drag inside the party", ABCD,
+  () => ({ heroes: { A: { items: [gem("ZZ One Ruby")] }, B: { items: [gem("ZZ One Beryl", { shared: ["B"] })] },
+    C: { at: ["loft", "C"], items: [gem("ZZ Two Coral")] }, D: { at: ["loft", "D"], items: [potion("ZZ Two Tonic", { shared: ["C", "D"] })] }, E: { at: null } } }),
+  async t => {
+    const gm = t.gm, everybody = Object.keys(LAYOUT.users);
+    const strip = s => s.members.map(m => m.name + (m.out ? "-" : "")).sort().join();
+    const list = keys => keys.map(k => hero(k[0]) + k.slice(1)).sort().join();
+    const others = await gm.ev(`return game.pentaryn.pins.pins().filter(p => p.actor && !p.actor.id.startsWith("zzStash")).map(p => ({ name: p.actor.name, on: game.users.get(p.user.id)?.active === true }))`);
+    if (others.some(o => o.on)) return t.skip(`somebody else's pinned character is online: ${others.filter(o => o.on).map(o => o.name).join()}`);
+    const expect = async (when, faces, things) => {
+      const s = await gm.waitStash(x => strip(x) === list(faces) && names(x).join() === things.join(), when).catch(() => gm.stash());
+      t.check(strip(s) === list(faces), `${when}: the faces are ${faces.join()}`, s.members);
+      t.check(names(s).join() === things.join(), `${when}: the rows are ${things.join()}`, names(s));
+      const strangers = [...everybody.filter(k => !faces.some(f => f[0] === k)).map(hero), ...others.map(o => o.name)];
+      t.check(!strangers.some(n => s.text.includes(n)), `${when}: no word of anybody else`, s.text);
+    };
+    const met = () => gm.ev(`return A.every(([a, b]) => game.actors.get(a).flags["pentaryn-stash"]?.met?.[b] === true)`, [["A", "B"], ["C", "D"]].map(p => p.map(k => LAYOUT.users[k].hero)));
+    await waitFor(met, "both groups on record");
+    for (const [k, n] of [["A", "ZZ One Ruby"], ["C", "ZZ Two Coral"]]) {
+      const did = await crafted(t.p(k), `api.share({ items: "Actor.${LAYOUT.users[k].hero}.Item.${t.fx.items[k][n]}" })`);
+      t.check(did.ok, `${k} shares ${n}`, did);
+    }
+    const one = ["ZZ One Beryl", "ZZ One Ruby"], two = ["ZZ Two Coral", "ZZ Two Tonic"];
+
+    // one group plays, B's player is away, and the GM looks at the other group's map
+    for (const k of ["B", "C", "D"]) await t.p(k).logOut();
+    await gm.view(LOFT);
+    await gm.openStash();
+    await expect("group 1 plays, B away", ["A", "B-"], one);
+    await gm.click(() => document.querySelector('#pentaryn-stash-window .pst-tab[data-tab="history"]'), null, "the History tab");
+    const past = await gm.waitStash(x => x.onHistory && x.history.length > 0, "the GM's History");
+    t.check(past.history.some(l => l.includes("ZZ One Ruby")) && !past.history.some(l => /ZZ Two|Hero [CDE]/.test(l)), "its History: group 1 only", past.history);
+    await gm.click(() => document.querySelector('#pentaryn-stash-window .pst-tab[data-tab="stash"]'), null, "the Stash tab");
+    await gm.waitStash(x => !x.onHistory, "the Stash tab");
+    await gm.screenshot(t.shotFile("gm-group-1"));
+
+    await gm.drag(() => [...document.querySelectorAll("#pentaryn-stash-window .pst-row")].find(r => r.querySelector(".pst-name").childNodes[0].textContent.trim() === "ZZ One Ruby")?.querySelector(".pst-icon"), null,
+      id => document.querySelector(`#pentaryn-stash-window .pst-member[data-drop-actor="${id}"] .pst-face`), LAYOUT.users.B.hero, "the GM's drag onto Hero B, who is away");
+    await waitDocs(t, x => has(x, "B", "ZZ One Ruby").length === 1, "the drag to move it").then(() => t.check(true, "the GM drags a thing onto the one who is away"), e => t.check(false, "the GM's drag", e.message));
+    await gm.waitStash(x => row(x, "ZZ One Ruby")?.carrier === hero("B"), "the ruby under Hero B").then(() => t.check(true, "and the window shows it there"), e => t.check(false, "the window after the drag", e.message));
+
+    // nobody is online: the map decides, with the window open all the while
+    await t.p("A").logOut();
+    await expect("nobody online, the loft", ["C", "D"], two);
+    await gm.view(CELLAR);
+    await expect("nobody online, the cellar", ["A", "B"], one);
+
+    // both groups play
+    await t.p("A").open();
+    await t.p("C").open();
+    await expect("both play, the cellar", ["A", "B-"], one);
+    await gm.view(LOFT);
+    await expect("both play, the loft", ["C", "D-"], two);
+
+    // the way out
+    const menu = async label => {
+      await gm.click(() => document.querySelector('#pentaryn-stash-window [data-action="toggleControls"]'), null, "the three dots");
+      await gm.click(l => [...document.querySelectorAll(".context-item")].find(e => e.textContent.trim() === l), label, label);
+    };
+    await menu("Show everyone");
+    const all = await gm.waitStash(x => x.members.length === everybody.length + others.length, "everybody").catch(() => gm.stash());
+    t.check([...everybody.map(hero), ...others.map(o => o.name)].every(n => all.members.some(m => m.name === n)) && [...one, ...two].every(n => row(all, n)), "Show everyone: every pinned character and all their things", all.members);
+    await gm.screenshot(t.shotFile("gm-everyone"));
+    await menu("Show only the party");
+    await expect("back to the party", ["C", "D-"], two);
+    await menu("Show everyone");
+    await gm.waitStash(x => x.members.length > 2, "everybody again");
+    await gm.closeStash();
+    await gm.openStash();
+    await expect("opened again", ["C", "D-"], two);
+    await gm.closeStash();
+    await t.p("A").openStash();
+    await t.p("A").click(() => document.querySelector('#pentaryn-stash-window [data-action="toggleControls"]'), null, "a player's three dots");
+    await sleep(400);
+    t.check(!(await t.p("A").ev(`return [...document.querySelectorAll(".context-item")].map(e => e.textContent.trim())`)).includes("Show everyone"), "a player's menu has no Show everyone");
   });

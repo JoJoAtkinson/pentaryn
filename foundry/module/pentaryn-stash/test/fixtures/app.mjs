@@ -55,6 +55,9 @@ export class FakeApp {
     this._onClose?.({});
     return this;
   }
+  _getHeaderControls() {
+    return [];
+  }
   _createContextMenu(handler, selector) {
     this.menu = { entries: handler.call(this), selector };
   }

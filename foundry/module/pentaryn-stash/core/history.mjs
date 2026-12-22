@@ -24,7 +24,11 @@ export function addHistory(log, events, cap = HISTORY_MAX) {
   return fresh.length ? [...(log ?? []), ...fresh].slice(-cap) : log ?? [];
 }
 
-/** What one reader sees, newest first. `viewer` null: a GM, who sees all of it. */
-export function historyFor(log, viewer, limit = HISTORY_MAX) {
-  return (log ?? []).filter(e => viewer === null || e.knownBy?.includes(viewer)).slice(-limit).reverse();
+/**
+ * What one reader sees, newest first. `viewer` null: a GM, who sees all of it, or all that somebody of `party`
+ * did, got, gave or knew of.
+ */
+export function historyFor(log, viewer, limit = HISTORY_MAX, party = null) {
+  const about = e => party === null || [e.by, e.from, ...(e.to ?? []), ...(e.knownBy ?? [])].some(id => party.includes(id));
+  return (log ?? []).filter(e => (viewer === null ? about(e) : e.knownBy?.includes(viewer))).slice(-limit).reverse();
 }

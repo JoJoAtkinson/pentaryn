@@ -50,6 +50,7 @@ test("registry labels (describe().hooks): the watcher's documents, what the acti
     ["ready", "met: at login"],
     ["pentaryn-stash.changed", "met: who is in reach"],
     ["getSceneControlButtons", "toolbar: stash button"],
+    ["canvasReady", "window: the GM looks at another scene"],
     ["pentaryn-stash.changed", "window: refresh"],
     ["renderBaseActorSheet", "sheet: stash button and row icons"],
     ["pentaryn-stash.changed", "sheet: pinned or not"],

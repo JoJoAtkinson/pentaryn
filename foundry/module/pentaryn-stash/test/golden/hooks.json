@@ -133,6 +133,10 @@
   },
   {
     "kind": "on",
+    "name": "canvasReady"
+  },
+  {
+    "kind": "on",
     "name": "pentaryn-stash.changed"
   },
   {

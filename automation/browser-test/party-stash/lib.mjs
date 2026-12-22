@@ -263,6 +263,30 @@ export class Client {
   view(sceneId) {
     return this.ev(`const s = game.scenes.get(A); if (canvas.scene?.id !== A) await s.view(); return canvas.scene?.id`, sceneId);
   }
+
+  /* the stash window, a player's or the GM's */
+
+  stash() {
+    return this.page.evaluate(readWindow);
+  }
+
+  async openStash() {
+    if (!(await this.stash()).open) await this.key("KeyS", "Alt");
+    await waitFor(async () => (await this.stash()).open, `${this.label}: the stash window`);
+    // a corner, so that the canvas stays clickable beside it (window placement, not a player's action)
+    await this.ev(`foundry.applications.instances.get("pentaryn-stash-window")?.setPosition({ left: 960, top: 40, height: 760 }); return true`);
+    return this.stash();
+  }
+
+  async closeStash() {
+    if ((await this.stash()).open) await this.key("KeyS", "Alt");
+    await waitFor(async () => !(await this.stash()).open, `${this.label}: the stash window to close`);
+  }
+
+  /** Wait until the window satisfies `pred(state)`; returns the state. */
+  waitStash(pred, what, opts) {
+    return waitFor(async () => { const s = await this.stash(); return pred(s) ? s : null; }, `${this.label}: ${what}`, opts);
+  }
 }
 
 /* ── a player ─────────────────────────────────────────────────────────── */
@@ -319,32 +343,10 @@ export class Player extends Client {
 
   /* the window */
 
-  stash() {
-    return this.page.evaluate(readWindow);
-  }
-
-  async openStash() {
-    if (!(await this.stash()).open) await this.key("KeyS", "Alt");
-    await waitFor(async () => (await this.stash()).open, `${this.label}: the stash window`);
-    // a corner, so that the canvas stays clickable beside it (window placement, not a player's action)
-    await this.ev(`foundry.applications.instances.get("pentaryn-stash-window")?.setPosition({ left: 960, top: 40, height: 760 }); return true`);
-    return this.stash();
-  }
-
   async openStashFromToolbar() {
     await this.click(() => document.querySelector('#scene-controls button[data-control="tokens"]'), null, "the token controls").catch(() => {});
     await this.click(() => document.querySelector('#scene-controls [data-tool="pentarynStash"]'), null, "the stash button on the toolbar");
     await waitFor(async () => (await this.stash()).open, `${this.label}: the stash window`);
-  }
-
-  async closeStash() {
-    if ((await this.stash()).open) await this.key("KeyS", "Alt");
-    await waitFor(async () => !(await this.stash()).open, `${this.label}: the stash window to close`);
-  }
-
-  /** Wait until the window satisfies `pred(state)`; returns the state. */
-  waitStash(pred, what, opts) {
-    return waitFor(async () => { const s = await this.stash(); return pred(s) ? s : null; }, `${this.label}: ${what}`, opts);
   }
 
   takeFinder() {

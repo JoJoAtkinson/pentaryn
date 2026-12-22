@@ -35,7 +35,9 @@ async function open({ actor, tab, toggle } = {}) {
     await app.close();
     return ok({ open: false });
   }
+  if (app.actor !== uuid) app.order = null;
   app.actor = uuid;
+  app.everyone = false;
   if (tab === "stash" || tab === "history") app.tab = tab;
   await app.render({ force: true });
   return ok({ open: true });
@@ -66,6 +68,10 @@ export function install(reg, ctx) {
     };
   }, { label: "toolbar: stash button" });
 
+  // whose stash a GM is shown can depend on the scene they look at
+  reg.on("canvasReady", () => {
+    if (game.user?.isGM) app?.refresh();
+  }, { label: "window: the GM looks at another scene" });
   reg.on(HOOKS.changed.name, () => app?.refresh(), { label: "window: refresh" });
 }
 

@@ -140,6 +140,9 @@ export function partyCut() {
   return { enabled: true, scenes: scenesOf(pinned), members: members.sort((a, b) => a.name.localeCompare(b.name, "en") || (a.id < b.id ? -1 : 1)) };
 }
 
+/** The scene this client looks at; null when it draws none. */
+export const viewedScene = () => globalThis.canvas?.scene?.id ?? null;
+
 /** Only where the party stands and who has met whom: what core/met.mjs needs, without reading a single item. */
 export function placesCut() {
   const pinned = pinnedMembers() ?? [];

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CORRIDOR, IDS, NOW, cut, member, party, rawItem, shared, token, wall } from "./fixtures/party.mjs";
 import { Table, play, sitDown, world } from "./fixtures/table.mjs";
-import { HOOKS, MODULE, buildView, metList, metToWrite, metWith, newPairs } from "../stash-core.mjs";
+import { HOOKS, MODULE, buildView, gmParty, historyFor, listModel, loadModel, metList, metToWrite, metWith, newPairs } from "../stash-core.mjs";
 import { FIRST_LOOK_MS, install, makeRecorder, uninstall } from "../met.mjs";
 import { placesCut } from "../party-adapter.mjs";
 
@@ -82,10 +82,13 @@ test("somebody whose shared thing I know keeps their face; so does somebody else
   assert.deepEqual(faces(v), [["Bram", true], ["Mira", false], ["Sol", false]]);
 });
 
-test("a GM sees every pinned character, with or without a character of their own to look as; `met` says who has met", () => {
+test("a GM looking as a character: the faces that one has met; everyone, when asked for", () => {
   const members = [at("bram", 0, 0), member("far", { tokens: [token(0, 0, { scene: other })] })];
-  assert.deepEqual(view(members, null, true).carriers.map(c => [c.name, c.met]), [["Bram", true], ["Far", true]]);
-  assert.deepEqual(view(members, bram, true).carriers.map(c => [c.name, c.met]), [["Bram", true], ["Far", false]]);
+  assert.deepEqual(faces(view(members, bram, true)), [["Bram", true]]);
+  const all = buildView(party({ members }), { viewer: bram, sender: { id: gm, isGM: true }, now: NOW, newDays: 9, everyone: true });
+  assert.deepEqual(all.carriers.map(c => [c.name, c.met]), [["Bram", true], ["Far", false]]);
+  const player = buildView(party({ members }), { viewer: bram, sender: { id: IDS.uBram, isGM: false }, now: NOW, newDays: 9, everyone: true });
+  assert.deepEqual(faces(player), [["Bram", true]], "a player cannot ask for it");
 });
 
 test("it changes no row, no claim and nobody told", () => {
@@ -95,6 +98,65 @@ test("it changes no row, no claim and nobody told", () => {
     const see = c => strip(buildView(c, { viewer, sender: { id: viewer === bram ? IDS.uBram : uSol, isGM: false }, now: NOW, newDays: 9 }));
     assert.deepEqual(see(met), see(bare));
   }
+});
+
+/* ── the GM's own window: the party that is playing ────────────────────── */
+
+const [cave, inn] = [scene, other];
+/** Two groups: Bram and Dell (met) in the cave, Mira and Sol (met) in the inn; Far has met nobody and stands nowhere. `on`: who is logged in. */
+const groups = (on, change = {}) => [["bram", cave, [dell]], ["dell", cave, [bram]], ["mira", inn, [sol]], ["sol", inn, [mira]], ["far", null, []]]
+  .map(([key, where, met], i) => member(key, { online: on.includes(key), met, tokens: where ? [token(i * 2, 0, { scene: where })] : [], ...change[key] }));
+
+test("whose stash a GM sees: the first rule that gives anybody", () => {
+  const both = ["bram", "dell", "mira", "sol"], known = { items: [cut("Rope", { flag: shared([bram, far]) })] };
+  const table = [
+    ["one group plays, both there", ["bram", "dell"], cave, {}, ["bram", "dell"]],
+    ["a player away: still there", ["bram"], cave, {}, ["bram", "dell"]],
+    ["the GM looks at the other group's map: still those who play", ["bram"], inn, {}, ["bram", "dell"]],
+    ["no canvas", ["bram"], null, {}, ["bram", "dell"]],
+    ["both play: the one on this map", ["bram", "sol"], cave, {}, ["bram", "dell"]],
+    ["both play: the one on that map", ["bram", "sol"], inn, {}, ["mira", "sol"]],
+    ["both play, a map with neither, or none: both", ["bram", "sol"], "elsewhere0000000", {}, both],
+    ["both play, no canvas: both", ["bram", "sol"], null, {}, both],
+    ["both play on one map", ["bram", "sol"], cave, { mira: { tokens: [token(9, 9)] } }, both],
+    ["both play, and they have met through somebody: one group", ["bram", "sol"], cave, { dell: { met: [bram, sol] } }, both],
+    ["one hop: whom a friend's friend has met does not play", ["bram"], cave, { dell: { met: [bram, far] } }, ["bram", "dell"]],
+    ["somebody who knows a shared thing of theirs", ["bram"], cave, { bram: known }, ["bram", "dell", "far"]],
+    ["in reach now, before the record lands", ["bram", "far"], cave, { far: { tokens: [token(1, 0)] } }, ["bram", "dell", "far"]],
+    ["alone, and has met nobody", ["far"], cave, {}, ["far"]],
+    ["nobody plays: who stands on this map, and whom they have met", [], cave, {}, ["bram", "dell"]],
+    ["the same on the other", [], inn, {}, ["mira", "sol"]],
+    ["one of them only, the other is elsewhere", [], inn, { sol: { tokens: [] } }, ["mira", "sol"]],
+    ["nobody plays, nobody on this map: everybody", [], "elsewhere0000000", {}, null],
+    ["nobody plays, no canvas: everybody", [], null, {}, null],
+  ];
+  for (const [label, on, at, change, want] of table) {
+    assert.deepEqual(gmParty(party({ members: groups(on, change), walls: [] }), at)?.map(keyOf) ?? null, want, label);
+  }
+  assert.equal(gmParty({ members: [], scenes: {} }, cave), null);
+});
+
+const own = { bram: { items: [cut("Rope", { weight: 5, flag: shared([bram]) })], load: { carried: 200, limit: 100 } }, dell: { items: [cut("Lamp", { flag: shared([dell]) })] }, sol: { items: [cut("Garnet", { flag: shared([sol]) })] } };
+const gmView = (on, ids, over = {}) => buildView(party({ members: groups(on, own), walls: [] }), { viewer: null, sender: { id: gm, isGM: true }, now: NOW, newDays: 9, party: ids, ...over });
+
+test("the GM's window is about that party only: faces, rows, load, search; everything of theirs, known to each other or not", () => {
+  const v = gmView(["bram"], [bram, dell]);
+  assert.deepEqual([v.party, faces(v), v.rows.map(r => r.name).sort()], [[bram, dell], [["Bram", true], ["Dell", false]], ["Lamp", "Rope"]]);
+  assert.equal(v.load.carried, 250, "their packs, not everybody's");
+  assert.doesNotMatch(JSON.stringify(v), new RegExp([mira, sol, far, "Garnet"].join("|")), "no word of the others");
+  assert.equal(listModel(v, { query: "garnet" }).shown, 0);
+  assert.equal(gmView(["bram"], null).rows.length, 3, "everybody");
+  const strip = loadModel(v);
+  assert.deepEqual([strip.near.map(m => [m.name, m.inReach, m.tip !== null]), strip.far, strip.overs.length], [[["Bram", true, true], ["Dell", false, true]], [], 1], "who is away is grey, in place, with their load");
+  assert.equal(v.carriers[1].reach, "OFFLINE");
+  assert.deepEqual(faces(gmView([], [bram, dell])), [["Bram", true], ["Dell", true]], "between games nobody is grey");
+});
+
+test("the GM's History: what the party did, got, gave or knew of", () => {
+  const e = (id, over) => ({ id, kind: "taken", by: null, from: null, to: [], knownBy: [], ...over });
+  const log = [e("by", { by: bram }), e("from", { from: bram }), e("to", { to: [sol, bram] }), e("known", { by: sol, knownBy: [bram] }), e("else", { by: sol, from: "Old chest", knownBy: [mira] })];
+  const ids = (viewer, who) => historyFor(log, viewer, 200, who).map(x => x.id);
+  assert.deepEqual([ids(null, [bram, dell]), ids(null, null).length, ids(bram, null)], [["known", "to", "from", "by"], 5, ["known"]]);
 });
 
 /* ── the record ────────────────────────────────────────────────────────── */
