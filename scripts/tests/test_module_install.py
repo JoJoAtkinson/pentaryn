@@ -24,6 +24,11 @@ def _staged(staging: Path) -> list[str]:
     return sorted(p.name for p in staging.iterdir() if p.suffix != ".lock")
 
 
+def _shipped(src: Path) -> list[str]:
+    """The files of a module's source that an install copies: all but its top-level test/."""
+    return [p for p in _tree(src) if p.split("/")[0] != "test"]
+
+
 def _installed(root: Path) -> list[str]:
     """An installed tree minus the sync stamp (python-tooling-10), to compare with its source."""
     return [p for p in _tree(root) if p != modules.SYNC_STAMP]
@@ -51,9 +56,9 @@ def module(monkeypatch, tmp_path):
     return cfg.MODULES["zz"]
 
 
-def test_sync_copies_the_whole_tree(module, capsys):
+def test_sync_copies_the_whole_tree_but_test(module, capsys):
     assert modules.sync("zz") == 0
-    assert _installed(module.dst) == _tree(module.src)
+    assert _installed(module.dst) == _shipped(module.src)
     assert not filecmp.dircmp(module.src, module.dst).diff_files
     assert (module.dst / modules.SYNC_STAMP).is_file()
     assert f"✓ module → {module.dst}" in capsys.readouterr().out
@@ -63,7 +68,7 @@ def test_sync_replaces_files_that_are_gone_from_the_repo(module):
     module.dst.mkdir(parents=True)
     (module.dst / "stale.mjs").write_text("old")
     assert modules.sync("zz") == 0
-    assert _installed(module.dst) == _tree(module.src)
+    assert _installed(module.dst) == _shipped(module.src)
 
 
 def test_a_failed_copy_leaves_the_old_install_serving(module, monkeypatch):
@@ -87,7 +92,7 @@ def test_a_failed_copy_leaves_the_old_install_serving(module, monkeypatch):
     assert _staged(staging) == [], "the half copy is cleaned up"
     monkeypatch.setattr(modules.shutil, "copytree", real)
     modules.install(module.src, module.dst)
-    assert _installed(module.dst) == _tree(module.src)
+    assert _installed(module.dst) == _shipped(module.src)
 
 
 def test_a_failed_swap_puts_the_old_install_back(module, monkeypatch):
@@ -124,7 +129,7 @@ def test_leftovers_of_a_crashed_run_are_cleared(module):
     (staging / "pentaryn-zz.old").mkdir()
     modules.install(module.src, module.dst)
     assert _staged(staging) == []
-    assert _installed(module.dst) == _tree(module.src)
+    assert _installed(module.dst) == _shipped(module.src)
 
 
 def _crashed_mid_swap(module) -> Path:
@@ -156,7 +161,7 @@ def test_a_crash_mid_swap_is_repaired_when_the_next_copy_fails(module, monkeypat
 def test_a_crash_mid_swap_is_repaired_and_the_next_run_installs(module):
     _crashed_mid_swap(module)
     modules.install(module.src, module.dst)
-    assert _installed(module.dst) == _tree(module.src)
+    assert _installed(module.dst) == _shipped(module.src)
     assert _staged(modules.staging_dir(module.dst)) == []
 
 
@@ -209,8 +214,8 @@ def test_stage_installs_the_importer_and_stages_the_json(importer, capsys):
     pipeline, spec = importer
     assert pipeline.stage() == 0
     cmp = filecmp.dircmp(spec.src, spec.dst, ignore=[modules.SYNC_STAMP])
-    assert not (cmp.left_only or cmp.right_only or cmp.diff_files)
-    assert _installed(spec.dst) == _tree(spec.src)
+    assert cmp.left_only == ["test"] and not (cmp.right_only or cmp.diff_files)
+    assert _installed(spec.dst) == _shipped(spec.src)
     assert cfg.ACTORS_STAGED.read_text() == cfg.ACTORS_JSON.read_text()
     said = capsys.readouterr().out
     assert "▸ target world: zz-world" in said and f"✓ module → {spec.dst}" in said
@@ -262,7 +267,7 @@ def test_sync_stamps_the_copy_and_logs_one_line(module, monkeypatch, capsys):
 
 def test_the_stamp_is_the_only_difference_from_the_repo_tree(module):
     modules.sync("zz")
-    assert _tree(module.dst) == sorted(_tree(module.src) + [modules.SYNC_STAMP])
+    assert _tree(module.dst) == sorted(_shipped(module.src) + [modules.SYNC_STAMP])
 
 
 def test_tree_digest_sees_content_and_names_but_not_the_stamp(tmp_path):
@@ -276,6 +281,35 @@ def test_tree_digest_sees_content_and_names_but_not_the_stamp(tmp_path):
     assert modules.tree_digest(a) != modules.tree_digest(b)
     (b / "sub" / "x.mjs").write_text("1")
     (b / "sub" / "x.mjs").rename(b / "sub" / "y.mjs")
+    assert modules.tree_digest(a) != modules.tree_digest(b)
+
+
+def test_only_the_top_level_test_folder_stays_out(module):
+    (module.src / "core" / "test").mkdir(parents=True)
+    (module.src / "core" / "test" / "x.mjs").write_text("1")
+    (module.src / "test" / "rigs" / "big").mkdir(parents=True)
+    (module.src / "test" / "rigs" / "big" / "run.mjs").write_text("1")
+    modules.sync("zz")
+    assert not (module.dst / "test").exists()
+    assert (module.dst / "core" / "test" / "x.mjs").is_file()
+
+
+def test_a_sync_removes_the_test_folder_an_older_install_left(module):
+    (module.dst / "test").mkdir(parents=True)
+    (module.dst / "test" / "run.mjs").write_text("// old")
+    modules.sync("zz")
+    assert not (module.dst / "test").exists()
+
+
+def test_tree_digest_skips_the_top_level_test_folder_only(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    for root in (a, b):
+        (root / "core" / "test").mkdir(parents=True)
+        (root / "core" / "test" / "x.mjs").write_text("1")
+    (b / "test").mkdir()
+    (b / "test" / "run.mjs").write_text("// suite")
+    assert modules.tree_digest(a) == modules.tree_digest(b)
+    (b / "core" / "test" / "x.mjs").write_text("2")
     assert modules.tree_digest(a) != modules.tree_digest(b)
 
 
@@ -334,7 +368,7 @@ def test_importer_install_checks_then_installs_without_staging(importer, monkeyp
     monkeypatch.setattr(pipeline, "build_actors", lambda: pytest.fail("importer-install builds no actors"))
     assert pipeline.install_importer() == 0
     assert checked == ["importer"]
-    assert _installed(spec.dst) == _tree(spec.src)
+    assert _installed(spec.dst) == _shipped(spec.src)
     assert not cfg.ACTORS_STAGED.exists(), "no actors.json is staged"
     (line,) = [json.loads(x) for p in cfg.OPS_LOG_DIR.glob("ops-*.jsonl") for x in p.read_text().splitlines()]
     assert (line["cmd"], line["module"]) == ("importer-install", "pentaryn-importer")
@@ -427,7 +461,7 @@ def test_a_second_install_waits_for_the_first_then_installs_py_ops_ac_1(module, 
         assert second.is_alive() and calls == [], "the second sync waits rather than touching staging"
     second.join(10)
     assert not second.is_alive() and calls == [1]
-    assert _installed(module.dst) == _tree(module.src)
+    assert _installed(module.dst) == _shipped(module.src)
 
 
 def test_the_lock_is_released_when_the_install_fails_py_ops_ac_1(module, monkeypatch):
@@ -451,7 +485,7 @@ def test_a_dangling_symlink_at_the_destination_is_replaced_ec_8(module, tmp_path
     module.dst.parent.mkdir(parents=True)
     module.dst.symlink_to(tmp_path / "gone")
     modules.install(module.src, module.dst)
-    assert not module.dst.is_symlink() and _installed(module.dst) == _tree(module.src)
+    assert not module.dst.is_symlink() and _installed(module.dst) == _shipped(module.src)
     assert _staged(modules.staging_dir(module.dst)) == [], "the set-aside link does not linger"
 
 
@@ -464,11 +498,11 @@ def test_a_symlinked_install_is_replaced_and_its_target_kept_ec_8(module, tmp_pa
     module.dst.parent.mkdir(parents=True)
     module.dst.symlink_to(target)
     modules.install(module.src, module.dst)
-    assert not module.dst.is_symlink() and _installed(module.dst) == _tree(module.src)
+    assert not module.dst.is_symlink() and _installed(module.dst) == _shipped(module.src)
     assert (target / "zz.mjs").read_text() == "someone else's tree"
     assert _staged(modules.staging_dir(module.dst)) == []
     modules.install(module.src, module.dst)
-    assert _installed(module.dst) == _tree(module.src)
+    assert _installed(module.dst) == _shipped(module.src)
 
 
 def test_a_symlink_left_in_staging_is_cleared_ec_8(module, tmp_path):
@@ -478,7 +512,7 @@ def test_a_symlink_left_in_staging_is_cleared_ec_8(module, tmp_path):
     (staging / "pentaryn-zz.old").symlink_to(tmp_path / "gone")
     modules.install(module.src, module.dst)
     assert _staged(staging) == []
-    assert _installed(module.dst) == _tree(module.src)
+    assert _installed(module.dst) == _shipped(module.src)
 
 
 # ── which modules module-sync may sync is a field on the spec, not the key 'importer' (EXT-6) ──

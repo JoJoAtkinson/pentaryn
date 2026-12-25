@@ -40,7 +40,7 @@ from pathlib import Path
 
 from . import config as cfg, jsscan
 from .. import host
-from .digest import SYNC_STAMP, tree_digest  # noqa: F401 — re-exported for callers and tests
+from .digest import NOT_INSTALLED, SYNC_STAMP, tree_digest  # noqa: F401 — re-exported for callers and tests
 from .out import FAIL, OK, append_jsonl, event, now_iso, say as _say
 
 try:
@@ -628,11 +628,12 @@ def install(src: Path, dst: Path, *, cmd: str = "module-sync") -> dict:
     `dst` is `<Data>/modules/<id>`. The copy is built in `<Data>/../.pentaryn-sync/<id>.new` (derived
     from `dst`, so a test's tmp tree never reaches the real FoundryVTT folder); only a complete copy is
     swapped in: the old `dst` is renamed aside to `<name>.old`, the new one renamed into place, the
-    old one removed. A copy that fails leaves `dst` exactly as it was; a swap that fails (or is
+    old one removed. The module's top-level `test/` is not copied (`NOT_INSTALLED`): nothing in play
+    uses it, and Data/modules is served over HTTP. A copy that fails leaves `dst` exactly as it was; a swap that fails (or is
     interrupted) puts the old one back. A run killed between the two renames (SIGKILL, power loss)
     leaves `dst` missing with the good install in `<name>.old`: the next run renames it back before
     anything else, then clears the leftovers, so a failing copy there still leaves it serving. The
-    installed tree is the one `rmtree` + `copytree` produced, plus the stamp.
+    installed tree is the one `rmtree` + `copytree` produced, less `test/`, plus the stamp.
 
     The stamp (`SYNC_STAMP`: module, version, digest, git, dirty, synced_at) is written into the copy
     before the swap; after it, one line goes to `foundry/logs/ops-YYYY-MM.jsonl` with `cmd`
@@ -674,7 +675,8 @@ def _install_locked(src: Path, dst: Path, staging: Path, cmd: str) -> dict:
     for leftover in (new, old):
         _remove(leftover)
     try:
-        shutil.copytree(src, new)
+        shutil.copytree(src, new, ignore=lambda folder, names: [
+            n for n in names if n in NOT_INSTALLED and Path(folder) == src])
         record = _stamp(src, new)
         (new / SYNC_STAMP).write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     except BaseException:

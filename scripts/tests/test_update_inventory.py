@@ -101,6 +101,18 @@ def test_the_sync_stamp_is_not_content_drift(dirs):
     assert inventory.local_drift([_installed(data, "pentaryn-x")]) == []
 
 
+def test_the_test_folder_is_not_content_drift(dirs):
+    """test/ is never installed; an install from before that still has an old copy of it."""
+    repo, data = dirs
+    _module(repo, "pentaryn-x", "1.0", {"x.mjs": "1", "test/run.mjs": "new"})
+    _module(data, "pentaryn-x", "1.0", {"x.mjs": "1"})
+    assert inventory.local_drift([_installed(data, "pentaryn-x")]) == []
+    old = data / "pentaryn-x" / "test" / "run.mjs"
+    old.parent.mkdir()
+    old.write_text("old")
+    assert inventory.local_drift([_installed(data, "pentaryn-x")]) == []
+
+
 def test_risk_names_the_module_s_own_sync_target():
     from scripts.foundry.update import risk
     from scripts.foundry.update.upstream import Upstream
