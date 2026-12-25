@@ -1373,11 +1373,11 @@ def test_c13_allows_a_rig_s_own_readme_and_no_other_md(tmp_path):
     d = _tiny(tmp_path, files={"README.md": "", "CHANGELOG.md": "", "test/rigs/table/README.md": "# table\n"})
     assert _rule(d, "C13")["status"] == "pass"
     write(d, {"test/rigs/table/notes/README.md": "", "test/rigs/README.md": "", "test/rigs/table/NOTES.md": "",
-              "test/README.md": ""})
+              "test/README.md": "", "test/table/Notes.MD": ""})
     r = _rule(d, "C13")
     assert r["status"] == "fail" and r["detail"] == [
         "move to context/plans/: test/README.md, test/rigs/README.md, test/rigs/table/NOTES.md, "
-        "test/rigs/table/notes/README.md"]
+        "test/rigs/table/notes/README.md, test/table/Notes.MD"]
 
 
 def test_c43_run_mjs_is_the_template_s_file(tmp_path):
@@ -1392,6 +1392,12 @@ def test_c43_run_mjs_is_the_template_s_file(tmp_path):
     ("test/old.mjs", "process.exit(1);\n", False),
     ("test/old.mjs", "process.exitCode = 1;\n", False),
     ("test/sub/bench.mjs", "const n = process.argv[2];\n", False),
+    ("test/old.mjs", "import { exit } from 'node:process';\nexit(1);\n", False),
+    ("test/old.mjs", "import { test } from 'node:test';\ntest('never run', () => {});\n", False),
+    ("test/old.test.js", "", False),
+    ("test/tool.py", "", False),
+    ("test/rigs-notes.sh", "", False),
+    ("test/fixtures/fake.js", "", True),
     ("test/helper.mjs", "export const env = process.env;  // never process.exit here\n", True),
     ("test/old.test.mjs", "process.exit(1);\n", True),
     ("test/kit/harness.mjs", "process.exit(1);\n", True),
@@ -1444,3 +1450,14 @@ def test_c63_lets_generated_walls_through_and_fails_a_picture(tmp_path):
     write(d, {"test/rigs/extreme/README.md": "", "test/rigs/extreme/run.mjs": "", "test/rigs/extreme/maze.PNG": "x"})
     r = _rule(d, "C63")
     assert r["status"] == "fail" and r["detail"][0].startswith("test/rigs/extreme/maze.PNG is a picture")
+
+
+@pytest.mark.parametrize("name,data", [
+    ("map", b"\x89PNG\r\n\x1a\n" + b"x" * 9),
+    ("map.bin", b"RIFF\x00\x01\x02\x03WEBPVP8 "),
+    ("map.mjs", b'export const M = "data:image/webp;base64,' + b"A" * 300 + b'";\n'),
+])
+def test_c63_fails_a_picture_under_another_name_or_pasted_in(tmp_path, name, data):
+    d = _tiny(tmp_path, files={"test/fixtures/x.json": "{}"})
+    (d / "test" / "fixtures" / name).write_bytes(data)
+    assert _rule(d, "C63")["status"] == "fail"

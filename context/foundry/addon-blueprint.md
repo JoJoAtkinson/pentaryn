@@ -993,7 +993,7 @@ both Warnings and Manual.
 | C40 | fail | the tier's test files exist |
 | C41 | fail | a test pins `VERSION === module.json` |
 | C42 | manual | fixtures synthetic |
-| C43 | fail | `test/run.mjs` is the template's file; outside `rigs/`, `kit/` and `fixtures/` only `*.test.mjs` files use `process.exit`, `process.exitCode` or `process.argv`; every folder in `test/rigs/` has `README.md` and `run.mjs`, and no file lies loose there |
+| C43 | fail | `test/run.mjs` is the template's file; outside `rigs/`, `kit/` and `fixtures/` only `*.test.mjs` files use `process.exit`, `process.exitCode`, `process.argv` or import `node:test`/`node:process`, and no `.js`, `.cjs`, `.ts`, `.py` or `.sh` script lies there (`run.mjs` would never run it); every folder in `test/rigs/` has `README.md` and `run.mjs`, and no file lies loose there |
 | C44 | fail | README sections in order, Read-this-when line, no fixture counts |
 | C45 | fail | `CHANGELOG.md` |
 | C46 | fail | a use-doc or a route in `context/foundry/README.md` |
@@ -1013,7 +1013,7 @@ both Warnings and Manual.
 | C60 | warn | no `async` listener, `await`, or call to a same-file/imported `async function` in a hot-hook handler unless it defers via `perFrame`/`debounce`/`coalesce` |
 | C61 | warn+manual | a writing `create*/update*/delete*` listener has an active-GM gate, the initiator gate (`userId !== game.user.id` or `=== `, either side, `game.user?.id` too) or a claim (an any-GM gate alone → manual). The active-GM and initiator gates pick one *user*, not one tab: every tab of that user passes, so where two tabs on one account matter the review checks for a claim (§5.9.4); the write and the gate are looked for in the listener and the functions it calls by name, in its file or the module files it imports; a named handler (`reg.on("updateActor", onUpdate)`) imported from another module file is read there, and one it cannot find is listed for review by hand |
 | C62 | fail | a manifest param with a Document `kind` (`actor token item scene user journal message macro region combat table folder playlist`), or a `ref`, that the kit does not resolve (`resolve: false`, or not the first param) names a string form in `type` (`uuid`, `id`, `name`, `string`), carries `resolve: "self"` (kit 1.1.0), or its `doc` or the row's says `eval-js only`. Read from `test/golden/describe.json` (n/a without one). Mirrors the bridge's `needsDoc` (`pentaryn-call.ts`): without it the row is refused live as "eval-js only" (senses.inspect, W3L) |
-| C63 | fail | no picture file under `test/`, and no captured map: a file with 50 or more walls that carry a Foundry id and four coordinates |
+| C63 | fail | no picture under `test/` (by extension, by its first bytes, or pasted in as a base64 data URI), and no captured map: a file with 50 or more walls that carry a Foundry id and four coordinates |
 
 ## 12. Wiring status
 

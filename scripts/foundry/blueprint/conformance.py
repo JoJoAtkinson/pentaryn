@@ -638,8 +638,8 @@ RIG_README = re.compile(r"test/rigs/[^/]+/README\.md")
 
 @rule("C13", "fail", "no .md in the module other than README / CHANGELOG and each rig's test/rigs/<name>/README.md")
 def c13(m):
-    extra = sorted(rel for p in m.dir.rglob("*.md")
-                   if (rel := p.relative_to(m.dir).as_posix()) not in ("README.md", "CHANGELOG.md")
+    extra = sorted(rel for p in m.dir.rglob("*")
+                   if p.suffix.lower() in (".md", ".markdown") and (rel := p.relative_to(m.dir).as_posix()) not in ("README.md", "CHANGELOG.md")
                    and not RIG_README.fullmatch(rel)
                    and not {"node_modules", "target"} & set(p.parts))
     return ok() if not extra else bad([f"move to context/plans/: {', '.join(extra)}"])
@@ -1220,7 +1220,9 @@ def c42(m):
     return ("manual", [f"review: {', '.join(fx)}"]) if fx else na("no test/fixtures")
 
 
-RUNS_ITSELF = re.compile(r"\bprocess\s*\.\s*(exitCode|exit|argv)\b")
+RUNS_ITSELF = re.compile(r"\bprocess\s*\??\.\s*(exitCode|exit|argv)\b")
+#: scripts run.mjs can never pick up: a suite written in one of these would silently not run
+OTHER_SCRIPTS = {".js", ".cjs", ".ts", ".mts", ".cts", ".py", ".sh"}
 
 
 @rule("C43", "fail", "test/ is the quick suite: run.mjs is the template's; only *.test.mjs run themselves; anything "
@@ -1232,14 +1234,20 @@ def c43(m):
     detail = []
     if run.read_bytes() != RUN_TEMPLATE.read_bytes():
         detail.append(f"test/run.mjs is not the template's file — copy {RUN_TEMPLATE.relative_to(REPO_ROOT).as_posix()}")
+    helpers = ("test/kit/", "test/fixtures/", "test/rigs/")
+    fix = "name a suite *.test.mjs, move a tool to test/rigs/<name>/"
     for rel in m.test_files:
-        if rel == "test/run.mjs" or rel.endswith(".test.mjs") \
-                or rel.startswith(("test/kit/", "test/fixtures/", "test/rigs/")):
+        if rel == "test/run.mjs" or rel.endswith(".test.mjs") or rel.startswith(helpers):
             continue
-        used = sorted(set(RUNS_ITSELF.findall(jsscan.scan(m.dir / rel).code)))
+        js = jsscan.scan(m.dir / rel)
+        used = [f"process.{u}" for u in sorted(set(RUNS_ITSELF.findall(js.code)))]
+        used += sorted({s.value for s in js.strings} & {"node:process", "node:test"})
         if used:
-            detail.append(f"{rel} uses process.{', process.'.join(used)} — name a suite *.test.mjs, "
-                          "move a tool to test/rigs/<name>/")
+            detail.append(f"{rel} uses {', '.join(used)} — {fix}")
+    for p in sorted((m.dir / "test").rglob("*")):
+        rel = p.relative_to(m.dir).as_posix()
+        if p.suffix.lower() in OTHER_SCRIPTS and p.is_file() and not rel.startswith(helpers):
+            detail.append(f"{rel} is a script run.mjs never runs — {fix}")
     rigs = m.dir / "test/rigs"
     for p in sorted(rigs.iterdir()) if rigs.is_dir() else []:
         rel = p.relative_to(m.dir).as_posix()
@@ -2055,10 +2063,14 @@ def c62(m):
     return ok() if not found else bad(found)
 
 
-PICTURES = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".svg", ".bmp", ".tif", ".tiff", ".ico", ".webm", ".mp4"}
+PICTURES = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".svg", ".bmp", ".tif", ".tiff", ".ico", ".webm", ".mp4",
+            ".jxl", ".heic", ".psd", ".pdf"}
+#: a picture under another name (its first bytes), or pasted into a text file as a data: URI
+_PICTURE_BYTES = re.compile(rb"\x89PNG\r\n|\xff\xd8\xff|GIF8[79]a|RIFF....WEBP|....ftypavif", re.S)
+_PICTURE_URI = re.compile(rb"data:(?:image|video)/[\w.+-]+;base64,[A-Za-z0-9+/]{200}")
 #: this many walls with a Foundry id and coordinates in one file is a captured map, not a fixture
 CAPTURED_WALLS = 50
-_NUM = r"\s*-?\d+(?:\.\d+)?\s*"
+_NUM = r"\s*-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?\s*"
 _FOUR = rf"{_NUM},{_NUM},{_NUM},{_NUM}"
 _WALL_COORDS = re.compile(rf"""["']?\b(?:c|coords)["']?\s*:\s*\[{_FOUR},?\s*\]""")
 _WALL_ID = re.compile(r"""["']?\b_?id["']?\s*:\s*["'][A-Za-z0-9]{16}["']""")
@@ -2101,9 +2113,10 @@ def c63(m):
         if not p.is_file() or {"node_modules", "target"} & set(p.relative_to(root).parts):
             continue
         rel = p.relative_to(m.dir).as_posix()
-        if p.suffix.lower() in PICTURES:
-            detail.append(f"{rel} is a picture — rig output goes to .tmp/<module>/<rig>/")
-        elif (n := captured_walls(p.read_text(encoding="utf-8", errors="replace"))) >= CAPTURED_WALLS:
+        data = p.read_bytes()
+        if p.suffix.lower() in PICTURES or _PICTURE_BYTES.match(data) or _PICTURE_URI.search(data):
+            detail.append(f"{rel} is a picture, or holds one — rig output goes to .tmp/<module>/<rig>/")
+        elif (n := captured_walls(data.decode("utf-8", errors="replace"))) >= CAPTURED_WALLS:
             detail.append(f"{rel} holds {n} walls with a Foundry id and coordinates — a captured map; "
                           "read the installed scene instead")
     return ok() if not detail else bad(detail)
