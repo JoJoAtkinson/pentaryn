@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Fixtures for riders-core.mjs. No dependencies — `node test/core-fixtures.mjs` (a LEGACY suite of test/run.mjs).
+ * Fixtures for riders-core.mjs. No dependencies — `node test/core-fixtures.test.mjs`.
  *
  * Nothing Foundry is stubbed: importing the core bare is itself the proof that it stays pure.
- * Synthetic fixtures only (test/ is published with the module).
+ * Synthetic fixtures only (the repo is public).
  */
 
 const core = await import("../riders-core.mjs");

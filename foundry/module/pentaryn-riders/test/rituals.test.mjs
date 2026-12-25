@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
- * Fixtures for rituals-core.mjs (Ritual Adept). No dependencies — `node test/rituals.mjs`;
- * a LEGACY suite of test/run.mjs (its own process).
+ * Fixtures for rituals-core.mjs (Ritual Adept). No dependencies — `node test/rituals.test.mjs`.
  * Synthetic fixtures only.
  */
 

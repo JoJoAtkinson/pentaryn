@@ -1,6 +1,6 @@
 // The core is imported FIRST and BARE — no Foundry stub installed. If it touched a Foundry
 // global at load, this file would fail before any test ran: that is the purity proof.
-// Ports the 52 legacy checks (test/legacy-core.mjs) and adds finding -38's isScenery edges.
+// Ports the 52 legacy checks (test/legacy-core.test.mjs) and adds finding -38's isScenery edges.
 import * as core from "../portals-core.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";

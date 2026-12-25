@@ -1,5 +1,5 @@
 // Core characterisation added at the checkpoint (guide step 1). The 73 legacy checks stay in
-// core-legacy.mjs (run through LEGACY). Pure: no Foundry globals.
+// core-legacy.test.mjs. Pure: no Foundry globals.
 //
 // - the step-2 oracle: today's isPile / isProp (fixtures/legacy-creatures.mjs, verbatim) over the
 //   flag shapes guide step 2's isItemPile / isAoeHandle must reproduce (transform-creatures-30);

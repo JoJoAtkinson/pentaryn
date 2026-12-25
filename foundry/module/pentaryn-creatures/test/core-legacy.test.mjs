@@ -2,7 +2,7 @@
 /**
  * Fixtures for creatures-core.mjs — `node test/run.mjs`. No dependencies, no Foundry.
  * The import itself is a check: creatures-core.mjs must load with `game`, `canvas` and `foundry` undefined.
- * Synthetic fixtures only: test/ is published with the module and every client can fetch it.
+ * Synthetic fixtures only: the repo is public.
  */
 
 const { MODULE, LIGHT_FLAG, isPlayerCreature, readOurLight, switchedOff, lightUpdate, ownerShouldSee, stripEntries,

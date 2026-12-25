@@ -378,7 +378,7 @@ test("EXT-8 [declared] transform-core.mjs exports MODULE and no `MODULE as MODUL
   assert.equal(typeof C.MODULE, "string", "EXT-8: MODULE through the barrel");
   assert.equal("MODULE_ID" in C, false, "EXT-8: no MODULE_ID alias on the barrel (C12)");
   assert.doesNotMatch(readFileSync(new URL("../transform-core.mjs", import.meta.url), "utf8"), /\bas\s+MODULE_ID\b/, "EXT-8: no aliased re-export");
-  for (const f of ["test/core-legacy.mjs", "test/core.test.mjs", "test/core-split.test.mjs"]) {
+  for (const f of ["test/core-legacy.test.mjs", "test/core.test.mjs", "test/core-split.test.mjs"]) {
     const src = readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
     assert.doesNotMatch(src, /\bMODULE_ID\b/, `${f} uses MODULE, not MODULE_ID`);
   }

@@ -167,7 +167,7 @@ rest hooks, core document hooks and Argon's render hooks (`test/golden/hooks.jso
 ## Extending
 
 - A druid or form rule: the pure decision in `core/wildshape.mjs` (or `core/starry.mjs`) with a row
-  in `test/core-legacy.mjs` or a node:test; the hook in `wildshape.mjs` / `starry.mjs`; the work on
+  in `test/core-legacy.test.mjs` or a node:test; the hook in `wildshape.mjs` / `starry.mjs`; the work on
   documents in `wildshape-adapter.mjs` / `starry-adapter.mjs`.
 - A HUD element: a planner in `core/hud.mjs` (like `planBonusBar`), the component in
   `form-picker.mjs`, the composition in `hud-panels.mjs`. Argon's private state only through
@@ -219,7 +219,7 @@ rest hooks, core document hooks and Argon's render hooks (`test/golden/hooks.jso
 ## Tests
 
 `node test/run.mjs` from this folder: every `test/*.test.mjs` (node:test, one process per file, the
-kit's Foundry stub plus `test/fixtures/world.mjs`) and the legacy core suite `test/core-legacy.mjs`.
+kit's Foundry stub plus `test/fixtures/world.mjs`) and the legacy core suite `test/core-legacy.test.mjs`.
 One file: `node --test test/api.test.mjs`; its goldens: `GOLDEN_UPDATE=1 node --test test/api.test.mjs`
 (never the whole suite). `test/fixtures/legacy-*.mjs` are the checkpoint's verbatim oracles.
 

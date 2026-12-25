@@ -1,8 +1,8 @@
 /**
  * The journal glue's stand-in world (guide step 1.5): the active GM (`gmUser0000000001`), a second GM
  * who is not the active one, two players, an empty `game.journal` and `game.folders`, JournalEntry and
- * Folder create stubs that log to `F.calls`, and lang/en.json loaded. Synthetic only — this folder is
- * served to every client.
+ * Folder create stubs that log to `F.calls`, and lang/en.json loaded. Synthetic only — the repo is
+ * public.
  */
 
 import { readFileSync } from "node:fs";

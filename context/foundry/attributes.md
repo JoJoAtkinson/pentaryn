@@ -961,7 +961,7 @@ re-shaping the world is an authoring act. In each row, **`missing` is the reliab
 old ancestor *and* any independent membership (an unparented illness), so read it before
 unlinking anything in it.
 
-After changing the module's attribute code: `node test/known.mjs` in
+After changing the module's attribute code: `node test/known.test.mjs` in
 `foundry/module/pentaryn-ties`, then `make foundry-ties-sync` from the repo root.
 
 ---

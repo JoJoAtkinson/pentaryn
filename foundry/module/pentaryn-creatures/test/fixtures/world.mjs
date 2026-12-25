@@ -2,7 +2,7 @@
  * The creatures test world: a GM, two players, three scenes, a Token placeable class with an
  * `isVisible` getter, a DOM, a recording canvas and a recording `updateEmbeddedDocuments`.
  *
- * Synthetic data only (test/ ships with the module).
+ * Synthetic data only (the repo is public).
  *
  * Actors (player = Rook, PLAYER):
  *   aPC      character, Rook's own character (user.character)

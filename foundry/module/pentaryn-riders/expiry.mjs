@@ -3,7 +3,7 @@
  * ===================================================================================
  *
  * FEATURE: install(reg, ctx) / uninstall(), plus `configure()` for the entry's `init`. The rules are
- * pure in table-core.mjs (`selfEffectExpiry`, `sourceActorFor`; fixtures in test/table.mjs).
+ * pure in table-core.mjs (`selfEffectExpiry`, `sourceActorFor`; fixtures in test/table.test.mjs).
  *
  * 1. Expired effects vanish (triage C4, Joe 2026-11-07: "they're expired, no point keeping them").
  *    Core's `CONFIG.ActiveEffect.expiryAction` is `"update"`: the registry marks an expired effect

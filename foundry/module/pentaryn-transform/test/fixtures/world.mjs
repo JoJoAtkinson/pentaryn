@@ -4,7 +4,7 @@
  * operators, `Actor`/`ChatMessage` globals, TextEditor and DialogV2, `game.time`, combats, the
  * tooltip manager, `user.can`, dnd5e's allowPolymorphing setting — and a dnd5e-shaped druid.
  *
- * Synthetic data only (test/ ships with the module). Shapes follow a level-12 Circle of the Stars
+ * Synthetic data only (the repo is public). Shapes follow a level-12 Circle of the Stars
  * druid and dnd5e 6.0.6: activities are a prepared Collection on live items and plain objects in
  * `toObject()`; transformInto fires dnd5e.transformActor for a linked actor only; revertOriginalForm
  * fires dnd5e.revertOriginalForm first.

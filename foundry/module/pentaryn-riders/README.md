@@ -239,7 +239,7 @@ Nothing in Argon's files is edited.
 ## Extending
 
 **A damage or healing rider** is a `RULES` row in `riders-core.mjs` plus a fixture in
-`test/core-fixtures.mjs`: `match` (`identifiers`, `sources`, `names`), optional `types`, `when`
+`test/core-fixtures.test.mjs`: `match` (`identifiers`, `sources`, `names`), optional `types`, `when`
 (`spell`, `cantrip`, `classIdentifier`, `rolls`: `"damage"` / `"healing"`, `rollTypes`), and
 `effect` (`dieModifier` such as `"min2"`, `bonus`: an ability key, `once: "casting"`,
 `ignoreResistance`, `unlessCarried`).
@@ -260,7 +260,7 @@ or `"damage"`, the activity type), `base` at `baseLevel`, one more per level abo
 **Something a long rest offers** (Portent, when a Diviner arrives) is a `REST_RULES` row in
 `riders-core.mjs`: `key`, `label`, `match` (as RULES) or `when: { preparedCaster: true }`, and an
 `action` the card draws (`"omen"`, `"spellView"`, or a new one wired in `rest.mjs`'s render), plus a
-check in `test/core-fixtures.mjs` and a row test in `test/rest.test.mjs`.
+check in `test/core-fixtures.test.mjs` and a row test in `test/rest.test.mjs`.
 
 **A pick-one benefit** (choose one of N, change it later): one passive (`transfer`) effect per
 benefit on the feature item, each with `flags.pentaryn-riders.choice = { group: "<name>", max }`;
@@ -376,8 +376,8 @@ button; `dnd5e.postUseActivity` runs Arcane Recovery, then Battle Medic, then th
 ## Tests
 
 `node test/run.mjs` from the module folder: every `test/*.test.mjs` (node:test, one process each)
-against a synthetic world (`test/fixtures/world.mjs`), then the `LEGACY` self-running fixture
-suites of the three cores. One golden: `GOLDEN_UPDATE=1 node --test test/<file>.test.mjs`, then read
+against a synthetic world (`test/fixtures/world.mjs`). `core-fixtures`, `rituals` and `table`, the fixture suites
+of the three cores, run themselves: each counts as one test. One golden: `GOLDEN_UPDATE=1 node --test test/<file>.test.mjs`, then read
 the diff. Also `make foundry-riders-check`.
 
 ## Sync

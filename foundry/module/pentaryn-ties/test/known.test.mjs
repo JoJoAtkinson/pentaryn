@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Fixtures for `known-core.mjs`. No dependencies, no Foundry — `node test/known.mjs`.
+ * Fixtures for `known-core.mjs`. No dependencies, no Foundry — `node test/known.test.mjs`.
  *
  * Everything asserted here fails SILENTLY in a running client if it regresses: a junk
  * category quietly becomes the wrong bucket, a duplicate id doubles a row, a `when` of

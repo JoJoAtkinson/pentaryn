@@ -20,7 +20,7 @@
  *   4. absolutizeUuids `@UUID[.x]` is relative to the page it sits on; in the copy it would point
  *                      at the player's own pages, so it is resolved against the source first.
  *
- * ⚠ test/ is copied to the server with the module and served to every client. Fixtures there are
+ * ⚠ test/ is in a public repo. Fixtures there are
  *   synthetic; real campaign text is only ever checked in a live eval.
  */
 

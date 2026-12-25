@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `canReach` — the one reach rule (ties-api.mjs). `node test/reach.mjs`.
+ * `canReach` — the one reach rule (ties-api.mjs). `node test/reach.test.mjs`.
  *
  * It runs on the GM's client, so "a scene this user could be looking at" has to be read off the
  * USER (`viewedScene`), never off the GM's own canvas. The 2026-10 usability run lost a whole

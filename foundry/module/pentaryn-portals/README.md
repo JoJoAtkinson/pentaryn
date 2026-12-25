@@ -237,7 +237,7 @@ pull: a copy of core's private Teleport Token `#getUsersToPull`, `usersToPull` /
 
 ## Tests
 
-`node test/run.mjs` from this folder (one process per `*.test.mjs`, then the legacy core suite).
+`node test/run.mjs` from this folder (one process per `*.test.mjs`, the legacy core suite among them).
 Goldens in `test/golden/`; re-pin one file at a time with `GOLDEN_UPDATE=1 node --test test/<file>.test.mjs`
 and read the diff. Tests reach internals only through `test/fixtures/seams.mjs`.
 

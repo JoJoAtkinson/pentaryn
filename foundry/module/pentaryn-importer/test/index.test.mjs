@@ -29,7 +29,7 @@ test("any iterable of actors (a Foundry Collection yields values) and a custom s
 
 // Micro-benchmark, deterministic half (items-journal-7): count slug reads instead of timing them, so
 // the test never flakes. The old lookup read up to every world actor per entry; the index reads each
-// actor once per run, and picks the same actor for every entry. Wall-clock curve: node test/bench.mjs.
+// actor once per run, and picks the same actor for every entry.
 test("one slug read per world actor per run, not one per actor per entry; same picks as the scan", () => {
   const world = Array.from({ length: 200 }, (_, i) => actor(`w${i}`, i % 3 ? `s${i % 50}` : undefined));
   const entries = Array.from({ length: 40 }, (_, j) => (j % 4 ? `s${j}` : `new${j}`));

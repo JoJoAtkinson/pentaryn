@@ -146,7 +146,7 @@ async function whisperShare(character, subject) {
  * A shared **identification** is a delivered positive identification of that rung on that subject
  * AND stage-1 knowledge of the attribute — whatever was there before, failure included. Those are
  * the two rows the planner reads (`identifiedState`, `failedAttribute`), so the recipient's next
- * Inspect climbs to the child rungs and rolls them; no planner change, fixtured in test/known.mjs.
+ * Inspect climbs to the child rungs and rolls them; no planner change, fixtured in test/known.test.mjs.
  * Children and parents are never written: a share hands over exactly the one thing named. Knowing
  * the attribute does not identify it on any OTHER carrier — they still roll there (at advantage,
  * if the attribute's help scale says so).

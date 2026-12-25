@@ -202,8 +202,8 @@ Import direction is the blueprint's; the exceptions are `test/graph-allow.json`,
 ## Tests
 
 `node test/run.mjs` from this folder (`make foundry-ties-check` runs it with the other gates): every
-`test/*.test.mjs` under `node --test`, then the self-running `test/known.mjs`, `look.mjs` and
-`reach.mjs`. The characterisation goldens in `test/golden/` were frozen at the wave-3 checkpoint; a
+`test/*.test.mjs` under `node --test`. `known`, `look` and `reach` run themselves: each counts as one
+test, however many checks it prints. The characterisation goldens in `test/golden/` were frozen at the wave-3 checkpoint; a
 refactor must leave them unchanged. Synthetic world in `test/fixtures/world.mjs`.
 
 ## Sync

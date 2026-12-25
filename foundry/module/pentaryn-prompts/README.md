@@ -211,7 +211,7 @@ taken off; `force` takes over one left by a tab that went away mid-run. The side
 - **A query:** a manifest row with `query: true` (and `queryName` when it differs from the path);
   `registerQueries` wires it. The fork's `QUERIES` table must name it.
 - **A gather fact:** `scene-adapter.mjs` `sceneItems` → `core/view.mjs` `buildView` →
-  `core/gather-text.mjs` `renderGather`, then `UPDATE_SNAPSHOTS=1 node test/legacy-run.mjs` and read
+  `core/gather-text.mjs` `renderGather`, then `UPDATE_SNAPSHOTS=1 node test/legacy-run.test.mjs` and read
   the snapshot diff.
 - **Pure code** goes in `core/` (a file per concern) and, when other files import it by the old name,
   re-exported from `geometry-core.mjs` (public names only).
@@ -245,7 +245,7 @@ taken off; `force` takes over one left by a tab that went away mid-run. The side
 ## Tests
 
 `node test/run.mjs`: every `test/*.test.mjs` (node:test) and the legacy core suite
-`test/legacy-run.mjs` (snapshots in `test/snapshots/`; `UPDATE_SNAPSHOTS=1` rewrites them — read the
+`test/legacy-run.test.mjs` (snapshots in `test/snapshots/`; `UPDATE_SNAPSHOTS=1` rewrites them — read the
 diff). Goldens live in `test/golden/`; `GOLDEN_UPDATE=1 node --test test/<file>.test.mjs` rewrites one
 file's. `FOUNDRY_MCP_FORK=<fork checkout>` turns on the fork checks in `contract.test.mjs`,
 `bridge-ctx.test.mjs` and `recharge-parity.test.mjs`. `test/scenarios.mjs` builds

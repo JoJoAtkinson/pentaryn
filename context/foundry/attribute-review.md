@@ -120,7 +120,7 @@ return A.list().sort((a, b) => (b.modifiedAt ?? 0) - (a.modifiedAt ?? 0)).slice(
 - Code: [`review-ui.mjs`](../../foundry/module/pentaryn-ties/review-ui.mjs) (panel),
   `attributes.mjs` (`commitNow`, `serial`, `reviewedLoreUpdate`, selection), `known-core.mjs`
   (`reviewState`, `sortForReview`, `changedFields`, `snapshotOf`/`clampSnapshot`, `readSelection` —
-  fixtured in `test/known.mjs`).
+  fixtured in `test/known.test.mjs`).
 
 
 ## Global vs Personal filter

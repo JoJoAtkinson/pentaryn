@@ -1,5 +1,5 @@
 /**
- * Ritual Adept, pure half (no Foundry globals; `node test/rituals.mjs` imports it bare).
+ * Ritual Adept, pure half (no Foundry globals; `node test/rituals.test.mjs` imports it bare).
  *
  * 2024 PHB, Wizard 1 — Ritual Adept: "You can cast any spell as a Ritual if that spell has the
  * Ritual tag and the spell is in your spellbook. You needn't have the spell prepared, but you

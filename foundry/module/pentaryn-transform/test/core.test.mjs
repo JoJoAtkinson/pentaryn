@@ -3,7 +3,7 @@
 //
 // Checkpoint (wave 4): the export list and constants of today's transform-core.mjs, plus the
 // verbatim oracles (test/fixtures/legacy-*.mjs) pinned over their tables, so guide step 3's seams
-// are proved against the code as it is now. The 155 legacy checks stay in core-legacy.mjs.
+// are proved against the code as it is now. The 155 legacy checks stay in core-legacy.test.mjs.
 import * as core from "../transform-core.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
