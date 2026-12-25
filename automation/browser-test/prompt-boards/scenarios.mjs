@@ -6,15 +6,15 @@
  * Never touches a campaign scene; never activates a scene. Everything it makes is flagged
  * `flags.pentaryn-prompts.scratch` so `cleanup()` can find it again.
  *
- * Run from the GM client (eval-js), after the module is installed:
- *   const S = await import("/modules/pentaryn-prompts/test/scenarios.mjs");
+ * Runs in the GM client. test/ is not installed, so `node body.mjs "<calls>"` prints the eval-js body
+ * that carries this file and the fixtures (README.md):
  *   await S.build();                       // both scenes
  *   await game.pentaryn.prompts.gather({scenes: ["ZZ Prompt Test 1"]});
  *   await S.setDoor("ZZ Prompt Test 2", false);   // close the kitchen door, regather
  *   await S.cleanup();                     // scenes, actors, journals
  */
 
-import * as F from "./fixtures.mjs";
+import * as F from "../../../foundry/module/pentaryn-prompts/test/fixtures.mjs";
 
 const MODULE = "pentaryn-prompts";
 const G = 150;
