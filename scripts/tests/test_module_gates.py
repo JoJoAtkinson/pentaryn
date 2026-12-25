@@ -7,6 +7,7 @@ vendor / conformance gates add. Synthetic modules in tmp_path, never the real on
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 
@@ -121,6 +122,27 @@ def test_node_test_capture_keeps_stdout_clean(tmp_path, capsys):
     assert capsys.readouterr().out == ""
     assert res.ok is False and res.counts["returncode"] == 3
     assert "suite says hi" in "\n".join(res.problems)
+
+
+def test_node_test_prints_the_seconds_and_only_warns_when_slow(tmp_path, monkeypatch, capsys):
+    if not modules._node_available():
+        pytest.skip("node not installed")
+    root = _module(tmp_path, {"main.mjs": "export {};\n", "test/run.mjs": "process.exit(0);\n"})
+    spec = TmpSpec(root, check=("node-test",))
+    assert modules._check_node_test(spec) == 0
+    said = capsys.readouterr().out
+    assert re.search(r"✓ .* suite passed in \d+\.\d s", said) and "slow" not in said
+    monkeypatch.setattr(modules, "SLOW_SUITE_SECONDS", -1)
+    res = modules._gate_node_test(spec, capture=True)
+    assert res.ok and res.counts["seconds"] >= 0 and "slow" in res.notes[0]
+    assert modules._check_node_test(spec) == 0 and "slow" in capsys.readouterr().out
+
+
+def test_a_failing_suite_keeps_its_exit_code(tmp_path):
+    if not modules._node_available():
+        pytest.skip("node not installed")
+    root = _module(tmp_path, {"main.mjs": "export {};\n", "test/run.mjs": "process.exit(3);\n"})
+    assert modules._check_node_test(TmpSpec(root, check=("node-test",))) == 3
 
 
 # ── vendor gate ───────────────────────────────────────────────────────────────

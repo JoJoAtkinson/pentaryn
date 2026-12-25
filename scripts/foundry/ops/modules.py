@@ -33,6 +33,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -374,8 +375,12 @@ def _check_i18n(spec: cfg.ModuleSpec) -> int:
     return _emit(res)
 
 
+#: a quick suite slower than this gets a warning, never a failure: BOSS is often busy
+SLOW_SUITE_SECONDS = 60
+
+
 def _gate_node_test(spec: cfg.ModuleSpec, *, capture: bool = False) -> GateResult:
-    """Run the module's own suite (node, no Foundry needed).
+    """Run the module's own suite (node, no Foundry needed), and time it.
 
     Streams the suite to the terminal, or — `capture=True`, for `--json` — keeps its
     output off stdout and puts the tail of it in `problems` when it fails."""
@@ -387,6 +392,7 @@ def _gate_node_test(spec: cfg.ModuleSpec, *, capture: bool = False) -> GateResul
     # `node test/run.mjs` from the module folder, exactly as a person runs it: a suite
     # that resolves fixtures against the cwd must not pass or fail by where make ran.
     cmd = [_node(), "test/run.mjs"]
+    started = time.monotonic()
     if capture:
         proc = subprocess.run(cmd, cwd=spec.src, capture_output=True, text=True, env=host.node_env())
         tail = (proc.stdout + proc.stderr).rstrip("\n").splitlines()[-40:]
@@ -397,17 +403,19 @@ def _gate_node_test(spec: cfg.ModuleSpec, *, capture: bool = False) -> GateResul
         sys.stdout.flush()
         rc = subprocess.run(cmd, cwd=spec.src, env=host.node_env()).returncode
         tail = []
+    seconds = round(time.monotonic() - started, 1)
     ok = rc == 0
+    notes = [f"slow: over {SLOW_SUITE_SECONDS} s — test/ is the quick suite; heavier work is a rig, "
+             "test/rigs/<name>/ (a warning only)"] if seconds > SLOW_SUITE_SECONDS else []
     return GateResult("node-test", ok,
-                      f"{spec.name} suite {'passed' if ok else f'failed (exit {rc})'}",
-                      problems=[] if ok else tail, counts={"returncode": rc})
+                      f"{spec.name} suite {'passed' if ok else f'failed (exit {rc})'} in {seconds} s",
+                      problems=[] if ok else tail, notes=notes, counts={"returncode": rc, "seconds": seconds})
 
 
 def _check_node_test(spec: cfg.ModuleSpec) -> int:
     res = _gate_node_test(spec)
-    if res.counts.get("returncode") is not None:
-        return res.counts["returncode"]    # the suite has already spoken for itself
-    return _emit(res)
+    _emit(res)
+    return res.counts.get("returncode", OK if res.ok else FAIL)    # the suite's own exit code, when it ran
 
 
 # ── blueprint gates (W3): vendored kit identity, conformance ─────────────────

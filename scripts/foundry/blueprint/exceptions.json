@@ -99,6 +99,14 @@
         "match": [
           "^stop\\.mjs:\\d+ hand-written CONFIG\\.queries assignment$"
         ]
+      },
+      "C43": {
+        "reason": "TEMPORARY, remove with the migration: movement still carries the run.mjs from before the test layout standard (an empty LEGACY list; it runs the same suite). Its rebuilt version is on its own branch and moves to the layout there, so its files stay untouched until then",
+        "decision": "test-layout-standard-2026-12.md, step 3 (Joe approved the standard 2026-12-25): movement migrates on its own branch",
+        "until": "pentaryn-movement takes the template's test/run.mjs — delete this row in that commit (the gate fails on it as stale otherwise)",
+        "match": [
+          "^test/run\\.mjs is not the template's file"
+        ]
       }
     }
   }
