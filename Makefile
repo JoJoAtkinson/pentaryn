@@ -46,6 +46,7 @@ help:
 	@echo "    make foundry-<m>-check prove one module (parse, imports, i18n, tests, kit, conformance)"
 	@echo "    make foundry-<m>-sync  check, then install it into Foundry's Data/modules"
 	@echo "      <m>: $(filter-out $(RETIRED_MODULES),$(MODULE_NAMES))   (importer: -check only; install with foundry-importer-install$(RETIRED_NOTE))"
+	@echo "    make foundry-<m>-rig RIG=<name> [ARGS=...]  a module's heavier tests (test/rigs/<name>/), by hand"
 	@echo "    make foundry-modules-check  every module, keeps going (JSON=1 for --json)"
 	@echo ""
 	@echo "  Building modules (context/foundry/addon-blueprint.md)"
@@ -307,6 +308,15 @@ foundry-bundles-gc:
 # an unregistered name). Pattern targets cannot be .PHONY, and need not be.
 foundry-%-check: ; @$(OPS) module-check $*
 foundry-%-sync:  ; @$(OPS) module-sync $*
+# A module's rig: tests too heavy for its quick suite, in test/rigs/<name>/ (its README.md says what it
+# proves and needs). Run by hand, from the module's folder: make foundry-<m>-rig RIG=<name> ARGS="..."
+foundry-%-rig:
+	@$(if $(RIG),,$(error RIG=<name> is required: a folder in foundry/module/pentaryn-$*/test/rigs/))
+	@cd $(ROOT) && test -f "foundry/module/pentaryn-$*/test/rigs/$(RIG)/run.mjs" \
+	  || { echo "✗ no foundry/module/pentaryn-$*/test/rigs/$(RIG)/run.mjs" >&2; exit 1; }
+	@cd $(ROOT) && node="$$($(PY) -c 'from scripts.foundry import host; print(host.node())')" \
+	  && app="$${FOUNDRY_APP_ROOT:-$$($(PY) -c 'from scripts.foundry import host; print(host.foundry_app_root())')}" \
+	  && cd "foundry/module/pentaryn-$*" && FOUNDRY_APP_ROOT="$$app" "$$node" "test/rigs/$(RIG)/run.mjs" $(ARGS)
 
 .PHONY: foundry-movement-sim
 # pentaryn-movement's real cores (file-core, sequence-core, the pathfind-core A*) in a Node simulator (virtual clients, a
@@ -351,7 +361,7 @@ MAKEFLAGS_NO_VARS = $(subst $(MAKEOVERRIDES),,$(MAKEFLAGS))
 MAKE_SHORT_FLAGS = $(filter-out -%,$(firstword $(MAKEFLAGS_NO_VARS))) $(filter-out --% -I% -W% -O%,$(filter -%,$(MAKEFLAGS_NO_VARS)))
 INDEX_CHECK = $(if $(or $(CHECK),$(findstring L,$(MAKE_SHORT_FLAGS))),--check,)
 foundry-module-index: ; @$(OPS) module-index $(INDEX_CHECK)
-# Score against rules C01–C62: every module, or M=<short>; MD=1 for the markdown table.
+# Score against rules C01–C63: every module, or M=<short>; MD=1 for the markdown table.
 foundry-conformance: ; @$(OPS) module-conformance $(if $(M),--module $(M),) $(if $(MD),--markdown,)
 
 # ─── Auto-update (Saturdays 04:06, watchdog 06:12) ──────────────────────

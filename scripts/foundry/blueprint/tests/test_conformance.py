@@ -1358,3 +1358,106 @@ def test_pyb_e4_c38_names_a_sibling_with_a_non_string_or_shared_id(tmp_path):
     c38 = next(r for r in conformance.score_dir(one)["results"] if r["id"] == "C38")
     assert c38["status"] == "fail", c38
     assert c38["detail"] == ["pone- also declared by pentaryn-two (two-a/), pentaryn-two (two-b/)"], c38
+
+
+# ── the test layout: C13, C43, C63 (test layout standard, 2026-12) ────────────────────────────
+
+RUN = conformance.RUN_TEMPLATE.read_text(encoding="utf-8")
+
+
+def _rule(d: Path, rid: str) -> dict:
+    return next(r for r in conformance.score_dir(d)["results"] if r["id"] == rid)
+
+
+def test_c13_allows_a_rig_s_own_readme_and_no_other_md(tmp_path):
+    d = _tiny(tmp_path, files={"README.md": "", "CHANGELOG.md": "", "test/rigs/table/README.md": "# table\n"})
+    assert _rule(d, "C13")["status"] == "pass"
+    write(d, {"test/rigs/table/notes/README.md": "", "test/rigs/README.md": "", "test/rigs/table/NOTES.md": "",
+              "test/README.md": "", "test/table/Notes.MD": ""})
+    r = _rule(d, "C13")
+    assert r["status"] == "fail" and r["detail"] == [
+        "move to context/plans/: test/README.md, test/rigs/README.md, test/rigs/table/NOTES.md, "
+        "test/rigs/table/notes/README.md, test/table/Notes.MD"]
+
+
+def test_c43_run_mjs_is_the_template_s_file(tmp_path):
+    d = _tiny(tmp_path, files={"test/run.mjs": RUN})
+    assert _rule(d, "C43")["status"] == "pass"
+    write(d, {"test/run.mjs": RUN + "// mine\n"})
+    r = _rule(d, "C43")
+    assert r["status"] == "fail" and r["detail"][0].startswith("test/run.mjs is not the template's file")
+
+
+@pytest.mark.parametrize("rel,code,clean", [
+    ("test/old.mjs", "process.exit(1);\n", False),
+    ("test/old.mjs", "process.exitCode = 1;\n", False),
+    ("test/sub/bench.mjs", "const n = process.argv[2];\n", False),
+    ("test/old.mjs", "import { exit } from 'node:process';\nexit(1);\n", False),
+    ("test/old.mjs", "import { test } from 'node:test';\ntest('never run', () => {});\n", False),
+    ("test/old.test.js", "", False),
+    ("test/tool.py", "", False),
+    ("test/rigs-notes.sh", "", False),
+    ("test/fixtures/fake.js", "", True),
+    ("test/helper.mjs", "export const env = process.env;  // never process.exit here\n", True),
+    ("test/old.test.mjs", "process.exit(1);\n", True),
+    ("test/kit/harness.mjs", "process.exit(1);\n", True),
+    ("test/fixtures/probe.mjs", "process.argv;\n", True),
+])
+def test_c43_only_test_files_run_themselves(tmp_path, rel, code, clean):
+    r = _rule(_tiny(tmp_path, files={"test/run.mjs": RUN, rel: code}), "C43")
+    assert (r["status"] == "pass") is clean, r
+    assert clean or rel in r["detail"][0]
+
+
+def test_c43_a_rig_is_a_folder_with_a_readme_and_a_run_mjs(tmp_path):
+    d = _tiny(tmp_path, files={"test/run.mjs": RUN, "test/rigs/table/README.md": "# t\n",
+                               "test/rigs/table/run.mjs": "process.exit(process.argv.length);\n",
+                               "test/rigs/table/tool.mjs": "process.argv;\n"})
+    assert _rule(d, "C43")["status"] == "pass"
+    write(d, {"test/rigs/loose.mjs": "", "test/rigs/bare/x.mjs": ""})
+    assert _rule(d, "C43")["detail"] == ["test/rigs/bare/ has no README.md", "test/rigs/bare/ has no run.mjs",
+                                         "test/rigs/loose.mjs lies loose in test/rigs/ — a rig is a folder"]
+
+
+def _walls(n: int) -> list[dict]:
+    return [{"_id": f"Wall{i:012d}", "c": [i, 0, i, 100.5], "threshold": {"light": None}, "flags": {}} for i in range(n)]
+
+
+WALL_SHAPES = {
+    "scene.json": lambda ws: json.dumps({"_id": "Scene00000000001", "walls": ws}),
+    "pretty.json": lambda ws: json.dumps(ws, indent=2),
+    "literal.mjs": lambda ws: "export const W = [" + ",".join(
+        f"{{ c: [{', '.join(map(str, w['c']))}], door: 0, id: '{w['_id']}' }}" for w in ws) + "];\n",
+    "keyed.json": lambda ws: json.dumps({w["_id"]: {"c": w["c"]} for w in ws}),
+    "rows.json": lambda ws: json.dumps([[w["_id"], *w["c"]] for w in ws]),
+}
+
+
+@pytest.mark.parametrize("name", sorted(WALL_SHAPES))
+def test_c63_fails_a_captured_map_at_50_walls(tmp_path, name):
+    rel = f"test/fixtures/{name}"
+    d = _tiny(tmp_path, files={rel: WALL_SHAPES[name](_walls(50))})
+    r = _rule(d, "C63")
+    assert r["status"] == "fail" and r["detail"][0].startswith(f"{rel} holds 50 walls"), r
+    write(d, {rel: WALL_SHAPES[name](_walls(49))})
+    assert _rule(d, "C63")["status"] == "pass"
+
+
+def test_c63_lets_generated_walls_through_and_fails_a_picture(tmp_path):
+    made = json.dumps([{"c": [i, 0, i, 9]} for i in range(300)])     # no Foundry ids: a drawn maze
+    d = _tiny(tmp_path, files={"test/fixtures/maze.json": made, "assets/icon.svg": "<svg/>"})
+    assert _rule(d, "C63")["status"] == "pass"
+    write(d, {"test/rigs/extreme/README.md": "", "test/rigs/extreme/run.mjs": "", "test/rigs/extreme/maze.PNG": "x"})
+    r = _rule(d, "C63")
+    assert r["status"] == "fail" and r["detail"][0].startswith("test/rigs/extreme/maze.PNG is a picture")
+
+
+@pytest.mark.parametrize("name,data", [
+    ("map", b"\x89PNG\r\n\x1a\n" + b"x" * 9),
+    ("map.bin", b"RIFF\x00\x01\x02\x03WEBPVP8 "),
+    ("map.mjs", b'export const M = "data:image/webp;base64,' + b"A" * 300 + b'";\n'),
+])
+def test_c63_fails_a_picture_under_another_name_or_pasted_in(tmp_path, name, data):
+    d = _tiny(tmp_path, files={"test/fixtures/x.json": "{}"})
+    (d / "test" / "fixtures" / name).write_bytes(data)
+    assert _rule(d, "C63")["status"] == "fail"

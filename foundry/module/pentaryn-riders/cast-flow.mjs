@@ -2,7 +2,7 @@
  * Cast-flow fixes from the sorcerer re-run (usability Area 5 re-run).
  * ===================================================================
  *
- * FEATURE: install(reg, ctx) / uninstall(). Pure helpers in table-core.mjs (`node test/table.mjs`).
+ * FEATURE: install(reg, ctx) / uninstall(). Pure helpers in table-core.mjs (`node test/table.test.mjs`).
  * The two SummonActivity wraps of parts 3 and 5 are in patches.mjs (installed at `ready`).
  *
  * 1. A summon keeps the sidebar where it was and says how to place (S13). The first cast of a

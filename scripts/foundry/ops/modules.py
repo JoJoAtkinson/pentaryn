@@ -33,13 +33,14 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from . import config as cfg, jsscan
 from .. import host
-from .digest import SYNC_STAMP, tree_digest  # noqa: F401 — re-exported for callers and tests
+from .digest import NOT_INSTALLED, SYNC_STAMP, tree_digest  # noqa: F401 — re-exported for callers and tests
 from .out import FAIL, OK, append_jsonl, event, now_iso, say as _say
 
 try:
@@ -374,8 +375,12 @@ def _check_i18n(spec: cfg.ModuleSpec) -> int:
     return _emit(res)
 
 
+#: a quick suite slower than this gets a warning, never a failure: BOSS is often busy
+SLOW_SUITE_SECONDS = 60
+
+
 def _gate_node_test(spec: cfg.ModuleSpec, *, capture: bool = False) -> GateResult:
-    """Run the module's own suite (node, no Foundry needed).
+    """Run the module's own suite (node, no Foundry needed), and time it.
 
     Streams the suite to the terminal, or — `capture=True`, for `--json` — keeps its
     output off stdout and puts the tail of it in `problems` when it fails."""
@@ -387,6 +392,7 @@ def _gate_node_test(spec: cfg.ModuleSpec, *, capture: bool = False) -> GateResul
     # `node test/run.mjs` from the module folder, exactly as a person runs it: a suite
     # that resolves fixtures against the cwd must not pass or fail by where make ran.
     cmd = [_node(), "test/run.mjs"]
+    started = time.monotonic()
     if capture:
         proc = subprocess.run(cmd, cwd=spec.src, capture_output=True, text=True, env=host.node_env())
         tail = (proc.stdout + proc.stderr).rstrip("\n").splitlines()[-40:]
@@ -397,17 +403,19 @@ def _gate_node_test(spec: cfg.ModuleSpec, *, capture: bool = False) -> GateResul
         sys.stdout.flush()
         rc = subprocess.run(cmd, cwd=spec.src, env=host.node_env()).returncode
         tail = []
+    seconds = round(time.monotonic() - started, 1)
     ok = rc == 0
+    notes = [f"slow: over {SLOW_SUITE_SECONDS} s — test/ is the quick suite; heavier work is a rig, "
+             "test/rigs/<name>/ (a warning only)"] if seconds > SLOW_SUITE_SECONDS else []
     return GateResult("node-test", ok,
-                      f"{spec.name} suite {'passed' if ok else f'failed (exit {rc})'}",
-                      problems=[] if ok else tail, counts={"returncode": rc})
+                      f"{spec.name} suite {'passed' if ok else f'failed (exit {rc})'} in {seconds} s",
+                      problems=[] if ok else tail, notes=notes, counts={"returncode": rc, "seconds": seconds})
 
 
 def _check_node_test(spec: cfg.ModuleSpec) -> int:
     res = _gate_node_test(spec)
-    if res.counts.get("returncode") is not None:
-        return res.counts["returncode"]    # the suite has already spoken for itself
-    return _emit(res)
+    _emit(res)
+    return res.counts.get("returncode", OK if res.ok else FAIL)    # the suite's own exit code, when it ran
 
 
 # ── blueprint gates (W3): vendored kit identity, conformance ─────────────────
@@ -620,11 +628,12 @@ def install(src: Path, dst: Path, *, cmd: str = "module-sync") -> dict:
     `dst` is `<Data>/modules/<id>`. The copy is built in `<Data>/../.pentaryn-sync/<id>.new` (derived
     from `dst`, so a test's tmp tree never reaches the real FoundryVTT folder); only a complete copy is
     swapped in: the old `dst` is renamed aside to `<name>.old`, the new one renamed into place, the
-    old one removed. A copy that fails leaves `dst` exactly as it was; a swap that fails (or is
+    old one removed. The module's top-level `test/` is not copied (`NOT_INSTALLED`): nothing in play
+    uses it, and Data/modules is served over HTTP. A copy that fails leaves `dst` exactly as it was; a swap that fails (or is
     interrupted) puts the old one back. A run killed between the two renames (SIGKILL, power loss)
     leaves `dst` missing with the good install in `<name>.old`: the next run renames it back before
     anything else, then clears the leftovers, so a failing copy there still leaves it serving. The
-    installed tree is the one `rmtree` + `copytree` produced, plus the stamp.
+    installed tree is the one `rmtree` + `copytree` produced, less `test/`, plus the stamp.
 
     The stamp (`SYNC_STAMP`: module, version, digest, git, dirty, synced_at) is written into the copy
     before the swap; after it, one line goes to `foundry/logs/ops-YYYY-MM.jsonl` with `cmd`
@@ -666,7 +675,8 @@ def _install_locked(src: Path, dst: Path, staging: Path, cmd: str) -> dict:
     for leftover in (new, old):
         _remove(leftover)
     try:
-        shutil.copytree(src, new)
+        shutil.copytree(src, new, ignore=lambda folder, names: [
+            n for n in names if n in NOT_INSTALLED and Path(folder) == src])
         record = _stamp(src, new)
         (new / SYNC_STAMP).write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     except BaseException:

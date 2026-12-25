@@ -133,8 +133,8 @@ window is one branch in `sources-adapter.mjs` (`targetFor`, and `rawTargetOf` fo
   moving any pages you want to keep.
 - **Items from piles:** if the item is later taken, the player's copy stays and its "the original" link
   goes stale.
-- **Fixtures must be synthetic:** `test/` is published with the module and every client can fetch it; a
-  real readable pasted into a fixture would publish its GM secrets.
+- **Fixtures must be synthetic:** the repo is public; a real
+  readable pasted into a fixture would publish its GM secrets.
 
 ## Files
 

@@ -1,5 +1,5 @@
-// combat-core.mjs characterisation (guide S1, core.test). The 320+ rule fixtures stay in the LEGACY
-// suite core-fixtures.mjs; this file pins what the refactor must keep: the core imports bare (no
+// combat-core.mjs characterisation (guide S1, core.test). The 320+ rule fixtures stay in
+// core-fixtures.test.mjs; this file pins what the refactor must keep: the core imports bare (no
 // Foundry global), its export surface (81 names, combat-riders-20), which exports are frozen tables
 // (S7's buildApi deep-freezes `core`), the module version, and the rows the legacy suite never reached.
 import { test } from "node:test";

@@ -16,7 +16,7 @@
  * (test/golden/known-core-exports.json) so a macro importing it never loses a name.
  *
  * This path is kept because it is documented: `context/foundry/attributes.md` and console macros
- * `import("/modules/pentaryn-ties/known-core.mjs")`, and test/known.mjs imports it bare.
+ * `import("/modules/pentaryn-ties/known-core.mjs")`, and test/known.test.mjs imports it bare.
  *
  * **Nothing under core/ may touch a Foundry global**, and core files import only core files.
  */

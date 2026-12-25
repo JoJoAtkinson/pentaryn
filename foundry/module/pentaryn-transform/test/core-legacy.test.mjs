@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Fixtures for transform-core.mjs. No dependencies — `node test/core-legacy.mjs` (test/run.mjs runs it as LEGACY).
+ * Fixtures for transform-core.mjs. No dependencies — `node test/core-legacy.test.mjs`.
  *
  * Nothing Foundry is stubbed: importing the core bare is itself the proof that it stays pure.
- * Synthetic fixtures only (test/ is published with the module); their shapes follow a level-12
+ * Synthetic fixtures only (the repo is public); their shapes follow a level-12
  * Circle of the Stars druid and the Monster Manual beasts as dnd5e 6.0 stores them (speeds under
  * movement.speeds, condition effects typed "condition" with system.level, structured system.origin).
  */

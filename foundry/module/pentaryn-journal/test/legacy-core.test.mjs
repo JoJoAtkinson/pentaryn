@@ -4,9 +4,8 @@
  *
  * Nothing Foundry is stubbed: importing the core bare is itself the proof that it stays pure.
  *
- * ⚠ SYNTHETIC FIXTURES ONLY. module-sync copies this folder to the server, where it is served to
- *   every client at /modules/pentaryn-journal/test/run.mjs. A real readable pasted in here would
- *   publish its GM secret to the players. Real pages are checked only by a live eval.
+ * ⚠ SYNTHETIC FIXTURES ONLY. This repo is public: a real readable pasted in here would publish
+ *   its GM secret. Real pages are checked only by a live eval.
  */
 
 const core = await import("../journal-core.mjs");

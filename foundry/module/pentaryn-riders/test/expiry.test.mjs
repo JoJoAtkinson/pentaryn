@@ -1,4 +1,4 @@
-// expiry.mjs on a client (the pure rules are in the LEGACY suite test/table.mjs, checks 45–52 and 57–60):
+// expiry.mjs on a client (the pure rules are in the fixture suite test/table.test.mjs, checks 45–52 and 57–60):
 // 1 CONFIG.ActiveEffect.expiryAction = "delete" at init (triage C4, Joe 2026-11-07), restored by
 //   uninstall(); 2 the preCreateActiveEffect guard (triage C3, narrowed): a self-cast reaction's
 //   plain turnStart becomes dnd5e's sourceStart, with a null duration value, on the CREATING client

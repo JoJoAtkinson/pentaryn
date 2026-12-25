@@ -5,7 +5,7 @@
 // the omen's name and never greyed; only a per-activity split greys the other) and the activity choice; a Cosmic Omen used with no
 // omen (or the wrong one) rolls it / is redirected; the stars are read once a day and the omen flag's
 // updateItem redraws the rendered cards on every client. Before this feature none of the six hooks was
-// registered (the pure table is in test/core-fixtures.mjs, checks 4–9d).
+// registered (the pure table is in test/core-fixtures.test.mjs, checks 4–9d).
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { makeDoc } from "./kit/foundry-stub.mjs";

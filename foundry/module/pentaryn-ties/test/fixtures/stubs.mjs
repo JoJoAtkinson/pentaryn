@@ -1,5 +1,5 @@
 /**
- * The stub world the legacy look suite (test/look.mjs) runs on — moved here verbatim (guide S1) so
+ * The stub world the legacy look suite (test/look.test.mjs) runs on — moved here verbatim (guide S1) so
  * S10 can change how it reads lang/en.json in one place. Importing this installs `game`, `foundry`,
  * `Hooks`, `CONFIG`, `ui` and `canvas` on globalThis; `W.actors` and `W.registry` are what the stub
  * `game` reads, reassigned by the suite per case.

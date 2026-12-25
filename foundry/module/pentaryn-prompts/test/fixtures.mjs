@@ -1,7 +1,6 @@
 /**
  * Pure fixtures for the node suite: the two scenario boards of the plan (§8.2) as plain data.
- * Grid 100 px = 5 ft, no padding (sceneX = sceneY = 0). Synthetic only — test/ ships with the
- * module and any client can fetch it.
+ * Grid 100 px = 5 ft, no padding (sceneX = sceneY = 0). Synthetic only — the repo is public.
  */
 
 import { SIZE_BY_KEY, makeRel, testPoints, DIR, DOOR, DOOR_STATE, SENSE } from "../geometry-core.mjs";

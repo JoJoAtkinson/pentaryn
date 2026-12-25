@@ -1,4 +1,4 @@
-// cast-flow.mjs on a client (pure halves in the LEGACY suite test/table.mjs): 1 the summon sidebar
+// cast-flow.mjs on a client (pure halves in the fixture suite test/table.test.mjs): 1 the summon sidebar
 // keep, 2 the restore-slot default, 3 the self-only stale-target drop and the Place Summons default
 // (SummonActivity#_prepareUsageConfig wrap), 4 the usage dialog's first click, 5 the wildcard
 // summon preview (SummonActivity#getPlacement wrap), 6 the Arcane Recovery picker.

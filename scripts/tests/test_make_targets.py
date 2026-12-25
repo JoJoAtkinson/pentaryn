@@ -327,6 +327,22 @@ def test_foundry_module_index_with_an_assignment_regenerates_wave3_2(tmp_path):
     assert "| stale | row |" not in readme.read_text(encoding="utf-8")
 
 
+# ── a module's rig (test layout standard, 2026-12) ──────────────────────────
+
+def test_rig_target_runs_the_rig_from_the_module_folder():
+    proc = subprocess.run(["make", "-n", "foundry-movement-rig", "RIG=table", "ARGS=--wide 3"], cwd=cfg.REPO_ROOT,
+                          capture_output=True, text=True, timeout=30)
+    assert proc.returncode == 0, proc.stderr
+    assert 'cd "foundry/module/pentaryn-movement"' in proc.stdout
+    assert '"test/rigs/table/run.mjs" --wide 3' in proc.stdout
+
+
+def test_rig_target_needs_a_rig_name():
+    proc = subprocess.run(["make", "-n", "foundry-movement-rig"], cwd=cfg.REPO_ROOT,
+                          capture_output=True, text=True, timeout=30)
+    assert proc.returncode != 0 and "RIG=<name> is required" in proc.stderr
+
+
 # ── a retired module is check-only in `make help` (wave 3 walls-retire) ──────
 # Walls was the one retired module; it has since left the repo (context/foundry/retired.md),
 # so the list is empty today. The mechanism stays for the next one.

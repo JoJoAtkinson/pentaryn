@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Score in-house Foundry modules against the addon blueprint (rules C01–C62).
+"""Score in-house Foundry modules against the addon blueprint (rules C01–C63).
 
     conformance.py [--root foundry/module] [--snapshot DIR] [--module m …] [--json | --markdown]
 
@@ -47,6 +47,8 @@ from scripts.foundry.update import adjustments as adj  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MODULE_ROOT = REPO_ROOT / "foundry" / "module"
+#: the one test/run.mjs every module carries, byte for byte (C43)
+RUN_TEMPLATE = REPO_ROOT / "foundry" / "blueprint" / "template" / "pentaryn-__SHORT__" / "test" / "run.mjs"
 PACKAGES = json.loads((Path(__file__).with_name("packages.json")).read_text(encoding="utf-8"))
 # module id → why the fix phase must not touch it now (wait.json; printed as WAIT)
 WAIT: dict[str, str] = json.loads((Path(__file__).with_name("wait.json")).read_text(encoding="utf-8"))["modules"]
@@ -631,10 +633,14 @@ def c12(m):
     return ok() if not detail else bad(detail)
 
 
-@rule("C13", "fail", "no .md in the module other than README / CHANGELOG")
+RIG_README = re.compile(r"test/rigs/[^/]+/README\.md")
+
+
+@rule("C13", "fail", "no .md in the module other than README / CHANGELOG and each rig's test/rigs/<name>/README.md")
 def c13(m):
-    extra = sorted(p.relative_to(m.dir).as_posix() for p in m.dir.rglob("*.md")
-                   if p.relative_to(m.dir).as_posix() not in ("README.md", "CHANGELOG.md")
+    extra = sorted(rel for p in m.dir.rglob("*")
+                   if p.suffix.lower() in (".md", ".markdown") and (rel := p.relative_to(m.dir).as_posix()) not in ("README.md", "CHANGELOG.md")
+                   and not RIG_README.fullmatch(rel)
                    and not {"node_modules", "target"} & set(p.parts))
     return ok() if not extra else bad([f"move to context/plans/: {', '.join(extra)}"])
 
@@ -1214,23 +1220,41 @@ def c42(m):
     return ("manual", [f"review: {', '.join(fx)}"]) if fx else na("no test/fixtures")
 
 
-@rule("C43", "fail", "test/run.mjs is the fixed body; self-running suites are listed in LEGACY")
+RUNS_ITSELF = re.compile(r"\bprocess\s*\??\.\s*(exitCode|exit|argv)\b")
+#: scripts run.mjs can never pick up: a suite written in one of these would silently not run
+OTHER_SCRIPTS = {".js", ".cjs", ".ts", ".mts", ".cts", ".py", ".sh"}
+
+
+@rule("C43", "fail", "test/ is the quick suite: run.mjs is the template's; only *.test.mjs run themselves; anything "
+                     "heavier is a rig, test/rigs/<name>/ with README.md and run.mjs")
 def c43(m):
     run = m.dir / "test/run.mjs"
     if not run.exists():
         return na("no test/run.mjs (C39)")
-    text = run.read_text(encoding="utf-8")
-    if '"--test"' not in text:
-        return bad(["test/run.mjs is not the fixed node:test body (use-doc §6)"])
-    legacy = re.search(r"LEGACY\s*=\s*\[([^\]]*)\]", text)
-    listed = set(re.findall(r"[\"']([^\"']+)[\"']", legacy.group(1))) if legacy else set()
     detail = []
+    if run.read_bytes() != RUN_TEMPLATE.read_bytes():
+        detail.append(f"test/run.mjs is not the template's file — copy {RUN_TEMPLATE.relative_to(REPO_ROOT).as_posix()}")
+    helpers = ("test/kit/", "test/fixtures/", "test/rigs/")
+    fix = "name a suite *.test.mjs, move a tool to test/rigs/<name>/"
     for rel in m.test_files:
-        if rel.endswith(".test.mjs") or rel.startswith(("test/kit/", "test/fixtures/")) or rel == "test/run.mjs":
+        if rel == "test/run.mjs" or rel.endswith(".test.mjs") or rel.startswith(helpers):
             continue
-        src = (m.dir / rel).read_text(encoding="utf-8", errors="replace")
-        if re.search(r"process\.exit|process\.exitCode", src) and rel not in listed:
-            detail.append(f"{rel} runs itself but is not in LEGACY")
+        js = jsscan.scan(m.dir / rel)
+        used = [f"process.{u}" for u in sorted(set(RUNS_ITSELF.findall(js.code)))]
+        used += sorted({s.value for s in js.strings} & {"node:process", "node:test"})
+        if used:
+            detail.append(f"{rel} uses {', '.join(used)} — {fix}")
+    for p in sorted((m.dir / "test").rglob("*")):
+        rel = p.relative_to(m.dir).as_posix()
+        if p.suffix.lower() in OTHER_SCRIPTS and p.is_file() and not rel.startswith(helpers):
+            detail.append(f"{rel} is a script run.mjs never runs — {fix}")
+    rigs = m.dir / "test/rigs"
+    for p in sorted(rigs.iterdir()) if rigs.is_dir() else []:
+        rel = p.relative_to(m.dir).as_posix()
+        if not p.is_dir():
+            detail.append(f"{rel} lies loose in test/rigs/ — a rig is a folder")
+            continue
+        detail += [f"{rel}/ has no {need}" for need in ("README.md", "run.mjs") if not (p / need).is_file()]
     return ok() if not detail else bad(detail)
 
 
@@ -2037,6 +2061,65 @@ def c62(m):
             found.append(f"{row.get('path')}({p.get('name')}) kind {p.get('kind') or 'ref'}, {why}, "
                          f"type {type_text or '(none)'!s} — add uuid|id|exact name, or say eval-js only")
     return ok() if not found else bad(found)
+
+
+PICTURES = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".svg", ".bmp", ".tif", ".tiff", ".ico", ".webm", ".mp4",
+            ".jxl", ".heic", ".psd", ".pdf"}
+#: a picture under another name (its first bytes), or pasted into a text file as a data: URI
+_PICTURE_BYTES = re.compile(rb"\x89PNG\r\n|\xff\xd8\xff|GIF8[79]a|RIFF....WEBP|....ftypavif", re.S)
+_PICTURE_URI = re.compile(rb"data:(?:image|video)/[\w.+-]+;base64,[A-Za-z0-9+/]{200}")
+#: this many walls with a Foundry id and coordinates in one file is a captured map, not a fixture
+CAPTURED_WALLS = 50
+_NUM = r"\s*-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?\s*"
+_FOUR = rf"{_NUM},{_NUM},{_NUM},{_NUM}"
+_WALL_COORDS = re.compile(rf"""["']?\b(?:c|coords)["']?\s*:\s*\[{_FOUR},?\s*\]""")
+_WALL_ID = re.compile(r"""["']?\b_?id["']?\s*:\s*["'][A-Za-z0-9]{16}["']""")
+_WALL_ROW = re.compile(rf"""\[\s*["'][A-Za-z0-9]{{16}}["']\s*,\s*\[?{_FOUR}[,\]]""")
+# an innermost {…}, with the 16-character key it may be stored under
+_INNER_OBJECT = re.compile(r"""(["']?\b[A-Za-z0-9]{16}["']?\s*:\s*)?\{([^{}]*)\}""")
+
+
+def captured_walls(text: str) -> int:
+    """How many walls with a Foundry id (16 letters or digits) and four coordinates `text` holds.
+
+    Read as text, so JSON and JS literals count alike: `{_id|id: "…", c|coords: [x, y, x, y]}` with
+    the keys in any order and other objects nested inside, the same object stored under its id, and
+    a `["…", x, y, x, y]` row. It catches a pasted map, not every form of bought content."""
+    rows = len(_WALL_ROW.findall(text))
+    if rows + len(_WALL_COORDS.findall(text)) < CAPTURED_WALLS:
+        return rows                                           # too few to matter: skip the walk
+    walls = 0
+
+    def fold(mo: re.Match) -> str:
+        nonlocal walls
+        coords = _WALL_COORDS.search(mo[2])
+        if coords and (mo[1] or _WALL_ID.search(mo[2])):
+            walls += 1
+        elif coords:
+            return f"{mo[1] or ''}0, {coords[0]}"             # the id may sit on the object around it
+        return f"{mo[1] or ''}0"
+
+    while True:
+        text, n = _INNER_OBJECT.subn(fold, text)
+        if not n:
+            return rows + walls
+
+
+@rule("C63", "fail", "no picture files and no captured map under test/ (the repo is public; bought maps stay out)")
+def c63(m):
+    detail = []
+    root = m.dir / "test"
+    for p in sorted(root.rglob("*")) if root.is_dir() else []:
+        if not p.is_file() or {"node_modules", "target"} & set(p.relative_to(root).parts):
+            continue
+        rel = p.relative_to(m.dir).as_posix()
+        data = p.read_bytes()
+        if p.suffix.lower() in PICTURES or _PICTURE_BYTES.match(data) or _PICTURE_URI.search(data):
+            detail.append(f"{rel} is a picture, or holds one — rig output goes to .tmp/<module>/<rig>/")
+        elif (n := captured_walls(data.decode("utf-8", errors="replace"))) >= CAPTURED_WALLS:
+            detail.append(f"{rel} holds {n} walls with a Foundry id and coordinates — a captured map; "
+                          "read the installed scene instead")
+    return ok() if not detail else bad(detail)
 
 
 # ── scoring ──────────────────────────────────────────────────────────────────

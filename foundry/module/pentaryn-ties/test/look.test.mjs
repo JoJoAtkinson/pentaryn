@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Fixtures for the player's two pages on someone: the Look window (`look.mjs`, opened from the
- * canvas double-click menu) and the Known tab (`known.mjs`). `node test/look.mjs`.
+ * canvas double-click menu) and the Known tab (`known.mjs`). `node test/look.test.mjs`.
  *
  * `known.mjs`'s fixtures run with no Foundry at all. These two files need a sliver of it, so
  * the stubs in test/fixtures/stubs.mjs give them one: a `game` with actors, settings and i18n, and an
@@ -206,7 +206,7 @@ export function register({ t, eq, ok }) {
   });
 }
 
-/* ── standalone harness (same shape as test/known.mjs) ────────────────────── */
+/* ── standalone harness (same shape as test/known.test.mjs) ────────────────────── */
 
 export function main() {
   let pass = 0;

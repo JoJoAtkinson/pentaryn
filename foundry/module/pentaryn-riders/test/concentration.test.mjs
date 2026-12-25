@@ -1,4 +1,4 @@
-// concentration.mjs on a client (the pure half is in the LEGACY suite test/table.mjs):
+// concentration.mjs on a client (the pure half is in the fixture suite test/table.test.mjs):
 // 1a the summon stamp (dnd5e.summonToken), 1b the cleanup when the effect is deleted
 // (deleteActiveEffect, GM-elected), 2 the Break Concentration label, 3 the auto-break on a failed
 // save (createChatMessage) and the DC/result line (dnd5e.renderChatMessage).

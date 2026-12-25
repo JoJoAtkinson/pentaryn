@@ -3,7 +3,7 @@
  * ==========================================================================================
  *
  * FEATURE: install(reg, ctx) / uninstall(). The rules and the spell filter are pure, in
- * rituals-core.mjs (`node test/rituals.mjs`). The Argon wrap itself is in patches.mjs (installed at
+ * rituals-core.mjs (`node test/rituals.test.mjs`). The Argon wrap itself is in patches.mjs (installed at
  * `ready`); it calls `addRituals`, which this feature exposes through `ctx.expose`.
  *
  * 1. Usage default — `dnd5e.preUseActivity` fires after dnd5e has filled the usage config and

@@ -334,8 +334,8 @@ player client (each declared change's pin moved in its own commit), the patch pa
 the hook manifest, the API goldens, the summon library (`test/summons.test.mjs`: relay, refusals,
 the two-tab race, filing, the sweep), the markers (`test/markers.test.mjs`: `concealFor` pinned in
 `test/golden/conceal.json`; `test/glue-markers*.test.mjs`: the wrap against dnd5e 6.1.1's rule, both
-patch routes, the menu), i18n and CSS scope. Synthetic fixtures (`test/` ships with the
-module). One golden: `GOLDEN_UPDATE=1 node --test test/<file>.test.mjs`, then review the diff.
+patch routes, the menu), i18n and CSS scope. Synthetic fixtures (the repo is
+public). One golden: `GOLDEN_UPDATE=1 node --test test/<file>.test.mjs`, then review the diff.
 Gates: `vendor.py check creatures`, `conformance.py --module creatures`.
 
 **Verify live (as a player with two owned tokens):** the strip shows; an Invisible owned token stays

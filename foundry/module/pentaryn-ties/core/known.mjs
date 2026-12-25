@@ -13,7 +13,7 @@
  * **Nothing in this file may touch a Foundry global.** No `game`, no `canvas`, no
  * `ui`, no `foundry`, not even `game.i18n`. Everything the reader needs about the world
  * arrives through the injected `resolve(id)` callback, and every label is a key the caller
- * localizes. `node test/known.mjs` imports this file with none of those defined, which is
+ * localizes. `node test/known.test.mjs` imports this file with none of those defined, which is
  * the check that keeps the rule honest.
  *
  * ## The schema (design: context/plans/foundry-encounter-log.md, decision 2)

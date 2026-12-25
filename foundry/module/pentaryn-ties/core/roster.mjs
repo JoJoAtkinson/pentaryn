@@ -8,7 +8,7 @@ import { firstName } from "./rules.mjs";
 
 /**
  * **The table's player characters** — who the GM's inspect window gives a Share switch (and a
- * Simulate roller row) to. Plain data in, so it is fixture-tested (`test/known.mjs`):
+ * Simulate roller row) to. Plain data in, so it is fixture-tested (`test/known.test.mjs`):
  *
  *   actors  `[{ id, name, type, pile, polymorphed, playerOwnerIds: [userId] }]`
  *   users   `[{ id, isGM, characterId }]`

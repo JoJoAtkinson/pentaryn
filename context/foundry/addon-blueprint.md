@@ -1,7 +1,7 @@
 ---
 title: Addon blueprint — building and migrating Pentaryn modules
 status: active
-last_modified: 2026-10-10
+last_modified: 2026-12-25
 tags: [foundry, modules, blueprint, playbook]
 ---
 
@@ -59,7 +59,8 @@ pentaryn-<short>/
   lib/                   VENDORED kit + kit.lock.json — never edited here
   lang/en.json           nested under PENTARYN_<SHORT>
   styles/<short>.css     every selector under .pentaryn-<short> or .<cssPrefix>          ≲400
-  test/                  run.mjs, *.test.mjs, golden/, fixtures/, kit/ (vendored), graph-allow.json
+  test/                  run.mjs, *.test.mjs, golden/, fixtures/, kit/ (vendored), graph-allow.json;
+                         rigs/<name>/ for heavier tests (§6); never installed
   README.md, CHANGELOG.md
 ```
 
@@ -771,8 +772,37 @@ C62 (§5.1a `params`) is the manifest-side twin of the bridge's "eval-js only" r
 
 ## 6. Tests
 
-`test/run.mjs` has a fixed body: `node --test "test/**/*.test.mjs"`, one process per file, plus a
-`LEGACY` list for self-running suites not yet converted. The test kit is vendored into `test/kit/`.
+**`test/` is the quick suite. Anything heavier is a rig: a folder `test/rigs/<name>/` with a
+`README.md` and a `run.mjs`. Bought maps and pictures are never in either. `test/` is never installed.**
+
+```
+test/
+  run.mjs            the same file in every module (the template's, byte for byte)
+  *.test.mjs         the quick suite; subfolders allowed
+  golden/ fixtures/ kit/ graph-allow.json
+  rigs/<name>/
+    README.md        what it proves, how to run it, what it needs, how long it takes
+    run.mjs          the one way in; exit 1 on a new failure
+    *.test.mjs       short self-tests; these run with the quick suite
+    ...              anything else, arranged as the rig likes
+```
+
+- **`run.mjs`** is `node --test "test/**/*.test.mjs"`, one process per file. A script that calls
+  `process.exit` is a suite too: name it `*.test.mjs`, and it counts as one test however many checks it
+  holds. The test kit is vendored into `test/kit/`.
+- **A rig** is a simulator, a stress or speed run, or a check on installed data. It runs by hand, never
+  in `make check-all`: `make foundry-<short>-rig RIG=<name> ARGS="..."`. Output (pictures, reports,
+  captures) goes to `.tmp/<module>/<rig>/`, which git ignores. A rig that reads installed data skips,
+  and names, what this machine does not have.
+- **A test in a real browser** goes to `automation/browser-test/<name>/`: it needs a running world and
+  often several modules.
+- **The repo is public.** C63 refuses pictures and a captured map (50 or more walls with a Foundry id
+  and coordinates in one file). It does not see every form of bought content: read new fixtures (C42).
+- **Not installed:** `module-sync` and the importer's installs leave the top-level `test/` out, and the
+  sync stamp's digest and the updater's drift check skip it. A change to tests alone needs no sync, and
+  nothing in a client can import from `/modules/<id>/test/`.
+- **`pentaryn-movement` is not there yet:** it keeps its old `run.mjs` on a temporary C43 row in
+  `exceptions.json`, which its migration deletes.
 
 | File | Tier | Pins |
 |---|---|---|
@@ -798,7 +828,8 @@ listener. `F.fire("ready")` sets `game.ready = true` first, as Foundry does.
 `GOLDEN_UPDATE=1 node test/run.mjs` on a module mid-refactor. A missing golden fails.
 
 Gates: `make foundry-<short>-check` runs the module's ModuleSpec gates — parse, imports, i18n,
-node-test (`node test/run.mjs` from the module folder), then `vendor` and `conformance`. Both are
+node-test (`node test/run.mjs` from the module folder; it prints the seconds and warns, never fails,
+over 60), then `vendor` and `conformance`. Both are
 **strict** (since migration Stage 5, 2026-10-12): a module without `lib/kit.lock.json` fails both,
 a vendored file that differs from `foundry/lib` fails `vendor`, and `conformance` fails on any
 failing fail-class rule that has no row in
@@ -858,8 +889,8 @@ from there. This section is the procedure inside one module.
    3. vendor now — `vendor.py sync <m> --tier full` (or `small`); `lib/` stays unused until
       step 5, the tests need `test/kit/`. `--tier` is recorded in `lib/kit.lock.json`, and the
       scorer reads it until `module.json` gains `flags.pentaryn.tier` in the Wave 7 batch — so a
-      small module scores as small from here on. Convert `test/run.mjs` to the fixed body (old
-      suites go in `LEGACY`), then pin per file against **unchanged** code:
+      small module scores as small from here on. Copy the template's `test/run.mjs` (name
+      old self-running suites `*.test.mjs`), then pin per file against **unchanged** code:
       `GOLDEN_UPDATE=1 node --test test/<file>.test.mjs`, one file at a time (never the whole suite);
    4. pin effects, not returns: `F.hooks`, `F.calls`, warn/error text, `surfaceOf`, publish under
       both load orders;
@@ -904,7 +935,8 @@ query results.
 | `module.json` (any field) | Foundry **restart** |
 | `lang/*.json` | reload |
 | `.mjs`, `.css`, `templates/*.hbs` | reload |
-| `lib/` (a kit bump), `test/` | reload (`test/` never loads live) |
+| `lib/` (a kit bump) | reload |
+| `test/` | nothing: it is not installed |
 | a new module, first install | restart + enable in Manage Modules + reload |
 
 ## 11. Conformance checklist
@@ -931,7 +963,7 @@ both Warnings and Manual.
 | C10 | warn | size caps |
 | C11 | fail | a pure core exists |
 | C12 | fail | `MODULE` defined once; no `MOD`/`MODULE_ID`/`SCOPE`, not even as an alias (`export { MODULE as MOD }`) |
-| C13 | fail | no `.md` other than README/CHANGELOG |
+| C13 | fail | no `.md` other than README/CHANGELOG and each rig's `test/rigs/<name>/README.md` |
 | C14 | fail | `lib/kit.lock.json` present, `vendor.py check` passes |
 | C15 | fail | `import * as` only for features (from the entry) and core barrels |
 | C16 | fail | import direction; nothing imports the entry or test/ |
@@ -961,7 +993,7 @@ both Warnings and Manual.
 | C40 | fail | the tier's test files exist |
 | C41 | fail | a test pins `VERSION === module.json` |
 | C42 | manual | fixtures synthetic |
-| C43 | fail | fixed `run.mjs`; self-running suites listed in `LEGACY` |
+| C43 | fail | `test/run.mjs` is the template's file; outside `rigs/`, `kit/` and `fixtures/` only `*.test.mjs` files use `process.exit`, `process.exitCode`, `process.argv` or import `node:test`/`node:process`, and no `.js`, `.cjs`, `.ts`, `.py` or `.sh` script lies there (`run.mjs` would never run it); every folder in `test/rigs/` has `README.md` and `run.mjs`, and no file lies loose there |
 | C44 | fail | README sections in order, Read-this-when line, no fixture counts |
 | C45 | fail | `CHANGELOG.md` |
 | C46 | fail | a use-doc or a route in `context/foundry/README.md` |
@@ -981,6 +1013,7 @@ both Warnings and Manual.
 | C60 | warn | no `async` listener, `await`, or call to a same-file/imported `async function` in a hot-hook handler unless it defers via `perFrame`/`debounce`/`coalesce` |
 | C61 | warn+manual | a writing `create*/update*/delete*` listener has an active-GM gate, the initiator gate (`userId !== game.user.id` or `=== `, either side, `game.user?.id` too) or a claim (an any-GM gate alone → manual). The active-GM and initiator gates pick one *user*, not one tab: every tab of that user passes, so where two tabs on one account matter the review checks for a claim (§5.9.4); the write and the gate are looked for in the listener and the functions it calls by name, in its file or the module files it imports; a named handler (`reg.on("updateActor", onUpdate)`) imported from another module file is read there, and one it cannot find is listed for review by hand |
 | C62 | fail | a manifest param with a Document `kind` (`actor token item scene user journal message macro region combat table folder playlist`), or a `ref`, that the kit does not resolve (`resolve: false`, or not the first param) names a string form in `type` (`uuid`, `id`, `name`, `string`), carries `resolve: "self"` (kit 1.1.0), or its `doc` or the row's says `eval-js only`. Read from `test/golden/describe.json` (n/a without one). Mirrors the bridge's `needsDoc` (`pentaryn-call.ts`): without it the row is refused live as "eval-js only" (senses.inspect, W3L) |
+| C63 | fail | no picture under `test/` (by extension, by its first bytes, or pasted in as a base64 data URI), and no captured map: a file with 50 or more walls that carry a Foundry id and four coordinates |
 
 ## 12. Wiring status
 

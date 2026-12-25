@@ -15,7 +15,7 @@
  *
  * Everything that can be got quietly wrong — the reader, the category defaulting, the caps,
  * the ordering — is in `core/known.mjs` (the `known-core.mjs` barrel), which imports nothing and
- * is fixtured in bare node (`node test/known.mjs`). The flag round-trip is `known-data.mjs`; this
+ * is fixtured in bare node (`node test/known.test.mjs`). The flag round-trip is `known-data.mjs`; this
  * file is the markup and the listeners.
  *
  * ## Borrowed wholesale, on purpose

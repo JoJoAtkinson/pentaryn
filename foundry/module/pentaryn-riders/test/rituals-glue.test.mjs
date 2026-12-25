@@ -1,4 +1,4 @@
-// rituals.mjs on a client (the pure half is the LEGACY suite test/rituals.mjs): the
+// rituals.mjs on a client (the pure half is the fixture suite test/rituals.test.mjs): the
 // dnd5e.preUseActivity slot default, and the Argon `ButtonPanelButton#_renderInner` wrap that adds
 // the "Rituals (no slot)" and "Longer casts" groups (adjustments rows riders-argon-ritual-adept-list,
 // argon-riders-long-casts). The wrap is installed at ready; addRituals runs before the original.

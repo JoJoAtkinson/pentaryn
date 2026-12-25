@@ -2,7 +2,7 @@
  * Concentration summons leave with the concentration; the break button says what it does.
  * =========================================================================================
  *
- * FEATURE: install(reg, ctx) / uninstall(). Pure helpers in table-core.mjs (`node test/table.mjs`);
+ * FEATURE: install(reg, ctx) / uninstall(). Pure helpers in table-core.mjs (`node test/table.test.mjs`);
  * the actor reads in shapes.mjs.
  *
  * 1. Summon cleanup. dnd5e 6.0.6 removes an enchantment or an applied effect when concentration

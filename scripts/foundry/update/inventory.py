@@ -156,8 +156,8 @@ def local_drift(packages: list[Package]) -> list[dict]:
     diverge. A stale module in ``Data/`` looks exactly like a working one until something
     silently uses the old code, so it is worth a line in the report. A different version is
     one entry; the SAME version with different files is one too, marked ``content_drift``
-    (the digest is module-sync's own, which ignores its sync stamp). A retired module is never
-    drift: telling anyone to re-sync it would reinstall what Joe retired.
+    (the digest is module-sync's own, which ignores its sync stamp and `test/`, never
+    installed). A retired module is never drift: telling anyone to re-sync it would reinstall what Joe retired.
     """
     drift = []
     for pkg in packages:
