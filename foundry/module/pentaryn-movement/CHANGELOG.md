@@ -1,5 +1,11 @@
 # Changelog — pentaryn-movement
 
+## 0.14.0 — drop it on him and it follows
+
+- **[declared] Dropped on a hero, a hero or a pet follows him** from now on (*"… now follows …"*), by whoever drags it, outside a fight; dragged off again it stops, as before. A hero: a character with a player, whoever is pinned, or a party member nobody plays. A pet: a token a player owns, a summon, or one that was told to follow before. A monster or a guide only the GM owns does not. No new setting; the flag is the paw's own (`leader`).
+- **[declared] Whoever follows somebody comes along with him also as a lone wolf**: the wolf is for the party's orders. Before, his own page refused.
+- **A leader the GM takes through a wall** (Unconstrained Movement: by hand or by the keys) takes those who follow him through it too; before, they ran off to look for a way round.
+
 ## 0.13.1 — the review of the whole module (`context/plans/movement-core-2026-12.md` is the design they keep to)
 
 No new setting, and nothing already stored changes. Goes with pentaryn-pins 0.7.1 and pentaryn-portals 0.9.1.

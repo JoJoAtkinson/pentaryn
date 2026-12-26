@@ -6,7 +6,7 @@ import { CARD_MS } from "../core/asking.mjs";
 import { again as clockAgain, now as clockNow, start as startClock, stop as stopClock, trip } from "./clock.mjs";
 import { endMine, endWalks, listen, onEnd } from "./ends.mjs";
 import { lasts } from "./order.mjs";
-import { followersOf } from "./link.mjs";
+import { followersOf, leaderOf } from "./link.mjs";
 import { middle, planTo, share } from "./plan.mjs";
 import { clear } from "./rest.mjs";
 import { answererOf, close as closePost, lead, open as openPost, send as post } from "./post.mjs";
@@ -22,7 +22,7 @@ const STALE = 3000;
 let ctx = null;
 /** Orders of this page whose cats have not answered: order id → { tokens: Map of id to name, timer }. */
 const asked = new Map();
-/** Leader's id → the newest bring for him, while its ways are being worked out: { list }. */
+/** Leader's id → the newest bring for him, while its ways are being worked out: { list, through }. */
 const bringing = new Map();
 
 export const speed = () => CONFIG.Token.movement.defaultSpeed;
@@ -50,9 +50,9 @@ export function dropped(doc, way, times, ghost, round) {
   return id;
 }
 
-/** Those who follow a token which has gone, or goes, somewhere come after it and rest beside it; who is there already stays. Who cannot is named, and goes on following. A newer one for the same leader takes the place of one still in the making, and those it was for. */
-export async function bring(leader, { order, list = followersOf(leader), since = clockNow() } = {}) {
-  const old = bringing.get(leader.id)?.list ?? [], mine = { list: [...new Set([...list, ...old.filter(d => followersOf(leader).includes(d))])] };
+/** Those who follow a token which has gone, or goes, somewhere come after it and rest beside it; who is there already stays. Who cannot is named, and goes on following. A newer one for the same leader takes the place of one still in the making, and those it was for. `through`: he was moved through walls; a GM then takes them through too, by his own hand, for no other page may. */
+export async function bring(leader, { order, list = followersOf(leader), since = clockNow(), through = false } = {}) {
+  const was = bringing.get(leader.id), old = was?.list ?? [], mine = { through: game.user.isGM && (through || !!was?.through), list: [...new Set([...list, ...old.filter(d => followersOf(leader).includes(d))])] };
   bringing.set(leader.id, mine);
   try { await sendAfter(leader, mine, { order, since }); } finally { if (bringing.get(leader.id) === mine) bringing.delete(leader.id); }
 }
@@ -61,14 +61,14 @@ async function sendAfter(leader, mine, { order, since }) {
   const there = d => { const p = middle(d, restOf(d)), wide = (d._source.width + leader._source.width) / 2, far = Math.hypot(p.x - goal.x, p.y - goal.y) / G; return clear({ x: p.x / G, y: p.y / G }, d._source, [{ x: goal.x / G, y: goal.y / G, width: leader._source.width }], share()) && far <= wide + 0.5 && !d.object?.checkCollision(goal, { origin: p, type: "move", mode: "any" }); };
   const come = mine.list.filter(d => d.parent === scene && d._source.level === level && heldBy(d) !== "dead" && answererOf(d) && !there(d));
   if (leader.parent !== scene || !come.length || game.paused || behind() || fightOn(scene)) return;
-  const planned = await planTo(come.filter(d => !heldBy(d)).map(doc => ({ doc, from: placeAt(doc, soon), ghost: ghost(doc) })), goal, { speed: speed(), over });
+  const planned = await planTo(come.filter(d => !heldBy(d)).map(doc => ({ doc, from: placeAt(doc, soon), ghost: mine.through || ghost(doc) })), goal, { speed: speed(), over });
   if (!planned || over()) return;
   // (Meanwhile he went on, or was stopped.)
   const { walkers, stays } = planned, now = restOf(leader);
-  if (now.x !== at.x || now.y !== at.y || leader._source.level !== level) return bring(leader, { order, list: mine.list, since });
+  if (now.x !== at.x || now.y !== at.y || leader._source.level !== level) return bring(leader, { order, list: mine.list, since, through: mine.through });
   tell(reasons([...come.filter(heldBy).map(doc => ({ doc, why: heldBy(doc) })), ...stays, ...walkers.filter(w => w.why === "door").map(({ doc }) => ({ doc, why: "shut" }))]));
   const going = setOut(walkers, since);
-  if (going.length && canvas.scene === scene && !fightOn(scene)) launch(going, Math.max(soon, clockNow() + lead()), { order, since, how: "bring" });
+  if (going.length && canvas.scene === scene && !fightOn(scene)) launch(going, Math.max(soon, clockNow() + lead()), { order, since, how: "bring", own: mine.through });
 }
 
 /* ── hearing ── */
@@ -83,8 +83,8 @@ function onGo({ heroes: list, ask, to, how, ...order }, by) {
   for (const h of list) {
     const doc = scene.tokens.get(h.token);
     if (!doc || !sound(h)) continue;
-    // His own page decides whether he goes.
-    if (answererOf(doc)?.isSelf && by !== game.user && !by.isGM && !doc.testUserPermission(by, "OWNER") && modeOfUser(game.user.isGM ? null : game.user) === "never") { post("answer", { id: order.order, token: doc.id, why: "wolf" }); continue; }
+    // His own page decides whether he goes. (Whoever follows somebody has said so: a wolf comes along with his leader.)
+    if (!(["bring", "here"].includes(how) && leaderOf(doc)) && answererOf(doc)?.isSelf && by !== game.user && !by.isGM && !doc.testUserPermission(by, "OWNER") && modeOfUser(game.user.isGM ? null : game.user) === "never") { post("answer", { id: order.order, token: doc.id, why: "wolf" }); continue; }
     // A cat's Go.
     answered(order.order, doc.id);
     ctx.exposed.dropCard?.(doc.id);

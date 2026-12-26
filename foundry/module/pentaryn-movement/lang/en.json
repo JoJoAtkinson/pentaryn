@@ -168,6 +168,7 @@
       "me": "Follow me: comes along with {leader}. Click to turn on.",
       "these": "The ones selected follow {leader}. Click to turn on.",
       "stop": "Follows {leader}. Click to stop following.",
+      "joined": "{name} now follows {leader}. Drag {name} away to stop.",
       "ended": "{name} no longer follows {leader}."
     }
   }

@@ -2,7 +2,7 @@
   "id": "pentaryn-movement",
   "title": "Pentaryn Movement",
   "description": "Moving tokens at the table: a dragged token finds its way round walls, summons and pets walk along with their leader (Follow me), the right-click menu sends a hero or the whole party, a click stops a walker, a shut door too. Players' own tokens draw on top for them, the dead lie underneath. A ghost button lets a player move his own tokens straight through walls while exploring; the GM governs it with a setting and a toolbar button.",
-  "version": "0.13.1",
+  "version": "0.14.0",
   "compatibility": { "minimum": "14", "verified": "14.370" },
   "authors": [{ "name": "Joseph Atkinson" }],
   "relationships": {

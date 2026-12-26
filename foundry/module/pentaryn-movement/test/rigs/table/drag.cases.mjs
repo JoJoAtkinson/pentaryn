@@ -271,3 +271,74 @@ test("dragged through a shut door at which those who follow him stand: his line 
   }
   assert.deepEqual(ends[1], ends[0]);
 });
+
+/* ── dropped on a hero: he is followed; and a leader moved through a wall ── */
+
+const L = t => t.other(2).flags["pentaryn-movement"]?.leader, near = (a, b) => Math.hypot(a._source.x - b._source.x, a._source.y - b._source.y) / G;
+/** Page `who` takes this token by hand and drops it at `to`. */
+const take = async (t, page, doc, to, ms = 8000) => {
+  const hand = new Hand(page), token = page.token(doc.id);
+  page.g.canvas.tokens.releaseAll();
+  await hand.drag({ x: token.center.x, y: token.center.y }, to);
+  await t.table.run(ms);
+};
+const PET = { name: "Pet", at: [2, 4], disposition: 1, owner: "a" }, middleOf = d => ({ x: d._source.x + 50, y: d._source.y + 50 });
+
+test("a pet dropped on a hero follows him and rests beside him, also from right beside him; dragged off it stays", async () => {
+  for (const at of [[2, 4], [5, 4]]) {
+    const t = await hall({ others: [{ ...PET, at }] }), said = listen(t);
+    await take(t, t.a, t.other(2), middleOf(t.mine));
+    assert.equal(L(t), t.mine.actorId, `${at}: ${said}`);
+    assert.ok(said.some(s => /now follows/.test(s)), String(said));
+    assert.ok(near(t.mine, t.other(2)) > 0.6 && near(t.mine, t.other(2)) < 2, `${near(t.mine, t.other(2))}`);
+    await take(t, t.a, t.mine, t.at(14, 4.5));
+    assert.ok(t.other(2)._source.x > (X + 10) * G, "it came along");
+    said.length = 0;
+    await take(t, t.a, t.other(2), t.at(16.5, 8.5));
+    assert.equal(L(t), "");
+    assert.ok(said.some(s => /no longer/.test(s)));
+    t.table.close();
+  }
+});
+
+test("a player drops his hero on another's: he follows, a wolf too, and his own page walks him", async () => {
+  const t = await hall({ others: [{ name: "Hero 2", at: [2, 4], owner: "b", type: "character", disposition: 1 }] }), b = await t.table.sit(PLAYER.b, { name: "b" });
+  await t.table.run(1000);
+  await t.change(() => b.game.user.setFlag("pentaryn-movement", "follow", "never"));
+  await take(t, b, t.other(2), middleOf(t.mine));
+  assert.equal(L(t), t.mine.actorId);
+  await take(t, t.a, t.mine, t.at(14, 4.5));
+  assert.ok(near(t.mine, t.other(2)) < 2.5, `${near(t.mine, t.other(2))}`);
+  t.table.close();
+});
+
+test("a monster the GM drops on a hero does not follow him, nor anybody in a fight, nor a hero dropped on a monster", async () => {
+  const t = await hall({ others: [{ name: "Foe", at: [2, 4] }] }), gm = await t.table.sit(CHIEF, { name: "chief" });
+  await t.table.run(1000);
+  await take(t, gm, t.other(2), middleOf(t.mine));
+  assert.equal(L(t), undefined);
+  await take(t, t.a, t.mine, middleOf(t.other(2)));
+  assert.equal(t.mine.flags["pentaryn-movement"]?.leader, undefined);
+  t.table.close();
+  const f = await hall({ others: [PET, { name: "Foe", at: [16, 8] }] });
+  await f.change(() => f.bot.g.Combat.create(f.bot.data({ scene: SCENE, active: true })).then(async c => { await c.createEmbeddedDocuments("Combatant", f.bot.data([{ tokenId: HERO(1), sceneId: SCENE }, { tokenId: HERO(3), sceneId: SCENE }])); await c.startCombat(); }));
+  await take(f, f.a, f.other(2), middleOf(f.mine));
+  assert.equal(L(f), undefined, "in a fight");
+  f.table.close();
+});
+
+test("the GM takes a leader through a wall: his pet and the hero who follows him go through it too, and rest on his side", async () => {
+  const t = await hall({ doors: [0, 0], others: [{ ...PET, at: [5, 3] }, { name: "Hero 3", at: [5, 5], owner: "b", type: "character", disposition: 1 }] });
+  await t.table.sit(PLAYER.b, { name: "b" });
+  const gm = await t.table.sit(CHIEF, { name: "chief" });
+  await t.table.run(1000);
+  for (const n of [2, 3]) await t.change(() => t.other(n).setFlag("pentaryn-movement", "leader", t.mine.actorId));
+  gm.g.canvas.tokens.placeables.forEach(p => { p._getDragConstrainOptions = () => ({ ignoreWalls: true, ignoreCost: true }); });
+  await take(t, gm, t.mine, t.at(10.8, 7.5));
+  for (const doc of [t.mine, t.other(2), t.other(3)]) assert.ok(middleOf(doc).x > (X + 10) * G, `${doc.name}: ${(middleOf(doc).x / G) - X}`);
+  // Moved by hand as usual again, they find their way round as ever: the doors are shut, so nobody comes back.
+  gm.g.canvas.tokens.placeables.forEach(p => { delete p._getDragConstrainOptions; });
+  await take(t, gm, t.mine, t.at(14, 7.5));
+  for (const n of [2, 3]) assert.ok(near(t.mine, t.other(n)) < 3, `${near(t.mine, t.other(n))}`);
+  t.table.close();
+});

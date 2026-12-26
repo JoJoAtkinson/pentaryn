@@ -10,7 +10,7 @@ import { MODULE } from "../movement-core.mjs";
 import { wrapMethod } from "../lib/patch.mjs";
 import { setting } from "../settings.mjs";
 import { text, tell } from "./notices.mjs";
-import { alone, company, followersOf } from "./link.mjs";
+import { alone, company, followersOf, join, onto } from "./link.mjs";
 import { timesFor } from "./order.mjs";
 import { middle, pause, planning, resting, share } from "./plan.mjs";
 import { knownGround, readGround, readMap } from "./read.mjs";
@@ -100,6 +100,8 @@ function later() {
   }, QUIET);
 }
 
+/** Who was let go on a hero just now, and follows him: { doc, leader }. */
+let joined = null;
 /** The drag let go: { doc, short, map }. `short`: where and why its way ended before the place it was meant for, { x, y, why, round (plan.mjs) }, a place of the token's. `map`: as it was read then. */
 let gone = null;
 
@@ -151,8 +153,16 @@ function findPath(wrapped, points, options) {
 
 /** Is the token let go this moment? Then what its way still takes is done now: Foundry forgets a drag whose way it does not have. */
 let hurry = false;
-/** Token#_prepareDragLeftDropUpdates: what Foundry writes when a drag is let go; null: nobody moves. */
+/** Token#_prepareDragLeftDropUpdates: what Foundry writes when a drag is let go; null: nobody moves. Let go on a hero, it follows him, also where it stands beside him already and goes nowhere. */
 function drop(wrapped, event) {
+  const { contexts, destination } = event.interactionData, { document: doc } = this;
+  const leader = Object.keys(contexts).length === 1 && contexts[doc.id] && destination ? onto(doc, middle(doc, contexts[doc.id].destination ?? destination)) : null;
+  joined = leader && { doc, leader };
+  const updates = letDrop.call(this, wrapped, event);
+  if (updates && leader) join(doc, leader); else joined = null;
+  return updates;
+}
+function letDrop(wrapped, event) {
   const { contexts, destination } = event.interactionData, { document: doc } = this, context = contexts[doc.id], drag = dragOf(this);
   gone = null;
   // (A fight began meanwhile: this way asks nothing of the squares.)
@@ -182,14 +192,14 @@ function letGo(doc, { origin, passed, pending, constrainOptions }) {
   const cut = short && short.x === end.x && short.y === end.y ? short : null;
   const order = ctx.exposed.dropped(doc, way.map(({ x, y }) => ({ x, y })), timesFor(way.map(p => ground.toSquares(middle(doc, p))), { speed: CONFIG.Token.movement.defaultSpeed, sheet: ground.pace }), ghost, cut?.round);
   if (cut?.why) tell(text(cut.why));
-  alone(doc, others);
-  void ctx.exposed.bring(doc, { order, list: [...new Set([...others, ...followersOf(doc)])] });
+  if (joined?.doc !== doc) alone(doc, others);
+  void ctx.exposed.bring(doc, { order, list: [...new Set([...others, ...followersOf(doc)])], through: ghost });
   return true;
 }
 
 export function install(reg, context) {
   ctx = context;
-  ctx.expose({ goesRound });
+  ctx.expose({ goesRound, droppedOnto: doc => joined?.doc === doc });
   const patch = () => {
     handles = [wrapMethod(MODULE, { target: CONFIG.Token.objectClass.prototype, name: "findMovementPath", label: "Token#findMovementPath (one dragged token goes round the walls)", marker: "__pentarynMovementPath", adjustments: "movement-drag-path" },
       function (wrapped, points, options) { return findPath.call(this, wrapped, points, options); }),
@@ -210,4 +220,4 @@ export function install(reg, context) {
     if (letGo(doc, move)) return false;
   }, { label: "preMoveToken: outside a fight a finished drag is a walk" });
 }
-export function uninstall() { for (const h of handles) h.unwrap(); clearTimeout(timer); clearTimeout(soon); globalThis.canvas?.fog?.removeEventListener("explored", onExplored); handles = []; ctx = gone = early = null; }
+export function uninstall() { for (const h of handles) h.unwrap(); clearTimeout(timer); clearTimeout(soon); globalThis.canvas?.fog?.removeEventListener("explored", onExplored); handles = []; ctx = gone = joined = early = null; }

@@ -4,6 +4,8 @@
  * Moved alone it stays where it is put, until it is told to follow again. In a fight nobody follows; when that is over whoever still
  * does walks back. (A new kind of move must call `bring`, and `alone` for one moved without its leader.)
  *
+ * Dropped on a hero, a hero or a pet follows him (`onto`, `join`: drag.mjs asks as the drag is let go); dragged off, it no longer does.
+ *
  * The token's flag `leader` says whom: the actor of a token that is its actor's own, else the token's id; "" is nobody.
  * Without the flag a summoned creature that walks or flies follows whoever summoned it; what a spell only puts there has no speed.
  */
@@ -12,7 +14,7 @@ import { hudButton, say } from "../screen-adapter.mjs";
 import { wrapMethod } from "../lib/patch.mjs";
 import { setting } from "../settings.mjs";
 import { NUDGE, clear } from "./rest.mjs";
-import { fightOn, heroOf } from "./who.mjs";
+import { fightOn, heldBy, heroOf, heroes, living } from "./who.mjs";
 
 /** Steps by the keys come one after the other: who follows sets out so long after the last (ms). */
 const SOON = 250;
@@ -47,6 +49,20 @@ export async function follow(docs, leader) {
   const list = docs.filter(d => d !== leader && d.isOwner && !(leader && above(leader).includes(d)));
   if (list.length) await list[0].parent.updateEmbeddedDocuments("Token", list.map(d => ({ _id: d.id, [`flags.${MODULE}.leader`]: leader ? tag(leader) : "" })));
   return list;
+}
+/** Whom is this one dropped on, its middle at p (px), to follow him: a hero its user sees; null: nobody. It is a hero or a pet itself: a player's, a summon, or one that was told to follow before. */
+export function onto(doc, p) {
+  if (!setting("assist") || fightOn(doc.parent) || heldBy(doc) === "dead" || !(doc.hasPlayerOwner || doc.flags[MODULE]?.leader !== undefined || doc.actor?.flags.dnd5e?.summon?.origin)) return null;
+  const { size } = doc.parent.grid, far = t => { const c = t.object.center; return Math.hypot(c.x - p.x, c.y - p.y) / size; };
+  const under = [...doc.parent.tokens].filter(t => t !== doc && t._source.level === doc._source.level && t.object?.visible && living(t) && far(t) < Math.max(t._source.width, doc._source.width) / 2);
+  if (!under.length) return null;
+  const party = heroes(doc.parent, doc._source.level).map(h => h.doc);
+  return under.filter(t => (party.includes(t) || t.actor.type === "character" && t.hasPlayerOwner) && !above(t).includes(doc)).sort((a, b) => far(a) - far(b))[0] ?? null;
+}
+/** Dropped on `leader`, it follows him from now on, and its user is told. */
+export function join(doc, leader) {
+  if (leaderOf(doc) === leader) return;
+  void follow([doc], leader).then(list => { if (list.length) ui.notifications.info(say("PENTARYN_MOVEMENT.follow.joined", { name: doc.name, leader: leader.name })); }, err => ctx?.log.warn("a link was not made", err));
 }
 /** Outside a fight a token was moved without its leader: it follows him no more; one whose leader is on another floor only comes after. `along`: who moved with it. */
 export function alone(doc, along = []) {
@@ -95,12 +111,12 @@ export function install(reg, context) {
   if (ctx.late) patch(); else reg.once("setup", patch, { guard: false, label: "setup: of a leader and his followers only the grabbed one is dragged" });
   reg.on("renderTokenHUD", button, { label: "renderTokenHUD: Follow me / Stop following" });
   // What Foundry moved itself: by the keys, or several dragged at once.
-  reg.on("moveToken", (doc, { method }, options, user) => {
+  reg.on("moveToken", (doc, { method, constrainOptions }, options, user) => {
     if (!user.isSelf || !["keyboard", "dragging"].includes(method) || !setting("assist")) return;
     const along = Object.keys(options._movement ?? {}).map(id => doc.parent.tokens.get(id));
-    alone(doc, along);
+    if (method !== "dragging" || !ctx.exposed.droppedOnto?.(doc)) alone(doc, along);
     clearTimeout(steps.get(doc.id));
-    steps.set(doc.id, setTimeout(() => { steps.delete(doc.id); void ctx?.exposed.bring(doc, { list: followersOf(doc).filter(d => !along.includes(d)) }); }, SOON));
+    steps.set(doc.id, setTimeout(() => { steps.delete(doc.id); void ctx?.exposed.bring(doc, { list: followersOf(doc).filter(d => !along.includes(d)), through: !!constrainOptions?.ignoreWalls }); }, SOON));
   }, { label: "moveToken: who follows comes after" });
   reg.on("deleteCombat", combat => {
     const scene = canvas.scene;

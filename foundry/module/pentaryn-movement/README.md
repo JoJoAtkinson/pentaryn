@@ -77,7 +77,7 @@ the GM's converge walks.
   dragged it. Several dragged at once, a token that changes height, a scene without squares, a fight: Foundry's own move.
 - **Who follows** (`link.mjs`): one token flag, `leader`. `leaderOf` / `followersOf` are the only two questions anybody
   asks; pentaryn-portals asks them too, so teleports, stairs inside one map and *Gather* take the same ones along. Moved
-  alone one is unlinked, but not while its leader is on another floor.
+  alone one is unlinked, but not while its leader is on another floor. Let go on a hero one is linked to him (`onto`, `join`).
 
 ## Settings
 
