@@ -24,7 +24,7 @@ export const SETTINGS = Object.freeze([
   },
   {
     key: "history", store: true, type: Array, default: [],
-    doc: "The last 200 stash events, oldest first (core/history.mjs HistoryEvent). Written by the active GM only.",
+    doc: "The last 200 stash events, oldest first (core/history.mjs HistoryEvent). Written by the active GM, or by the GM's page that finishes a move it began as that.",
   },
 ]);
 
@@ -54,15 +54,33 @@ export function settingsSnapshot() {
   return snapshot(MODULE, SETTINGS);
 }
 
-let store = null;
+let underWay = 0;
 
-/** Add events to the History list (the active GM only). An event already there is not added again. */
-export function recordHistory(events) {
-  store ??= serialStore(MODULE, "history", { anyGM: false });
-  return store.write(log => addHistory(log, events));
+/** A write outside the desk that others wait behind: until its reply is there, moves.mjs loads the page again after a lost connection. */
+export async function counted(write) {
+  underWay++;
+  try {
+    return await write();
+  } finally {
+    underWay--;
+  }
 }
 
-/** A setting of the system or of Item Piles; `fallback` when that package is not there. */
+export const writing = () => underWay > 0;
+
+let store = null;
+
+/**
+ * Add events to the History list. Who writes is the callers' choice: the desk works for the active GM and may
+ * finish what it began after another has become that one; notices.mjs asks for itself. An event already there
+ * is not added again, so a second GM adds nothing.
+ */
+export function recordHistory(events) {
+  store ??= serialStore(MODULE, "history", { anyGM: true });
+  return counted(() => store.write(log => addHistory(log, events)));
+}
+
+/** A setting of the system or of another module; `fallback` when that package is not there. */
 function foreign(scope, key, fallback) {
   try {
     return game.settings.get(scope, key);
@@ -76,3 +94,6 @@ export const coinsPerLb = () => (foreign("dnd5e", "currencyWeight", true) ? COIN
 
 /** Item Piles' world default for a pile that says nothing itself: does it go when it is empty? */
 export const emptyPilesGo = () => foreign("item-piles", "deleteEmptyPiles", false) === true;
+
+/** Does pentaryn-importer take away the copies a D&D Beyond sync puts back? The stash only leaves the markers. */
+export const correctionsOn = () => foreign("pentaryn-importer", "ddbCorrections", false) === true;

@@ -801,8 +801,6 @@ test/
 - **Not installed:** `module-sync` and the importer's installs leave the top-level `test/` out, and the
   sync stamp's digest and the updater's drift check skip it. A change to tests alone needs no sync, and
   nothing in a client can import from `/modules/<id>/test/`.
-- **`pentaryn-movement` is not there yet:** it keeps its old `run.mjs` on a temporary C43 row in
-  `exceptions.json`, which its migration deletes.
 
 | File | Tier | Pins |
 |---|---|---|

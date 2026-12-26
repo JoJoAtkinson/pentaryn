@@ -1,7 +1,7 @@
 ---
 title: "Foundry markers — how Joe points at a spot"
 created: 2026-08-17
-last_modified: 2026-10-10
+last_modified: 2026-12-26
 status: active
 tags: [context, foundry, markers, workflow, item-piles, journal-notes]
 ---
@@ -222,14 +222,15 @@ The pile footer shows **Config Update** (floppy-disk icon) to *players*. It is t
 button rendered with the wrong i18n key (`Applications.ItemPileConfig.Update` instead of
 `Inspect.TakeAll`) in item-piles 3.3.4. Clicking it as a player re-saves the pile config; it does
 **not** take everything, and it did **not** damage the eye images when tested. Harmless, confusing,
-leave it.
+leave it. While the party stash's three buttons show (`pentaryn-stash` active), it is hidden.
 
 ### ⚠ Attunement is corrupted by Item Piles — already patched
 
-Item Piles nulls `system.attunement` on every item it puts on an actor, and dnd5e 5.3.3 stores that
-null as the literal string `"NaN"`. A looted Cloak of Displacement stopped declaring that it needs
+`itempilesdnd5e`, Item Piles' dnd5e module, writes NaN (null once sent) into `system.attunement` on every
+item Item Piles puts on an actor, and dnd5e stores that as the literal string `"NaN"`. A looted
+Cloak of Displacement stopped declaring that it needs
 attunement; a looted Potion of Healing grew an attunement control it should not have. Plain
-`createEmbeddedDocuments` is unaffected, so it is item-piles, not the build script.
+`createEmbeddedDocuments` is unaffected, so it is the Item Piles side, not the build script.
 
 Reproduce:
 
@@ -238,25 +239,24 @@ await game.itempiles.API.addItems(actor, [{ item: someItemData, quantity: 1 }]);
 actor.items.find(i => i.name === "Cloak of Displacement")._source.system.attunement;  // "NaN"
 ```
 
-**Patched in `foundry/module/pentaryn-dropbin/dropbin.mjs`** — a `preCreateItem` hook that repairs
-`null`/`"NaN"` from a name lookup against the equipment compendium indexes, loaded once at ready.
+**Patched in `foundry/module/pentaryn-dropbin/itempiles.mjs`** — a `preCreateItem` hook that repairs
+`null`/`"NaN"` from a lookup of the item's real name in the equipment compendium indexes, loaded once at
+ready. A homebrew item in none of the packs comes out with no attunement: set it by hand.
 Verified end to end through a real player loot. The repair runs on whichever client *creates* the
 document, which for player looting is the **GM's** client — so after editing that module, the GM
 browser must reload too, not just the player's.
 
-Two things to know about that module:
-
-- It is **not** wired into a `make` target. Edit `foundry/module/pentaryn-dropbin/` in the repo,
-  then `cp` the changed files to `$FOUNDRY_DATA/Data/modules/pentaryn-dropbin/` by hand.
-- Its manifest said `"socket": false` while the code called `socketlib.registerModule`, so
-  socketlib refused and `socketlib.ready` threw on every load. Fixed to `true` in the repo and in
-  the installed copy — but **module manifests are read at world launch**, so it needs a world
-  restart (return to setup and relaunch), not just an F5.
+To install a change to that module: `make foundry-dropbin-sync`. A changed `module.json` needs a Foundry
+restart, everything else a reload.
 
 ### ⚠ Locking a container — and the two holes that had to be patched
 
 Set `locked: true` in a container's item-piles flags and Item Piles 3.3.4 enforces it in exactly
 one place: the canvas double-click. Everything else walks straight past it.
+
+On an **unlinked** chest a script writes `locked`, and to open it again `locked: false`, on **both** the
+token and its actor. With the patch either one saying locked keeps players out, so a chest unlocked on
+one of them only stays shut.
 
 | Path | Item Piles alone | After the patch |
 |---|---|---|
@@ -265,7 +265,7 @@ one place: the canvas double-click. Everything else walks straight past it.
 | **Ctrl-click** the token | **Opens the raw dnd5e actor sheet**, loot on its Inventory tab. Item Piles' `force-open-item-pile-inventory` keybind is Left Ctrl by default and makes the module stand aside completely, so no interface is rendered and no interface hook fires. | Refused with the same sound and hint. |
 | `game.itempiles.API.renderItemPileInterface(...)` | Same bypass as the sidebar. | Same refusal. |
 
-The patch lives in `foundry/module/pentaryn-dropbin/dropbin.mjs` and needs **two** hooks, because
+The patch lives in `foundry/module/pentaryn-dropbin/itempiles.mjs` and needs **two** hooks, because
 the Ctrl-click route never renders an interface at all:
 
 - **`item-piles-preRenderInterface`** — the choke point the canvas click, the sidebar and the API

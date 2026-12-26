@@ -10,24 +10,29 @@
  * Only a real portal counts: the PC must have been standing in a region whose teleport leads to
  * the destination scene. A GM cut-and-paste of a PC between scenes, or dnd5e reverting a form,
  * also deletes with `replacements`, and does not drag anything along.
+ *
+ * Inside one map (a teleport, stairs to another level) no token is deleted: there `moveToken` tells, and
+ * who follows the PC (pentaryn-movement) is put beside it.
  */
 
 import { MODULE, FLAG_SCOPE, crowded, displaceOptions, companionsOf, isAoeHandle, tokenBox, tokenCentre } from "./portals-core.mjs";
-import { carryTo, clashNotice, destinationsOf, docOf, gmUserIds, landingPlaces, reachTest, recordOf, warmRegionTrees } from "./scene-adapter.mjs";
+import { carryTo, clashNotice, destinationsOf, docOf, gmUserIds, heroesOf, landingPlaces, linked, moveOnScene, pullHeroes, reachTest, recordOf, warmRegionTrees } from "./scene-adapter.mjs";
 import { setting } from "./settings.mjs";
 import { PARTY_ROWS } from "./api-manifest.mjs";
 import { claimDocument } from "./lib/election.mjs";
 import { flagPath } from "./lib/flags.mjs";
+import { sourceLevel } from "./lib/pull-rule.mjs";
 
 /** Tokens deleted by one operation, gathered so a party walking through together is one pass. */
 const pendingOps = new WeakMap();
 /** The module's log, from install(). */
 let log = null;
 
-export function cameThroughPortal(token, destScene) {
+/** `at`: where it stood (default: where it is). */
+export function cameThroughPortal(token, destScene, at = token) {
   const scene = token.parent;
-  const c = token.getCenterPoint?.() ?? { x: token.x, y: token.y };
-  const p = { x: c.x, y: c.y, elevation: token.elevation ?? 0 };
+  const c = token.getCenterPoint?.(at) ?? at;
+  const p = { x: c.x, y: c.y, elevation: at.elevation ?? 0 };
   return scene.regions.some(r => {
     if (!destinationsOf(r).some(d => d.region.parent === destScene)) return false;
     try { if (r.testPoint(p)) return true; } catch (err) { log?.debug("region testPoint", err); }
@@ -62,6 +67,8 @@ function stepOff(arrived) {
 export async function spreadArrival(tokenOrUuid) {
   const arrived = docOf(tokenOrUuid, "Token", "spreadArrival");   // ROB-6
   if (!arrived) return undefined;
+  // Outside a fight pentaryn-movement steps him aside by its own rule (its way/apart.mjs).
+  if (game.pentaryn?.movement?.loose?.(arrived.parent, [arrived])) return arrived;
   if (!setting("spreadArrivals") || !stepOff(arrived)) return arrived;
   const won = await claimDocument(arrived, "spread", { scope: MODULE, reread: d => d.parent?.tokens?.get?.(d.id) ?? {} });
   if (!won) return arrived;
@@ -112,26 +119,28 @@ export async function bringFollowers(scene, deleted, replacements, { held = new 
   }
   if (!leaders.length) return;
   const gone = new Set(deleted.map(t => t.id));
-  const remaining = scene.tokens.filter(t => !gone.has(t.id)).map(t => recordOf(t, { gmIds }));
-  // Each PC's own company lands around that PC. A companion several characters' players co-own (a
+  const remaining = linked(scene.tokens.filter(t => !gone.has(t.id)).map(t => recordOf(t, { gmIds })), leaders.map(l => l.record));
+  // Who comes is who follows one of them (`linked`); without pentaryn-movement, the owner rules:
+  // each PC's own company lands around that PC. A companion several characters' players co-own (a
   // shared steed) comes only within 10 ft of a PC that went through, measured where that PC stood;
   // of several within reach, the last of them takes it (pin-2026-10-gather.md §11; before 0.8.0 it
   // came when all its owners went together, beside the first).
   const company = companionsOf(leaders.map(l => l.record), remaining, { near: reachTest(scene) });
   for (const { record, arrived } of leaders) {
-    let followers = company.filter(c => c.leader === record.id && scene.tokens.has(c.record.id)).map(c => c.record.doc);
+    let followers = company.filter(c => c.leader === record.id && scene.tokens.has(c.record.id)).map(c => c.record);
     const dest = arrived.parent;
     const taken = held.get(dest.id);
-    const stuck = taken ? followers.filter(f => taken.has(f.id)) : [];
+    const stuck = taken ? followers.filter(f => taken.has(f.id)).map(f => f.doc) : [];
     if (stuck.length) {
       clashNotice(stuck, dest);
       followers = followers.filter(f => !taken.has(f.id));
     }
     if (!followers.length) continue;
     const { x: cx, y: cy } = tokenCentre(arrived, dest.grid.size);
+    const heroes = heroesOf(followers);
     try {
       // onto the PC's own floor (core put it there), never the source level id (carryTo)
-      await carryTo(followers, dest, cx, cy, null, { preferLevel: arrived.level ?? null });
+      await carryTo(followers.map(f => f.doc), dest, cx, cy, null, { preferLevel: arrived.level ?? null });
     } catch (err) {
       // Two tabs on the GM account (the MCP bridge and a browser) both run this. carryTo creates
       // with keepId, so the server takes one create and refuses the other: that refusal is the
@@ -145,6 +154,7 @@ export async function bringFollowers(scene, deleted, replacements, { held = new 
       log?.debug("followers already carried by another session", err);
       continue;
     }
+    try { pullHeroes(heroes, scene, dest); } catch (err) { log.warn("a following hero's player was not pulled", err); }
     const names = followers.map(f => f.name).join(", ");
     ui.notifications.info(_loc("PENTARYN_PORTALS.Notify.Followed", { name: arrived.name, names, place: dest.navName || dest.name }));
   }
@@ -165,12 +175,29 @@ function onDeleteToken(token, options) {
     .catch(err => log.warn("summons did not follow", err)), 0);
 }
 
+/** The active GM: a PC went by a teleport or stairs to another place of its own map; who followed it there comes along (in a fight they move for themselves). */
+async function onMoveToken(doc, move, options) {
+  const of = game.pentaryn?.movement?.followersOf, scene = doc.parent;
+  if (typeof of !== "function" || !game.users.activeGM?.isSelf || options.isUndo || options["pentaryn-movement"]) return;
+  const { origin, destination, passed } = move;
+  if (origin.level === destination.level && !(passed.waypoints.at(-1)?.action === "displace" && cameThroughPortal(doc, scene, origin))) return;
+  const gmIds = gmUserIds(), lead = recordOf(doc, { gmIds });
+  if (lead.type !== "character" && !lead.polymorphed || [...game.combats].some(c => c.started && [...c.combatants].some(b => b.sceneId === scene.id))) return;
+  try {
+    const left = of(doc, { level: origin.level }).filter(id => !(id in (options._movement ?? {})));    // the others moved in the same go
+    const come = companionsOf([lead], left.map(id => ({ ...recordOf(scene.tokens.get(id), { gmIds }), follows: [lead.id] }))).map(c => c.record.doc);
+    const { x, y } = tokenCentre(doc, scene.grid.size);
+    if (come.length) await moveOnScene(come, x, y, null, { level: sourceLevel(doc) });
+  } catch (err) { log.warn("followers did not come along", err); }
+}
+
 /** The API rows this feature contributes (api-manifest PARTY_ROWS). */
 export const contribution = () => ({ rows: PARTY_ROWS, impl: { spreadArrival } });
 
 export function install(reg, ctx) {
   log = ctx.log;
   reg.on("deleteToken", onDeleteToken, { guard: false, label: "summons follow" });
+  reg.on("moveToken", onMoveToken, { label: "who follows comes along inside one map" });
   return contribution();
 }
 

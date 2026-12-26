@@ -59,9 +59,9 @@ test("foundry.utils is Foundry's own common/ code", () => {
   if (process.env.PENTARYN_TEST_SHIMS !== "1") assert.equal(F.utilsSource, "foundry");
 });
 
-test("load-time registrations: 55, in today's order (golden/hooks.json)", () => {
+test("load-time registrations: 58, in today's order (golden/hooks.json)", () => {
   pinJSON("hooks", hooksAtLoad, import.meta.url);
-  assert.equal(hooksAtLoad.length, 55);   // 33 + the 0.3.0 filter check (corpses) and the three noLoot surfaces + the twelve 0.4.0 fade hooks + the three 0.4.1 deadmark hooks + the 0.5.0 stash change and the two drag vetoes
+  assert.equal(hooksAtLoad.length, 58);   // 33 + the 0.3.0 filter check (corpses) and the three noLoot surfaces + the twelve 0.4.0 fade hooks + the three 0.4.1 deadmark hooks + the 0.5.0 stash change and the two drag vetoes + the marked item arriving and the pile it keeps + the corpses settled at item-piles-ready
 });
 
 test("i18nInit: the Item Piles i18n shim fills the legacy DND5E keys; one console line", async () => {
@@ -93,8 +93,8 @@ test("ready: post-ready registrations in order (golden/hooks-after-ready.json); 
   });
   const after = F.hooks.slice(hooksBefore);
   pinJSON("hooks-after-ready", after, import.meta.url);
-  // [declared] wave 3 dropbin item 1: the pre-transfer capture registers first
-  assert.deepEqual(after.map(h => h.name), ["item-piles-preTransferItems", "item-piles-dropItem", "preDeleteItem", "item-piles-preRenderInterface",
+  // [declared] wave 3 dropbin item 1: the pre-transfer capture registers first; LEDG5: the gift capture
+  assert.deepEqual(after.map(h => h.name), ["item-piles-preTransferItems", "item-piles-dropItem", "item-piles-giveItem", "preDeleteItem", "item-piles-preRenderInterface",
     "item-piles-preRenderActorSheet", "item-piles-preRattleItemPile", "preCreateItem"]);
   // [declared] items-journal-25: the active GM writes each plan's actors in one Actor.updateDocuments batch
   const writes = since(from).filter(c => ["update", "Actor.updateDocuments", "updateEmbeddedDocuments"].includes(c.op))
@@ -206,17 +206,39 @@ test("items-journal-18: two concurrent drops of different items are numbered #2 
   assert.deepEqual(lines, [["log", "pentaryn-dropbin | #2 drop: Rope from Ann"], ["log", "pentaryn-dropbin | #3 drop: Lamp from Ann"]]);
 });
 
-test("preDeleteItem: a character's own delete is captured; a restore-flagged one is not (the flag is dead today)", async () => {
+test("preDeleteItem: a character's own delete is captured, another user's is not", async () => {
   const from = mark();
   await withConsole(async () => {
     Hooks.call("preDeleteItem", sword(), {}, GM);
     Hooks.call("preDeleteItem", sword(), {}, PLAYER);                       // another user's: skipped
-    Hooks.call("preDeleteItem", sword(), { [MOD]: { restoring: true } }, GM);
     await flush();
   });
   const logs = since(from, "settings.set").filter(c => c.id === `${MOD}.log`);
   assert.equal(logs.length, 1);
   assert.equal(logs[0].value.at(-1).reason, "delete");
+});
+
+test("LEDG3: a spell taken off the sheet is no loss", async () => {
+  const from = mark();
+  Hooks.call("preDeleteItem", { documentName: "Item", id: "itemSpell0000001", name: "Bless", type: "spell", parent: ann, system: { level: 1 }, toObject() { return { name: "Bless" }; } }, {}, GM);
+  await flush();
+  assert.deepEqual(since(from, "settings.set"), []);
+});
+
+test("LEDG4: a test character's delete writes nothing; the same item without the mark is a row", async () => {
+  mock.timers.tick(2001);                                                   // past the tail's dedupe
+  await flush();
+  const from = mark();
+  await withConsole(async () => {
+    for (const noLedger of [true, undefined]) {
+      ann.flags[MOD] = { noLedger };
+      Hooks.call("preDeleteItem", sword(), {}, GM);
+      await flush();
+      if (noLedger) assert.deepEqual(since(from, "settings.set"), []);
+    }
+  });
+  delete ann.flags[MOD];
+  assert.deepEqual(since(from, "settings.set").map(c => c.id), [`${MOD}.counter`, `${MOD}.log`]);
 });
 
 test("list / get / search / all over the ledger", () => {
@@ -241,8 +263,8 @@ test("restore (items-journal-28 premise): a player gets the warn's own return va
   from = mark();
   const made = await api.restore(1);
   const create = since(from, "createEmbeddedDocuments")[0];
-  assert.deepEqual([create.on, create.type, create.options], ["Ann", "Item", { [MOD]: { restoring: true } }]);
-  assert.equal(create.data[0]._id, undefined);
+  assert.deepEqual([create.on, create.type, create.options], ["Ann", "Item", { keepId: false }]);
+  assert.equal(create.data[0]._id, undefined, "the fixture's source has no _id to keep");
   assert.equal(made.name, "Sword");
   assert.deepEqual(since(from, "notify").map(c => c.message), ["Restored Sword to Ann (drop bin #1)."]);
 });
@@ -326,7 +348,8 @@ test("items-journal-30: painting the corpse eye twice clears its disc once", asy
 test("loot: renderItemPileInventoryApp adds a 'Loot all' button to the footer and it transfers everything", async () => {
   const footer = el("footer", { className: "sheet-footer" });
   const root = el("div", { children: [footer] });
-  const pile = makeActor(F, { id: "actorPile0000001", name: "Gear Pile", type: "npc", flags: ip({ enabled: true, type: "pile" }) });
+  const pile = makeActor(F, { id: "actorPile0000001", name: "Gear Pile", type: "npc", flags: ip({ enabled: true, type: "pile" }) },
+    { items: [{ id: "itemRope00000001", name: "Rope", type: "loot", system: { quantity: 1 } }] });
   F.piles.add(pile);
   const app = { actor: pile, element: root, recipient: ann };
   Object.defineProperty(ann, "isOwner", { value: true, configurable: true });

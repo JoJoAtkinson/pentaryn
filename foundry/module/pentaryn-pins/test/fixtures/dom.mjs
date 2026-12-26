@@ -51,7 +51,7 @@ export class FakeElement {
       contains: c => list().includes(c),
       add: c => { if (!list().includes(c)) el.className = [...list(), c].join(" "); },
       remove: c => { el.className = list().filter(x => x !== c).join(" "); },
-      toggle: c => { if (list().includes(c)) el.className = list().filter(x => x !== c).join(" "); else el.className = [...list(), c].join(" "); },
+      toggle: (c, on = !list().includes(c)) => { if (on === list().includes(c)) return; if (!on) el.className = list().filter(x => x !== c).join(" "); else el.className = [...list(), c].join(" "); },
     };
   }
   get textContent() { return this._text + this.children.map(c => c.textContent).join(""); }
@@ -64,6 +64,7 @@ export class FakeElement {
     }
     return this.attrs[k] ?? null;
   }
+  removeAttribute(k) { delete this.attrs[k]; }
   hasAttribute(k) { return this.getAttribute(k) !== null; }
   append(...nodes) {
     for (const n of nodes) {

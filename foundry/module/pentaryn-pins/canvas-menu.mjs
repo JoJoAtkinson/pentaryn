@@ -1,5 +1,6 @@
 /**
- * Pentaryn Pins — FEATURE: the GM's right-click menu on empty canvas.
+ * Pentaryn Pins — FEATURE: the right-click menu on empty canvas (the GM's full menu; a player's, 0.6.0,
+ * holds only Move party here).
  *
  *   Prompt note                       pentaryn-prompts `place(null, { at })` — the P key's action at
  *                                     the clicked point (hidden when prompts is absent; P stays bound)
@@ -17,6 +18,9 @@
  *                                     and lands there for them at login; portals' spreadArrivals
  *                                     steps a later arrival off an occupied square)
  *
+ * pentaryn-movement's lines (0.7.0, its `moveMenu`, soft: no API, no lines), last. A player gets the menu with them
+ * alone, a GM with pinning off likewise (`menuMode` is the one gate).
+ *
  * Event placement (plan §3 "GM canvas menu"): a passive capture `pointerdown` on WINDOW, filtered to
  * `target === board`, records the right press with its snapshot (a mouse manager already live, core's
  * token/region placement). It must run before PIXI's own capture listener on #board, which claims the
@@ -31,32 +35,41 @@
  * Other modules are reached only through their published APIs.
  */
 
-import { gatherPlan, menuAllowed, menuTrigger, singleChoices, teleportChoices } from "./pins-core.mjs";
+import { gatherPlan, menuAllowed, menuMode, menuTrigger, singleChoices, teleportChoices } from "./pins-core.mjs";
 import { gatherInputs, startedCombatTokens } from "./world-adapter.mjs";
-import { closeMenu, isOpen, menuContains, openMenu } from "./menu-ui.mjs";
+import { closeMenu, isOpen, menuContains, menuKey, openMenu, refreshMenu } from "./menu-ui.mjs";
 import { apiOf } from "./lib/publish.mjs";
 
 const PROMPTS = "pentaryn-prompts";
+const MOVEMENT = "pentaryn-movement";
 
 let C = null;
-/** The recorded right press: `{ down: { x, y, buttons, dragging, placing, travel }, seq }`; null when none. */
+/** The recorded right press: `{ down: { x, y, at (the canvas point), buttons, dragging, placing, travel }, seq }`; null when none. */
 let rec = null;
 let bound = null;
+/** Has he turned the wheel or pressed a key that is not the menu's since it opened? */
+let byHand = false;
+
+const walks = t => t.animationContexts?.size > 0;
+/** A player's own token that is on its way under the point: he means the floor, not the HUD of what passes over it. */
+const walkerAt = pt => !!pt && !game.user?.isGM && (canvas.tokens?.placeables ?? []).some(t => t.isOwner && walks(t) && t.visible !== false && t.bounds?.contains?.(pt.x, pt.y));
 
 /**
- * A token the GM can see on the viewed level (hidden ones included: core shows them to a GM), or a
- * door control, under a canvas point. A token on another level, culled, filtered out or out of the
- * controlled token's sight is not drawn, so the GM sees empty floor there.
+ * Is something under a canvas point that core itself answers a right-click on? A token this user owns (its HUD; every
+ * token for the GM, hidden ones included), and for the GM a door's icon (its lock). Core does nothing for a player on
+ * anybody else's token or on a door, so there the menu opens; and on his own while it walks (`walkerAt`). A token on another level, culled, filtered out or out
+ * of the controlled token's sight is not drawn: empty floor. A token pentaryn-movement keeps the GM's selection over
+ * (two or more selected, this one not; without `shift`) is floor too: its menu opens there. Where tokens overlap, the
+ * one on top decides.
  */
-function hitAt(pt) {
-  const level = canvas.level?.id ?? null;
-  for (const t of canvas.tokens?.placeables ?? []) {
-    const onLevel = !level || !t.document?.level || t.document.level === level;
-    // `visible` is core's last `isVisible` (PlaceableObject#_refreshVisibility); never read the
-    // getter here: it clears the token's detection filter as a side effect
-    if (!onLevel || t.visible === false) continue;
-    if (t.bounds?.contains?.(pt.x, pt.y)) return true;
-  }
+function hitAt(pt, shift = false) {
+  const level = canvas.level?.id ?? null, isGM = !!game.user?.isGM;
+  // `visible` is core's last `isVisible` (PlaceableObject#_refreshVisibility); never read the
+  // getter here: it clears the token's detection filter as a side effect
+  const top = (canvas.tokens?.placeables ?? []).findLast(t => (isGM || t.isOwner && !walks(t)) && (!level || !t.document?.level || t.document.level === level)
+    && t.visible !== false && t.bounds?.contains?.(pt.x, pt.y));
+  if (top && !(isGM && !shift && apiOf(MOVEMENT)?.keepsSelection?.(top))) return true;
+  if (!isGM) return false;
   const half = 22 * (canvas.dimensions?.uiScale ?? 1);
   for (const w of canvas.walls?.placeables ?? []) {
     if (!w.isDoor || !w.doorControl || w.doorControl.visible === false) continue;
@@ -71,7 +84,7 @@ function hitAt(pt) {
  * live R1 D-5, a right-click repaired the wall AND opened this menu) under a canvas point. Read at the
  * press: the control's own right-press handler may redraw or remove it before the release. Anything
  * with a pointer event mode and a hit area there counts; children of a container that turned
- * interactiveChildren off are not walked.
+ * interactiveChildren off are not walked, nor are core's door icons (`hitAt` knows those).
  */
 function controlAt(pt) {
   const root = canvas?.controls;
@@ -79,7 +92,7 @@ function controlAt(pt) {
   const stack = [...root.children];
   while (stack.length) {
     const o = stack.pop();
-    if (!o || o.destroyed || o.visible === false || o.renderable === false) continue;
+    if (!o || o === root.doors || o.destroyed || o.visible === false || o.renderable === false) continue;
     if ((o.eventMode === "static" || o.eventMode === "dynamic") && typeof o.hitArea?.contains === "function") {
       let local = null;
       try { local = o.toLocal?.(pt, canvas.stage) ?? null; } catch (err) { C?.log?.debug?.("controlAt", err); }
@@ -262,9 +275,25 @@ async function gatherHere(plan, at) {
   return r;
 }
 
+
+/**
+ * pentaryn-movement's lines (`moveMenu`, 0.13): Move here, Follow me here, Go on ahead and the portraits, through its
+ * published API only. Null where it has none.
+ */
+function movementLines(pt) {
+  const api = apiOf(MOVEMENT);
+  if (!pt || typeof api?.moveMenu !== "function") return null;
+  try { return api.moveMenu({ x: pt.x, y: pt.y }, { changed: refreshMenu }) ?? null; }
+  catch (err) { C?.log?.debug?.("moveMenu", err); return null; }
+}
+
+/** Has the movement module anything this menu could ask? (The API's presence stands in for the entry.) */
+const movementThere = api => typeof api?.moveMenu === "function";
+
 /** Build and open the menu for a click at client `release`, canvas point `pt`. */
-function openAt(release, pt) {
+function openAt(release, pt, mode, lines) {
   const at = { x: pt.x, y: pt.y, scene: canvas.scene?.id ?? null, level: canvas.level?.id ?? null };
+  if (mode === "movementOnly") return openMenu({ x: release.x, y: release.y, items: lines.items, onClose: lines.close }, { onError: err => C.log.error("canvas menu", err) });
   const items = [];
   const prompts = apiOf(PROMPTS);
   if (typeof prompts?.place === "function") {
@@ -289,7 +318,8 @@ function openAt(release, pt) {
   items.push({ icon: "fa-person-walking-dashed-line-arrow-right", label: _loc("PENTARYN_PINS.Menu.TeleportSingle"), enabled: k > 0,
     note: k ? _loc("PENTARYN_PINS.Menu.TeleportSingleCount", { n: k }) : _loc("PENTARYN_PINS.Menu.TeleportSingleNone"),
     run: () => teleportSingle(singles, at) });
-  return openMenu({ x: release.x, y: release.y, items }, { onError: err => C.log.error("canvas menu", err) });
+  if (lines) items.push(...lines.items);
+  return openMenu({ x: release.x, y: release.y, items, onClose: lines?.close }, { onError: err => C.log.error("canvas menu", err) });
 }
 
 /** The sequence moved on: open, refuse, or keep waiting. */
@@ -300,20 +330,36 @@ function decide() {
   rec = null;   // cleared after every decision, so a stale record never passes the gate later
   if (r.action === "reset") return;
   const release = r.release;
-  const pt = canvas?.ready ? canvas.canvasCoordinatesFromClient?.({ x: release.x, y: release.y }) ?? null : null;
-  const isGM = !!game.user?.isGM;
-  const enabled = C.setting("pinning") === true;
+  // the point he pressed on: the map may have panned under his hand since
+  const pt = canvas?.ready ? down.at : null;
+  // the mode this user could have (an entry assumed while movement's API is there): every gesture
+  // gate and the hit test run against it first, so a pan or a token right-click never asks
+  // for the movement lines, only a click that would open the menu
+  const may = possibleMode();
   const tokensLayer = canvas?.tokens?.active === true;
   const allowed = menuAllowed({
-    isGM, enabled,
+    mode: may,
     ready: !!canvas?.ready && !!pt,
     tokensLayer,
     onBoard: seq.some(e => e.type === "contextmenu" && e.onBoard),
     down, release,
-    // review F4: the hit test walks the placeables; skip it when a cheap gate already says no
-    hit: pt && isGM && enabled && tokensLayer ? (down.control || hitAt(pt)) : true,
+    // review F4: the hit test walks the placeables; skip it when a cheap gate already says no.
+    hit: pt && may !== "none" && tokensLayer ? (down.control || hitAt(pt, down.shift)) : true,
   });
-  if (allowed) openAt(release, pt);
+  if (!allowed) return;
+  byHand = false;
+  closeMenu();                     // the lines of a menu still open end before the new ones are asked for
+  const lines = movementLines(pt);
+  const isGM = !!game.user?.isGM;
+  const mode = menuMode({ isGM, pinningEnabled: isGM && C.setting("pinning") === true, movementEntry: !!lines });
+  if (mode !== "none") openAt(release, pt, mode, lines);
+}
+
+/** `menuMode` before the entry's state is read: the movement API's presence stands in for the entry. */
+function possibleMode() {
+  const isGM = !!game.user?.isGM;
+  const api = apiOf(MOVEMENT);
+  return menuMode({ isGM, pinningEnabled: isGM && C?.setting("pinning") === true, movementEntry: movementThere(api) });
 }
 
 /** Core's token or region placement is running (dnd5e summons use canvas.tokens.placeTokens). */
@@ -329,9 +375,12 @@ function bind() {
   const onDown = ev => {
     if (ev.target !== board) return;
     if (ev.button === 2) {
-      const at = canvas?.ready && game.user?.isGM ? canvas.canvasCoordinatesFromClient?.({ x: ev.clientX, y: ev.clientY }) ?? null : null;
+      // no menu this user could get (a player without pentaryn-movement): record nothing, walk nothing
+      if (possibleMode() === "none") { rec = null; return; }
+      const at = canvas?.ready ? canvas.canvasCoordinatesFromClient?.({ x: ev.clientX, y: ev.clientY }) ?? null : null;
+      if (canvas?.tokens?.active && walkerAt(at)) ev.stopPropagation();       // else core opens its HUD as well
       rec = { down: { x: ev.clientX, y: ev.clientY, buttons: ev.buttons, dragging: canvas?.currentMouseManager != null,
-        placing: placing(), travel: 0, control: controlAt(at) },
+        placing: placing(), travel: 0, at, control: controlAt(at), shift: ev.shiftKey },
       seq: [{ type: "down", button: 2, x: ev.clientX, y: ev.clientY }] };
       return;
     }
@@ -360,23 +409,27 @@ function bind() {
   const onKey = ev => {
     // Escape dismisses the menu and nothing else: core's Dismiss keybinding (a window listener,
     // after this document capture one) would otherwise close every open window
-    if (ev.key !== "Escape" || !isOpen()) return;
-    closeMenu();
+    if (!isOpen()) return;
+    if (ev.key === "Escape") closeMenu();
+    else if (!menuKey(ev.key)) return void (byHand = true);    // arrows, Enter and Space are the menu's while it is open
     ev.stopPropagation();
     ev.preventDefault();
   };
+  const onWheel = () => { byHand = true; };
+  win.addEventListener("wheel", onWheel, { capture: true, passive: true });
   win.addEventListener("pointerdown", onDown, { capture: true, passive: true });
   win.addEventListener("pointermove", onMove, { capture: true, passive: true });
   board.addEventListener("pointerup", onUp, { capture: true, passive: true });
   parent?.addEventListener("contextmenu", onContext);
   document.addEventListener("pointerdown", onOutside, true);
   document.addEventListener("keydown", onKey, true);
-  bound = { win, board, parent, onDown, onMove, onUp, onContext, onOutside, onKey };
+  bound = { win, board, parent, onWheel, onDown, onMove, onUp, onContext, onOutside, onKey };
 }
 
 function unbind() {
   if (!bound) return;
-  const { win, board, parent, onDown, onMove, onUp, onContext, onOutside, onKey } = bound;
+  const { win, board, parent, onWheel, onDown, onMove, onUp, onContext, onOutside, onKey } = bound;
+  win.removeEventListener("wheel", onWheel, { capture: true });
   win.removeEventListener("pointerdown", onDown, { capture: true });
   win.removeEventListener("pointermove", onMove, { capture: true });
   board.removeEventListener("pointerup", onUp, { capture: true });
@@ -390,19 +443,20 @@ function unbind() {
 export function install(reg, ctx) {
   C = ctx;
   reg.on("canvasReady", () => {
-    if (game.user?.isGM && globalThis.document) bind();
+    if (globalThis.document) bind();
   }, { label: "canvasReady: bind board" });
   reg.on("canvasTearDown", () => {
     closeMenu();
     rec = null;
   }, { label: "canvasTearDown: close menu" });
-  // a wheel zoom, a keyboard pan or animatePan moves the map under the fixed menu, whose items act
-  // on the point captured when it opened
+  // who zooms by the wheel or pans by a key is done with the menu. A pan that is not his (Foundry follows
+  // a token that somebody's order sends off, just as he clicks) leaves it: its items act on the point captured
+  // when it opened
   reg.on("canvasPan", () => {
-    if (isOpen()) closeMenu();
+    if (isOpen() && byHand) closeMenu();
   }, { label: "canvasPan: close menu" });
   // a hot re-import after ready: the board already exists
-  if (globalThis.game?.ready && game.user?.isGM && globalThis.document && globalThis.canvas?.ready) bind();
+  if (globalThis.game?.ready && globalThis.document && globalThis.canvas?.ready) bind();
 }
 
 export function uninstall() {

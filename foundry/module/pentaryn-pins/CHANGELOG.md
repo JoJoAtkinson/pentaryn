@@ -1,5 +1,28 @@
 # Changelog — Pentaryn Pins (`pentaryn-pins`)
 
+## 0.7.1 — 2026-12-26
+
+- Where tokens overlap, a right-click goes by the one on top. With two or more selected, a GM's right-click on another token, in the strip it shares with a selected one, opens the menu again; there was neither the menu nor the token's buttons.
+
+## 0.7.0 — 2026-12-24
+
+- **[declared] The movement lines of the right-click menu** (pentaryn-movement 0.13, plan `context/plans/movement-core-2026-12.md`): where that module publishes `moveMenu`, the menu holds its lines (Move here with the distance, Follow me here, Go on ahead, a strip of portraits to send one person) in place of Move party here (removed, with its texts); without it there are none. A line's text may change while the menu is open (`refreshMenu`).
+- What changes on the map while the menu is open changes the note and the state of its rows in place: a press is never lost to a redraw.
+- A pan of the map that is not his own hand's (Foundry follows a token that somebody's order sends off) no longer closes the menu, and the menu acts on the point that was pressed, also where the map panned before the button was up. The wheel and a key still close it.
+- The menu takes the focus and is worked by the arrows, Enter, Space and Escape; rows carry menu roles for a screen reader.
+- **[declared] The menu opens wherever core does nothing with the right button:** for a player also on a friend, a foe, a corpse or a door's icon, and on his own token while it walks (there the press is kept from core, which would open the HUD). His own token at rest keeps its HUD, the GM's every token and door as before.
+
+- A token pentaryn-movement's `keepsSelection` answers for counts as empty floor on a right-click without Shift. With `moveMenu` there the 0.6.0 entry never comes back: no lines, no entry.
+
+- Teleport and Gather put them where the menu was opened, not on the grid, outside a fight (pentaryn-portals 0.9 with pentaryn-movement 0.13; nothing changed here).
+
+## 0.6.0 — 2026-12-22
+
+- **[declared] Move party here** (plan `context/plans/movement-party-2026-12.md` §4.5, slice S5). The canvas menu gets a last row, pentaryn-movement 0.12's `partyMove` at the clicked point: "Move party here", or "Move selected here" for a GM with two or more tokens controlled. Reached only through `apiOf("pentaryn-movement")` (soft: no API, a throwing or malformed `partyMoveState`, or its reason `off`: no row). Greyed with the reason as its note and tooltip when `partyMoveState` says no (no leader, a fight, GM only, no query permission). After the click: a toast naming who stayed and why, or why nothing moved.
+- **[declared] Players get a right-click menu** on empty canvas with that one row. `menuMode({ isGM, pinningEnabled, movementEntry })` is the one gate every path reads (the binders, the hit test, `menuAllowed`): `full` for the GM with pinning on (today's menu plus the row), `movementOnly` for a player or a GM with pinning off, `none` otherwise (the right-click stays core's; nothing is recorded). `menuAllowed` takes `mode` in place of `isGM` and `enabled`. The board listener is bound for every user. A right-click on a token is still core's (its HUD), for players too; the player hit test uses each token's `visible`, so a hidden token neither blocks the menu nor reveals itself.
+- `menu-ui` rows take an optional `title` (the greyed reason). i18n: `Menu.MoveParty`, `Menu.MoveSelected`, `Menu.MoveWhy` (unused, kept), `Notify.MoveStayed`, `Notify.MoveFailed`. No new API method or hook: the describe, hooks and surface goldens are unchanged.
+- Tests: `menu.test.mjs` (the player and GM entries, greyed rows, the gate's truth table, a pan and a token click reaching the real gates) and `core.test.mjs` (`menuMode`); 177 tests.
+
 ## 0.5.3 — 2026-11-22
 
 - **Fixed [declared]** A cross-scene pins teleport left the player's view where it was (live play-test round 7,

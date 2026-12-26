@@ -11,7 +11,7 @@
 export const MODULE = "pentaryn-pins";
 export const SHORT = "pins";
 export const NS = "pins";
-export const VERSION = "0.5.3";                       // === module.json version (core.test pins it)
+export const VERSION = "0.7.1";                       // === module.json version (core.test pins it)
 export const CONTRACT = "pentaryn-pins/api@1";   // bump the major on a published-shape change
 export const I18N = "PENTARYN_PINS";
 export const CSS = "ppi-";
@@ -245,15 +245,29 @@ export function menuTrigger(seq) {
 }
 
 /**
- * Every gate for the GM canvas menu (plan §3 "Gate"). `down` is snapshotted before core sees the
+ * Which canvas menu this user gets (the ONE gate every menu path reads: the binders, the hit test
+ * and `menuAllowed`). `full`: the GM with the pinning switch on (today's menu plus the movement
+ * entry); `movementOnly`: the "Move party here" entry alone (a player, or a GM with pinning off,
+ * when pentaryn-movement offers one); `none`: no menu, the right-click is core's.
+ * @param {{ isGM: boolean, pinningEnabled: boolean, movementEntry: boolean }} input
+ * @returns {"full"|"movementOnly"|"none"}
+ */
+export function menuMode({ isGM = false, pinningEnabled = false, movementEntry = false } = {}) {
+  if (isGM && pinningEnabled) return "full";
+  return movementEntry ? "movementOnly" : "none";
+}
+
+/**
+ * Every gesture gate for the canvas menu (plan §3 "Gate"). `mode` is `menuMode`'s answer: `none`
+ * never opens. `down` is snapshotted before core sees the
  * press: `dragging` (a mouse manager already live), `placing` (core's token or region placement,
  * whose right click skips a preview) and `travel` (the farthest the pointer went while pressed:
  * a pan that comes back to its start is still a pan).
- * @param {{ isGM, enabled, ready, tokensLayer, onBoard,
+ * @param {{ mode: "full"|"movementOnly"|"none", ready, tokensLayer, onBoard,
  *   down: {x, y, buttons, dragging, placing?, travel?}|null, release: {x, y}|null, hit: boolean }} input
  */
-export function menuAllowed({ isGM, enabled, ready, tokensLayer, onBoard, down = null, release = null, hit = false }) {
-  if (!(isGM && enabled && ready && tokensLayer && onBoard)) return false;
+export function menuAllowed({ mode = "none", ready, tokensLayer, onBoard, down = null, release = null, hit = false }) {
+  if (!((mode === "full" || mode === "movementOnly") && ready && tokensLayer && onBoard)) return false;
   if (!down || !release || down.buttons !== 2 || down.dragging || down.placing) return false;
   const travel = Math.max(Number(down.travel) || 0, Math.hypot(release.x - down.x, release.y - down.y));
   if (travel >= MENU_SLOP) return false;

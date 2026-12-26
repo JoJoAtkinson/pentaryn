@@ -3,7 +3,7 @@
  * =========================================================================
  *
  * A body's Dead overlay and its loot eye live in the body's own Token placeable (its `effects`
- * container and the eye sprite corpses.mjs adds), and every Token placeable paints above every
+ * container and the eye sprite corpse-eye-overlay.mjs adds), and every Token placeable paints above every
  * token mesh. So a living creature standing on a body had the skull and the eye drawn over its art,
  * whatever the mesh order. While the drawn centre of a visible, living token on the same level is
  * inside a body's footprint, the body's `effects` container and its eye drop to FADE_ALPHA (20 %);
@@ -23,17 +23,16 @@
  * iteration, no allocation unless membership changes.
  */
 
-import { MODULE, EYE_KEY, isDeadActor, isPileFlagged, footprintHolds, fadeAlpha } from "./dropbin-core.mjs";
+import { MODULE, EYE_KEY, isPileFlagged, footprintHolds, fadeAlpha } from "./dropbin-core.mjs";
+import { isDead } from "./corpse-actor-adapter.mjs";
 
 const REBUILD_MS = 50;
 
 /** `bodies`: the viewed scene's dead Token placeables, each with `_pdRect` (its footprint) and `_pdOn` (living tokens on it). */
 const state = { bodies: [], timer: null };
 
-const defeatedId = () => globalThis.CONFIG?.specialStatusEffects?.DEFEATED ?? "dead";
-
 /** A dead token on the canvas (not a drag preview). */
-const isBody = token => !!token?.document && !token.destroyed && !token.isPreview && isDeadActor(token.document.actor, defeatedId());
+const isBody = token => !!token?.document && !token.destroyed && !token.isPreview && isDead(token.document.actor);
 
 /** A token that fades a body it stands on: visible to this client, with an actor, not a pile, not dead. */
 function stands(token) {
@@ -41,7 +40,7 @@ function stands(token) {
   if (!doc || token.destroyed || token.isPreview || !token.visible) return false;
   const actor = doc.actor;
   if (!actor || isPileFlagged(doc) || isPileFlagged(actor)) return false;
-  return !isDeadActor(actor, defeatedId());
+  return !isDead(actor);
 }
 
 /** The token's drawn centre: its mesh sits there (core `_refreshPosition`), else the document's. */

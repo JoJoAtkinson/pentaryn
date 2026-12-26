@@ -4,8 +4,11 @@
  * Reads only; never writes, never hooks. Everything it returns is plain data.
  */
 
-import { GHOST_COMBAT_FLAG, MODULE, ghostInCombat } from "./movement-core.mjs";
+import { GHOST_COMBAT_FLAG, MODULE, ghostInCombat, isDeadActor } from "./movement-core.mjs";
 import { readFlag } from "./lib/flags.mjs";
+
+/** Is this token (its document) the body of a dead creature? */
+export const dead = doc => isDeadActor(doc?.actor, CONFIG.specialStatusEffects?.DEFEATED);
 
 /** Does this actor's nature (an incorporeal feat) or the GM's flag let it ghost during a fight? */
 export function exemptActor(actor) {
@@ -17,7 +20,8 @@ export function exemptActor(actor) {
  * fight runs on the scene, once per change — never from a per-token path. A Scene, or nothing → [].
  */
 export function exemptTokenIds(scene) {
-  return ownedTokenActors(scene).filter(t => ghostInCombat(t.inputs)).map(t => t.id);
+  const docs = scene?.tokens?.contents ?? (Array.isArray(scene?.tokens) ? scene.tokens : []);
+  return docs.filter(t => t?.isOwner && exemptActor(t.actor)).map(t => t.id);
 }
 
 /**
@@ -31,22 +35,6 @@ export function exemptInputs(actor) {
   if (!actor) return null;
   const items = actor.items?.contents ?? (Array.isArray(actor.items) ? actor.items : []);
   return { items, flag: readFlag(actor, MODULE, GHOST_COMBAT_FLAG) === true };
-}
-
-/**
- * The tokens on a scene this user owns, each with its ghost-in-combat inputs (tokens without an
- * actor are left out). A Scene document, or nothing → [].
- * @returns {{ id: string, name: string, inputs: { items: object[], flag: boolean } }[]}
- */
-export function ownedTokenActors(scene) {
-  const docs = scene?.tokens?.contents ?? (Array.isArray(scene?.tokens) ? scene.tokens : []);
-  const out = [];
-  for (const t of docs) {
-    if (!t?.isOwner) continue;
-    const inputs = exemptInputs(t.actor);
-    if (inputs) out.push({ id: t.id, name: t.name ?? "", inputs });
-  }
-  return out;
 }
 
 /**

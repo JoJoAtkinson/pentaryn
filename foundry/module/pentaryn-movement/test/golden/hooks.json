@@ -77,7 +77,147 @@
   },
   {
     "kind": "on",
+    "name": "dnd5e.determineOccupiedGridSpaceBlocking"
+  },
+  {
+    "kind": "on",
+    "name": "dnd5e.determineOccupiedGridSpaceDifficult"
+  },
+  {
+    "kind": "on",
     "name": "renderTokenHUD"
+  },
+  {
+    "kind": "once",
+    "name": "setup"
+  },
+  {
+    "kind": "on",
+    "name": "updateToken"
+  },
+  {
+    "kind": "on",
+    "name": "canvasReady"
+  },
+  {
+    "kind": "on",
+    "name": "preMoveToken"
+  },
+  {
+    "kind": "once",
+    "name": "ready"
+  },
+  {
+    "kind": "on",
+    "name": "updateCombat"
+  },
+  {
+    "kind": "on",
+    "name": "pauseGame"
+  },
+  {
+    "kind": "on",
+    "name": "userConnected"
+  },
+  {
+    "kind": "on",
+    "name": "preMoveToken"
+  },
+  {
+    "kind": "on",
+    "name": "moveToken"
+  },
+  {
+    "kind": "on",
+    "name": "createToken"
+  },
+  {
+    "kind": "on",
+    "name": "createWall"
+  },
+  {
+    "kind": "on",
+    "name": "updateWall"
+  },
+  {
+    "kind": "once",
+    "name": "setup"
+  },
+  {
+    "kind": "on",
+    "name": "preMoveToken"
+  },
+  {
+    "kind": "on",
+    "name": "createCombat"
+  },
+  {
+    "kind": "on",
+    "name": "createCombatant"
+  },
+  {
+    "kind": "on",
+    "name": "updateCombatant"
+  },
+  {
+    "kind": "on",
+    "name": "updateCombat"
+  },
+  {
+    "kind": "once",
+    "name": "setup"
+  },
+  {
+    "kind": "on",
+    "name": "renderTokenHUD"
+  },
+  {
+    "kind": "on",
+    "name": "moveToken"
+  },
+  {
+    "kind": "on",
+    "name": "deleteCombat"
+  },
+  {
+    "kind": "once",
+    "name": "setup"
+  },
+  {
+    "kind": "on",
+    "name": "hoverToken"
+  },
+  {
+    "kind": "on",
+    "name": "canvasReady"
+  },
+  {
+    "kind": "on",
+    "name": "canvasTearDown"
+  },
+  {
+    "kind": "on",
+    "name": "controlToken"
+  },
+  {
+    "kind": "on",
+    "name": "moveToken"
+  },
+  {
+    "kind": "on",
+    "name": "createWall"
+  },
+  {
+    "kind": "on",
+    "name": "updateWall"
+  },
+  {
+    "kind": "on",
+    "name": "deleteWall"
+  },
+  {
+    "kind": "on",
+    "name": "preMoveToken"
   },
   {
     "kind": "once",
@@ -97,30 +237,6 @@
   },
   {
     "kind": "on",
-    "name": "createRegion"
-  },
-  {
-    "kind": "on",
-    "name": "updateRegion"
-  },
-  {
-    "kind": "on",
-    "name": "deleteRegion"
-  },
-  {
-    "kind": "on",
-    "name": "createRegionBehavior"
-  },
-  {
-    "kind": "on",
-    "name": "updateRegionBehavior"
-  },
-  {
-    "kind": "on",
-    "name": "deleteRegionBehavior"
-  },
-  {
-    "kind": "on",
     "name": "createToken"
   },
   {
@@ -133,63 +249,7 @@
   },
   {
     "kind": "on",
-    "name": "controlToken"
-  },
-  {
-    "kind": "on",
-    "name": "canvasReady"
-  },
-  {
-    "kind": "on",
-    "name": "dnd5e.determineOccupiedGridSpaceBlocking"
-  },
-  {
-    "kind": "on",
-    "name": "dnd5e.determineOccupiedGridSpaceDifficult"
-  },
-  {
-    "kind": "on",
-    "name": "updateActor"
-  },
-  {
-    "kind": "on",
-    "name": "createActiveEffect"
-  },
-  {
-    "kind": "on",
-    "name": "deleteActiveEffect"
-  },
-  {
-    "kind": "once",
-    "name": "setup"
-  },
-  {
-    "kind": "on",
-    "name": "preMoveToken"
-  },
-  {
-    "kind": "on",
-    "name": "updateToken"
-  },
-  {
-    "kind": "on",
-    "name": "createWall"
-  },
-  {
-    "kind": "on",
-    "name": "updateWall"
-  },
-  {
-    "kind": "on",
-    "name": "preUpdateWall"
-  },
-  {
-    "kind": "on",
-    "name": "updateToken"
-  },
-  {
-    "kind": "on",
-    "name": "deleteToken"
+    "name": "pauseGame"
   },
   {
     "kind": "on",
@@ -200,12 +260,8 @@
     "name": "deleteCombat"
   },
   {
-    "kind": "once",
-    "name": "setup"
-  },
-  {
     "kind": "on",
-    "name": "moveToken"
+    "name": "updateCombat"
   },
   {
     "kind": "on",
@@ -213,15 +269,23 @@
   },
   {
     "kind": "on",
-    "name": "canvasReady"
+    "name": "canvasTearDown"
   },
   {
     "kind": "on",
-    "name": "refreshToken"
+    "name": "renderTokenHUD"
   },
   {
     "kind": "on",
-    "name": "canvasReady"
+    "name": "updateUser"
+  },
+  {
+    "kind": "once",
+    "name": "ready"
+  },
+  {
+    "kind": "on",
+    "name": "moveToken"
   },
   {
     "kind": "once",

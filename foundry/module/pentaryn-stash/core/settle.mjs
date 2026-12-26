@@ -2,20 +2,15 @@
  * pentaryn-stash core — the whole record of one request, and what of it is still to be written. PURE.
  *
  * A record is an Intent (core/move.mjs) with, for the glue:
- *   flags    stash flags to write on items that stay where they are (share, private, tell, Move to…)
+ *   flags    stash flags to write on items that stay where they are (share, private, tell, Move to…; who knows a
+ *            Party Purse that gets looted coins; the freeze of what stays of a D&D Beyond row)
  *   pile     { actor, token }: the pile it was taken from
  *   events   the History lines · chat  { whisper, content } | null · answer  what the caller is told
  * so any tab of the active GM can finish it, also after a reload. Names in it are those players see.
  */
 
-import { decideIntent } from "./move.mjs";
-import { knownByMap } from "./known.mjs";
-import { stashFlag } from "./item.mjs";
-
-/** An ItemCut's flag as it is stored: absent keys left out, and the stamp, which belongs to the moves. */
-export function rawFlag({ shared, since, knownBy, group, purse }) {
-  return { ...(shared ? { shared: true, knownBy: knownByMap(knownBy) } : {}), ...(since === null ? {} : { since }), ...(group ? { group } : {}), ...(purse ? { purse: true } : {}) };
-}
+import { decideIntent } from "./decide.mjs";
+import { rawFlag, stashFlag } from "./item.mjs";
 
 /**
  * @typedef {{ actor: string, id: string, want: object|null, freeze: boolean }} FlagRow
@@ -39,19 +34,27 @@ export function flagRecord({ requestId, kind, by, now, flags }) {
 }
 
 /**
- * `decideIntent` for a whole record: the same answer, with `flags`, the flag rows still to write.
- * @param {object} seen  decideIntent's, and `flag(uuid, id)` → ItemCut | null
+ * `decideIntent` for a whole record: the same answer, with `flags`, the flag rows still to write, and only
+ * the marker rows that are not there yet. They alone keep a record open: without its marker, a D&D Beyond
+ * sync would bring back what was given.
+ * @param {object} seen  decideIntent's, `flag(uuid, id)` → ItemCut | null, and `marker(uuid, id)` → the
+ *   stored marker | null; undefined: no such actor
  */
-export function stillToDo(record, seen, { start = false } = {}) {
+export function stillToDo(record, seen, { start = false, given = false } = {}) {
   const all = record.flags ?? [];
   const flags = all.filter(r => {
     const item = seen.flag(r.actor, r.id);
     return item && !flagApplied(r, item);
   });
   if (isMove(record)) {
-    const d = decideIntent(record, seen, { start });
+    const d = decideIntent(record, seen, { start, given });
     if (d.action === "undo") return { ...d, flags: [] };
-    return { ...d, action: flags.length ? "finish" : d.action, flags };
+    const mark = d.mark.filter(({ actor, marker }) => {
+      const now = seen.marker(actor, marker.id);
+      return now !== undefined && ["item", "at", "away", "part"].some(k => now?.[k] !== marker[k]);
+    });
+    const unmark = d.unmark.filter(({ actor, id }) => seen.marker(actor, id));
+    return { ...d, action: flags.length + mark.length + unmark.length ? "finish" : d.action, mark, unmark, flags };
   }
   const none = { create: [], raise: [], reduce: [], coins: [], mark: [], unmark: [], lost: [] };
   if (!flags.length) return { ...none, action: "done", flags };
@@ -77,6 +80,7 @@ export function withoutReceivers(seen, record, stuck) {
     actor: uuid => !stuck.has(uuid) && seen.actor(uuid),
     item: (uuid, id) => (stuck.has(uuid) && uuid !== record.from && !made.has(id) ? mine(seen.item(uuid, id)) : seen.item(uuid, id)),
     purse: uuid => (stuck.has(uuid) && uuid !== record.from ? mine(seen.purse(uuid)) : seen.purse(uuid)),
+    marker: (uuid, id) => (stuck.has(uuid) && uuid !== record.from ? undefined : seen.marker(uuid, id)),
     flag: (uuid, id) => (stuck.has(uuid) ? null : seen.flag(uuid, id)) };
 }
 

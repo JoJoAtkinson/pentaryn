@@ -1,13 +1,10 @@
 # Pentaryn Movement (`pentaryn-movement`)
 
-**Read this when:** a player's token is stuck under someone else's, a player wants to walk through
-a wall while exploring, ghost movement needs switching off for a scene, a dragged token should
-find its way around a wall (or takes a strange route), a group drag overlaps or jams in a door, a
-moving token will not stop, or you are changing or calling `pentaryn-movement`. **Not this file:**
-using drag movement at the table (pathfinding, group drags, click to stop: every rule, notice and limit) →
-`context/foundry/movement.md` · how every addon is built → `context/foundry/addon-blueprint.md` · how
-pathfinding and group movement were designed → `context/plans/pathfinding-2026-11.md` · its origin →
-`context/plans/table-feedback-2026-10-08.md` (C2)
+**Read this when:** a player's token is stuck under someone else's, a player wants to walk through a wall while
+exploring, ghost movement needs switching off for a scene, or you are changing or calling `pentaryn-movement`.
+**Not this file:** moving at the table (dragging, followers, the right-click menu, stopping: every rule and notice) →
+`context/foundry/movement.md` · how every addon is built → `context/foundry/addon-blueprint.md` · how it was designed →
+`context/plans/movement-core-2026-12.md` (0.13), `context/plans/movement-feature-map-2026-12.md`
 
 ## What the player sees
 
@@ -18,10 +15,8 @@ pathfinding and group movement were designed → `context/plans/pathfinding-2026
 - **Client-side only** (nothing is written to the scene; the GM is never affected); **elevation still wins**.
   Per-player switch: *Settings → Pentaryn Movement → Show my own tokens on top* (default on).
 
-**The dead are walked over (everyone, 0.11).** A dead creature (the Dead status, a PC too; or an NPC not ticked Important
-at 0 HP; never a dying PC) blocks no drag, route, fight step or click-stop; a group dropped on it marches onto it; it is
-drawn **under every living token** on every screen, and the living one takes the click. Its square is free or Difficult
-Terrain by `deadTerrain`. These are rules, not drag help: they stay on with `assist` off.
+**The dead are walked over.** A dead creature (the Dead status, a PC too; or an NPC not ticked Important at 0 HP; never a
+dying PC) is in nobody's way and is drawn **under every living token** on every screen; the living one takes the click.
 
 **Ghost movement (players).**
 
@@ -44,39 +39,45 @@ Terrain by `deadTerrain`. These are rules, not drag help: they stay on with `ass
   (default: off while a combat runs on the scene), **Always allowed**.
 - **GM toolbar button** (token tools, next to core's own ghost): pressed = players may ghost; click
   to turn it off for everyone, again to restore the previous mode (repeat clicks apply in order).
-- **"A combat is running on the scene"** = an **active** encounter linked to the scene that has a combatant or has
-  started, or an unlinked one with a combatant standing there. Empty encounters and **hidden combatants don't count**.
+- **"A combat is running on the scene"** = an **active** or started encounter: on its linked scene once it has a
+  visible combatant or has started, and on every scene with a visible combatant when it is unlinked or started. Empty
+  encounters and **hidden combatants don't count**.
 - **Ghost in combat for one creature** (GM only): Token HUD → the ghost button in the right column. Pressed = the
   owner may ghost it during a fight (actor flag `flags.pentaryn-movement.ghostInCombat`; on an unlinked token it
-  stays with that token). A creature whose feat already grants it shows pressed with the feat named; the click
+  stays with that token, on or off, whatever the world actor has). A creature whose feat already grants it shows pressed with the feat named; the click
   changes nothing. From the console: `game.pentaryn.movement.setGhost(creature, { combat: true })`.
 
-**Drag movement (everyone).** Nothing to learn: you drag, it works out the rest. Every rule, notice, known limit and
-debugging recipe is in `context/foundry/movement.md`. One rule: **within 4 s of the drop every token is on its way, or
-named in a notice; nothing ever waits for another mover.** Walls, shut doors, tokens standing still, overlap at rest and
-fight charges are hard; two tokens that are both moving may brush.
-
-- **One token** (`pathfinding`): past a wall the ruler goes around it, through open doors only, round standing tokens;
-  players route only over ground they have explored or can see. What the ruler shows is what the drop walks and
-  charges. No way there: nothing moves, "No route there". A way narrower than the token still passes while its centre
-  keeps 0.15 square from every wall (a curved stair, a slit of 1.5 ft or more); a Large goes only where its body fits.
-- **Click a moving token to stop it** (always on): out of combat it stops exactly where it is drawn; in a fight it
-  finishes the square it is in. A click on any member of a moving group stops the whole group.
-- **Several tokens** (`groupDrags`, up to 24): the token you grab leads. Dropped on the floor, a march: the rest rest
-  behind it. Dropped on a visible token outside the group, a swarm: the rest close in round it. In a fight the leader
-  walks first, then the others one at a time, each charged exactly. `planGroup(tokens, point)` dry-runs a drop.
-- **Fail-open and the circuit breaker:** an exception inside a drop sends core's own move. After 3 errors or 6 failed
-  plans in a session the drag help switches itself off on that screen (on the GM's, `assist` turns off for the table).
-- **"That move was wrong"** (Alt+W, rebindable) files the last ten seconds of telemetry as a Bug through
-  pentaryn-feedback. **The GM's drag-help button** (Token controls, the route icon) turns pathfinding and group drags
-  off for the whole table; click to stop keeps working. Not for arrow keys, gridless or hex scenes.
-- **Known limits (0.11.0; the list is in `context/foundry/movement.md`):** the door plug (a leader dropped just past a
-  one-wide door brings in as many as fit within 2.5 squares, behind and beside it, never ahead), a fight walk on an
-  off-grid way is charged core's measure (5 ft per square entered), a Large leader at a narrow mouth moves nobody.
+**Moving** (dragging, *Follow me*, the right-click menu, sheep / cat / wolf): `context/foundry/movement.md`.
 
 **How ghost works.** The constrain options core's *Unconstrained Movement* tool passes (`ignoreWalls`, `ignoreCost`,
 dnd5e's `ignoreTokens`), added by wrapping `Token#_getDragConstrainOptions` and `TokenLayer#_prepareKeyboardMovementUpdates`
 while ghost is in effect for a player's token: no collision code reimplemented, no GM relay. Core 14.370 / dnd5e 6.1.1.
+
+## The core (`way/`)
+
+There is one way to move somebody: a way and a start time, told to all pages (`pages.mjs` `launch`). The menu, the cat's
+card, a finished drag, a follower that comes after: all of them end there. In a fight dragging is Foundry's own; only
+the GM's converge walks.
+
+- **One message.** The page that asks plans everybody's way (`plan.mjs`) and sends it to all pages with a start time a little ahead (250 ms, more on a slow line). Each hero is written once by the one page that answers for him (his player's; without one the GM's). Nobody waits for an answer: a cat who says Go later gets a way of his own.
+- **One clock.** Where somebody is follows from the way and the server's time (`order.mjs`, `clock.mjs`). A page that hears late draws him faster until he is in step.
+- **An end is an end.** A click, a door that shuts, a new wall, a fight, a region that reacts, a line that drops, a player who leaves: the walk ends where he is, and nothing takes it up again; the next click does. The page that moves him says so to all. Of several ends the one soonest on his way counts, whichever is heard first. A newer order takes the place of an older one.
+- **They rest loosely** (`rest.mjs`): out of a fight each keeps a circle clear of the others' where there is room (`restCircle`, 70 % of his token), arriving round the goal, or stopped: then all stand first, and from the places the server has every page works out by one rule who steps aside (who was clicked stays, then by token id; the nearest clear place in sight, 2 squares at most, a Huge one 3, a Gargantuan one 4, through no wall) and moves its own, once. Two exceptions, for whoever is put on another by hand (`apart.mjs`): those on each other before who are moved together (a rider and his horse) stay so, and out of anybody else they step as one, by the same way; and a monster a GM moves steps out of nobody the players do not see (`eyes.mjs`: Foundry's own sight, from each of their tokens on that floor; with none there, everybody counts), so that no step gives a hidden creature away. Round a creature (*Converge on*) they stand whole widths apart. No room is no reason to stop, delay or refuse anything.
+- **No grid outside a fight** (`grid.mjs`): nobody is snapped by a drag, the keys, an order, or a teleport to a region's middle or to the same place in it (a random place in a region is still a free square). A new token, pasted or dropped from the sidebar, is not snapped either, also during a fight, until it joins. A step by the keys is one square and keeps the place in it; one a wall cuts short is none. Whoever comes into an encounter, rolls initiative in one or is in one that begins, heroes, monsters and hidden ones, on any map, is put on the nearest free square he can walk to by the active GM's page, onto no stair, portal or trap he was not in while there is another; without one he stays. When a fight ends nobody is moved. In a fight, and for who is in an encounter not begun, dragging is Foundry's own. With the movement help off all of this is Foundry's, and nobody is put on a square. `loose(scene, tokens)` is the one question; pentaryn-portals asks it too.
+- **A second click takes the open door** (`plan.mjs`): towards a place no open way leads to on the ground he knows, the way goes by a shut door where known ground leads on through it, else by whichever is nearer, the shut door or the edge of what he knows (ground he does not know counts four times). Asked again there, whoever would not move for that door goes the long way by open doors, as far as he knows it. The clicks are not remembered; the walk is: while he is on the long way round a door, or stands where that walk left him (stopped or arrived, `walk.mjs` `roundOf`), the next click takes him on. The memory is each page's own and goes with a reload.
+- **What core still does:** a write is an ordinary `TokenDocument` movement, so regions (traps, teleporters, stairs) and Foundry's own wall test cut it as ever, and one Ctrl+Z takes a walk back.
+- **Who stays is named with the reason**, to whoever asked, in one notice (`notices.mjs`, `PENTARYN_MOVEMENT.way.*`).
+- **Known limits:** the region events `tokenAnimateIn` / `tokenAnimateOut` do not fire for these walks (the picture is one animation held to the clock); any region that reacts to entering, leaving or moving ends a walk at its edge, a harmless one too, and it takes a click more to go on; a hero whose player leaves with no GM and no other owner there can be written by nobody and walks on to where his document is; a page loaded in the middle of a walk shows him at its end; riders come next. An order that comes while his player holds a drag of him has him walk under the hand; let go, he is sent from where he is by then to where the pointer is, and points marked on the way are not kept.
+- **Known limits, rare:** on a GM's page without a map (the bot's) every wall of the floor counts, whatever its Wall Height, so the hero of an absent player stops before a low wall. A click to stop may not end an order still being worked out for a hero whose walk is already forgotten; a second click does. Of two orders in quick succession the older one's card may reach a cat last.
+- **A drag** (`drag.mjs`): while it lasts the ruler asks `Token#findMovementPath`, which has the core's way. The map is read
+  before: a moment after the pointer comes to rest on a token he may drag, and, once it has been quiet for a second, while
+  the page is idle, for the token under the pointer, the one selected or his hero (a GM with nothing selected: only under
+  the pointer). At pick-up it is used even if he has explored a little more since; it never shows ground he does not know. Let go outside
+  a fight, Foundry's move is refused in `preMoveToken` and the same way is walked as a walk of ours, by the page that
+  dragged it. Several dragged at once, a token that changes height, a scene without squares, a fight: Foundry's own move.
+- **Who follows** (`link.mjs`): one token flag, `leader`. `leaderOf` / `followersOf` are the only two questions anybody
+  asks; pentaryn-portals asks them too, so teleports, stairs inside one map and *Gather* take the same ones along. Moved
+  alone one is unlinked, but not while its leader is on another floor.
 
 ## Settings
 
@@ -86,162 +87,135 @@ while ghost is in effect for a player's token: no collision code reimplemented, 
 | `ghostPolicyLast` | world, hidden | `exploration` | the mode the GM button restores |
 | `ghost` | client, hidden | `false` | this player's button |
 | `ownedOnTop` | client | `true` | owned tokens on top — `game.settings.get("pentaryn-movement", "ownedOnTop")` |
-| `pathfinding` | world | `everyone` | tier A, drag pathfinding: Everyone / GM only / Off (read live on every drag) |
-| `pathfindMine` | client | `true` | this client's drags find a path (corners always rounded where free, 0.8.0) |
-| `groupDrags` | world | `true` | group drags: out of combat the file, in a fight one member at a time (0.8.0; was `groupMovement`, migrated once; 0.9.0 folded tier C's `fightGroupDrags` in, its row deleted once; 0.10 deleted 0.9.0's `groupStagger`, B1 against B0, its stored row removed once) |
-| `assist` | world | `true` | the table's drag help; off = plain Foundry dragging for everyone (pathfinding reads off, both tiers false); the GM's toolbar button flips it (0.4.9); the circuit breaker turns it off (0.8.0) |
-| `deadTerrain` | world | `free` | a dead creature's square: Free / Difficult Terrain (0.11; read live, no reload; `assist` does not touch it) |
+| `pathfinding` | world | `everyone` | whose drag of one token goes round walls: Everyone / GM only / Off (read live) |
+| `assist` | world | `true` | the GM's one switch (the toolbar's route icon): off = plain Foundry dragging, nobody follows, nobody is sent; ghost movement has its own switch (`ghostPolicy`) |
+| `partyMoves` | world | `everyone` | who may send the party: Everyone / GM only / Off |
+| `restCircle` | world | `70` | how close heroes come to rest: the circle each keeps clear of the others', in % of the token's width (0.13; read live) |
 
-Keybinding: `wrongMove` (Alt+W) files "that move was wrong". Retired in 0.8.0: `smoothCorners` and `clickToStop` (folded
-in, always on) and `groupMovement` (moved to `groupDrags` once); `status().migrated` says what was carried over.
-`status().settings` lists the keys with their scopes. Client settings live in the browser's storage, shared by its tabs.
+Keybinding: `wrongMove` (Alt+W) files "that move was wrong". `status().settings` lists the keys with their scopes.
 
 ## API — game.pentaryn.movement
 
 Canonical: `game.modules.get("pentaryn-movement").api`; `game.pentaryn.movement` is the same
 frozen object. Ask it what it offers: `game.pentaryn.movement.describe()` (offline:
-`test/golden/describe.json`). Every row except `inspect`, `pathfind.status`, `pathfind.route`, `planGroup`, `stop`, `telemetry`, `reportTelemetry`, `fileWrongMove` and `selftest` is `legacy` (today's signatures).
+`test/golden/describe.json`). Every row except `inspect`, `stop`, `leaderOf`, `followersOf`, `loose`, `follow`, `fileWrongMove`, `command`, `plan`, `moveMenu`, `keepsSelection`, `answer`, `setMode` and `selftest` is `legacy` (signatures from before the blueprint).
 
 | Method | GM | Writes | Returns |
 |---|---|---|---|
-| `status(opts?)` | — | — | policy, `combatOnScene`, allowed and why not, the player's switch, `patched.{drag,keyboard}`, then `sceneId`, `version`, `settings` (key → scope), `combatExempt` (ids of your tokens there that may ghost through the fight; `[]` when no fight blocks), `group` (0.4.0: the two settings, the drop/click wraps, the regime, the last drop and recent fallback reasons). `opts.sceneId` (or a bare scene id or Scene) asks about another scene (default: the viewed one); `sceneId` comes back as the id |
+| `status(opts?)` | — | — | policy, `combatOnScene`, allowed and why not, the player's switch, `patched.{drag,keyboard}`, `sceneId`, `version`, `settings` (key → scope), `combatExempt` (your tokens there that may ghost through the fight) |
 | `ghostFor(token)` | — | — | is ghost in effect for that token (a placeable or a TokenDocument) on this client; during a fight under *Exploration only*, true only for an incorporeal or GM-flagged token |
-| `combatActive(sceneId?)` | — | — | does a combat stop ghosting there; takes a scene id or a Scene (default: the viewed one) |
+| `combatActive(sceneId?)` | — | — | does a combat stop ghosting there (*GM control*, above); takes a scene id or a Scene (default: the viewed one) |
 | `setGhost(on)` | — | client setting `ghost` | the player's button. **Player clients only:** on a GM client (and so from the MCP bridge) it changes nothing for players |
-| `setGhost(creature, { combat })` | yes | actor flag `ghostInCombat` | the GM's ghost-in-combat override for one creature (Actor, Token, TokenDocument, uuid, id or exact name; `combat` true sets, false clears); `{ ok, uuid, name, ghostInCombat, feat }` or a refusal object (`NOT_GM`, `NOT_FOUND`, `AMBIGUOUS`, `BAD_ARGS`) |
+| `setGhost(creature, { combat })` | yes | actor flag `ghostInCombat` | the GM's ghost-in-combat override for one creature (Actor, Token, TokenDocument, uuid, id or exact name; `combat` true sets, false takes it away); `{ ok, uuid, name, ghostInCombat, feat }`, `ghostInCombat` true where the flag or the feat grants it, or a refusal object (`NOT_GM`, `NOT_FOUND`, `AMBIGUOUS`, `BAD_ARGS`, `INTERNAL`) |
 | `inspect(ref)` | — | — | `{ uuid, name, flag, feat, ghostInCombat }` for one creature (a token gives its own actor): the GM flag, the incorporeal feat's name or null, and whether either grants ghost in combat; throws coded `NOT_FOUND` / `AMBIGUOUS` / `BAD_ARGS` |
 | `setPolicy(value)` | yes | world settings `ghostPolicy`, `ghostPolicyLast` | `"off" \| "exploration" \| "always"`; rejects with `Error("GM only")` on a player client |
 | `pinsUnderTokens(scene?)` | — | — | map pins whose centre sits under a visible token on the same scene level (a pin shown on every level, or a token with no level, always counts), player-owned first; `scene` is a Scene or a scene id (an unknown id answers `[]`) (pins belong **beside** tokens: owned-on-top makes a pin under your token unclickable) |
-| `pathfind.status()` | — | — | the mode, this client's two settings, `patched` (the `findMovementPath` wrap), the step-cache size, the limits, and `last`: what the last search did (`nodes`, `ms`, `reached` of `of` explicit waypoints, `arcs`, `improved`, `async`) |
-| `pathfind.route(ref, { to, preview?, smooth? })` | — | — | dry run: the path a drag of that token to `to` (top-left pixels) would get, with its cost in feet; needs a browser tab showing the scene (the headless GM has no canvas) |
-| `planGroup(refs, point)` | — | — | dry run of a group drop by the leader rule (0.10; the first ref is the grabbed one, the leader, `point` its top-left drop point): `shape` (`march` / `swarm`), `leader`, `target` (the token dropped on, or null), the plan's `ms`, `searches` and `failed`, the planning `order`, the start order (`starts`) and the last start (`total`), and per member its `slot` (top-left), `route` (its waypoints, top-left pixels), `waypoints` (their count), `delay` (ms after the drop; null when it does not move) and `stay` (why it stays: `noSpot`, `noRoute`, `blocked`, `budget`; null when it goes or is in place); `result` `none` when the leader has no way; needs a browser tab |
-| `stop(ref)` | — | token position / its pending move | stop a moving token as a click would (no 400 ms arming); in combat a player's stop of a move the GM started goes to the active GM through the relay query `pentaryn-movement.stop`, a GM's goes to whoever started it (`pentaryn-movement.stopOwn`) |
-| `telemetry(opts?)` | — | — | this client's drag telemetry (0.8.0): `summary` (counts per kind; plan time median / p95 / max; fallbacks and notices by reason code; fires per plan; the breaker's tallies), `tripped`, `events` (the ring buffer, or the last `opts.seconds`), `filed` |
-| `reportTelemetry()` | — | a whisper | whispers this client's summary to the logged-in GMs (after a session); `NO_GM` with none |
-| `fileWrongMove()` | — | a feedback report | what Alt+W does: the last ten seconds, filed as a Bug through pentaryn-feedback; `NO_FEEDBACK` without it |
+| `command({ how, x, y, token? })` | — | token positions | send somebody (0.13): `how` is `here` (your own hero, `token` or the one you selected, and who follows it), `follow` (all behind you), `ahead` (all but you), `one` (`token` alone) or `converge` (a GM's selected tokens, round the creature `token` if given; one write by his page, the others each by the page of its own player, else the active GM's); in a fight only `converge`; `x`, `y` a point and `token` a token id on the viewed map: another `how`, or for `here` an id not there, moves nobody. Resolves to `{ ok, id, reason, going: [names], stays: [{ name, why }] }` as soon as it is sent; what a player has to know he is told in a notice |
+| `plan({ how, x, y, token?, over? })` | — | — | the same order, not sent: `{ ok, reason, asks, stays: [{ token, name, reason }], walkers: [{ token, name, length, way: [{ x, y }], left?, lead?, why? }] }`; `way` in map pixels (the token's middle; its end alone for one who comes from ground the asker has never seen), `length` in the map's units, `left` in a fight what is left of his movement after this way (below 0: too far), `lead` whose order it is, `why` he ends short: `door` or `dark`; `over`, a function: true gives the plan up |
+| `stop(ref)` | — | token positions | what a click on a walking token does; `false` when there was no walk to end; a bad ref: a refusal object |
+| `leaderOf(ref)` | — | — | the id of the token this one follows, or `null` |
+| `followersOf(ref, { level }?)` | — | — | ids of those who come along with it, and with them; `level`: who followed it while it stood on that level (default: where it stands) |
+| `loose(scene, tokens?)` | — | — | does nothing hold these tokens to the grid on that scene: the help is on, it has squares, no fight there, none of them in an encounter |
+| `follow(ref, leader)` | — | token flag `leader` | *Follow me*; `leader` `null`: *Stop following*. Resolves to whether it was written; a bad ref: a refusal object; a bad `leader` rejects (looked for on the token's own scene) |
+| `moveMenu(point, { changed })` | — | — | 0.13: the lines of pentaryn-pins' right-click menu at a scene point, or `null` (no square grid, no point, no line for this user) |
+| `keepsSelection(token)` | — | — | does a GM's right-click on it, without Shift, keep his two or more selected tokens and open the movement menu |
+| `answer(go)` | — | the card's hero | 0.13: Go or Stay on the cat's card; `false` when none is open |
+| `setMode(mode, user?)` | with `user` | user flag `follow` | 0.13: `"follow"` (sheep), `"ask"` (cat), `"never"` (wolf), your own; a GM may give `user` (User, id or name); rejects with `BAD_ARGS`, `NOT_GM`, `NOT_FOUND` or `AMBIGUOUS` |
+| `fileWrongMove()` | — | a feedback report | what Alt+W does: the orders, stops and moves of the last ten seconds, filed as a Bug; `NO_FEEDBACK` without pentaryn-feedback |
 | `selftest()` | — | — | `{ ok, checks }` |
 
 Kit members: `describe()`, `version`, `contract`, `settings()`, `trace()`, `uninstall()`.
-`core` is the pure module (`movement-core.mjs`), published as a frozen copy. Two queries: the `stop` relay
-row (any sender, run on the active GM, which stops only a move it started) and the hand-registered `stopOwn`
-(a GM sender only, run on the user who started the move; exceptions.json C30/C56: the kit cannot target a user).
+`core` is the pure module (`movement-core.mjs`), published as a frozen copy. No queries: pages talk over the module's socket.
 
 ## Data written
 
 | Where | Path | Who | What |
 |---|---|---|---|
-| Actor (a token's synthetic actor for an unlinked token) | `flags.pentaryn-movement.ghostInCombat` | GM | `true` = its owner may ghost it during a fight (Token HUD toggle, `setGhost(creature, { combat })`); cleared with `unsetFlag` |
-
-Settings: the world ones (GM), the client ones (each player). Group waves and stops move tokens by core's own updates.
+| Actor (a token's synthetic actor for an unlinked token) | `flags.pentaryn-movement.ghostInCombat` | GM | `true` = its owner may ghost it during a fight (Token HUD toggle, `setGhost(creature, { combat })`); switched off: cleared with `unsetFlag`, but stored as `false` on an unlinked token, so that it overrides the world actor |
+| User | `flags.pentaryn-movement.follow` | that user, or a GM | `"never"` (or 0.12's `false`) = the wolf, `"ask"` = the cat; else the sheep |
+| Token | `flags.pentaryn-movement.leader` | an owner | whom it follows: an actor id (a linked token) or a token id; `""` = nobody; absent = whoever summoned it, if it walks or flies |
 
 ## Flags other modules read
 
-n/a — no other module reads `ghostInCombat` (ask `inspect(ref)`), and movement reads no foreign flag.
+None. Movement reads, as data: pentaryn-pins' pinned character (whose hero is whose), dnd5e's primary party and dnd5e's
+`summon.origin` / `originalActor` flags.
 
 ## Events
 
 Emits none of its own. The kit fires two hooks at publish: `pentaryn-movement.ready` `(api)` and `pentaryn.ready` `("movement", api, { when: "ready" })`.
-
-Listens to, in the order pinned in `test/golden/hooks.json`: `ghost.mjs` (init / setup, toolbar, canvas, token, actor,
-combat and combatant hooks; 0.11: hit points, Important, a token delta or a status `ActiveEffect` re-rank);
-`pathfind.mjs` (wall, region and token changes drop its step cache, 0.11: so do hit points, Important and a status; dnd5e's
-`determineOccupiedGridSpaceBlocking` / `…Difficult` lose the dead); `drop.mjs`
-(`preMoveToken`, `updateToken`, `createWall` / `updateWall`); `file.mjs` (`updateToken`, `deleteToken`, `updateCombat`,
-`deleteCombat`); `stop.mjs` (`moveToken`, `updateToken`, `canvasReady`, `refreshToken`); `telemetry.mjs`; `ready`.
+What it listens to, in order: `test/golden/hooks.json`.
 
 ## Patches and adjustments
 
 | Patch (`describe().patches`) | Adjustments row | What |
 |---|---|---|
-| `Token#_getDragConstrainOptions` | `movement-drag-constrain-ghost` | adds the three flags to a ghosting player's drag |
+| `Token#_getDragConstrainOptions` | `movement-drag-constrain-ghost` | adds the three flags to a ghosting player's drag; the creatures' to a drag our way leads |
 | `TokenLayer#_prepareKeyboardMovementUpdates` | `movement-keyboard-constrain-ghost` | the same for arrow keys (reads the private result shape `result[1].movement[id].constrainOptions`) |
 | `TokenLayer.objects#sortChildren` | `movement-layer-sort-owned` | core's interaction sort plus the owned rank (reads `_lastSortedIndex`) |
-| `Token#findMovementPath` | `movement-pathfind-find-path` | drag pathfinding: splices the found corners in and runs the original again (marker `__pentarynMovementPath`) |
-| `Token#_prepareDragLeftDropUpdates` | `movement-group-drop` | the drop (`drop.mjs`): core's updates, then a single drag's route round standing tokens, a group's leader plan, combat cell checkpoints (marker `__pentarynMovementGroup`) |
-| `Token#_onClickLeft` | `movement-click-stop` | click to stop, before core's click (marker `__pentarynMovementStop`) |
-| `Token#stopAnimation` | `movement-stop-animation-defuse` | every client: empties the tweens' queued links before core terminates them, so no stop throws core's "reading 'chain'" (marker `__pentarynMovementDefuse`) |
-| `CanvasAnimation.animate` | `movement-canvas-animation-registration` | every client: a fresh movement tween's first frame counts only the time since it began, and a chained tween that completes inside its own first frame leaves no running next link registered (marker `__pentarynMovementAnimReg`; `status().stop.firstFrames`) |
-
-Not patches: `dnd5e-movement-pathfind-blocking` (dnd5e's `TokenLayer5e#isOccupiedGridSpaceBlocking`) and
-`core-movement-group-drag-internals` (the drag contexts, `_draggedToken`, `_movementPlanningContext`, the movement
-animation, `_shouldRecordMovementHistory`). Patches carry the `__pentarynMovement` marker and go through the kit.
+| `Token#findMovementPath` | `movement-drag-path` | one dragged token's way |
+| `Token#_prepareDragLeftDropUpdates` | `movement-drag-path` | let go: is that way still open |
+| `Token#_updateDragDestination`, `#_addDragWaypoint`, `#_getShiftedPosition`, `#_pasteObject`, `Token._getDropActorPosition`, `Region#teleportTokens` | `movement-no-grid` | outside a fight nobody is snapped: a drag, a point marked on it, a step by the keys, a teleport; nor is a new token, pasted or from the sidebar, in a fight either until it joins |
+| `Token#_canDragLeftStart` | `movement-drag-linked` | of a leader and his followers only the grabbed one is dragged |
+| `Token#_onClickRight` | `movement-right-click-keeps-selection` | a GM's right-click on another token keeps two or more selected |
+| `Token#_onUpdate` | `movement-walk-picture` | a walk is drawn by the clock, not from when its write arrives |
 
 ## Two sessions / who writes
 
-Client-only: nothing is elected. Each client decides ghost and the sort for its own user; a drop is planned and sent
-by the client that dropped it (never the headless GM, which has no canvas). Every client learns which tokens move
-together, and who sent them, from the option `pentarynMovementGroup` on those updates: a click on one member on any
-client stops it there, and the sender's client stops the rest. Two movers may brush, and each client's next-square test
-acts only on the moves it drives (`doc.movement.user.isSelf`). The `stop` relay is answered by the active GM only for
-a move that client started; `stopOwn` by the client that started it, for a GM. Only a GM writes the world settings and
-the `ghostInCombat` flag.
+Nobody is elected and nobody is asked for leave. Each token is written by the page that answers for it (`post.mjs`
+`answererOf`: its player's, else the active GM's; a dragged one by whoever dragged it). A canvas-less GM (the headless
+bot) writes what it answers for. Only a GM writes the world settings and `ghostInCombat`.
 
 ## Extending
 
-1. A pure rule → `movement-core.mjs`, with a case in `test/core-rules.test.mjs`.
-2. A label → a literal key in one of core's key maps (`TOOL_KEYS`, `NOTIFY_*`, …) and `lang/en.json`.
-3. A hook → `reg.on(...)` inside `install()` in `ghost.mjs` (order matters: re-pin `hooks.json`
-   only as a declared change).
-4. A setting → a row in `settings.mjs` with literal `name`/`hint` and `onChange: forward(key)`;
-   react to it through `ctx.onSettingChange(key, fn)`.
-5. An API method → a row in `api-manifest.mjs` + its implementation in `api.mjs`, then
-   `GOLDEN_UPDATE=1 node --test test/api.test.mjs` and review the diff.
-6. Drag assist: a pure rule goes in its core (`file-core.mjs` and `narrow-core.mjs` are barrels over `core/`); pin it
-   in the simulator or a `pin-*` test first, and change behaviour only as a declared change.
+1. A pure rule → `movement-core.mjs` or a pure file of `way/`, with a unit test in `test/` or `test/way/`.
+2. A new way to be sent somewhere → a `how` in `moves.mjs` `called`. A new end → `endWalks` (`ends.mjs`). Nothing else moves tokens.
+3. A setting → a row in `settings.mjs` with literal `name`/`hint`; an API method → a row in `api-manifest.mjs` and its
+   line in `api.mjs`, then `GOLDEN_UPDATE=1 node --test test/api.test.mjs`.
+4. What people do with it → a case in `test/rigs/table/core-cases.mjs` (`context/foundry/movement-table.md`).
 
 ## Pitfalls
 
-- It wraps **private** core members (`_getDragConstrainOptions`, `_prepareKeyboardMovementUpdates`,
-  `_lastSortedIndex`). After a core or dnd5e update, check `status().patched` is
-  `{ drag: true, keyboard: true }` and run the adjustments rows' check.
-- Ctrl+Z undoes the whole move. A reload mid-walk does not resume it: the token stays on its square.
-- In a fight each next square of a move this client drives is tested before it is sent: against the movement walls
-  as they are now (closed doors, new walls, a Wall of Stone; never vision, so dark squares and blinded creatures
-  still move), never from a page that no longer draws the token, never into a token standing still. A token stopped
-  there stays on the square it holds, charged for the squares it walked.
-- The next-square test touches only moves the module drove (a drag, or a move carrying its options): a macro's or
-  MCP's `update({x, y})`, Argon's Dash and forced movement go as core moves them (C10).
+- It wraps **private** core members. After a core or dnd5e update: `selftest()`, the adjustments rows' checks, and
+  `make foundry-movement-rig RIG=table ARGS="--tier wide"`.
+- It calls more private core members without wrapping them. `selftest()` names one that is gone: `TokenDocument#_constrainTestPoints`,
+  `RegionBehaviorType#_getTerrainEffects`, `CONFIG.Canvas.polygonBackends.move#_testEdgeInclusion`, `Token#_getVisionBlindedStates`,
+  `Token#_getVisionSourceData`. It does not check two in `way/walk.mjs`: `DatabaseBackend._activateSocketListeners` (`tellWalls`: core's
+  handler tells a page of the walls it missed; renamed, a warning is logged and the rest goes on) and `Token#animationContexts` (`animate`).
+- Foundry lets the ruler's way through its own rules twice (while dragging and at the drop): what our search allows and
+  dnd5e does not must be told to it (`_getDragConstrainOptions`), or the drop is cut.
 - The incorporeal test is by **feat name** (`INCORPOREAL_FEATS`); a differently named trait needs the GM toggle.
-- **Who is dead** is `core.isDeadActor` (twin of pentaryn-dropbin's; never dropbin's corpse flag): a GM who removes the
-  Dead status from a 0-HP unimportant NPC still sees it walked over until its HP changes or it is ticked Important.
-- The simulator runs only the pure cores and its own model of `stop.mjs` / `drop.mjs` / `file.mjs`; for the glue and
-  the narrow ways the judges are the node tests (`pin-*`, `drop`, `narrow`, `pathfind`).
+- **Who is dead** is `core.isDeadActor` (twin of pentaryn-dropbin's; never dropbin's corpse flag).
+- Some spells' summons have a speed (Arcane Hand): they start as followers; *Stop following* on the token.
 
 ## Files
 
 | File | Role |
 |---|---|
-| `movement.mjs` | entry: wiring only (lifecycle, publish) |
-| `movement-core.mjs` | pure rules, constants, label key maps |
-| `settings.mjs` | the `SETTINGS` and `KEYBINDINGS` tables, the assist switch and the breaker's trip, the 0.8.0 migration |
-| `combat-adapter.mjs` | combats and scenes → plain core inputs |
-| `ghost.mjs` | the feature: patches, sort (the leader of a moving group drawn on top on every screen), toolbar, refresh, the incorporeal exception |
-| `ghost-combat.mjs` | the GM's ghost-in-combat flag: Token HUD toggle, `setGhost(creature, { combat })`, `inspect` |
-| `pathfind-core.mjs` | pure: A* (extra neighbours through narrow ways), cost-preserving string pulling, corner arcs, the skip rules |
-| `narrow-core.mjs` | barrel over `core/narrow-*.mjs` (pure): narrow ways, any passage shape |
-| `core/narrow-geom.mjs`, `core/narrow-field.mjs`, `core/narrow-walk.mjs` | the shared geometry; the lazy cell field a wall set makes (tight squares, cells, clearance); the fine path, the band settled on the centre line, a fight's checkpoints, the rest point, the line behind a leader |
-| `pathfind-adapter.mjs` | a token and its drag options → wall / creature / cost step tests, and the scene's narrow-way field for a token up to 1×1 (reads only) |
-| `pathfind.mjs` | the feature: the `findMovementPath` wrap, the step cache, `pathfind.status` / `route` |
-| `motion-core.mjs`, `group-core.mjs` | pure: trajectories, conflicts, `closeTime`, waves, cell chains, `clearAlong`, one-way walls; cuts (`freePrefix`), the flood, one undo entry per move, tokens that start stacked (`stacksOf`) |
-| `file-core.mjs` | barrel over `core/lead.mjs` and `core/stagger.mjs` (pure): `planLead`, the leader rule (march and swarm ranks, each member's square and one route, the members that stay), `walkFrom`; `staggerFile`, the motion (the leader at once, the pack a wave later, single file at a narrow point, the last within 4 s) |
-| `telemetry-core.mjs`, `telemetry.mjs` | pure: the ring buffer, its summary and report text, the breaker's rule; the feature: telemetry, the circuit breaker, the Alt+W key |
-| `group-adapter.mjs` | tokens and drag contexts → member records, rest and wall tests (reads only) |
-| `drop.mjs` | the feature: the drop wrap — single drops, the file's first update and later waves, the fight queue, a fight's every square, a wall across a walk, riders, undo |
-| `file.mjs` | the feature: the shape from the drop, `planLead`'s oracles on the canvas, a fight's order, the dry run, which tokens move together, the waves' timers, the fight queues, the group-wide stop |
-| `stop.mjs` | the feature: the click wrap and `stop` |
-| `api-manifest.mjs`, `api.mjs` | the published API |
-| `styles/movement.css`, `lib/` | the dimmed combat badge (`.pm-blocked`); the vendored kit (`vendor.py`; never edited here) |
+| `way/order.mjs`, `way/sheet.mjs`, `way/bodies.mjs`, `way/search.mjs`, `way/rest.mjs` | pure: one walk by the clock; the map as small squares; how wide a body is; the shortest way; who rests where |
+| `way/read.mjs`, `way/who.mjs`, `way/plan.mjs` | the scene as this page knows it; whom an order calls; ways for everybody who goes, and why others stay |
+| `way/clock.mjs`, `way/post.mjs`, `way/walk.mjs` | the server's time; the socket and who answers for a token; one walk in Foundry: the write and the picture |
+| `way/moves.mjs` | feature: `command`, `plan`: whom an order calls, and what comes of it |
+| `way/pages.mjs` | feature: an order sent to all pages, heard there, and what is said back; a drag let go; those who come after |
+| `way/ends.mjs` | feature: every end of a walk |
+| `way/stand.mjs` | feature: who steps aside where walkers have come to rest |
+| `way/apart.mjs` | feature: outside a fight whoever has come to rest in another, however he came there, steps out of him once; a rider and his horse as one |
+| `way/eyes.mjs` | what the players' tokens see, asked on a GM's page |
+| `way/drag.mjs`, `way/link.mjs`, `way/doors.mjs`, `way/notices.mjs` | feature: dragging; followers; shut doors and new walls; what is told |
+| `menu.mjs`, `core/asking.mjs`, `card.mjs`, `follow.mjs`, `screen-adapter.mjs` | the right-click lines; their rules; the cat's card; the sheep / cat / wolf button; what is drawn |
+| `ghost.mjs` | feature: installs ghost and owned on top; what a change sets off, the GM's movement help switch (`assist`) included |
+| `ghost-effect.mjs`, `ghost-rank.mjs`, `ghost-tools.mjs` | its parts: ghost in effect, with the drag and arrow-key wraps (the drag wrap also serves `way/drag.mjs`); who lies on top; the module's toolbar buttons, the GM's movement help switch among them |
+| `ghost-combat.mjs`, `combat-adapter.mjs` | the incorporeal exception; combats and scenes as plain values |
+| `report.mjs` | Alt+W |
+| `movement.mjs`, `movement-core.mjs`, `settings.mjs`, `api-manifest.mjs`, `api.mjs` | wiring; pure rules and constants; settings; the API |
+| `styles/`, `icons/`, `lib/` | the vendored kit is `lib/` (`vendor.py`; never edited here) |
 
 ## Tests
 
-`node test/run.mjs` from this folder (or `make foundry-movement-check`): core rules, the glue driven through its
-hooks and settings, the hook manifest, patch records, the API goldens, i18n keys and logging; the pathfinder, narrow
-ways (generated stairs and the ZZ Playground's S05 / S06) and the group drag (`lead`, `file-core`, `fight`, `plug`,
-`sliced`, `drop`); the dead (`dead`, `drop`'s 0.11 block); telemetry; `regressions.test` (every round ID a comment cites names a test). The `pin-*` tests
-(`pin-plan`, `pin-motion`, `pin-api`, `pin-stop`) are the cleanup's characterisation net: they pin the pure cores, the
-API and the click-stop through their exports, so a refactor that changes behaviour fails them. `test/sim/` is the
-simulator (`make foundry-movement-sim SEEDS=10000`; bodies: `OPTS='{"kind":"corpse"}'`). Fixtures are synthetic (`test/` is published). One golden:
-`GOLDEN_UPDATE=1 node --test test/<file>.test.mjs`, review the diff.
+`node test/run.mjs` from this folder (or `make foundry-movement-check`): the pure core (`test/way/`), the glue through its hooks,
+patch records, API goldens, i18n, and a short part of each rig. The rigs are the heavier tests, run by hand, each with its README:
+`test/rigs/table/` (what people do, judged on real Foundry code), `test/rigs/extreme/` (mazes until something gives way) and
+`test/rigs/realmaps/` (the hardest installed maps): `make foundry-movement-rig RIG=table ARGS="--tier wide"`
+(`context/foundry/movement-table.md`). No bought map is in the repo: they are read where they are installed.
 
 **Verify live (as a player):**
 

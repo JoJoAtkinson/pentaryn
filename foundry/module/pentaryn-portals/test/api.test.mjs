@@ -72,9 +72,9 @@ test("surface equals golden/surface.json", () => {
 
 test("describe() lists the hook registrations by label, and is plain JSON", () => {
   const d = published().describe();
-  assert.deepEqual([...new Set(d.hooks.map(h => h.label))], ["summons follow", "badges redraw", "badges draw", "badges sight", "badges teardown",
+  assert.deepEqual([...new Set(d.hooks.map(h => h.label))], ["summons follow", "who follows comes along inside one map", "badges redraw", "badges draw", "badges sight", "badges teardown",
     "teleport dialog cards", "region config card"]);
-  assert.equal(d.hooks.length, 12);
+  assert.equal(d.hooks.length, 13);
   assert.deepEqual(JSON.parse(JSON.stringify(d)), d);
   assert.ok(maxDepth(d) <= 6);
 });

@@ -169,6 +169,18 @@ check("beside is fine", hits.some(h => h.noteId === "n3"), false);
 check("no notes → []", pinsUnderTokens([], toks), []);
 check("junk skipped", pinsUnderTokens([null, { id: "x" }], [null, { id: "t", x: "a" }]), []);
 
+test("combatOnScene: a started fight counts on every map where a combatant can be seen; a prepared one on its own only", () => {
+  const spread = started => combatOnScene([{ active: true, started, sceneId: "A", combatantSceneIds: ["A", "B"] }], "B");
+  assert.deepEqual([spread(true), spread(false)], [true, false]);
+});
+
+test("fightBlocks: only the policy exploration, and only in a fight", () => {
+  for (const [policy, combatActive, want] of [
+    ["exploration", true, true], ["exploration", false, false], ["exploration", undefined, false], ["junk", true, true],
+    ["always", true, false], ["off", true, false],
+  ]) assert.equal(core.fightBlocks(policy, combatActive), want, `${policy}, ${combatActive}`);
+});
+
 test("all 91 legacy checks are ported (89, plus 0.4.1's two started-encounter rows)", () => {
   assert.equal(count, 91);
 });
@@ -255,17 +267,12 @@ test("deathChange: hit points or Important (the hooks' filter); anything else no
   assert.equal(core.deathChange({ system: null }), false);
   assert.equal(core.deathChange(undefined), false);
 });
-test("deadTerrain: free (default) or difficult; anything else reads free", () => {
-  assert.deepEqual([...core.DEAD_TERRAIN], ["free", "difficult"]);
-  assert.equal(core.DEFAULT_DEAD_TERRAIN, "free");
-  for (const v of ["free", "difficult"]) assert.equal(core.normalizeDeadTerrain(v), v);
-  for (const v of [undefined, null, "", "Difficult", true]) assert.equal(core.normalizeDeadTerrain(v), "free");
-});
 test("CORPSE_RANK -1: meshSort puts a body under every plain token at any sort; elevation still wins", () => {
   assert.equal(core.CORPSE_RANK, -1);
   assert.equal(meshSort(3, -1), 3 - RAISE);
   assert.ok(meshSort(1e6, core.CORPSE_RANK) < meshSort(-1e6, 0), "a body with a huge sort under a plain token with a tiny one");
-  assert.ok(meshSort(0, core.CORPSE_RANK) < meshSort(0, 1) && meshSort(0, core.CORPSE_RANK) < meshSort(0, core.LEAD_RANK));
+  assert.ok(meshSort(0, core.CORPSE_RANK) < meshSort(0, 1));
+  assert.deepEqual([meshSort(3, undefined), meshSort(3, true)], [3, 3], "no number, no rank");
 });
 test("compareTokens: a body (rank -1) under a living token even when hovered or controlled (zIndex), unless it stands higher", () => {
   const order = list => [...list].sort(compareTokens).map(t => t.id);

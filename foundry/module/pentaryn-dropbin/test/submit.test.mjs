@@ -3,17 +3,21 @@
 // corpse revive's Dead toggle (un-awaited in the hp hook) warns instead of rejecting unhandled.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
+import { makeUser } from "./kit/foundry-stub.mjs";
 import { GM, PLAYER, addScene, dropbinWorld, makeActor } from "./fixtures/world.mjs";
 import { el } from "./fixtures/dom.mjs";
 
 mock.timers.enable({ apis: ["setTimeout"] });
 
 const MOD = "pentaryn-dropbin";
+const GM2 = "gmUser0000000002";                   // a second GM: active, but not game.users.activeGM
 const F = await dropbinWorld();
-let relay = () => 99;
-globalThis.socketlib = { registerModule: () => ({ register() {}, executeAsGM: (...a) => relay(...a) }) };
+F.game.users.set(GM2, makeUser({ id: GM2, name: "Co-GM", isGM: true }));
+let relay = () => 99, toUser = async () => 99, record = null;
+globalThis.socketlib = { registerModule: () => ({ register(name, fn) { record = fn; }, executeAsGM: (...a) => relay(...a), executeAsUser: (...a) => toUser(...a) }) };
 const ann = makeActor(F, { id: "actorAnn00000001", name: "Ann" },
-  { items: [{ id: "itemSword0000001", name: "Sword", type: "weapon", system: { quantity: 1 } }] });
+  { items: [{ id: "itemSword0000001", name: "Sword", type: "weapon", system: { quantity: 1 } },
+    { id: "itemShield000001", name: "Shield", type: "equipment", system: { quantity: 1 } }] });
 await import("../dropbin.mjs");
 F.fire("init");
 F.fire("socketlib.ready");
@@ -66,6 +70,51 @@ test("GM write failure: one warning, no unhandled rejection", async () => {
   game.settings.set = realSet;
   assert.deepEqual(lines, [["pentaryn-dropbin | ledger entry not recorded", '{"reason":"drop","item":"Sword","actor":"Ann"}', "Error: db locked"]]);
   assert.deepEqual(unhandled, []);
+});
+
+// LEDG2 [declared]: one GM writes the ledger, the active one. Another GM's own delete goes to him by user
+// id (socketlib's executeAsGM would run it here, on any GM); when he leaves in that moment it is written here.
+const loseAs = (userId, id) => { F.become({ userId }); Hooks.call("preDeleteItem", ann.items.get(id), {}, userId); };
+const writes = from => F.calls.slice(from).filter(c => c.op === "settings.set");
+
+test("LEDG2: a GM who is not the active one hands his entry to the active GM and writes nothing", async () => {
+  const sent = [];
+  toUser = async (...a) => { sent.push(a); return 7; };
+  const from = F.calls.length;
+  const lines = await warnings(async () => { loseAs(GM2, "itemSword0000001"); await flush(); });
+  F.become({ userId: GM });
+  assert.deepEqual(sent.map(([name, to, e]) => [name, to, e.reason, e.itemName, e.userId]), [["record", GM, "delete", "Sword", GM2]]);
+  assert.deepEqual([writes(from), lines], [[], []]);
+});
+
+test("LEDG2: the active GM leaves before he answers, or the send throws: the row is written here, once", async () => {
+  for (const fail of [() => Promise.reject(new Error("disconnected")), () => { throw new Error("socket closed"); }]) {
+    toUser = fail;
+    const before = game.pentaryn.dropbin.all().length;
+    const lines = await warnings(async () => { loseAs(GM2, "itemShield000001"); await flush(); });
+    F.become({ userId: GM });
+    assert.deepEqual(game.pentaryn.dropbin.all().slice(before).map(e => [e.itemName, e.userId]), [["Shield", GM2]]);
+    assert.deepEqual(lines, []);
+    await game.settings.set(MOD, "log", []);
+  }
+});
+
+test("LEDG2: two GMs lose something at the same moment: both rows, two numbers, one writer", async () => {
+  const writers = [];
+  const realSet = game.settings.set;
+  game.settings.set = function (...a) { writers.push(game.user.id); return realSet.apply(this, a); };
+  // the message arrives on the active GM's page a moment later
+  toUser = async (name, to, entry) => { await null; F.become({ userId: to }); return record(entry); };
+  await warnings(async () => {
+    loseAs(GM2, "itemSword0000001");
+    loseAs(GM, "itemShield000001");
+    await flush();
+  });
+  game.settings.set = realSet;
+  const rows = game.pentaryn.dropbin.all();
+  assert.deepEqual(rows.map(e => e.itemName).sort(), ["Shield", "Sword"]);
+  assert.equal(new Set(rows.map(e => e.n)).size, 2);
+  assert.deepEqual([...new Set(writers)], [GM]);
 });
 
 test("the hp hook's Dead toggle on a revived corpse warns on failure instead of rejecting unhandled", async () => {

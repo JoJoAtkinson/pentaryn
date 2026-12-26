@@ -1,4 +1,8 @@
 {
   "doc": "Import edges allowed despite the direction table (use-doc §2, context/foundry/addon-blueprint.md). Each entry: {\"from\": \"a.mjs\", \"to\": \"b.mjs\", \"why\": \"…\"}. Keep it empty; every entry is a debt.",
-  "allow": []
+  "allow": [
+    { "from": "moves.mjs", "to": "plan-flags.mjs", "why": "the feature's own plans (share, private, tell, Move to…), split off by size; they read through adapters, so they cannot be core, and register nothing, so they are no feature" },
+    { "from": "moves.mjs", "to": "plan-hands.mjs", "why": "the feature's own plans (claim, loot, party fund), split off by size; as plan-flags.mjs" },
+    { "from": "moves.mjs", "to": "pile-cut.mjs", "why": "pileCut: the plans and the desk's last step read a pile the same way; it stacks three adapters and a setting, so it cannot be an adapter" }
+  ]
 }

@@ -3,12 +3,14 @@
 // live world held until 2026-11-07, so ready's GM warning and selftest's check are seen first.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
+import { makeUser } from "./kit/foundry-stub.mjs";
 import { el } from "./fixtures/dom.mjs";
 import { GM, PLAYER, addScene, dropbinWorld, ip, makeActor } from "./fixtures/world.mjs";
 
 mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.UTC(2026, 10, 7, 12) });
 
 const MOD = "pentaryn-dropbin";
+const GM2 = "gmUser0000000002";                   // a second GM: active, but not game.users.activeGM
 const F = await dropbinWorld();
 const API = F.game.itempiles.API;
 const V5 = API.ITEM_FILTERS;
@@ -166,6 +168,38 @@ test("A2: marking an item in a chest writes the filter too, after the chest's ow
   assert.equal(later.tok.flags["item-piles"].data.overrideItemFilters, undefined);
 });
 
+test("LOOT3: a marked item that arrives in a chest without the row gets it written, once, by the active GM alone", async () => {
+  const doc = (id, data) => makeActor(F, { id, name: id, type: "npc", flags: ip({ enabled: true, ...data }) }, { items: [
+    { id: "itemMarked000001", name: "Pact Blade", type: "weapon", flags: { [MOD]: { noLoot: true } } }, { id: "itemPlain0000001", name: "Rope", type: "loot" }] });
+  const arrive = async (actor, id = "itemMarked000001") => {
+    const from = F.calls.length;
+    await quiet(async () => { F.fire("createItem", actor.items.get(id), {}, PLAYER); await flush(); });
+    return F.calls.slice(from).filter(c => c.op === "update").map(c => c.uuid);
+  };
+  const row = { path: "flags.pentaryn-dropbin.noLoot", filters: "true" };
+  const chest = doc("actorChest000001", { type: "container" });
+  assert.deepEqual(await arrive(chest, "itemPlain0000001"), [], "an unmarked item");
+  F.become({ userId: PLAYER });
+  try { assert.deepEqual(await arrive(chest), [], "a player's client"); } finally { F.become({ userId: GM }); }
+  game.users.set(GM2, makeUser({ id: GM2, name: "Co-GM", isGM: true }));
+  F.become({ userId: GM2 });
+  try { assert.deepEqual(await arrive(chest), [], "a GM who is not the active one"); } finally { F.become({ userId: GM }); game.users.delete(GM2); }
+  assert.deepEqual(await arrive(chest), [chest.uuid]);
+  assert.deepEqual(chest.flags["item-piles"].data.overrideItemFilters, [...V5, row]);
+  assert.deepEqual(await arrive(chest), [], "the row is there");
+  assert.deepEqual(await arrive(doc("actorShop0000001", { type: "merchant" })), []);
+  assert.deepEqual(await arrive(doc("actorCorpse00001", { type: "pile", overrideItemFilters: [row] })), []);
+  await quiet(async () => { F.fire("createItem", { documentName: "Item", flags: { [MOD]: { noLoot: true } }, parent: null }, {}, GM); await flush(); });
+});
+
+test("LOOT4: Item Piles may not delete an emptied pile that still holds a marked item", () => {
+  const pile = (...flags) => ({ actor: { items: flags.map(f => ({ flags: f })) } });
+  const may = target => Hooks.call("item-piles-preDeleteItemPile", target);
+  const kept = pile({}, { [MOD]: { noLoot: true } }), empty = pile({});
+  assert.deepEqual([may({ document: kept }), may(kept)], [false, false], "a placeable, as Item Piles passes it, and a document");
+  assert.deepEqual([may({ document: empty }), may(empty), may({ document: pile() }), may({})], [true, true, true, true]);
+});
+
 /* ── A2: the pile inventory's context menu ──────────────────────────────────────────────────────── */
 
 const row = item => {
@@ -184,6 +218,20 @@ test("A2: item-piles-renderPileItem stamps the GM's rows with the item uuid; a p
   assert.deepEqual(p.dataset, {});
 });
 
+test("LOOT3: a marked item's row is hidden on every client, from the hook Item Piles calls again on each change of the item", () => {
+  const item = { ...blade(), uuid: blade().uuid, flags: { [MOD]: { noLoot: true } } };
+  for (const userId of [PLAYER, GM]) {
+    F.become({ userId });
+    try {
+      const r = row(item);
+      assert.equal(r.classList.contains("pd-no-loot"), true, userId);
+      F.fire("item-piles-renderPileItem", r, { ...item, flags: {} });
+      assert.equal(r.classList.contains("pd-no-loot"), false, userId);
+      F.fire("item-piles-renderPileItem", false, item);        // Item Piles' first call, before the row is there
+    } finally { F.become({ userId: GM }); }
+  }
+});
+
 test("A2: renderItemPileInventoryApp gives the GM one context menu per window, on the rows; a player gets none", () => {
   const root = el("div", { className: "item-pile-inventory" });
   root.root = true;
@@ -195,24 +243,23 @@ test("A2: renderItemPileInventoryApp gives the GM one context menu per window, o
   assert.equal(m.container, root);
   assert.equal(m.selector, ".item-piles-item-row[data-pd-item-uuid]");
   assert.deepEqual(m.options, { jQuery: false, fixed: true });
-  assert.deepEqual(m.menuItems.map(e => [e.label, e.icon]), [["Never loot this", "fa-solid fa-ban"], ["Lootable again", "fa-solid fa-hand-holding"]]);
+  assert.deepEqual(m.menuItems.map(e => [e.label, e.icon]), [["Never loot this", "fa-solid fa-ban"]]);
   F.become({ userId: PLAYER });
   try { F.fire("renderItemPileInventoryApp", { actor: ancient, element: el("div") }); } finally { F.become({ userId: GM }); }
   assert.equal(menus.length, 1, "players never get the menu");
 });
 
-test("A2: one entry shows per row by the item's state, and clicking it flips the flag (no toast, no dialog)", async () => {
-  const [never, again] = menus[0].menuItems;
+test("A2: the entry shows on an unmarked item's row, and clicking it marks the item (no toast, no dialog)", async () => {
+  const [never] = menus[0].menuItems;
   const r = row(blade());
-  assert.deepEqual([never.visible(r), again.visible(r)], [true, false], "unmarked: Never loot this");
-  assert.deepEqual([never.visible(el("div")), again.visible(el("div"))], [false, false], "an unstamped row offers nothing");
+  assert.equal(never.visible(r), true);
+  assert.equal(never.visible(el("div")), false, "an unstamped row offers nothing");
   const from = F.calls.length;
   await quiet(async () => { never.onClick({}, r); await flush(); });
   assert.strictEqual(blade().flags[MOD].noLoot, true);
-  assert.deepEqual([never.visible(r), again.visible(r)], [false, true], "marked: Lootable again");
-  await quiet(async () => { again.onClick({}, r); await flush(); });
-  assert.equal(blade().flags[MOD]?.noLoot, undefined);
+  assert.equal(never.visible(r), false, "marked: its row is hidden, the way back is on the item sheet");
   assert.deepEqual(F.calls.slice(from).filter(c => c.op === "notify"), [], "nothing on screen but the row");
+  await quiet(() => api.noLoot(blade(), { on: false }));
 });
 
 /* ── A2: the item sheet header ──────────────────────────────────────────────────────────────────── */

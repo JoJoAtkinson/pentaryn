@@ -8,7 +8,7 @@
  */
 
 import { rowsFor } from "./known.mjs";
-import { placeProblem, reachOf } from "./reach.mjs";
+import { placeKey, placeProblem, reachOf } from "./reach.mjs";
 
 /** `{ "<root actor id>": true }` as the flag holds it → sorted ids. */
 export const metList = map => Object.keys(map ?? {}).filter(id => map[id] === true).sort();
@@ -35,7 +35,7 @@ export function metWith(members, viewer, { inReach, rows }) {
  */
 export function newPairs({ members = [], scenes = {} } = {}) {
   const strangers = (a, b) => a !== b && !(a.met.includes(b.id) && b.met.includes(a.id));
-  const places = Map.groupBy(members.filter(m => !placeProblem(m)), m => `${m.tokens[0].sceneId} ${m.tokens[0].level ?? ""}`);
+  const places = Map.groupBy(members.filter(m => !placeProblem(m)), m => placeKey(m.tokens[0]));
   const out = [];
   for (const here of places.values()) {
     const seen = new Set();

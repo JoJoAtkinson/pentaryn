@@ -139,17 +139,17 @@ test("wave-3 item 1: a hand delete, then a drop onto a pile of another same-name
   assert.deepEqual(added.map(e => [e.reason, e.itemName]), [["delete", "Flask"], ["drop", "Flask"]]);
 });
 
-test("wave-3 item 1 movedSourceId: the transfer's item by id, else by name, type and quantity; else null", () => {
+test("wave-3 item 1 takeMoved: the transfer's item by id, else by name, type and quantity; else null", () => {
   const moved = [{ _id: "a1", name: "Rope", type: "loot", quantity: 1 }, { _id: "a2", name: "Coil", type: "loot", quantity: 2 }];
   const transfer = { actorId: "ann", t: 1000, moved };
-  const at = (item, quantity, extra = {}) => core.movedSourceId(transfer, { actorId: "ann", item, quantity, now: 1500, ...extra });
+  const at = (item, quantity, extra = {}) => core.takeMoved([transfer], { actorId: "ann", item, quantity, now: 1500, ...extra }).id;
   assert.equal(at({ _id: "a2", name: "Coil", type: "loot" }, 2), "a2", "same id");
   assert.equal(at({ _id: "new", name: "Coil", type: "loot" }, 2), "a2", "new id: name, type and quantity");
   assert.equal(at({ _id: "new", name: "Coil", type: "loot" }, 1), null, "another quantity");
   assert.equal(at({ _id: "new", name: "Coil", type: "tool" }, 2), null, "another type");
   assert.equal(at({ _id: "new", name: "Coil", type: "loot" }, 2, { actorId: "bob" }), null, "another actor's transfer");
   assert.equal(at({ _id: "new", name: "Coil", type: "loot" }, 2, { now: 1000 + core.DEDUPE_MS }), null, "a stale transfer");
-  assert.equal(core.movedSourceId(null, { actorId: "ann", item: { _id: "a1" }, quantity: 1, now: 1 }), null, "no transfer");
+  assert.equal(core.takeMoved(null, { actorId: "ann", item: { _id: "a1" }, quantity: 1, now: 1 }).id, null, "no transfer");
 });
 
 // Wave 3 dropbin item 1, verifier repair: the transfer match must never hide the drop item's own-id
@@ -206,7 +206,6 @@ test("wave-3 item 1 takeMoved: newest of this actor's transfers, the match taken
   assert.equal(r.id, "a1", "ann's own transfer, past bob's newer one");
   assert.equal(core.takeMoved(r.transfers, q).id, null, "taken: never matches a second drop");
   assert.equal(list[0].moved.length, 1, "never mutates its input");
-  assert.equal(core.movedSourceId(list, q), "a1");
   const late = core.rememberTransfer(list, { actorId: "cy", t: 1000 + core.DEDUPE_MS, moved: [] });
   assert.deepEqual(late.map(x => x.actorId), ["bob", "cy"], "a transfer DEDUPE_MS older is dropped");
   let many = [];

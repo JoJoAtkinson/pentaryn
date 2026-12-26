@@ -6,7 +6,7 @@
     "Setting": {
       "lightWeight": {
         "Name": "Light loot, up to (lb)",
-        "Hint": "Share the load: things of this weight or less (potions, scrolls, wands, gems, daggers) lean toward whoever already carries their kind. Heavier things go to whoever has the most room."
+        "Hint": "Share the load: things of this weight or less (wands, gems, a dagger) lean toward whoever already carries their kind. A stack counts by its total weight; potions and scrolls count and go one by one. Heavier things go to whoever has the most room."
       },
       "newDays": {
         "Name": "Days an item stays New",
@@ -47,6 +47,7 @@
       "NOT_STASHABLE": "That cannot be shared.",
       "IN_USE": "{name} is using it.",
       "TAKE_IT_OFF": "Take it off first: something equipped or attuned cannot be shared.",
+      "SYNC_COPY": "D&D Beyond put back a copy of something already given away. That copy will be removed in a moment.",
       "IN_SHARED_BAG": "It is in {name}, which is shared. Take it out first.",
       "OUT_OF_REACH": "{name} is out of reach.",
       "IN_COMBAT": "In a fight, ask the GM.",
@@ -55,7 +56,6 @@
       "BAD_GROUP": "There is no such group.",
       "NOT_A_PILE": "There is nothing here to loot.",
       "PILE_LOCKED": "{name} is locked.",
-      "PILE_CLOSED": "{name} is closed.",
       "PILE_FAR": "{name} is too far away.",
       "NOT_LOOTABLE": "That cannot be taken from here.",
       "ALREADY_LOOTED": "Somebody already took that.",
@@ -80,13 +80,14 @@
       "keep": "{name} kept what was in {pile}:",
       "left": "Left behind",
       "over": "{name} is {over} lb over their limit.",
-      "unpinned": "{name} is no longer pinned to a player, and {count} shared things leave the party stash with them. Pin them again to bring these back:"
+      "unpinned": "{name} is no longer pinned to a player, so what they shared leaves the party stash with them ({count}). Pin them again to bring it back:"
     },
     "Window": {
       "Title": "Party stash",
       "Stash": "Stash",
       "History": "History",
       "Search": "Search name, code, carrier or group",
+      "Sort": "Sort the list",
       "ByKind": "By kind",
       "ByCarrier": "By carrier",
       "Take": "I'll carry it",

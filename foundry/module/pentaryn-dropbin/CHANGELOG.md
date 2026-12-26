@@ -1,5 +1,42 @@
 # Changelog — Pentaryn Drop Bin (`pentaryn-dropbin`)
 
+## 0.6.0 — 2026-12-26 (the loot review)
+
+At the table:
+
+- **A chest whose lid is closed but not locked keeps its loot buttons [declared]**, for players and for the GM.
+- ***Never loot this* hides the row at once in every open loot window**, with or without the party stash. A thing marked beforehand (a world item, a monster's weapon) stays hidden when it is put into a chest or a pile later.
+- ***Lootable again* is only in the item sheet's ⋯ menu [declared]** (and in the API): a marked item has no row left to click.
+- **An emptied pile that still holds a *Never loot this* item stays on the map [declared];** Item Piles deleted it with the item. The GM's own Delete key still does.
+- **An item's menu asks the party stash about that very item:** an entry the GM would refuse (an attack, a thing marked *Never loot this*, a stack of 0, something already taken) is grey with the stash's own reason.
+- **Picking another character with *Change*** repaints the buttons and their tooltips.
+- **A used-up stack (0 arrows) no longer keeps the eye on a body**, and *Loot all* greys out for it too.
+- **A locked, unlinked chest is locked by every door when only its token says so.** Before, Ctrl-double-click and the sidebar still opened it. To unlock one by script, write both the token and its actor.
+- **A magic item looted while unidentified keeps its need for attunement.**
+
+The dead:
+
+- **Healing a body marked `noLoot` makes it a creature again.** It stayed a loot pile with its sight off. `noLoot` only keeps a body from becoming a corpse.
+- **Damage to a body the GM marked Dead above 0 HP no longer revives it;** only a rise in hit points does.
+- **The hit points of a sidebar actor no longer take Dead off its unlinked corpses**, and healing a linked NPC with several corpse tokens removes its Dead once, without a red error.
+- **The Dead on a corpse is now the same effect dnd5e writes [declared]**, so dnd5e takes it off on a heal even when no GM page is open. Corpses already lying there keep the old one.
+- **A GM page that reloads in the middle of a death or a revival leaves nothing half done.** The pile and dropbin's marks are one write, the saved ownership stays until it is given back, and when the GM's page is up again it settles what was cut short. Before, a pile could stay for good without a Revive button, or one that players could not open.
+- **A revival that Item Piles refuses leaves the corpse a corpse**, with one console warning, and is tried again at the next change. A living creature stayed lootable before.
+- **A healed linked NPC gets its sight back and is no longer marked as a body.** Foundry 14.371 refused that last write, in 0.5.0 too. One left so earlier is settled when the GM's page comes up.
+- **A linked NPC lying dead when the GM logs in keeps its prototype's sight**, so its later tokens are not blind; a body whose pile was switched off and made again gets its sight back too.
+
+The ledger:
+
+- **It records goods only [declared]:** a deleted spell, feat, class or background is no longer a row. Rows already there stay and can still be restored; the log is never trimmed.
+- **`restore` refuses what is not lost [declared]:** still in its pile, still on the sheet, with another character, or restored from this row before ("X is already with Y"; `restoreResult`: reason `already-there`, `where`). `{ force: true }` creates it anyway.
+- **An item given with Item Piles' *Give to character* and accepted by another user is no loss [declared];** a restore would have doubled it.
+- **A restored item keeps its old id where that is free**, so a bag and its contents belong together again, and carries `flags.pentaryn-dropbin.restored`, the row's number.
+- **`flags.pentaryn-dropbin.noLedger = true` on a test character's actor [declared]:** nothing it loses is recorded.
+- **One writer, the active GM:** two connected GMs no longer overwrite each other's row or give two rows one number.
+- **A connection lost in the middle of a ledger write no longer stops the ledger [declared].** The GM's page loads itself again when it is back (after a short gap Foundry does not), and the rows it still held are written then, each once. Before, that page recorded nothing more until somebody reloaded it, without a word.
+
+Underneath: `corpses.mjs` and `dropbin-core.mjs` are split into files by subject (README *Files*); the loot window's rows and menu moved from `noloot.mjs` to `loot.mjs`; one writer of Dead; one console warning per page load when an Item Piles update has changed the loot window so that the buttons cannot be placed; README, API texts and comments brought up to the code. `module.json` changed, so this version needs a restart to show its number.
+
 ## 0.5.0 — 2026-12-21 (the party stash's loot buttons)
 
 Only with `pentaryn-stash` active; without it nothing changes, on screen or in what is written.

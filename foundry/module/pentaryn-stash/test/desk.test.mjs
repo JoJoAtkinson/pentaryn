@@ -6,6 +6,9 @@ import assert from "node:assert/strict";
 import { IDS, NOW, rawItem, shared } from "./fixtures/party.mjs";
 import { PILE_UUID, REQ, Table, itemUuid, play, sitDown, world } from "./fixtures/table.mjs";
 import { MODULE, seededRandom } from "../stash-core.mjs";
+import { makeDesk } from "../desk-adapter.mjs";
+import { withoutLost } from "../plan-hands.mjs";
+import { recordHistory } from "../settings.mjs";
 
 await sitDown();
 const { bram, dell, mira, sol, uBram, uDell, uMira, uSol, gm } = IDS;
@@ -29,6 +32,7 @@ const MOVES = {
   "claim one": [{ items: { bram: [rope({ flag: shared(ALL) })] } }, "claim", uSol, { item: itemUuid("bram", "Rope") }],
   "claim some": [{ items: { bram: [potions(5, shared(ALL))], sol: [potions(1, shared(ALL))] } }, "claim", uSol, { item: itemUuid("bram", "Potion"), quantity: 2 }],
   "claim some of a D&D Beyond stack": [{ items: { mira: [potions(5, shared(ALL))].map(i => ({ ...i, flags: { ...i.flags, ddbimporter: { id: 3 } } })) }, actors: { mira: ddb } }, "claim", uSol, { item: itemUuid("mira", "Potion"), quantity: 3 }],
+  "claim one of two stacks of a D&D Beyond row": [{ items: { mira: [potions(5, shared(ALL)), { ...potions(5), _id: "otherstack000000" }].map(i => ({ ...i, flags: { ...i.flags, ddbimporter: { id: 3 } } })) }, actors: { mira: ddb } }, "claim", uSol, { item: itemUuid("mira", "Potion") }],
   "claim a bag": [{ items: { mira: [bag({ flag: shared(ALL), ddb: { id: 1 } }), rope({ container: inBag, ddb: { id: 2 } })] }, actors: { mira: ddb } }, "claim", uSol, { item: itemUuid("mira", "Bag") }],
   "share the load": [loot, "loot", uSol, { pile: PILE_UUID, mode: "share" }],
   "carry, a new purse": [loot, "loot", uSol, { pile: PILE_UUID, mode: "carry" }],
@@ -156,6 +160,27 @@ test("property: 600 times two different requests at almost the same moment, the 
   }
 });
 
+test("a page stands still right after its stake, or after storing a changed plan, while the other tab finishes and goes on: it writes nothing old over that", async () => {
+  const [w, path, sender, request] = MOVES["into the fund"];
+  for (const [write, replied, spends] of [[1, true, false], [2, false, true]]) {
+    const table = new Table(world(w)), [slow, quick] = [table.open(), table.open()];
+    slow.hold = { write, replied, ms: 7000 };
+    const ask = (tab, requestId, coins, at) => async () => {
+      await new Promise(resolve => tab.do(() => setTimeout(resolve, at)));
+      return tab.ask(path, sender, { ...request, requestId, coins });
+    };
+    const spend = async () => {                                            // one coin spent while the stake stands: the plan changes
+      await new Promise(resolve => quick.do(() => setTimeout(resolve, 100)));
+      for (const x of [table.world, ...table.tabs.map(t => t.world)]) x.actors.find(a => a._id === sol).system.currency.gp = 8;
+    };
+    const calls = [ask(slow, REQ, { gp: 4 }, 0), ask(quick, "request000000002", { gp: 3 }, 1000), ...(spends ? [spend] : [])];
+    const answers = await play(table, ...calls);
+    assert.deepEqual(answers.slice(0, 2).map(a => a.ok), [true, true], `write ${write}`);
+    assert.deepEqual([table.item(dell, "Party Purse").system.currency.gp, table.actor(sol).system.currency.gp], [9, spends ? 1 : 2], `held up after write ${write}`);
+    settled(table, `write ${write}`);
+  }
+});
+
 test("one of two tabs goes in the middle, after any write: the other finishes it and answers in time", async () => {
   for (const name of ["claim a bag", "share the load", "into the fund", "share"]) {
     const want = await smooth(name);
@@ -193,6 +218,46 @@ test("another GM becomes the active one half-way: they finish it from the first 
   }
 });
 
+test("a move the server will not let finish holds up only its own characters, until the page is loaded again", async () => {
+  const table = new Table(world({ items: { bram: [rope({ flag: shared(ALL) }), potions(3, shared(ALL))], mira: [rawItem("Axe", { type: "weapon", flag: shared(ALL) })] } })), tab = table.open();
+  table.actor(bram).items = table.actor(bram).items.filter(i => i.name !== "Rope");    // gone on the server, still there on this page
+  const ask = (t, n, sender, key, name) => play(table, () => t.ask("claim", sender, { requestId: `request00000000${n}`, item: itemUuid(key, name) })).then(([a]) => a);
+  assert.ok((await ask(tab, 1, uSol, "bram", "Rope")).threw);
+  assert.equal((await ask(tab, 2, uDell, "mira", "Axe")).ok, true);
+  for (const n of [3, 4]) assert.equal((await ask(tab, n, uSol, "bram", "Potion")).code, "CONFLICT");
+  assert.deepEqual(tab.do(() => tab.moves.open()), ["request000000001"], "it is named, not forgotten");
+  assert.equal(tab.notices.filter(([level]) => level === "error").length, 1, "and logged once");
+  assert.deepEqual([table.item(bram, "Potion").system.quantity, table.item(sol, "Potion")], [3, undefined]);
+  tab.dead = true;
+  const next = table.open();
+  await play(table, () => next.do(() => next.moves.resume()));
+  assert.deepEqual(next.do(() => next.moves.open()), []);
+  assert.equal((await ask(next, 5, uSol, "bram", "Potion")).ok, true);
+  assert.equal(table.item(sol, "Rope")?.system.quantity, 1);
+});
+
+test("another GM becomes the active one while a tab is finishing a move: its History line is there all the same, once", async () => {
+  const [w, path, sender, request] = MOVES["claim one"];
+  const table = new Table(world(w));
+  table.world.users.find(u => u._id === gm).active = false;
+  const bot = table.open({ user: BOT });
+  bot.changed = () => {
+    if (table.item(sol, "Rope")) for (const x of [table.world, bot.world]) x.users.find(u => u._id === gm).active = true;
+  };
+  const [answer] = await play(table, () => bot.ask(path, sender, { requestId: REQ, ...request }));
+  const next = table.open();
+  await play(table, () => next.do(() => next.moves.resume()), () => next.ask(path, sender, { requestId: REQ, ...request }));
+  assert.deepEqual([answer.ok, table.history.length], [true, 1]);
+});
+
+test("the module's own History store takes a line from any GM's page, not only the active one's; from a player's none", async () => {
+  const table = new Table(world({})), bot = table.open({ user: BOT }), player = table.open({ user: uSol });
+  const line = id => [{ id, at: NOW, kind: "used", by: sol, from: sol, to: [], items: [], coins: {}, knownBy: [sol] }];
+  assert.notEqual(bot.game.users.activeGM.id, BOT);
+  await play(table, () => player.do(() => recordHistory(line("a"))), () => bot.do(() => recordHistory(line("b"))));
+  assert.deepEqual(table.history.map(e => e.id), ["b"]);
+});
+
 test("a move left open is finished before the next one is planned, and a login leaves a busy tab alone", async () => {
   const table = new Table(world({ items: { bram: [potions(5, shared(ALL))] } })), first = table.open();
   table.cut(2);                                                            // the record and the copy
@@ -208,6 +273,95 @@ test("a move left open is finished before the next one is planned, and a login l
   });
   assert.deepEqual([got.ok, resumed], [true, { ok: true, finished: [], undone: [] }]);
   settled(busy, "a busy tab");
+});
+
+/** The tab goes after its n-th write; then `change` happens to the world, the next tab opens and resumes. */
+async function cutThen(name, n, change) {
+  const [w, path, sender, request] = MOVES[name];
+  const table = new Table(world(w)), first = table.open(), before = table.count();
+  table.cut(n);
+  await play(table, () => first.ask(path, sender, { requestId: REQ, ...request }));
+  change(table.world, () => table.count());
+  const next = table.open();
+  const [out] = await play(table, () => next.do(() => next.moves.resume()));
+  settled(table, `${name}, cut after ${n}`);
+  return { table, before, out };
+}
+
+test("cut off when the copy is there, the original deleted by hand: the D&D Beyond marker is still written", async () => {
+  for (const [name, ids] of [["claim a bag", ["1", "2"]], ["claim some of a D&D Beyond stack", ["3"]]]) {
+    const { table, out } = await cutThen(name, 2, w => { w.actors.find(a => a._id === mira).items = []; });
+    assert.deepEqual(out.finished, [REQ], name);
+    assert.deepEqual(Object.keys(table.actor(mira).flags[MODULE]?.markers ?? {}), ids, name);
+  }
+});
+
+test("cut off after the whole first half, and what was received is used up or thrown away since: it was given, once", async () => {
+  const sum = ({ things, coins }) => Object.values(things).reduce((n, v) => n + v, coins);
+  const drop = (id, name) => w => { const a = w.actors.find(x => x._id === id); a.items = a.items.filter(i => i.name !== name); };
+  for (const [name, change, over] of [
+    ["claim one", drop(sol, "Rope")], ["claim some", drop(sol, "Potion")], ["carry, a new purse", drop(sol, "Party Purse")], ["into the fund", drop(dell, "Party Purse")],
+    ...["Plate", "Bag", "Potion"].flatMap(thing => ALL.map(id => ["share the load", drop(id, thing), `${thing} of ${id}`])),
+  ]) {
+    const { table: whole } = await smooth(name);
+    const half = whole.writes.filter(w => w.batch <= 2).length;           // the record, then all that is given
+    let lost;
+    const { table, before, out } = await cutThen(name, half, (w, count) => {
+      const held = sum(count());
+      change(w);
+      lost = held - sum(count());
+    });
+    assert.deepEqual([out.finished, sum(table.count())], [[REQ], sum(before) - lost], `${name} ${over ?? ""}`);
+  }
+});
+
+test("the connection drops for a moment after any write: the page waits for a reply for ever, so it is loaded again, and the move is there once", async () => {
+  for (const name of Object.keys(MOVES)) {
+    const { before, table: whole } = await smooth(name);
+    const [w, path, sender, request] = MOVES[name];
+    for (let n = 1; n <= whole.batches; n++) {
+      const at = `${name}, write ${n} of ${whole.batches}`;
+      const table = new Table(world(w)), tab = table.open();
+      tab.blip = n;
+      const answers = await play(table, () => tab.ask(path, sender, { requestId: REQ, ...request }), () => tab.ask("tell", uSol, { requestId: "request000000002" }));
+      // no retry either: the page never heard of its own write, so the server would refuse it, "already exists",
+      // and the receiver would be taken for one who can have nothing
+      assert.deepEqual([answers, tab.moves.busy()], [[null, null], true], at);
+      tab.dead = true;
+      const next = table.open();
+      await play(table, () => next.do(() => next.moves.resume()));
+      assert.deepEqual(table.count(), before, at);
+      settled(table, at);
+      assert.equal(next.moves.busy(), false, at);
+    }
+  }
+});
+
+test("a pile with a thing nobody may take, cut off after each write: that thing is still in it", async () => {
+  const w = { ...loot, pile: [...pile, rawItem("Idol", { flags: { "pentaryn-dropbin": { noLoot: true } } })] };
+  let writes = 1;
+  for (let n = 1; n <= writes; n++) {
+    const table = new Table(world(w)), first = table.open(), before = table.count();
+    table.cut(n);
+    await play(table, () => first.ask("loot", uSol, { requestId: REQ, pile: PILE_UUID, mode: "share" }));
+    if (first.dead) writes = n + 1;
+    const next = table.open();
+    await play(table, () => next.do(() => next.moves.resume()), () => next.ask("loot", uSol, { requestId: REQ, pile: PILE_UUID, mode: "share" }));
+    assert.deepEqual([table.count(), table.pile?.own.items.map(i => i.name)], [before, ["Idol"]], `cut after ${n}`);
+    settled(table, `cut after ${n}`);
+  }
+  assert.ok(writes > 5);
+});
+
+test("a request that waited longer than its player did is refused before it is planned, and leaves no record", async () => {
+  const table = new Table(world({})), tab = table.open();
+  let plans = 0;
+  const desk = tab.do(() => makeDesk({ log: tab.log, seen: {}, give() {}, takeAway() {}, after() {} }));
+  const ask = opts => () => tab.do(() => desk.ask({ id: REQ, by: uSol }, () => { plans++; return { answer: { ok: true } }; }, opts));
+  const [late] = await play(table, ask({ asked: table.clock.now - 15000 }));
+  assert.deepEqual([late.code, plans, table.writes.length], ["CONFLICT", 0, 0]);
+  const [inTime, now] = await play(table, ask({ asked: table.clock.now - 1000 }), ask({}));
+  assert.deepEqual([inTime.ok, now.ok, plans], [true, true, 2]);
 });
 
 test("resume: a dry run names what it would do; only the active GM runs it", async () => {
@@ -238,6 +392,107 @@ test("another module will not have a copy: that part stays in the pile, is named
   const flag = new Table(world(MOVES.share[0])), f = flag.open();
   f.veto = op => op.documentName === "Item";
   assert.equal((await play(flag, () => f.ask("share", uBram, { requestId: REQ, items: itemUuid("bram", "Bag") })))[0].code, "CONFLICT");
+});
+
+test("a receiver can have nothing, coins neither: History names the coins the others got, the pile keeps the rest", async () => {
+  const table = new Table(world(loot)), tab = table.open(), before = table.count();
+  tab.veto = op => {
+    if (op.documentName === "Actor") op.updates = op.updates.filter(u => u._id !== bram);      // the others' rows of the same write go through
+    return (op.documentName === "Item" && op.parentUuid === `Actor.${bram}`) || op.updates?.length === 0;
+  };
+  const [answer] = await play(table, () => tab.ask("loot", uSol, { requestId: REQ, pile: PILE_UUID, mode: "share" }));
+  const got = [dell, mira, sol].map(id => table.actor(id).system.currency), [event] = table.history;
+  const sum = d => got.reduce((n, c) => n + c[d], 0);
+  assert.deepEqual([answer.ok, answer.got.some(g => g.id === bram), event.to.includes(bram)], [true, false, false]);
+  assert.deepEqual(event.coins, { gp: sum("gp"), sp: sum("sp") });
+  const { gp, sp } = table.pile.own.system.currency;
+  assert.deepEqual([gp > 0, gp + event.coins.gp, sp + (event.coins.sp ?? 0)], [true, 10, 3]);
+  assert.deepEqual(table.count(), before);
+  settled(table, "veto of all");
+});
+
+test("a loot's record without its lost receivers: only a purse gone leaves the things; nobody left, no History line", () => {
+  const got = [{ id: sol, name: "Sol", items: [{ name: "Rope", quantity: 1 }], coins: { gp: 3 } }, { id: dell, name: "Dell", items: [], coins: { gp: 2 } }];
+  const record = { kind: "loot", answer: { ok: true, got, left: [] }, events: [{ id: "x", to: [sol, dell], items: [], coins: { gp: 5 } }], chat: { content: "" } };
+  const purse = id => `Actor.${id}.Item.purse00000000000`;
+  const { answer, events, chat } = withoutLost(record, [purse(sol), purse(dell)]);
+  assert.deepEqual([answer.got, answer.left, events, chat], [[{ ...got[0], coins: {} }], [], [{ id: "x", to: [sol], items: got[0].items, coins: {} }], null]);
+  const none = withoutLost(record, [`Actor.${sol}`, `Actor.${dell}`]);
+  assert.deepEqual([none.answer.got, none.answer.left, none.events], [[], got[0].items, []]);
+});
+
+test("the Party Purse is gone between plan and write, cut off after each write too: the things arrived and are named, the coins stay on the pile", async () => {
+  const [w, path, sender, request] = MOVES["carry, the old purse"];
+  let writes = 1;
+  for (let n = 0; n <= writes; n++) {
+    const table = new Table(world(w)), tab = table.open();
+    if (n) table.cut(n);
+    const at = (ms, change) => async () => {
+      await new Promise(resolve => tab.do(() => setTimeout(resolve, ms)));
+      for (const x of [table.world, tab.world]) change(x);
+    };
+    let [answer] = await play(table, () => tab.ask(path, sender, { requestId: REQ, ...request }), at(100, x => { x.scenes[0].tokens.at(-1).own.system.currency.gp = 9; }),   // the plan changes and is stored again
+      at(315, x => { x.actors.find(a => a._id === sol).items = []; }));
+    if (!n) writes = table.writes.length;
+    if (tab.dead) {
+      const next = table.open();
+      await play(table, () => next.do(() => next.moves.resume()));
+      [answer] = await play(table, () => next.ask(path, sender, { requestId: REQ, ...request }));
+    }
+    const run = `cut after ${n} of ${writes}`;
+    settled(table, run);
+    assert.deepEqual(table.count(), { things: { Plate: 1, Potion: 5, Bag: 1, Gem: 2 }, coins: 15 }, run);
+    assert.equal(answer.ok, true, run);
+    if (n) continue;
+    assert.deepEqual([answer.got.map(g => [g.id, g.items.length, g.coins]), answer.left], [[[sol, 3, {}]], []]);
+    assert.deepEqual([table.history[0].to, table.history[0].items.length, table.history[0].coins], [[sol], 3, {}]);
+    assert.deepEqual([table.pile.own.system.currency.gp, table.pile.own.system.currency.sp], [9, 3]);
+  }
+});
+
+test("a stack to join is gone before its part arrives, and the tab goes: that part stays in the pile", async () => {
+  const [w, path, sender, request] = MOVES["share the load"];
+  const run = async cut => {
+    const table = new Table(world(w)), tab = table.open();
+    if (cut) table.cut(cut);
+    const at = (ms, change) => async () => {
+      await new Promise(resolve => tab.do(() => setTimeout(resolve, ms)));
+      for (const x of [table.world, tab.world]) change(x);
+    };
+    await play(table, () => tab.ask(path, sender, { requestId: REQ, ...request }), at(100, x => { x.scenes[0].tokens.at(-1).own.system.currency.gp = 9; }),   // the plan changes and is stored again
+      at(315, x => { for (const a of x.actors) a.items = []; }));
+    return table;
+  };
+  const whole = await run();
+  assert.deepEqual(whole.writes.filter(x => x.batch <= 3).map(x => x.op.documentName).slice(0, 3), ["User", "User", "Item"], "stored twice, then given");
+  const table = await run(whole.writes.filter(x => x.batch <= 3).length), next = table.open();
+  await play(table, () => next.do(() => next.moves.resume()));
+  settled(table, "resumed");
+  assert.deepEqual(table.count(), whole.count());
+  assert.equal(table.count().things.Potion, 5, "the heroes' own three were thrown away, nothing else");
+});
+
+test("another module will not have a copy, and the tab goes: what was vetoed still counts as never given", async () => {
+  const refuse = tab => { tab.veto = op => op.documentName === "Item" && op.action === "create" && op.parentUuid === `Actor.${bram}`; };
+  const run = async n => {
+    const table = new Table(world(loot)), tab = table.open(), before = table.count();
+    refuse(tab);
+    table.cut(n);
+    await play(table, () => tab.ask("loot", uSol, { requestId: REQ, pile: PILE_UUID, mode: "share" }));
+    const noted = table.records.some(r => r.given), next = table.open();
+    refuse(next);
+    await play(table, () => next.do(() => next.moves.resume()));
+    settled(table, `cut after ${n}`);
+    return { table, before, noted };
+  };
+  const { writes } = (await run(Infinity)).table;
+  const [note, back] = writes.flatMap((w, i) => (w.op.documentName === "User" && Object.keys(w.op.updates[0]).some(k => k.endsWith(".given")) ? [i + 1] : []));
+  assert.equal(back, note + 1, "the note is taken back at once");
+  for (let n = 1; n <= writes.length; n++) {
+    const { table, before, noted } = await run(n);
+    if (!noted) assert.deepEqual(table.count(), before, `cut after ${n}`);
+    else assert.ok(n < back, `cut after ${n}: the note still stands`);
+  }
 });
 
 test("another module would keep the original: once the copy is there, it is not asked", async () => {

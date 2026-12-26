@@ -1,4 +1,4 @@
-// Failure path of the ready eye migration (corpses.mjs): a throw outside its per-actor try/catch
+// Failure path of the ready eye migration (dead-overlay.mjs): a throw outside its per-actor try/catch
 // (here the token walk's `t.actor.effects.some`) reaches the kit guard as a rejected promise and is
 // logged with the module and label, not as an anonymous "Uncaught (in promise)".
 import { test } from "node:test";

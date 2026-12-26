@@ -124,6 +124,22 @@ test("landingPlaces: walls that block movement (closed doors too) cut squares of
   assert.equal(places.some(p => p.x === 100 && p.y === 200), false, "the stander's square");
 });
 
+test("landingPlaces: where pentaryn-movement says nobody is held to the grid, the first lands exactly there and the rest beside him", t => {
+  const dest = W.scene({ id: "Loose", name: "Loose" });
+  const toks = [1, 2].map(i => W.token(W.scene({ id: `LooseFrom${i}`, name: "From" }), { id: `l${i}`, x: 0, y: 0 }));
+  const had = game.pentaryn.movement;
+  t.after(() => { game.pentaryn.movement = had; });
+  const asked = [];
+  let fight = false;
+  game.pentaryn.movement = { loose: (...args) => { asked.push(args); return !fight; } };
+  const [a, b] = S.landingPlaces(dest, toks, 173, 188);
+  assert.deepEqual(a, { x: 123, y: 138 });
+  assert.equal(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)), 100, "side by side");
+  assert.deepEqual(asked, [[dest, toks]]);
+  fight = true;
+  for (const p of S.landingPlaces(dest, toks, 173, 188)) assert.deepEqual([p.x % 100, p.y % 100], [0, 0]);
+});
+
 test("landingPlaces with party records: each follower lands beside its PC", () => {
   const H = hall();
   const party = S.partyRecords(H.s);
@@ -475,6 +491,30 @@ test("spreadArrival: an occupant that is an aoe handle only by its actor flag no
   assert.equal(W.callsSince(n, ["update"]).length, 0);
 });
 
+/** `movement`: the pentaryn-movement API for the length of the test. */
+function withMovement(t, movement) {
+  game.pentaryn.movement = movement;
+  t.after(() => { delete game.pentaryn.movement; });
+}
+
+test("spreadArrival: where pentaryn-movement says nothing holds him to the grid, it steps him aside, not this module", async t => {
+  let free = true;
+  withMovement(t, { loose: () => free });
+  const arrived = arrivalScene({ name: "Guard", actorId: "GUARD" });
+  const n = F.calls.length;
+  assert.equal(await settle(S.spreadArrival(arrived)), arrived);
+  assert.deepEqual(W.callsSince(n, ["update"]), [], "no claim, no step");
+  free = false;
+  await settle(S.spreadArrival(arrived));
+  assert.deepEqual([arrived.x, arrived.y], [500, 900], "in a fight");
+});
+
+test("landingPlaces: a hidden stander's square is not passed over (it would give him away)", () => {
+  const dest = W.scene({ id: "LandHidden", name: "Land", tokens: [{ id: "Lurker", x: 100, y: 100, hidden: true }] });
+  const tok = W.token(W.scene({ id: "FromHidden", name: "From" }), { id: "mHidden", x: 0, y: 0 });
+  assert.deepEqual(S.landingPlaces(dest, [tok], 150, 150), [{ x: 100, y: 100 }]);
+});
+
 /* ── summons follow ───────────────────────────────────────────────────── */
 
 /** Core's teleport: Caven (and optionally Marrith) re-created on the pit, the old tokens deleted. */
@@ -556,6 +596,19 @@ test("bringFollowers §11: two PCs in one operation, only the FIRST within reach
     "Caven brought Skeleton, Steed to Fighting Pit.",
     "Marrith brought Arcane Eye to Fighting Pit.",
   ]);
+});
+
+test("bringFollowers: a hero who follows takes his own player's view along, nobody else's", async t => {
+  const H = hall();
+  withMovement(t, { followersOf: doc => (doc.id === `tCav${H.k}` ? [`tMar${H.k}`] : []) });
+  for (const id of [P1, P2]) Object.assign(game.users.get(id), { viewedScene: H.s.id, viewedLevel: null });
+  H.s.tokenVision = true;                                       // his only sighted token there is the hero
+  const { deleted, replacements } = await walkThrough(H);
+  const n = F.calls.length;
+  await S.bringFollowers(H.s, deleted, replacements);
+  assert.deepEqual(ops(n).filter(c => c.op !== "notify").map(c => [c.op, c.ids ?? c.users, c.scene ?? c.parent]), [
+    ["createEmbedded", [`tMar${H.k}`], H.pit.uuid], ["deleteEmbedded", [`tMar${H.k}`], H.s.uuid], ["pullUsers", [P2], H.pit.id]]);
+  assert.deepEqual(ops(n).find(c => c.op === "pullUsers").options.controlledTokens, [`tMar${H.k}`]);
 });
 
 test("bringFollowers: the follower already carried (another session got there first) → resolves quietly [declared D-P4]", async () => {
@@ -680,6 +733,72 @@ test("gaps: a follower with no PC to stand by reads 'follower'; a destination wi
   const m = F.calls.length;
   await S.bringFollowers(H.s, deleted, replacements);
   assert.deepEqual(ops(m).filter(c => c.op === "notify").map(c => c.message), ["Caven brought Skeleton to Drow City — Fighting Pit (set-piece)."]);
+});
+
+/* ── who follows, inside one map ── */
+
+/** Caven's follower on one map with a gate leading elsewhere on it; `fire` tells that Caven went from `origin` to where he stands now. */
+function oneMap(t) {
+  const H = hall({ tokens: k => [
+    { id: `tCav${k}`, name: "Caven", actorId: "CAV", actorLink: true, x: 1500, y: 700, level: "low" },
+    { id: `tSkel${k}`, name: "Skeleton", actorId: "SKEL", x: 300, y: 200, level: "low" },
+    { id: `tPile${k}`, name: "Loot", actorId: "PILE", x: 300, y: 300, level: "low" }] });
+  const cav = H.t("tCav"), skel = H.t("tSkel"), asked = [];
+  for (const id of ["low", "high"]) H.s.levels.set(id, { id, name: id });
+  W.region(H.s, { id: `Cell${H.k}`, name: "Cell", bounds: { x: 1500, y: 700, width: 100, height: 100 } });
+  W.behavior(H.gate, { id: `Bcell${H.k}`, destinations: [`Scene.${H.s.id}.Region.Cell${H.k}`] });
+  withMovement(t, { followersOf: (doc, opts) => { if (doc === cav) asked.push(opts?.level); return doc === cav ? [skel.id, H.t("tPile").id] : [cav.id]; }, loose: () => true });
+  const fire = async ({ origin = { x: 100, y: 200, level: "low" }, action = "displace", options = {}, doc = cav } = {}) => {
+    const n = F.calls.length, move = { origin, destination: { x: doc.x, y: doc.y, level: doc.level }, passed: { waypoints: [{ x: doc.x, y: doc.y, action }] } };
+    F.fire("moveToken", doc, move, { _movement: { [doc.id]: move }, ...options }, game.user);
+    await W.flush();
+    return ops(n);
+  };
+  return { H, cav, skel, asked, fire };
+}
+
+test("moveToken: a teleport inside one map puts who follows beside the PC, in one displace; piles stay", async t => {
+  const { cav, skel, fire } = oneMap(t);
+  const out = await fire();
+  assert.deepEqual(out.map(c => [c.op, c.updates.map(u => u._id)]), [["updateEmbedded", [skel.id]]]);
+  assert.equal(out[0].options.movement[skel.id].waypoints[0].action, "displace");
+  assert.equal(Math.max(Math.abs(skel.x - cav.x), Math.abs(skel.y - cav.y)), 100, "beside him");
+});
+
+test("moveToken: stairs to another level take along who followed on the old one", async t => {
+  const { cav, skel, asked, fire } = oneMap(t);
+  cav.level = "high";
+  const [out] = await fire({ origin: { x: 1500, y: 700, level: "low" }, action: "walk" });
+  assert.deepEqual(asked, ["low"]);
+  assert.equal(out.options.movement[skel.id].waypoints[0].level, "high");
+  assert.equal(skel.level, "high");
+});
+
+test("moveToken: nobody is taken along who moved in the same go, by an undo or movement's own write, outside a portal, for no PC, in a fight, or by a page that is not the GM's", async t => {
+  const { H, cav, skel, fire } = oneMap(t);
+  const none = async (why, how) => assert.deepEqual(await fire(how), [], why);
+  await none("the same go", { options: { _movement: { [cav.id]: {}, [skel.id]: {} } } });
+  await none("an undo", { options: { isUndo: true } });
+  await none("movement's own", { options: { "pentaryn-movement": { step: "w" } } });
+  await none("no portal", { origin: { x: 900, y: 900, level: "low" } });
+  await none("a walk out of one", { action: "walk" });
+  await none("no PC", { doc: skel });
+  const { combats } = game;
+  game.combats = [{ started: true, combatants: [{ sceneId: H.s.id }] }];
+  await none("a fight here", {});
+  game.combats = combats;
+  F.become({ userId: P1 });
+  await none("a player's page", {});
+  F.become({ userId: GM });
+  assert.equal((await fire()).length, 1);
+});
+
+test("moveToken: a failure is warned", async t => {
+  const { H, fire } = oneMap(t);
+  H.s.updateEmbeddedDocuments = async () => { throw new Error("server unavailable"); };
+  const c = console$.length;
+  await fire();
+  assert.deepEqual(console$.slice(c).map(([l, text]) => [l, text]), [["warn", "pentaryn-portals | followers did not come along"]]);
 });
 
 /* ── portals-edge-2: footprints (last, so the hall() ids above stay put) ── */

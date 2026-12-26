@@ -2,8 +2,8 @@
  * Pentaryn Drop Bin — FEATURE: Item Piles patches
  * ===============================================
  *
- * Three patches to Item Piles behaviour, each fenced below and each deletable on its own once Item
- * Piles fixes the underlying behaviour (README "Patches and adjustments"):
+ * Three patches to Item Piles behaviour, each fenced below and each deletable on its own (with its calls
+ * under "lifecycle") once Item Piles fixes the underlying behaviour (README "Patches and adjustments"):
  *
  *   1. Attunement repair — Item Piles nulls `system.attunement` on every item it puts on an actor,
  *      and dnd5e stores that null as the string "NaN" (itempiles-dropbin-nan-attunement).
@@ -19,7 +19,7 @@
  */
 
 import {
-  MODULE, LOCK_SOUND, lockedContainer, lockFloatToken, pileFlags, isPileFlagged, planLockSounds, planEyesNeedView,
+  MODULE, LOCK_SOUND, lockedContainer, lockFloatToken, pileDocOf, pileFlags, isPileFlagged, planLockSounds, planEyesNeedView,
   isActiveGMSelf,
 } from "./dropbin-core.mjs";
 import { pinnedEntryIds } from "./lib/pins.mjs";
@@ -29,22 +29,24 @@ let log = null;
 
 /* ------------------------------------------- item-piles attunement repair */
 /**
- * Item Piles 3.3.4 nulls `system.attunement` on every item it puts on an actor.
- * dnd5e (5.3.3, and still 6.0.6) then stores that null as the *string* `"NaN"`, so a looted magic
- * item stops declaring that it needs attunement — a Cloak of Displacement taken
+ * Item Piles' dnd5e integration (itempilesdnd5e 1.1.0, the ITEM_TRANSFORMER of its `baseConfig`) sets
+ * `system.attunement` on every item put on an actor to a Math.min over
+ * `CONFIG.DND5E.attunementTypes.REQUIRED`, which dnd5e no longer has. That is NaN (null once sent as
+ * JSON), and dnd5e stores it as the *string* `"NaN"`, so a looted magic item stops declaring that it needs attunement — a Cloak of Displacement taken
  * out of a chest looks like a mundane cloak, and a Potion of Healing grows an
  * attunement control it should not have.
  *
  * Reproduce: `game.itempiles.API.addItems(actor, [{item, quantity: 1}])` and
  * read `item._source.system.attunement` — "required" in, "NaN" out. Plain
- * `createEmbeddedDocuments` is unaffected, so this is item-piles, not us.
+ * `createEmbeddedDocuments` is unaffected, so this is the integration, not us.
  *
  * The true value is unrecoverable from the corrupted item, so we look it up by
  * name in the equipment compendium indexes, which are loaded once at ready and
- * cached by Foundry. The guard is deliberately narrow — only `null` and the
+ * cached by Foundry. A name in none of the packs (homebrew) gets "": the GM sets
+ * its attunement again by hand. The guard is deliberately narrow — only `null` and the
  * literal "NaN" are touched, values no ordinary item creation ever produces.
  *
- * Delete this block when item-piles ships a fix.
+ * Delete this block when itempilesdnd5e ships a fix.
  */
 const ATTUNEMENT_PACKS = ["dnd5e.equipment24", "dnd5e.items", "dnd-players-handbook.equipment"];
 const ATTUNEMENT_VALID = new Set(["", "required", "optional"]);
@@ -72,7 +74,8 @@ async function loadAttunementIndex() {
 function repairAttunement(item) {
   const broken = item._source?.system?.attunement;
   if (broken !== null && broken !== "NaN") return;
-  const fixed = attunementByName.get(item.name?.toLowerCase()) ?? "";
+  // The source name: an unidentified item's `name` is its disguise (and all the log line shows).
+  const fixed = attunementByName.get(item._source.name?.toLowerCase()) ?? "";
   item.updateSource({ "system.attunement": fixed });
   console.debug(`${MODULE} | attunement repaired on "${item.name}": ${JSON.stringify(broken)} → ${JSON.stringify(fixed)}`);
 }
@@ -106,10 +109,14 @@ async function armAttunementRepair(reg) {
  * give the player something to hear and read either way.
  *
  * The GM is exempt — a locked pile must still open from behind the screen.
+ *
+ * An unlinked chest is locked when its token or its actor says so. Item Piles reads the token, but it
+ * writes the token only where the scene is drawn: a lock set from another GM page reaches the actor
+ * alone, and this veto is then the only lock left.
  */
 function lockedContainerData(target) {
   const actor = target?.actor ?? target;
-  const data = lockedContainer(pileFlags(actor));
+  const data = lockedContainer(pileFlags(pileDocOf(actor))) ?? lockedContainer(pileFlags(actor));
   return data ? { actor, data } : null;
 }
 
@@ -140,6 +147,41 @@ function refuseIfLocked(target) {
 }
 
 /**
+ * Every container gets a lock sound, whether or not it is locked today, so that
+ * locking one later is a one-flag change and not a hunt for why it is silent.
+ */
+async function ensureLockSounds() {
+  if (!isGMRunner()) return;
+  const plan = planLockSounds(game.actors, game.scenes, LOCK_SOUND);
+  await applyPlan(plan);
+  const patched = plan.actorUpdates.length + plan.embedded.reduce((n, e) => n + e.updates.length, 0);
+  if (patched) console.log(`${MODULE} | lock sound set on ${patched} container document(s)`);
+}
+
+/** ready: the three lock hooks. */
+function armLocks(reg) {
+  reg.on("item-piles-preRenderInterface", refuseIfLocked, { label: "lock: interface" });
+
+  // Item Piles has a "force open default sheet" keybind — Left Ctrl out of the
+  // box — and holding it makes the module stand aside entirely, so a Ctrl-click
+  // on a pile opens the raw dnd5e actor sheet with the loot sitting on its
+  // Inventory tab. `preRenderInterface` never fires on that path because no
+  // interface is being rendered. Refuse the sheet itself: returning false from
+  // item-piles' own preRenderActorSheet hook suppresses the render, and it fires
+  // for ApplicationV2 sheets and for the bypass alike.
+  reg.on("item-piles-preRenderActorSheet", refuseIfLocked, { label: "lock: actor sheet" });
+
+  // The canvas double-click already refuses and plays lockedSound itself; all
+  // this adds is the words. PRE_RATTLE is local to the clicking client, unlike
+  // RATTLE, which item-piles broadcasts to everyone.
+  reg.on("item-piles-preRattleItemPile", (actor) => {
+    if (game.user.isGM) return;
+    announceLocked(actor, actor, { playSound: false });
+  }, { label: "lock: rattle" });
+}
+
+/* ----------------------------------------- shared by the ready backfills */
+/**
  * The ready backfills run on the active GM user (the core's isActiveGMSelf, shared with
  * corpses.mjs): every tab on that account runs them (`isSelf` is per user, not per tab), a second
  * GM user does not. The writes are idempotent; a one-tab gate would be a separate [declared]
@@ -158,43 +200,7 @@ async function applyPlan(plan) {
   }
 }
 
-/**
- * Every container gets a lock sound, whether or not it is locked today, so that
- * locking one later is a one-flag change and not a hunt for why it is silent.
- */
-async function ensureLockSounds() {
-  if (!isGMRunner()) return;
-  const plan = planLockSounds(game.actors, game.scenes, LOCK_SOUND);
-  await applyPlan(plan);
-  const patched = plan.actorUpdates.length + plan.embedded.reduce((n, e) => n + e.updates.length, 0);
-  if (patched) console.log(`${MODULE} | lock sound set on ${patched} container document(s)`);
-}
-
-/**
- * Joe's rule: an eye can be seen, and so used, only when it is in a player's view.
- *
- *   - **Piles never see.** Players are OBSERVER on every pile, and Foundry lets a player who
- *     controls no token see through every token they observe. A pile with `sight.enabled` was
- *     therefore a vision source: each eye lit itself and its room, and every eye on the map
- *     showed even though the party could see none of them.
- *   - **Readables are not global.** A `global` Note shows (and opens on double-click) through
- *     walls and darkness from anywhere; non-global Notes show only while their centre is in the
- *     player's current vision, which is the in-view rule. Per-player readables follow it too.
- *
- * Range stays unlimited (item-piles reads an unset `distance` as Infinity), so whatever is in
- * view can be opened. Corpses get the same no-sight treatment in corpses.mjs.
- */
-async function ensureEyesNeedView() {
-  if (!isGMRunner()) return;
-  const plan = planEyesNeedView(game.actors, game.scenes);
-  await applyPlan(plan);
-  let piles = plan.actorUpdates.length, notes = 0;
-  for (const { type, updates } of plan.embedded) {
-    if (type === "Token") piles += updates.length; else notes += updates.length;
-  }
-  if (piles || notes) console.log(`${MODULE} | in-view rule: sight off on ${piles} pile document(s), ${notes} readable pin(s) no longer global`);
-}
-
+/* ------------------------------- directory filters and the in-view rule */
 /**
  * Pile actors must be OBSERVER for item-piles to work for players, which puts
  * every chest, cache and hotspot in the world into the players' Actors sidebar
@@ -230,36 +236,45 @@ function pinnedJournalTest() {
   return id => (pinned ??= pinnedEntryIds(game.scenes)).has(id);
 }
 
-/** ready: the three lock hooks, a repaint of the player's sidebar, then the GM backfills. */
-async function armLocks(reg) {
-  reg.on("item-piles-preRenderInterface", refuseIfLocked, { label: "lock: interface" });
+/**
+ * Joe's rule: an eye can be seen, and so used, only when it is in a player's view.
+ *
+ *   - **Piles never see.** Players are OBSERVER on every pile, and Foundry lets a player who
+ *     controls no token see through every token they observe. A pile with `sight.enabled` was
+ *     therefore a vision source: each eye lit itself and its room, and every eye on the map
+ *     showed even though the party could see none of them.
+ *   - **Readables are not global.** A `global` Note shows (and opens on double-click) through
+ *     walls and darkness from anywhere; non-global Notes show only while their centre is in the
+ *     player's current vision, which is the in-view rule. Per-player readables follow it too.
+ *     Every Note with a journal entry counts as a readable, at every GM ready; there is no opt-out.
+ *
+ * Range stays unlimited (item-piles reads an unset `distance` as Infinity), so whatever is in
+ * view can be opened. Corpses get the same no-sight treatment in corpses.mjs.
+ */
+async function ensureEyesNeedView() {
+  if (!isGMRunner()) return;
+  const plan = planEyesNeedView(game.actors, game.scenes);
+  await applyPlan(plan);
+  let piles = plan.actorUpdates.length, notes = 0;
+  for (const { type, updates } of plan.embedded) {
+    if (type === "Token") piles += updates.length; else notes += updates.length;
+  }
+  if (piles || notes) console.log(`${MODULE} | in-view rule: sight off on ${piles} pile document(s), ${notes} readable pin(s) no longer global`);
+}
 
-  // Item Piles has a "force open default sheet" keybind — Left Ctrl out of the
-  // box — and holding it makes the module stand aside entirely, so a Ctrl-click
-  // on a pile opens the raw dnd5e actor sheet with the loot sitting on its
-  // Inventory tab. `preRenderInterface` never fires on that path because no
-  // interface is being rendered. Refuse the sheet itself: returning false from
-  // item-piles' own preRenderActorSheet hook suppresses the render, and it fires
-  // for ApplicationV2 sheets and for the bypass alike.
-  reg.on("item-piles-preRenderActorSheet", refuseIfLocked, { label: "lock: actor sheet" });
+/* --------------------------------------------------------------- lifecycle */
 
-  // The canvas double-click already refuses and plays lockedSound itself; all
-  // this adds is the words. PRE_RATTLE is local to the clicking client, unlike
-  // RATTLE, which item-piles broadcasts to everyone.
-  reg.on("item-piles-preRattleItemPile", (actor) => {
-    if (game.user.isGM) return;
-    announceLocked(actor, actor, { playSound: false });
-  }, { label: "lock: rattle" });
+/** ready ("locks"): the lock hooks, a repaint of the player's sidebar, then the GM backfills. */
+async function onReady(reg) {
+  armLocks(reg);
 
-  // The directory hooks above were registered at load time, but the sidebar has
+  // The directory hooks were registered at load time, but the sidebar has
   // already painted by now — repaint it once so the first render is filtered too.
   if (!game.user.isGM) { ui.actors?.render(); ui.journal?.render(); }
 
   await ensureLockSounds();
   await ensureEyesNeedView();
 }
-
-/* --------------------------------------------------------------- lifecycle */
 
 /**
  * Registration order (pinned by golden/hooks.json): the attunement ready, the two directory
@@ -271,7 +286,7 @@ export function install(reg, ctx) {
   ctx.onReady(() => armAttunementRepair(reg), "attunement repair");
   reg.on("renderActorDirectory", (app, el) => hideRowsFromDirectory(app, el, isPileActor), { label: "actor directory" });
   reg.on("renderJournalDirectory", (app, el) => hideRowsFromDirectory(app, el, pinnedJournalTest()), { label: "journal directory" });
-  ctx.onReady(() => armLocks(reg), "locks");
+  ctx.onReady(() => onReady(reg), "locks");
 }
 
 export function uninstall() {

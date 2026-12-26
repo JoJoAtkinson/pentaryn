@@ -164,7 +164,7 @@
   width: auto;
   padding: 0 0.6rem;
 }
-.pentaryn-stash .pst-tools .pst-tab[aria-selected="true"] {
+.pentaryn-stash .pst-tools .pst-tab[aria-pressed="true"] {
   outline: 2px solid var(--color-text-hyperlink, #5a4bc4);
   outline-offset: -2px;
 }

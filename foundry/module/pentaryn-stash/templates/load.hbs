@@ -8,19 +8,19 @@
     <div class="pst-member{{#unless inReach}} pst-out{{/unless}}" data-drop-actor="{{id}}" data-tooltip-text="{{tip}}">
       <img class="pst-face" src="{{img}}" alt="" draggable="false">
       <span class="pst-who">{{name}}</span>
-      <span class="pst-bar pst-{{state}}"><span style="width: {{width}}%"></span></span>
+      <span class="pst-bar pst-{{state}}"{{#if tip}} role="img" aria-label="{{tip}}"{{/if}}><span style="width: {{width}}%"></span></span>
     </div>
     {{/each}}
     <div class="pst-member pst-party" data-tooltip-text="{{party.tip}}">
       <i class="pst-face fa-solid fa-users" inert></i>
       <span class="pst-who">{{@root.labels.party}}</span>
-      <span class="pst-bar pst-{{party.state}}"><span style="width: {{party.width}}%"></span></span>
+      <span class="pst-bar pst-{{party.state}}"{{#if party.tip}} role="img" aria-label="{{party.tip}}"{{/if}}><span style="width: {{party.width}}%"></span></span>
     </div>
     {{#each far}}
     <div class="pst-member pst-far{{#unless inReach}} pst-out{{/unless}}" data-drop-actor="{{id}}" data-tooltip-text="{{tip}}">
       <img class="pst-face" src="{{img}}" alt="" draggable="false">
       <span class="pst-who">{{name}}</span>
-      <span class="pst-bar pst-{{state}}"><span style="width: {{width}}%"></span></span>
+      <span class="pst-bar pst-{{state}}"{{#if tip}} role="img" aria-label="{{tip}}"{{/if}}><span style="width: {{width}}%"></span></span>
     </div>
     {{/each}}
   </div>

@@ -7,12 +7,13 @@
  *            frozen against a sync like the rest of the bag (4)
  */
 
-import { MOVE_OPTION, byId, hashId, isShared, isStashable, seededRandom, withKnowers } from "./stash-core.mjs";
+import { MODULE, MOVE_OPTION, byId, hashId, isShared, isStashable, knownTo, markerList, seededRandom, syncCopies, withKnowers } from "./stash-core.mjs";
 import { recordHistory } from "./settings.mjs";
 import { cutOf, isDdb, itemCuts, partyCut, pinnedIds, rootIdOf } from "./party-adapter.mjs";
 import { leftLine } from "./text-adapter.mjs";
 import { freeze, whisper } from "./write-adapter.mjs";
 import { isActiveGM } from "./lib/election.mjs";
+import { readFlag } from "./lib/flags.mjs";
 
 /** Long enough for a pin that moves to another player (off one user, on another) to be no unpinning. */
 export const SETTLE_MS = 500;
@@ -59,23 +60,25 @@ const lastOneUsed = item => item.type === "consumable" && item.system.quantity =
 
 function goneFrom(doc, { id, kind, quantity }, log) {
   const item = cutOf(doc);
-  if (!item.flag.shared || !isStashable(item)) return;
+  if (!isStashable(item) || !(item.flag.shared || item.container)) return;
+  const map = byId(itemCuts(doc.parent));       // a deleted item is no longer in it; its bags are, unless they went first
+  if (!isShared(item, map)) return;
   const cut = partyCut(), carrier = rootIdOf(doc.parent);
   if (!cut.members.some(m => m.id === carrier) || handedOver(cut, item, carrier)) return;
-  recordHistory([{ id, at: Date.now(), kind, by: carrier, from: carrier, to: [], items: [{ name: item.name, quantity }], coins: {}, knownBy: withKnowers(item.flag.knownBy, [carrier]) }])
+  recordHistory([{ id, at: Date.now(), kind, by: carrier, from: carrier, to: [], items: [{ name: item.name, quantity }], coins: {}, knownBy: withKnowers(knownTo(item, map, carrier), [carrier]) }])
     .catch(err => log.warn("history: gone", err));
 }
 
-/** One write per character for everything that lies unfrozen in a shared bag. */
+/** One write per character for everything that lies unfrozen in a shared bag, but not a sync's copies. */
 async function freezeBags(log) {
   const ids = [...bagged];
   bagged.clear();
   for (const id of ids) {
     const actor = game.actors.get(id);
     if (!actor) continue;
-    const items = itemCuts(actor), map = byId(items);
+    const items = itemCuts(actor), map = byId(items), copies = syncCopies(markerList(readFlag(actor, MODULE, "markers")), items);
     try {
-      await freeze(actor, items.filter(i => i.container && !i.frozen && isStashable(i) && isShared(i, map)).map(i => i.id));
+      await freeze(actor, items.filter(i => i.container && !i.frozen && !copies.has(i.id) && isStashable(i) && isShared(i, map)).map(i => i.id));
     } catch (err) {
       log.warn("freezing a shared bag's contents", err);
     }
@@ -108,7 +111,8 @@ export function install(reg, ctx) {
   }, { label: "notices: put into a bag" });
   reg.on("deleteItem", (item, options) => {
     if (!isActiveGM() || byMove(options) || item.parent?.documentName !== "Actor" || !(item.system?.quantity > 0)) return;
-    goneFrom(item, { id: `used.${item.id}.gone`, kind: lastOneUsed(item) ? "used" : "gone", quantity: item.system.quantity }, ctx.log);
+    // The time it was created: the same in two tabs, another one when a restored item is lost again.
+    goneFrom(item, { id: `used.${item.id}.${item._stats?.createdTime ?? 0}.gone`, kind: lastOneUsed(item) ? "used" : "gone", quantity: item.system.quantity }, ctx.log);
   }, { label: "notices: used up, deleted" });
   reg.on("updateItem", (item, changes, options) => {
     if (!isActiveGM() || byMove(options) || item.parent?.documentName !== "Actor" || changes?.system?.quantity !== 0) return;

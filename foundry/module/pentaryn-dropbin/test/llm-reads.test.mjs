@@ -2,6 +2,7 @@
 // selftest. The legacy list/restore shapes stay pinned by glue.test.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
+import { makeDoc, stubId } from "./kit/foundry-stub.mjs";
 import { maxDepth } from "./kit/harness.mjs";
 import { GM, PLAYER, addScene, dropbinWorld, ip, makeActor } from "./fixtures/world.mjs";
 
@@ -191,4 +192,124 @@ test("dropbin-EC-9: inspect by a name several tokens share throws AMBIGUOUS (kep
   const { readFileSync } = await import("node:fs");
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   assert.match(readme, /several tokens of that name throw `AMBIGUOUS`/, "README documents the AMBIGUOUS throw");
+});
+
+/* ── LEDG6 [declared]: restore looks first, and keeps the item's id ─────────────────────────────── */
+
+const T = Date.now();
+/** Actors whose sheets hold what is created, as the server does it: the id kept on request only, one of a kind. */
+const sheetActor = (id, items = []) => {
+  const actor = makeActor(F, { id, name: id }, { items: items.map(i => ({ _id: i.id, type: "loot", _stats: { createdTime: 0 }, ...i, system: { quantity: 1, ...i.system } })) });
+  actor.createEmbeddedDocuments = async (type, list, options) => (await null, list).map(d => {
+    const newId = options?.keepId && d._id ? d._id : stubId("new");
+    if (actor.items.has(newId)) throw new Error(`The _id [${newId}] already exists`);
+    const item = makeDoc(type, { ...d, id: newId, _id: newId, _stats: { createdTime: Date.now() } }, { parent: actor, collection: actor.items });
+    actor.items.set(newId, item);
+    return item;
+  });
+  return actor;
+};
+/** Put these rows on the ledger (numbers from 1) with fresh actors; everything goes again after. */
+async function withRows(rows, actors, fn) {
+  const keep = game.settings.get(MOD, "log");
+  const made = actors.map(([id, items]) => sheetActor(id, items));
+  await game.settings.set(MOD, "log", rows.map((r, i) => ({ n: i + 1, t: T, reason: "delete", fromActorId: "bea", fromActorUuid: "Actor.bea", pileUuid: null,
+    itemName: r.item.name, itemType: "loot", quantity: 1, ...r, item: { type: "loot", system: { quantity: 1 }, ...r.item } })));
+  try {
+    await fn(...made);
+  } finally {
+    for (const a of made) F.game.actors.delete(a.id);
+    await game.settings.set(MOD, "log", keep);
+  }
+}
+const lamp = { _id: "itemLamp00000001", name: "Lamp" };
+const refusedAt = (r, actor, item) => {
+  assert.deepEqual([r.ok, r.reason, r.where?.actor?.id, r.where?.item?.id], [false, "already-there", actor.id, item]);
+};
+
+test("LEDG6: the same number twice makes one item, under its old id; restore() says where it is", async () => {
+  await withRows([{ item: lamp }], [["bea"]], async bea => {
+    const made = await api.restoreResult(1);
+    assert.deepEqual([made.ok, made.item.id, made.item.flags[MOD].restored], [true, lamp._id, 1]);
+    refusedAt(await api.restoreResult(1), bea, lamp._id);
+    const said = await api.restore(1);
+    assert.deepEqual([said.level, said.message], ["error", "Drop bin: #1 was not restored. Lamp is already with bea."]);
+    assert.equal(bea.items.size, 1);
+    assert.equal(game.settings.get(MOD, "log")[0].item.flags, undefined, "the row itself is not touched");
+  });
+});
+
+test("LEDG6: restored on one sheet, handed on with a new id, asked for on another: refused by the mark", async () => {
+  await withRows([{ item: lamp }], [["bea"], ["cid"], ["dov", [{ id: "itemOther0000001", name: "Lamp", flags: { [MOD]: { restored: 1 } } }]]], async (bea, cid, dov) => {
+    refusedAt(await api.restoreResult(1, "cid"), dov, "itemOther0000001");
+    assert.equal(cid.items.size, 0);
+  });
+});
+
+test("LEDG6: what still lies in its pile is not restored, the pile given as a token or an actor", async () => {
+  const hole = addScene(F, { id: "sceneHole0000001", tokens: [{ id: "tokPit0000000001", name: "Pit", actorId: "pit" }] });
+  await withRows([{ reason: "drop", pileUuid: hole.tokens.get("tokPit0000000001").uuid, item: lamp }, { reason: "drop", pileUuid: "Actor.pit", item: lamp }], [["bea"], ["pit", [{ ...lamp, id: lamp._id }]]], async (bea, pit) => {
+    refusedAt(await api.restoreResult(1), pit, lamp._id);
+    refusedAt(await api.restoreResult(2), pit, lamp._id);
+    assert.equal(bea.items.size, 0);
+  });
+  F.game.scenes.delete(hole.id);
+});
+
+test("LEDG6: handed to somebody else at that moment: refused; a like thing he had before: restored", async () => {
+  for (const [createdTime, there] of [[T - 2000, true], [T - 86400000, false]]) {
+    await withRows([{ item: lamp }], [["bea"], ["cid", [{ id: "itemOther0000001", name: "Lamp", _stats: { createdTime } }]]], async (bea, cid) => {
+      const r = await api.restoreResult(1);
+      if (there) refusedAt(r, cid, "itemOther0000001");
+      else assert.equal(r.ok, true);
+      assert.equal(bea.items.size, there ? 0 : 1);
+    });
+  }
+});
+
+test("LEDG6: a gift under its old id is found however long ago, and a delete that did not go through too", async () => {
+  await withRows([{ item: lamp }], [["bea"], ["cid", [{ ...lamp, id: lamp._id, _stats: { createdTime: T + 86400000 } }]]], async (bea, cid) => refusedAt(await api.restoreResult(1), cid, lamp._id));
+  await withRows([{ item: lamp }], [["bea", [{ ...lamp, id: lamp._id }]]], async bea => refusedAt(await api.restoreResult(1), bea, lamp._id));
+});
+
+test("LEDG6: part of a stack dropped, the rest on the sheet under that id: restored with a new one, once", async () => {
+  await withRows([{ reason: "drop", pileUuid: "Scene.gone.Token.gone", item: lamp }], [["bea", [{ ...lamp, id: lamp._id, system: { quantity: 3 } }]]], async bea => {
+    const r = await api.restoreResult(1);
+    assert.equal(r.ok, true);
+    assert.notEqual(r.item.id, lamp._id);
+    refusedAt(await api.restoreResult(1), bea, r.item.id);
+    assert.equal(bea.items.size, 2);
+  });
+});
+
+test("LEDG6: a bag and what was in it belong together again, whichever comes first", async () => {
+  const bag = { item: { _id: "itemBag000000001", name: "Bag", type: "container" } };
+  const inside = { item: { _id: "itemRope00000001", name: "Rope", system: { quantity: 1, container: "itemBag000000001" } } };
+  for (const order of [[1, 2], [2, 1]]) await withRows([bag, inside], [["bea"]], async bea => {
+    for (const n of order) assert.equal((await api.restoreResult(n)).ok, true);
+    assert.equal(bea.items.get("itemRope00000001").system.container, bea.items.getName("Bag").id);
+  });
+});
+
+test("LEDG6: force makes a copy in every case, through restore() too", async () => {
+  await withRows([{ item: lamp }], [["bea", [{ ...lamp, id: lamp._id }]]], async bea => {
+    assert.equal((await api.restoreResult(1, null, { force: true })).ok, true);
+    assert.equal((await api.restore(1, "bea", { force: true })).name, "Lamp");
+    assert.equal(bea.items.size, 3);
+  });
+});
+
+test("LEDG6: two GM pages restore the same row at once: the server refuses the second, one item", async () => {
+  await withRows([{ item: lamp }], [["bea"]], async bea => {
+    const keepWarn = console.warn;
+    console.warn = () => {};
+    try {
+      // both looked before either was there
+      const both = await Promise.all([api.restoreResult(1), api.restoreResult(1)]);
+      assert.deepEqual(both.map(r => r.reason ?? "ok"), ["ok", "not-created"]);
+    } finally {
+      console.warn = keepWarn;
+    }
+    assert.equal(bea.items.size, 1);
+  });
 });

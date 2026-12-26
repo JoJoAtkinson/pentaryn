@@ -7,15 +7,16 @@ const RESET_SRC = /*RESET*/;
 const t0 = Date.now();
 if (!game.user.isGM) return { ok: false, error: "GM only" };
 const out = { ok: true, actors: [], notes: [] };
-const PA = "zzPlayer0000008A", PB = "zzPlayer0000008B", GM = "zzGameMaster008M", GMH = "zzGameMaster008H";
-for (const u of [PA, PB, GM, GMH]) if (!game.users.get(u)) return { ok: false, error: "ZZ user missing: " + u };
+const PA = "zzPlayer0000008A", PB = "zzPlayer0000008B", PC = "zzPlayer0000008C", PD = "zzPlayer0000008D", GM = "zzGameMaster008M", GMH = "zzGameMaster008H";
+const OWNER_OF = { A: PA, B: PB, C: PC, D: PD };
+for (const u of [PA, PB, PC, PD, GM, GMH]) if (!game.users.get(u)) return { ok: false, error: "ZZ user missing: " + u };
 
 // ---- actors (ZZ-named, in the ZZ actor folder)
 const folder = game.folders.find(f => f.type === "Actor" && f.name === "ZZ R8 Hard") ?? await Folder.create({ name: "ZZ R8 Hard", type: "Actor" });
 const SIZE = { med: 1 };
 for (const a of B.actors) {
   if (game.actors.getName(a.name)) continue;
-  const own = a.owner === "A" ? { default: 0, [PA]: 3, [GM]: 3 } : a.owner === "B" ? { default: 0, [PB]: 3, [GM]: 3 } : { default: 0, [GM]: 3 };
+  const own = OWNER_OF[a.owner] ? { default: 0, [OWNER_OF[a.owner]]: 3, [GM]: 3 } : { default: 0, [GM]: 3 };
   const proto = { actorLink: a.linked, lockRotation: true, width: a.width, height: a.width, disposition: a.disposition, sight: { enabled: a.linked }, texture: { scaleX: 1, scaleY: 1 } };
   const doc = await Actor.create({
     name: a.name, type: a.type, folder: folder.id, ownership: own, prototypeToken: proto,
@@ -32,7 +33,7 @@ const sceneData = {
   grid: { size: 100, type: 1, distance: 5, units: "ft", color: "#000000", alpha: 0.3 },
   tokenVision: false, fog: { mode: 0 }, environment: { globalLight: { enabled: true }, darknessLevel: 0 },
   navigation: false, initial: { x: 5000, y: 5000, scale: 0.12 },
-  ownership: { default: 0, [GM]: 3, [GMH]: 3, [PA]: 2, [PB]: 2 },
+  ownership: { default: 0, [GM]: 3, [GMH]: 3, [PA]: 2, [PB]: 2, [PC]: 2, [PD]: 2 },
 };
 const sc = await Scene.create(sceneData);
 out.sceneId = sc.id;

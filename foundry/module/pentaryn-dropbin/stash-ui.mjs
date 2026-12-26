@@ -9,12 +9,12 @@
  * Item Piles' controls are hidden by a class on the window (styles/dropbin.css), never removed: Svelte
  * owns them, and when ours have to go, taking the class off gives them back.
  *
- * loot.mjs puts the footer buttons in and repaints them; noloot.mjs opens the item menu.
+ * loot.mjs puts the footer buttons in, repaints them and opens the item menu.
  */
 
 import { LOOT_MODES, MODULE, stashLootGate } from "./loot-core.mjs";
 import { footerOf, getActorFlagData, isEditingWindow, itemOfRow } from "./piles.mjs";
-import { isStashable, lootReasons, lootThrough } from "./stash-adapter.mjs";
+import { lootReasons, lootThrough } from "./stash-adapter.mjs";
 import { htmlRoot } from "./lib/api.mjs";
 
 const BOX = "pd-loot-stash";
@@ -45,10 +45,8 @@ function offerFor(app, who, item = null) {
   const gate = stashLootGate({ pileData: getActorFlagData(app.actor), hasRecipient: !!who, isGM: game.user.isGM });
   if (!gate.show) return NOTHING;
   if (gate.reason) return { show: true, reasons: Object.fromEntries(LOOT_MODES.map(m => [m, _loc("PENTARYN_DROPBIN.lootAll.noCharacter")])) };
-  const reasons = lootReasons(app.actor, who);
-  if (!reasons) return NOTHING;
-  const never = item && !isStashable(item) ? _loc("PENTARYN_DROPBIN.stashLoot.notLootable") : "";
-  return { show: true, reasons: Object.fromEntries(LOOT_MODES.map(m => [m, reasons[m] || never])) };
+  const reasons = lootReasons(app.actor, who, item);
+  return reasons ? { show: true, reasons } : NOTHING;
 }
 
 /* -------------------------------------------- */

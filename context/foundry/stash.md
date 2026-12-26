@@ -1,7 +1,7 @@
 ---
 title: Pentaryn Stash
 status: active
-last_modified: 2026-12-22
+last_modified: 2026-12-26
 tags: [foundry, module, pentaryn-stash, loot, inventory]
 ---
 
@@ -17,7 +17,7 @@ The stash is a **view, not a box**. A shared item stays on whoever carries it, w
 
 - **Share something:** right-click the item on the sheet → *Share with party*, or press the small icon on its row (a bag has it on its picture, above the rows). *Make private* takes it back; only the carrier (or you) can. Equipped or attuned things must come off first.
 - **Take something:** *I'll carry it* on its row. A stack asks how many. It stays shared. Going over the carrying limit is allowed, with a warning.
-- **A shared bag** is one row that opens. Taking one thing out of it moves only that thing.
+- **A shared bag** is one row that opens. Taking one thing out of it moves only that thing. A Party Purse in it keeps a row of its own.
 - **The strip at the top** shows how loaded everybody is: yourself, those in reach, the party together, then the others you have met, as small grey faces. Two characters have met once they have been in reach of each other; from then on the face stays. Somebody your character never met is not there at all. The order is made when the window opens and stays while it is open.
 - **Reach is line of sight, passed along:** whoever you see, whoever they see, and so on. Walls and closed doors break it. Distance and darkness do not, nor does the map a player happens to be looking at: only where the pinned tokens stand counts. Out of reach is grey with the reason, and rows never move.
 - **You know about an item only if you were in reach when it was shared, or somebody told you.** A thing a character does not know is not in their window at all. A line at the top says when somebody in reach does not know some of yours; *Tell them* tells everyone in reach all you know.
@@ -37,7 +37,9 @@ Three buttons stand in the loot window where *Loot all* and *Split* were, and in
 
 Dragging a row from the loot window onto a sheet or a bag does not take it: a toast points to *Take…*. (Before dropbin 0.5.0 such a drag copied the thing and left it in the pile as well.) You, the GM, can still copy that way.
 
-*Share the load* gives heavy things (over 2 lb) to whoever has the most room, heaviest first. Light things (potions, scrolls, wands, gems) are drawn at random and lean toward whoever already carries that kind, up to 6 to 1. Nobody goes over their limit; what fits nobody stays in the pile and is named. It does not work while the looter, or anybody connected who would get a share, is in a fight; the other two buttons do. A single item brings no coins.
+*Share the load* gives heavy things (over 2 lb) to whoever has the most room, heaviest first. Light things (potions, scrolls, wands, gems) are drawn at random and lean toward whoever already carries that kind, up to 6 to 1. Potions and scrolls count one at a time, any other stack by its total weight: three 1 lb daggers are heavy. Nobody goes over their limit; what fits nobody stays in the pile and is named. It does not work while the looter, or anybody connected who would get a share, is in a fight; the other two buttons do. A single item brings no coins.
+
+A chest whose lid is closed but not locked can be looted; a locked one cannot. An emptied pile that deletes itself stays standing while something is still in it, such as a *Never loot this* thing. *Keep it* works for any character of the player's, but not for an unlinked token (a selected bandit).
 
 The **Party Purse** is an ordinary container on one person. It appears with the first *I'll carry it* on a pile that has coins. *Put in* and *Take out* are on its row.
 
@@ -50,8 +52,8 @@ The **Party Purse** is an ordinary container on one person. It appears with the 
 - **Who has met whom** is recorded by itself, also by the headless GM, from the first time both players are logged in and their tokens connect.
 - **What you are told:** a whisper for every claim and loot. *Keep it* is whispered to you alone; the player only gets a warning on their own screen when it is too much to carry.
 - **A GM must be connected** for anything to move; the headless GM is enough. Without one the window still reads and says "No GM connected."
-- **D&D Beyond characters:** sharing or giving an item freezes it, so later edits to it on D&D Beyond do not arrive. That is the price of a sync not deleting or doubling it. Tell the players once. Keep D&D Beyond's live sync off (`selftest()` checks).
-- **Never loot this** holds in any pile or chest: right-click the thing in the loot window. The buttons leave it there.
+- **D&D Beyond characters:** sharing or giving an item freezes it, so later edits to it on D&D Beyond do not arrive. That is the price of a sync not deleting or doubling it. Tell the players once. When a D&D Beyond stack is split in two on the sheet and one half is given away, the other half is frozen with it. Keep D&D Beyond's live sync off (`selftest()` checks), and pentaryn-importer's corrections on: they remove what a sync puts back (`selftest()` checks that too).
+- **Never loot this** holds in any pile or chest: right-click the thing in the loot window. The buttons leave it there, and the emptied chest stays standing with it.
 - **Unidentified things** show under the name players see. You see that name in the stash too.
 
 ## Settings that matter
@@ -63,7 +65,7 @@ Configure Settings → Pentaryn Stash. Both apply at once, no reload.
 | Light loot, up to (lb) | 2 | the line between "to whoever has room" and "to whoever collects these" |
 | Days an item stays New | 9 | 0 turns the pill off |
 
-The key is in Configure Controls → Pentaryn Stash. The stash needs **Pinning** on (Pentaryn Pins). Whether coins weigh anything in the split follows dnd5e's own currency-weight setting.
+The key is in Configure Controls → Pentaryn Stash. The stash needs **Pinning** on (Pentaryn Pins). Whether coins weigh anything follows dnd5e's own currency-weight setting everywhere: in the load bars, the rows, the warnings and the split.
 
 ## When something looks wrong
 
@@ -80,9 +82,10 @@ Start with `game.pentaryn.stash.selftest()` in the GM's console: every line shou
 | "Marwen is using it" | It is equipped or attuned. She takes it off, or you drag the row. |
 | *Share the load* gave one person nearly everything | Heavy loot goes to the most free pounds. The load bars show who has room. |
 | Something stayed in the chest | It fits nobody under their limit, or another module refused it on that character. It is named in the toast; somebody can still press *I'll carry it*. |
-| "Somebody else is moving that right now" | Two requests met. Press again. If it stays, run `await game.pentaryn.stash.resume()` as GM; `selftest()` names a move left half done. |
+| "Somebody else is moving that right now" | Two requests met. Press again. If it stays for the same character, a move of theirs could not be finished; everybody else can go on. Run `await game.pentaryn.stash.resume()` as GM. If `selftest()` still names a move left half done after that, reload the GM's page (the headless GM: `make foundry-headless-restart`). |
 | "The GM's client did not answer" | It may still have gone through: look first. Then check the headless GM ([`headless-gm.md`](headless-gm.md)). |
 | An item she gave away is back after a D&D Beyond sync | The importer removes such copies after every sync and at GM login. By hand: `game.pentaryn.importer.ddbCorrections.apply("Marwen")` ([`importer.md`](importer.md)). |
+| "D&D Beyond put back a copy of something already given away" | A sync has just put it back; the importer removes it in a moment, then press again. If it stays, `selftest()` says whether the importer's corrections are off; by hand as in the row above. It counts for you too: sharing or taking such a copy would double the thing for good. |
 | Her stack does not come back after a sync, though D&D Beyond lists it | She gave part of it away and used up the rest: the stack D&D Beyond still counts is partly with somebody else. Take it off on D&D Beyond, or add new ones there as a new row. |
 | A changed item on D&D Beyond does not update | It is frozen since it was shared. Edit it in Foundry. |
 | The loot window still has *Loot all* and *Split* | The stash is not active, or `pentaryn-dropbin` is older than 0.5.0. |
@@ -114,6 +117,6 @@ Every write takes `dryRun`, and answers `{ ok: false, code, reason }` with a sen
 - Where containers in the world set no Item Piles distance, they can be looted from anywhere on their floor, as before.
 - **Two stacks of the same thing** on one person stay two rows when different people knew of them, also after *Tell them* has made that equal.
 - **A stack used in the very moment it is claimed:** the numbers are written as they were a blink before, so a potion drunk within about a quarter of a second of somebody taking part of the stack can come back (seen at 1 of 12 timings between 200 and 450 ms, by script). Correct the number on the sheet.
-- **Item Piles' own ways to hand things over** (*Give to character* in a sheet's item menu, a drop onto a token on the map) skip the stash. A D&D Beyond item given that way leaves no marker, so a sync could bring it back (from the code, not tried).
+- **Item Piles' own ways to hand things over** (*Give to character* in a sheet's item menu, a drop onto a token on the map) skip the stash. A D&D Beyond item given that way leaves no marker, so a sync could bring it back (from the code, not tried). A gift the other player accepts is not entered in dropbin's lost-item ledger; other hand-overs are, and `restore` refuses while it finds the thing with somebody.
+- **dnd5e's metric weights:** with them on, limits are read in kilograms and items in pounds, so the split and the warnings are wrong. None of our worlds uses it.
 - **Every other dialog in the light theme** still has near-black words on a black bar; that comes from the MCP bridge's CSS (`.form-footer` in its two style files) and only the stash's own questions work around it.
-- If the active GM changes in the very moment of a move, its History line can be missing. The move itself is right.

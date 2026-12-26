@@ -3,7 +3,8 @@
  *
  * It draws `api.view()` (and `api.history()`) through core/panel.mjs and sends every change through
  * the API's writes; it decides nothing itself. Three parts: `load` (load strip and the lines under
- * it), `tools` (tabs, search, switch) and `list`. A change re-renders `load` and `list` only, so the
+ * it), `tools` (tabs, search, switch) and `list`. Whatever changed, in the stash or by the reader's own
+ * search, tab, switch or bag, goes through refresh(): it re-renders `load` and `list` only, so the
  * search box keeps its focus, its caret and its text; one that shows nothing new redraws nothing, so a
  * press in progress keeps its button. Every line under the strip and every row has a
  * fixed height, so nothing moves when reach changes.
@@ -37,10 +38,13 @@ export function configureStashApp(given) {
   Object.assign(deps, given);
 }
 
+/** When a History line happened: "Dec 20, 6:00 PM". */
+const WHEN = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
 const t = text => (text ? _loc(text.key, text.data) : null);
 const L = () => ({
   stash: _loc("PENTARYN_STASH.Window.Stash"), history: _loc("PENTARYN_STASH.Window.History"), search: _loc("PENTARYN_STASH.Window.Search"),
-  byKind: _loc("PENTARYN_STASH.Window.ByKind"), byCarrier: _loc("PENTARYN_STASH.Window.ByCarrier"), take: _loc("PENTARYN_STASH.Window.Take"),
+  sort: _loc("PENTARYN_STASH.Window.Sort"), byKind: _loc("PENTARYN_STASH.Window.ByKind"), byCarrier: _loc("PENTARYN_STASH.Window.ByCarrier"), take: _loc("PENTARYN_STASH.Window.Take"),
   tell: _loc("PENTARYN_STASH.Window.Tell"), isNew: _loc("PENTARYN_STASH.Window.New"), putIn: _loc("PENTARYN_STASH.Window.PutIn"),
   takeOut: _loc("PENTARYN_STASH.Window.TakeOut"), inside: _loc("PENTARYN_STASH.Window.Inside"), inUse: _loc("PENTARYN_STASH.Window.InUse"),
   party: _loc("PENTARYN_STASH.Window.PartyName"),
@@ -80,7 +84,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   by = "kind";
   /** uuids of the bags that are open. */
   open = new Set();
-  /** uuids with a write on its way: their buttons do not press twice. */
+  /** uuids with a write on its way: their buttons do not press twice, not even in a window closed and opened again. */
   busy = new Set();
   /** Questions that are open, by what they are about → what brings them to the front (null until drawn). */
   asking = new Map();
@@ -92,10 +96,10 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   dragging = null;
   /** The last `view()`; null when it could not be read. */
   view = null;
-  /** uuid → { row, inner }: everything drawn, for the clicks. */
+  /** uuid → { row, inner }: every row and every thing in a bag of the last view, drawn or not. */
   index = new Map();
   #searchTimer = null;
-  /** What `load` and `list` both show now, as text; null when one of them was drawn without the other. */
+  /** What `load` and `list` show now, as text: they are always drawn together. */
   #drawn = null;
   /** `{ context, text }` a refresh has just built, for its own render; void as soon as anything is read again. */
   #built = null;
@@ -149,8 +153,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const nameOf = ref => (ref ? carriers.get(ref) ?? actorName(ref) ?? (/^[A-Za-z0-9]{16}$/.test(ref) ? someone : ref) : _loc("PENTARYN_STASH.History.GM"));
     return historyModel(events, nameOf).map(line => {
       const items = line.items.join(", ") + (line.more ? ` ${_loc("PENTARYN_STASH.History.More", { n: line.more })}` : "");
-      return { when: new Date(line.at).toLocaleString("en", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
-        text: _loc(line.key, { ...line.data, items }) };
+      return { when: WHEN.format(line.at), text: _loc(line.key, { ...line.data, items }) };
     });
   }
 
@@ -191,28 +194,23 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     };
   }
 
-  /** The window's own sentences for one row. */
+  /** The window's own sentences for one row, and for what is in it. */
   #words(row) {
-    const takeTip = state => state.why ?? (state.over ? _loc("PENTARYN_STASH.Window.TakeOver", { over: state.over }) : "");
+    const thing = x => ({
+      ...x,
+      quantityText: x.stack ? _loc("PENTARYN_STASH.Window.Quantity", { quantity: x.quantity }) : "",
+      takeTip: x.why ?? (x.over ? _loc("PENTARYN_STASH.Window.TakeOver", { over: x.over }) : ""),
+      takeShown: x.take !== null,
+      takeOff: x.take === "off" || x.busy,
+    });
     return {
-      ...row,
+      ...thing(row),
       // a reason that names the carrier says it: the name twice would push the reason itself off the row
       sub: [_loc("PENTARYN_STASH.Window.Weight", { weight: row.weight }), row.reason?.includes(row.carrier.name) ? null : row.carrier.name, row.purse?.coins || null]
         .filter(Boolean).join(" · "),
-      quantityText: row.stack ? _loc("PENTARYN_STASH.Window.Quantity", { quantity: row.quantity }) : "",
       eyeText: t(row.eye),
-      takeTip: takeTip(row),
-      takeShown: row.take !== null,
-      takeOff: row.take === "off" || row.busy,
       purseOff: row.purse && (row.purse.state === "off" || row.busy),
-      contents: row.contents.map(c => ({
-        ...c,
-        takeTip: takeTip(c),
-        sub: _loc("PENTARYN_STASH.Window.Weight", { weight: c.weight }),
-        quantityText: c.stack ? _loc("PENTARYN_STASH.Window.Quantity", { quantity: c.quantity }) : "",
-        takeShown: c.take !== null,
-        takeOff: c.take === "off" || c.busy,
-      })),
+      contents: row.contents.map(c => ({ ...thing(c), sub: _loc("PENTARYN_STASH.Window.Weight", { weight: c.weight }) })),
     };
   }
 
@@ -220,8 +218,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const built = options?.stashBuilt && options.stashBuilt === this.#built ? this.#built : null;
     this.#built = null;
     const context = built?.context ?? this.buildContext();
-    const parts = options?.parts ?? Object.keys(StashApp.PARTS);
-    this.#drawn = ["load", "list"].every(part => parts.includes(part)) ? built?.text ?? JSON.stringify(context) : null;
+    this.#drawn = built?.text ?? JSON.stringify(context);
     return context;
   }
 
@@ -272,14 +269,13 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   #syncTabs() {
     for (const button of this.element?.querySelectorAll?.(".pst-tab") ?? []) {
-      button.setAttribute("aria-selected", String(button.dataset.tab === this.tab));
+      button.setAttribute("aria-pressed", String(button.dataset.tab === this.tab));
     }
     for (const part of [".pst-top", ".pst-tools"]) this.element?.querySelector?.(part)?.classList.toggle("pst-on-history", this.tab === "history");
   }
 
   _onClose(options) {
     clearTimeout(this.#searchTimer);
-    this.busy.clear();
     this.order = null;
     this.everyone = false;
     this.dragging = null;
@@ -293,14 +289,14 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   search(text) {
     this.query = text;
     clearTimeout(this.#searchTimer);
-    this.#searchTimer = setTimeout(() => void this.render({ parts: ["list"] }), SEARCH_MS);
+    this.#searchTimer = setTimeout(() => void this.refresh(), SEARCH_MS);
   }
 
   /** By kind or by carrier, remembered for this user. */
   async setBy(by) {
     if (by !== "kind" && by !== "carrier") return;
     this.by = by;
-    await this.render({ parts: ["list"] });
+    await this.refresh();
     try {
       await game.user.update({ [flagPath(MODULE, "layout")]: { by } });
     } catch (err) {
@@ -310,15 +306,15 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async setTab(tab) {
     this.tab = tab === "history" ? "history" : "stash";
-    await this.render({ parts: ["list"] });
+    await this.refresh();
   }
 
   async toggleBag(uuid) {
     if (!this.open.delete(uuid)) this.open.add(uuid);
-    await this.render({ parts: ["list"] });
+    await this.refresh();
   }
 
-  /** Who the writes act for: the reader's character. */
+  /** The character the window looks as; null for a GM looking at all of it. */
   get viewer() {
     return this.view?.viewer ?? null;
   }
@@ -439,7 +435,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /* ── the card and the menu ───────────────────────────────────────────── */
 
-  /** What the description card shows for a row or a thing in a bag; null when it is not in the stash. */
+  /** What the description card shows for a row or a thing in a bag, and no more (a change redraws it); null when it is not in the stash. */
   cardInfo(uuid) {
     const hit = this.index.get(uuid);
     if (!hit) return null;
@@ -447,8 +443,9 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const thing = inner ?? row;
     return {
       uuid, name: thing.name, img: thing.img, code: thing.code && !thing.name.includes(thing.code) ? thing.code : null,
-      quantity: thing.quantity, weight: thing.weight, carrier: row.carrier.name, group: groupTitles()[row.group] ?? null,
-      contents: inner ? row.contents.filter(c => c.parent === inner.uuid.split(".").at(-1)) : row.contents,
+      quantity: thing.quantity, weight: thing.weight, carrier: row.carrier.name, group: groupTitles()[thing.group] ?? null,
+      contents: (inner ? row.contents.filter(c => c.parent === inner.id) : row.contents)
+        .map(({ img, name, quantity }) => ({ img, name, quantity })),
     };
   }
 
@@ -528,7 +525,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
   // not "tab": ApplicationV2 keeps that action for its own tab groups
   static #onPane(_event, target) {
-    return this.setTab(target.dataset.tab).then(() => this.#syncTabs());
+    return this.setTab(target.dataset.tab);
   }
   static #onTell() {
     return this.tell();

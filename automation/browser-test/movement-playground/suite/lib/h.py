@@ -1,5 +1,5 @@
 """Rig: the suite's driver. Two paths: state = WSL harness (software GL, :31990), gpu = BOSS GPU Chrome over CDP (:31991).
-Page keys: gm (ZZ GM8H on state, ZZ GM8 on gpu), pa (ZZ Player8A), pb (ZZ Player8B). Only ZZ documents and this module's settings are written."""
+Page keys: gm (ZZ GM8H on state, ZZ GM8 on gpu), pa (ZZ Player8A), pb (ZZ Player8B), pc / pd (ZZ Player8C / 8D: S17 Move party). Only ZZ documents and this module's settings are written."""
 import json, os, re, subprocess, sys, time, urllib.request, threading
 from pathlib import Path
 
@@ -12,8 +12,9 @@ ST = {s["id"]: s for s in STATIONS["stations"]}
 G = 100
 PORTS = {"state": 31990, "gpu": 31991}
 USERS = {("state", "gm"): "zzGameMaster008H", ("gpu", "gm"): "zzGameMaster008H", ("state", "pa"): "zzPlayer0000008A", ("gpu", "pa"): "zzPlayer0000008A",
-         ("state", "pb"): "zzPlayer0000008B", ("gpu", "pb"): "zzPlayer0000008B"}
-MYUSERS = {"ZZ GM8H", "ZZ GM8", "ZZ Player8A", "ZZ Player8B"}
+         ("state", "pb"): "zzPlayer0000008B", ("gpu", "pb"): "zzPlayer0000008B",
+         ("state", "pc"): "zzPlayer0000008C", ("gpu", "pc"): "zzPlayer0000008C", ("state", "pd"): "zzPlayer0000008D", ("gpu", "pd"): "zzPlayer0000008D"}
+MYUSERS = {"ZZ GM8H", "ZZ GM8", "ZZ Player8A", "ZZ Player8B", "ZZ Player8C", "ZZ Player8D"}
 
 LATJS = r"""
 if(!window.__lat){ const s=game.socket; window.__latCfg={lo:%(lo)d,hi:%(hi)d,on:true}; let nIn=0,nOut=0; const d=()=>window.__latCfg.lo+Math.random()*(window.__latCfg.hi-window.__latCfg.lo);
@@ -82,6 +83,9 @@ class Rig:
         self.ev(key, f"if (canvas.scene?.id !== '{sid}') {{ await game.scenes.get('{sid}').view(); await new Promise(r=>setTimeout(r,2500)); }}"
                      + (" try{ canvas.app.renderer.resolution=0.25; canvas.app.renderer.resize(window.innerWidth, window.innerHeight); }catch(e){}" if self.path == "state" else "")
                      + " return canvas.scene?.name")
+        # a user's first login opens User Configuration over the board (and other windows may be open): close the framed
+        # windows, so a real click lands on the canvas (the UI's own apps have no frame and stay)
+        self.ev(key, "for (const a of [...(foundry.applications.instances?.values?.() ?? [])]) { if (!a.hasFrame || !a.rendered) continue; try { await a.close(); } catch (e) {} } return 1")
         self.ev(key, INST)
         return r
 

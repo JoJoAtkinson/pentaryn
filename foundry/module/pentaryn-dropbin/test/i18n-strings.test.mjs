@@ -18,6 +18,7 @@ const CASES = [
   ["restore.noEntry", { n: 7 }, "Drop bin: no entry #7."],
   ["restore.noActor", { n: 7 }, "Drop bin: cannot find an actor to restore #7 onto."],
   ["restore.restored", { item: "Sword", actor: "Ann", n: 3 }, "Restored Sword to Ann (drop bin #3)."],
+  ["restore.alreadyThere", { n: 3, item: "Sword", actor: "Ann" }, "Drop bin: #3 was not restored. Sword is already with Ann."],
   ["export.ok", { path: "assets/drop-bin/drop-log.json" }, "Drop bin written to assets/drop-bin/drop-log.json"],
   ["export.failed", undefined, "Drop bin mirror failed — see console."],
   ["clear.title", undefined, "Clear the drop bin?"],

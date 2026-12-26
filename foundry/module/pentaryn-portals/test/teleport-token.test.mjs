@@ -114,6 +114,20 @@ test("same scene: the PC, its summon and a pet only its player owns move in ONE 
   });
 });
 
+test("with pentaryn-movement on whoever follows the PC comes, and nobody else: the steed told to, not the pet nobody told, nor the summon told to stop", async () => {
+  const links = { tCav: ["tSteed", "tGuard"], tMar: ["tEye"] }, short = id => id.replace(/\d+$/, "");
+  game.pentaryn.movement = { followersOf: doc => (links[short(doc.id)] ?? []).map(id => `${id}${doc.id.replace(/^\D+/, "")}`) };
+  try {
+    const H = hall();
+    const out = await api().teleportToken(H.t("tCav"), { x: 1550, y: 750 });
+    assert.deepEqual(out.followers.map(f => f.name), ["Steed", "Guard"]);
+    const party = hall(), to = party.s.regions.get(`Gate${party.k}`);
+    canvas.scene = party.s;
+    const r = await api().teleportParty(to, { confirm: false });
+    assert.equal(r.moved, 5, "two PCs, the steed, the guard and the eye");
+  } finally { delete game.pentaryn.movement; }
+});
+
 test("same scene: a co-owned steed, an item pile, a Marker, an aoe handle, another PC and its summon, a GM NPC stay put", async () => {
   const H = hall();
   const before = Object.fromEntries(H.s.tokens.map(t => [t.id, [t.x, t.y]]));
@@ -277,6 +291,20 @@ test("pull: opts.pull adds a user the rule skips (Bo does not observe Caven); id
   assert.equal(pulls.length, 1, "one pull");
   assert.deepEqual(pulls[0].users.slice().sort(), [P1, P2].sort());
   assert.deepEqual(out.pulled.map(u => u.id).sort(), [P1, P2].sort());
+});
+
+test("pull: a hero who follows the one moved takes his own player's view along, once; a player already pulled keeps the first token", async () => {
+  try {
+    for (const [pull, token] of [[[], "tMar"], [[P2], "tCav"]]) {
+      const H = hall();
+      game.pentaryn.movement = { followersOf: doc => (doc.id === `tCav${H.k}` ? [`tMar${H.k}`] : []) };
+      watching(H, [P2]);
+      const n = F.calls.length;
+      const out = await api().teleportToken(H.t("tCav"), { x: 1550, y: 750, scene: H.far.id, pull });
+      assert.deepEqual(out.pulled.map(u => u.id), [P2]);
+      assert.deepEqual(ops(n).filter(c => c.op === "pullUsers").map(c => [c.users, c.options.controlledTokens]), [[[P2], [`${token}${H.k}`]]]);
+    }
+  } finally { delete game.pentaryn.movement; }
 });
 
 test("pull: a user in opts.pull is pulled whatever they view (another scene); an inactive one is dropped", async () => {

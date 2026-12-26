@@ -63,6 +63,9 @@ export function connected(a, b, all, gridSize = 100) {
   return false;
 }
 
+/** The same key: the same scene and level. */
+export const placeKey = token => `${token.sceneId} ${token.level ?? ""}`;
+
 /** A member's own problem, before any line of sight: a REACH code or null. */
 export function placeProblem(member) {
   if (!member) return REACH.NOT_PINNED;
@@ -91,7 +94,7 @@ export function reachOf(from, { members = [], scenes = {} } = {}) {
   const reached = new Set(me ? [from] : []);
   const at = me?.tokens?.[0];
 
-  const samePlace = m => m.tokens[0].sceneId === at.sceneId && (m.tokens[0].level ?? null) === (at.level ?? null);
+  const samePlace = m => placeKey(m.tokens[0]) === placeKey(at);
   if (!code) {
     const scene = scenes[at.sceneId] ?? {};
     const walls = wallSegmentsOf(scene, { levelId: at.level ?? null });

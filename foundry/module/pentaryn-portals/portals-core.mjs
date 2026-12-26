@@ -12,6 +12,8 @@
  *     leader:      true        teleportToken's lead only: it leads its company in assignSpots even
  *                              when it is not isPC
  *     owners:      string[]    non-GM user ids with OWNER on the token's actor (explicit, not default)
+ *     follows:     string[]    with pentaryn-movement on: ids of the moving tokens it follows ("Follow me"). It alone
+ *                              decides then; without it the owner and summon rules below do
  *     summoner:    string|null actor id from flags.dnd5e.summon.origin ("Actor.<id>.Item.<id>")
  *     polymorphed: boolean     flags.dnd5e.isPolymorphed on the token's actor
  *     handle:      boolean     a pentaryn-aoe area handle (the token a spell area is attached to)
@@ -21,7 +23,7 @@
 export const MODULE = "pentaryn-portals";
 export const SHORT = "portals";
 export const NS = "portals";
-export const VERSION = "0.8.0";                        // === module.json version (core.test pins it)
+export const VERSION = "0.9.1";                        // === module.json version (core.test pins it)
 export const CONTRACT = "pentaryn-portals/api@1";     // bump the major on a published-shape change
 export const I18N = "PENTARYN_PORTALS";
 export const CSS = "ppt-";                             // every class this module puts in the DOM starts ppt- (S7)
@@ -174,7 +176,7 @@ export function partySelection(records) {
   // a wild-shaped PC's summons name its original actor (rootActorId): code review 2026-10-17 #4
   const pcActors = new Set(pcs.flatMap(t => [t.actorId, t.rootActorId]).filter(Boolean));
   const followers = records.filter(t => carriable(t)
-    && (t.owners.length > 0 || (t.summoner && pcActors.has(t.summoner))));
+    && (t.follows ? pcs.some(p => t.follows.includes(p.id)) : t.owners.length > 0 || (t.summoner && pcActors.has(t.summoner))));
   return [...pcs, ...followers];
 }
 
@@ -188,6 +190,7 @@ export function partySelection(records) {
  * @returns {string|null} the PC record's id
  */
 export function leaderOf(follower, pcs) {
+  if (follower.follows) return pcs.find(p => follower.follows.includes(p.id))?.id ?? null;
   if (follower.summoner) {
     const pc = pcs.find(p => p.actorId === follower.summoner || (p.rootActorId && p.rootActorId === follower.summoner));
     if (pc) return pc.id;
@@ -349,9 +352,10 @@ function companionPlan(leaders, records, { near = () => false, gather = null } =
   const laterOwners = new Set((gather?.later ?? []).filter(e => here.has(e.token)).map(e => e.user));
   const come = [], held = [];
   for (const t of records) {
-    if (leaderIds.has(t.id) || !carriable(t)) continue;
+    if (leaderIds.has(t.id) || !(carriable(t) || t.follows && isPC(t))) continue;
     let leader = null;
-    if (t.summoner) {
+    if (t.follows) leader = leaders.find(l => t.follows.includes(l.id)) ?? null;
+    else if (t.summoner) {
       // a leader's `rootActorId` (recordOf: the original of a wild-shaped PC) also counts,
       // since dnd5e names the ORIGINAL actor as a summon's origin
       leader = leaders.find(l => l.actorId === t.summoner || (l.rootActorId && l.rootActorId === t.summoner)) ?? null;

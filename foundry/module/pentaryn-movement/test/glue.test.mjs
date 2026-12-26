@@ -48,15 +48,15 @@ test("foundry.utils is Foundry's own common/ code", () => {
   if (process.env.PENTARYN_TEST_SHIMS !== "1") assert.equal(F.utilsSource, "foundry");
 });
 
-test("init registers the nine settings (golden/settings-register.json; 0.8.0 folded three in and added the tier gates; 0.9.0 groupStagger, gone in 0.10 L2; 0.11 deadTerrain)", () => {
+test("init registers the settings (golden/settings-register.json)", () => {
   F.fire("init");
   const rows = [...game.settings.settings.values()].filter(s => s.namespace === MOD).map(s => ({
     key: s.key, scope: s.scope, config: s.config, type: s.type?.name ?? null, default: s.default,
     choices: s.choices ?? null, name: s.name ?? null, hint: s.hint ?? null, onChange: typeof s.onChange === "function",
   }));
   pinJSON("settings-register", rows, import.meta.url);
-  assert.deepEqual(rows.map(r => r.key), ["ghostPolicy", "ghostPolicyLast", "ghost", "ownedOnTop", "pathfinding", "pathfindMine", "groupDrags",
-    "assist", "deadTerrain"]);
+  assert.deepEqual(rows.map(r => r.key), ["ghostPolicy", "ghostPolicyLast", "ghost", "ownedOnTop", "pathfinding",
+    "assist", "partyMoves", "restCircle"]);
 });
 
 test("setup wraps both prototypes and marks them __pentarynMovement", () => {
@@ -97,6 +97,20 @@ test("drag wrap: owner + ghost gets the three flags; GM, non-owner and ghost off
   assert.equal(JSON.stringify(drag.call(token({ owner: true }))), base, "GM");
   asPlayer();
   assert.equal(JSON.stringify(drag.call({})), base, "no document");
+});
+
+test("drag wrap, ghost off: the one token held goes by our way past creatures outside a fight; in a fight the base", async () => {
+  await reset();
+  const drag = CONFIG.Token.objectClass.prototype._getDragConstrainOptions, base = { ignoreWalls: false, k: 1 }, was = game.combats;
+  const held = Object.assign(token({ owner: true }), { mouseInteractionManager: { interactionData: { contexts: { one: {} } } } });
+  canvas.tokens._draggedToken = held;
+  try {
+    game.combats = Object.assign([], { contents: [] });
+    assert.deepEqual(drag.call(held), { ...base, ignoreTokens: true });
+    assert.deepEqual(drag.call(token({ id: "t2", owner: true })), base, "another token");
+    game.combats = Object.assign([{ started: true, combatants: [{ sceneId: SCENE }] }], { contents: [] });
+    assert.deepEqual(drag.call(held), base, "a fight");
+  } finally { game.combats = was; delete canvas.tokens._draggedToken; }
 });
 
 test("keyboard wrap (finding -18 table)", async () => {
@@ -174,46 +188,6 @@ test("refreshToken: owned ghost token is lifted and faded; destroyed token untou
   F.fire("refreshToken", dead, { refreshState: true });
   assert.deepEqual(dead.mesh, { alpha: 1, sort: null });
   F.fire("refreshToken", { mesh: null }, { refreshState: true });   // no mesh: nothing, no throw
-  assert.equal(F.hookErrors.length, 0);
-});
-
-test("R6 (0.10 L2): the leader of a group drag is drawn on top of everyone while it moves, on a client that did not start the move (its move's option, no document write); back in its place when the move ends", async () => {
-  await reset();
-  const lead = token({ id: "lead0000000000001", owner: false, sort: 4 });
-  const mine = token({ id: "mine0000000000001", owner: true, sort: 9 });
-  lead.document.object = lead;
-  lead.movementAnimationName = "Token.lead.animateMovement";
-  lead.animationContexts = new Map([[lead.movementAnimationName, {}]]);
-  const from = mark();
-  // The dragger is someone else (GM); this client (the player) only receives the update with its option.
-  F.fire("updateToken", lead.document, { x: 300 }, { pentarynMovementLead: lead.id, pentarynMovementGroup: "g1" }, GM);
-  F.fire("refreshToken", lead, { refreshState: true });
-  F.fire("refreshToken", mine, { refreshState: true });
-  assert.equal(lead.mesh.sort, meshSort(4, 2), "a rank above owned");
-  assert.ok(lead.mesh.sort > mine.mesh.sort, "drawn above the player's own token");
-  assert.equal(game.pentaryn.movement.status().group.leading.includes(lead.id), true, "status().group.leading names it");
-  assert.equal(since(from).filter(c => /update/.test(c.op ?? "")).length, 0, "no document write");
-  // Another token's move with the option naming someone else is not lifted.
-  const other = token({ id: "othr000000000001", owner: false, sort: 4 });
-  F.fire("updateToken", other.document, { x: 300 }, { pentarynMovementLead: lead.id }, GM);
-  F.fire("refreshToken", other, { refreshState: true });
-  assert.equal(other.mesh.sort, 4);
-  // A leader's rider is named after it (the ids of the batch that lead): lifted too, so it stays above its mount.
-  const rider = token({ id: "ridr000000000001", owner: false, sort: 5 });
-  F.fire("updateToken", rider.document, { x: 300 }, { pentarynMovementLead: ["lead0000000000001", rider.id] }, GM);
-  F.fire("refreshToken", rider, { refreshState: true });
-  assert.equal(rider.mesh.sort, meshSort(5, 2));
-  // Still walking: still on top (the page's timers run one by one: a poll schedules the next).
-  const ticks = async ms => { for (let t = 0; t < ms; t += 50) mock.timers.tick(50); await flush(); };
-  await ticks(400);
-  F.fire("refreshToken", lead, { refreshState: true });
-  assert.equal(lead.mesh.sort, meshSort(4, 2));
-  // Its move ends (no movement animation left): back where it belongs.
-  lead.animationContexts.clear();
-  await ticks(400);
-  F.fire("refreshToken", lead, { refreshState: true });
-  assert.equal(lead.mesh.sort, 4, "back in its place");
-  assert.equal(game.pentaryn.movement.status().group.leading.includes(lead.id), false);
   assert.equal(F.hookErrors.length, 0);
 });
 
@@ -383,7 +357,7 @@ test("aoe-movement-portals-42: GM allows ghost mid-fight → the toast is notify
 // that fight still runs: the toast was "The fight is over" (notify.back.combat) and it used up the one-time
 // toast. Now B says nothing, and back.combat fires once, when A's fight really ends.
 test("movement-edge-1: viewing another scene mid-fight says nothing; back.combat fires once when that fight ends", async t => {
-  t.after(() => { canvas.scene = { id: SCENE }; });
+  t.after(() => { canvas.scene = { id: SCENE, tokens: [] }; });
   await reset();
   await set("ghost", true);
   game.combats.contents = [combat()];
@@ -391,7 +365,7 @@ test("movement-edge-1: viewing another scene mid-fight says nothing; back.combat
   await settle();                                     // cleared.combat on SCENE
 
   let from = mark();
-  canvas.scene = { id: OTHER };
+  canvas.scene = { id: OTHER, tokens: [] };
   F.fire("canvasReady");
   await settle();
   assert.deepEqual(toasts(from), [], "the fight on the cleared scene still runs");
@@ -411,24 +385,24 @@ test("movement-edge-1: viewing another scene mid-fight says nothing; back.combat
   F.fire("updateCombat");
   await settle();
   assert.deepEqual(toasts(from), [], "once only");
-  canvas.scene = { id: SCENE };
+  canvas.scene = { id: SCENE, tokens: [] };
   await reset();
 });
 
 test("movement-edge-1: on another scene, the GM allowing ghost mid-fight still toasts back.off", async t => {
-  t.after(() => { canvas.scene = { id: SCENE }; });
+  t.after(() => { canvas.scene = { id: SCENE, tokens: [] }; });
   await reset();
   await set("ghost", true);
   game.combats.contents = [combat()];
   F.fire("createCombat");
   await settle();
-  canvas.scene = { id: OTHER };
+  canvas.scene = { id: OTHER, tokens: [] };
   F.fire("canvasReady");
   await settle();
   const from = mark();
   await set("ghostPolicy", "always");
   assert.deepEqual(toasts(from), [["info", "PENTARYN_MOVEMENT.notify.back.off", { localize: true }]]);
-  canvas.scene = { id: SCENE };
+  canvas.scene = { id: SCENE, tokens: [] };
   await reset();
 });
 
@@ -464,6 +438,9 @@ test("toolbar (getSceneControlButtons): player and GM tools pinned (golden/toolb
   await reset();
   await set("ghostPolicy", "off");
   rows.playerOff = shot();
+  game.user.flags = { [MOD]: { follow: false } };         // Follow off: the wolf, plain
+  rows.playerLone = shot();
+  game.user.flags = {};
   asGM();
   rows.gmOff = shot();
   await set("ghostPolicy", "always");
@@ -471,7 +448,11 @@ test("toolbar (getSceneControlButtons): player and GM tools pinned (golden/toolb
   await reset();
   F.fire("getSceneControlButtons", {});                 // no tokens group: nothing, no throw
   pinJSON("toolbar", rows, import.meta.url);
-  assert.deepEqual(Object.keys(rows.playerOff), []);
+  assert.deepEqual(Object.keys(rows.playerOff), ["pentarynFollow"], "the Follow tool shows with ghost off");
+  const sheep = rows.playerOff.pentarynFollow, wolf = rows.playerLone.pentarynFollow;
+  assert.deepEqual([sheep.order, sheep.button, sheep.icon, sheep.title], [4.55, true, "pm-icon pm-sheep", "Sheep: you go where the party is sent. Click for cat."]);
+  assert.deepEqual([wolf.button, wolf.icon, wolf.title], [true, "pm-icon pm-wolf", "Wolf: you stay put. Click for sheep."]);
+  assert.ok(!("pentarynFollow" in rows.gmOff) && !("pentarynFollow" in rows.gmAlways), "GMs get no Follow tool");
   assert.deepEqual(Object.keys(rows.gmAlways), ["pentarynGhostPolicy", "pentarynDragAssist"]);
 });
 
@@ -627,7 +608,7 @@ test("pinsUnderTokens(scene) on a synthetic scene (golden/pins.json)", () => {
   assert.ok(player);
   canvas.scene = null;
   assert.deepEqual(game.pentaryn.movement.pinsUnderTokens(), []);
-  canvas.scene = { id: SCENE };
+  canvas.scene = { id: SCENE, tokens: [] };
 });
 
 test("pinsUnderTokens takes a scene id too: resolved through game.scenes; an unknown id answers [] (rob-1)", () => {

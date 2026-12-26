@@ -30,9 +30,10 @@
  * @typedef {{ id: string, isGM: boolean }} Sender
  */
 
-import { byId, chainOf, coinsOf, contentsOf, inUse, isPurse, isShared, isStashable, knownTo, totalWeight } from "./item.mjs";
+import { byId, chainOf, coinsOf, contentsOf, inUse, isPurse, isShared, isStashable, knownTo, sharedBagOf, totalWeight } from "./item.mjs";
 import { MOVE_GROUPS } from "./groups.mjs";
-import { loadOf } from "./known.mjs";
+import { loadOf, rowsFor, tellBar } from "./known.mjs";
+import { syncCopies } from "./markers.mjs";
 import { reachOf } from "./reach.mjs";
 import { no, yes } from "./refusals.mjs";
 
@@ -58,12 +59,13 @@ const outOfReach = (cut, reach, id) => no("OUT_OF_REACH", { name: nameOf(cut, re
  * @param {PartyCut} cut
  * @param {{ actor: string, carrier: string, item: string, quantity?: number|null }} request
  *   root actor ids and the item id; quantity null: the whole stack
- * @param {{ sender: Sender, reach?: object, taken?: { by: string, knownBy: string[] }|null }} ctx
- *   reach: reachOf(request.actor, cut) when the caller has it; taken: who got this item last, for "already took it"
+ * @param {{ sender: Sender, reach?: object, taken?: { by: string, knownBy: string[] }|null, coinsPerLb?: number }} ctx
+ *   reach: reachOf(request.actor, cut) when the caller has it; taken: who got this item last, for "already took it";
+ *   coinsPerLb: 0 while coins weigh nothing (totalWeight's default without it)
  * @returns yes({ item, contents: string[], quantity, whole, weight, over }) — over: pounds past the
  *   receiver's limit afterwards (allowed, with a warning)
  */
-export function checkClaim(cut, request, { sender, reach = null, taken = null }) {
+export function checkClaim(cut, request, { sender, reach = null, taken = null, coinsPerLb }) {
   const { actor: actorId, quantity = null } = request;
   const acting = actingFor(cut, actorId, sender);
   if (!acting.ok) return acting;
@@ -83,6 +85,8 @@ export function checkClaim(cut, request, { sender, reach = null, taken = null })
   if (!isStashable(item)) return no("NOT_STASHABLE");
 
   const contents = contentsOf(item, carrier.items);
+  const moving = [item, ...contents];
+  if (anyCopy(moving, carrier.items, carrier.markers) || meetsCopy(moving, acting.actor)) return no("SYNC_COPY");
   if (!sender.isGM) {
     if (inUse(item) || contents.some(inUse)) return no("IN_USE", { name: carrier.name });
     if (acting.actor.inCombat || carrier.inCombat) return no("IN_COMBAT");
@@ -93,10 +97,27 @@ export function checkClaim(cut, request, { sender, reach = null, taken = null })
   if (n > item.quantity || item.quantity < 1) return no("NOT_ENOUGH", { left: item.quantity });
   if (contents.length && n !== item.quantity) return no("WHOLE_BAG");
 
-  const weight = item.type === "container" ? totalWeight(item, carrier.items) : item.weight * n;
+  const weight = item.type === "container" ? totalWeight(item, carrier.items, { coinsPerLb }) : item.weight * n;
   const { carried, limit } = acting.actor.load;
   return yes({ item: item.id, contents: contents.map(i => i.id), quantity: n, whole: n === item.quantity, weight,
     over: loadOf(carried + weight, limit).over });
+}
+
+/** Is one of these a copy a D&D Beyond sync put back, waiting to be removed? */
+function anyCopy(these, items, markers = []) {
+  const copies = syncCopies(markers, items);
+  return these.some(i => copies.has(i.id));
+}
+
+/** Does a sync's copy of one of these lie on the character who gets them? The marker would go, and she would keep both. */
+const meetsCopy = (these, { items, markers = [] }) => markers.some(m => these.some(i => i.ddb?.id === m.id) && syncCopies([m], items).size > 0);
+
+/** Why an item that is not shared yet cannot be; null: it can. The sheet offers Share by it too. `markers`: the carrier's. */
+export function shareRefusal(item, items, markers) {
+  if (!isStashable(item)) return no("NOT_STASHABLE");
+  const all = [item, ...contentsOf(item, items)];
+  if (anyCopy(all, items, markers)) return no("SYNC_COPY");
+  return all.some(inUse) ? no("TAKE_IT_OFF") : null;
 }
 
 /**
@@ -111,12 +132,10 @@ export function checkShare(cut, request, { sender }) {
   const map = byId(acting.actor.items);
   const item = map.get(request.item);
   if (!item) return no("NOT_CARRIER", { name: acting.actor.name });
-  if (!isStashable(item)) return no("NOT_STASHABLE");
-  if (isShared(item, map)) return yes({ item: item.id, freeze: [], unchanged: true });
-  if (inUse(item)) return no("TAKE_IT_OFF");
-  const contents = contentsOf(item, acting.actor.items);
-  if (contents.some(inUse)) return no("TAKE_IT_OFF");
-  return yes({ item: item.id, freeze: [item.id, ...contents.map(i => i.id)], unchanged: false });
+  if (isStashable(item) && isShared(item, map)) return yes({ item: item.id, freeze: [], unchanged: true });
+  const refused = shareRefusal(item, acting.actor.items, acting.actor.markers);
+  if (refused) return refused;
+  return yes({ item: item.id, freeze: [item, ...contentsOf(item, acting.actor.items)].map(i => i.id), unchanged: false });
 }
 
 /**
@@ -129,32 +148,27 @@ export function checkUnshare(cut, request, { sender }) {
   const map = byId(acting.actor.items);
   const item = map.get(request.item);
   if (!item) return no("NOT_CARRIER", { name: acting.actor.name });
-  const bag = chainOf(item, map).slice(1).find(i => i.flag.shared);
+  const bag = sharedBagOf(item, map);
   if (bag) return no("IN_SHARED_BAG", { name: bag.name });
   const clear = [item, ...contentsOf(item, acting.actor.items)].filter(i => i.flag.shared).map(i => i.id);
   return yes({ clear, unchanged: clear.length === 0 });
 }
 
 /**
- * "Tell them": everyone in reach learns of every item the presser knows. Never anyone out of reach.
+ * "Tell them": everyone in reach learns of every item the presser knows: the rows their bar counts (core/known.mjs
+ * tellBar), so a shared bag's list counts for what is in it. Never anyone out of reach.
  * @param {{ actor: string }} request
  * @returns yes({ tell: { carrier, item, add: string[] }[], who: string[], count }) — one entry per
- *   flagged item to write; who: the ids that learn something; count 0: they knew already
+ *   row to write; who: the ids that learn something; count 0: they knew already
  */
 export function checkTell(cut, request, { sender, reach = null }) {
   const acting = actingFor(cut, request.actor, sender);
   if (!acting.ok) return acting;
   const near = reach ?? reachOf(request.actor, cut);
-  const tell = [];
-  for (const m of cut.members) {
-    for (const item of m.items) {
-      const mine = m.id === request.actor || item.flag.knownBy.includes(request.actor);
-      if (!item.flag.shared || !mine) continue;
-      const add = near.inReach.filter(id => id !== m.id && !item.flag.knownBy.includes(id));
-      if (add.length) tell.push({ carrier: m.id, item: item.id, add });
-    }
-  }
-  return yes({ tell, who: near.inReach.filter(id => tell.some(t => t.add.includes(id))), count: tell.length });
+  const rows = rowsFor(cut.members, request.actor);
+  const { unknownTo, who, count } = tellBar(rows, near.inReach);
+  const tell = rows.map(r => ({ carrier: r.carrier, item: r.item.id, add: unknownTo[`${r.carrier}.${r.item.id}`] })).filter(t => t.add);
+  return yes({ tell, who, count });
 }
 
 /**
@@ -183,8 +197,7 @@ export const LOOT_MODES = Object.freeze(["share", "carry", "keep"]);
  * @property {string} uuid     the pile's token or actor uuid
  * @property {string} name
  * @property {boolean} isPile  a valid, enabled Item Piles pile or container (not a merchant or vault)
- * @property {boolean} locked
- * @property {boolean} closed
+ * @property {boolean} locked  (a lid that is only closed stops nobody)
  * @property {boolean} [hidden]  its token is hidden: for a player there is no pile
  * @property {boolean} near    same scene as the looter's token and within the pile's own range
  * @property {import("./item.mjs").ItemCut[]} items  what Item Piles would let them take
@@ -195,7 +208,7 @@ export const LOOT_MODES = Object.freeze(["share", "carry", "keep"]);
  * @param {PartyCut} cut
  * @param {{ actor: string, mode: string, items?: string[]|null }} request
  *   items: ids of single items (then no coins); null: everything, coins too
- * @param {{ sender: Sender, pile: PileCut|null, looter?: { id, name, owners }|null }} ctx
+ * @param {{ sender: Sender, pile: PileCut|null, looter?: { id, name, owners, items, markers }|null }} ctx
  *   looter: the acting character when it is not pinned (*Keep it* works for any character of the sender's)
  * @returns yes({ items: string[], coins, inReach: string[] }) — items: top-level pile items (a bag
  *   brings its contents); inReach: who gets a share, or learns of what is carried
@@ -216,7 +229,6 @@ export function checkLoot(cut, request, { sender, pile, looter = null, reach = n
   if (!pile?.isPile || (pile.hidden && !sender.isGM)) return no("NOT_A_PILE");      // what the GM hides gives nothing away
   if (!sender.isGM) {
     if (pile.locked) return no("PILE_LOCKED", { name: pile.name });
-    if (pile.closed) return no("PILE_CLOSED", { name: pile.name });
     if (!pile.near) return no("PILE_FAR", { name: pile.name });
     // nobody is handed things in a fight, as with a claim: not the looter, not anyone they would share with
     if (mode === "share" && near.some(id => memberOf(cut, id).inCombat)) return no("IN_COMBAT");
@@ -231,7 +243,30 @@ export function checkLoot(cut, request, { sender, pile, looter = null, reach = n
   const top = wanted.filter(id => !chainOf(map.get(id), map).slice(1).some(bag => wanted.includes(bag.id)));
   const coins = items === null ? coinsOf(pile.coins) : {};
   if (!top.length && !Object.keys(coins).length) return no("EMPTY", { name: pile.name });
+  const moving = top.flatMap(id => [map.get(id), ...contentsOf(map.get(id), pile.items)]);
+  if ((mode === "share" ? near : [actorId]).some(id => meetsCopy(moving, memberOf(cut, id) ?? looter))) return no("SYNC_COPY");
   return yes({ items: top, coins, inReach: near });
+}
+
+/**
+ * May this character use this Party Purse at all? Your own always; somebody else's when you know of it (or of
+ * the shared bag it is in), with them in reach and neither of you in a fight. A GM is held by none of that.
+ * @param {{ actor: string, carrier: string, item: string }} request  root actor ids and the purse's item id
+ * @param {{ sender: Sender, reach?: object }} ctx
+ * @returns yes() or why not
+ */
+export function mayUsePurse(cut, { actor, carrier: carrierId, item }, { sender, reach = null }) {
+  const acting = actingFor(cut, actor, sender);
+  if (!acting.ok) return acting;
+  const carrier = memberOf(cut, carrierId);
+  const map = byId(carrier?.items ?? []);
+  const purse = map.get(item);
+  if (!purse || !isPurse(purse)) return no("NO_PURSE");
+  if (sender.isGM || carrierId === actor) return yes();
+  if (!knownTo(purse, map, carrierId).includes(actor)) return no("NO_PURSE");
+  if (acting.actor.inCombat || carrier.inCombat) return no("IN_COMBAT");
+  const near = reach ?? reachOf(actor, cut);
+  return near.inReach.includes(carrierId) ? yes() : outOfReach(cut, near, carrierId);
 }
 
 /**
@@ -253,14 +288,8 @@ export function checkPurse(cut, request, way, { sender, reach = null }) {
   const carrier = memberOf(cut, carrierId);
   const purse = carrier?.items.find(i => isPurse(i) && (request.purse ? i.id === request.purse : carrierId === request.actor)) ?? null;
   if (!purse && (way === "take" || request.purse || carrierId !== request.actor)) return no("NO_PURSE");
-  if (purse && !sender.isGM) {
-    if (carrierId !== request.actor && !purse.flag.knownBy.includes(request.actor)) return no("NO_PURSE");
-    if (carrierId !== request.actor) {
-      if (acting.actor.inCombat || carrier.inCombat) return no("IN_COMBAT");
-      const near = reach ?? reachOf(request.actor, cut);
-      if (!near.inReach.includes(carrierId)) return outOfReach(cut, near, carrierId);
-    }
-  }
+  const may = purse ? mayUsePurse(cut, { actor: request.actor, carrier: carrierId, item: purse.id }, { sender, reach }) : yes();
+  if (!may.ok) return may;
   if (!enough(way === "put" ? acting.actor.coins : purse.coins)) return no("NO_COINS");
   return yes({ carrier: carrierId, purse: purse?.id ?? null, coins });
 }

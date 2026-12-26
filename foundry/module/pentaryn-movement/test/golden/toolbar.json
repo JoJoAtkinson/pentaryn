@@ -24,6 +24,13 @@
           }
         ]
       }
+    },
+    "pentarynFollow": {
+      "name": "pentarynFollow",
+      "order": 4.55,
+      "title": "Sheep: you go where the party is sent. Click for cat.",
+      "icon": "pm-icon pm-sheep",
+      "button": true
     }
   },
   "playerOn": {
@@ -51,6 +58,13 @@
           }
         ]
       }
+    },
+    "pentarynFollow": {
+      "name": "pentarynFollow",
+      "order": 4.55,
+      "title": "Sheep: you go where the party is sent. Click for cat.",
+      "icon": "pm-icon pm-sheep",
+      "button": true
     }
   },
   "playerCombat": {
@@ -78,9 +92,33 @@
           }
         ]
       }
+    },
+    "pentarynFollow": {
+      "name": "pentarynFollow",
+      "order": 4.55,
+      "title": "Sheep: you go where the party is sent. Click for cat.",
+      "icon": "pm-icon pm-sheep",
+      "button": true
     }
   },
-  "playerOff": {},
+  "playerOff": {
+    "pentarynFollow": {
+      "name": "pentarynFollow",
+      "order": 4.55,
+      "title": "Sheep: you go where the party is sent. Click for cat.",
+      "icon": "pm-icon pm-sheep",
+      "button": true
+    }
+  },
+  "playerLone": {
+    "pentarynFollow": {
+      "name": "pentarynFollow",
+      "order": 4.55,
+      "title": "Wolf: you stay put. Click for sheep.",
+      "icon": "pm-icon pm-wolf",
+      "button": true
+    }
+  },
   "gmOff": {
     "pentarynGhostPolicy": {
       "name": "pentarynGhostPolicy",

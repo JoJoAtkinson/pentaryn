@@ -426,9 +426,19 @@ class FoundryAdmin:
         try:
             ws.recv()                                            # Engine.IO open
             ws.send("40")
-            ws.send(f"421[{json.dumps(event)}]")
             deadline = time.monotonic() + (timeout or self.timeout)
             seen = ""
+            # Not a word before the server has greeted: 14.371 closes a socket that sends an event
+            # before its CONNECT is answered (now and then it was quick enough, so the headless bot
+            # needed minutes of retries after a restart, 2026-12-26). `session` is the first event,
+            # sent once the listeners are being bound.
+            while not seen.startswith('42["session"'):
+                if time.monotonic() >= deadline:
+                    raise FoundryError(f"{event}: the server sent no session: {seen[:200]!r}")
+                seen = ws.recv()
+                if seen == "2":
+                    ws.send("3")
+            ws.send(f"421[{json.dumps(event)}]")
             while time.monotonic() < deadline:
                 seen = ws.recv()
                 if seen == "2":                                  # Engine.IO ping

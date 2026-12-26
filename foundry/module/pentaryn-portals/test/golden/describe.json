@@ -323,6 +323,10 @@
       "label": "summons follow"
     },
     {
+      "name": "moveToken",
+      "label": "who follows comes along inside one map"
+    },
+    {
       "name": "createRegion",
       "label": "badges redraw"
     },

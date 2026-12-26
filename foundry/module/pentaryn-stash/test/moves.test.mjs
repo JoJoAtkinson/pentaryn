@@ -4,7 +4,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DAY, IDS, NOW, rawItem, shared, wall } from "./fixtures/party.mjs";
 import { PILE_UUID, REQ, Table, itemUuid, play, sitDown, world } from "./fixtures/table.mjs";
-import { MODULE, REFUSALS, itemOf, planMarkers } from "../stash-core.mjs";
+import { LOOT_MODES, MODULE, REFUSALS, itemOf, planMarkers } from "../stash-core.mjs";
+import { buildApiFor } from "../api.mjs";
+import { partyCut } from "../party-adapter.mjs";
+import { pileCut } from "../pile-cut.mjs";
 
 await sitDown();
 const { bram, dell, mira, sol, uBram, uDell, uMira, uSol, gm } = IDS;
@@ -105,6 +108,13 @@ test("claim: part of a stack joins the same stack; over the limit is allowed and
   assert.match(table.world.messages[0].content, /Sol took 2 × Potion from Bram\..*Sol is 1\.5 lb over their limit\./);
 });
 
+test("claim: with dnd5e's currency weight off, a purse's coins put nobody over", async () => {
+  const purse = rawItem("Party Purse", { type: "container", currency: { gp: 500 }, flag: { ...shared(ALL), purse: true } });
+  const items = { bram: [purse], sol: [rawItem("Anvil", { weight: 145 })] };
+  const over = async settings => (await one({ items, settings }, "claim", uSol, { item: itemUuid("bram", "Party Purse") })).answer.over;
+  assert.deepEqual([await over({}), await over({ "dnd5e.currencyWeight": false })], [5, 0]);
+});
+
 test("claim: a bag with its contents and coins; D&D Beyond markers on the character it left, dropped when it comes back", async () => {
   const bag = rawItem("Bag", { type: "container", currency: { gp: 9 }, flag: shared(ALL), ddb: { id: 1, definitionId: 5 } });
   const items = { mira: [bag, rope({ container: bag._id, ddb: { id: 2 } })] };
@@ -135,6 +145,77 @@ test("D&D Beyond: part of a stack given, the rest drunk, a sync: its fresh stack
   assert.deepEqual([markers(), table.item(mira, "Potion").system.quantity], [{}, 3]);
   await claim(4, uSol, itemUuid("mira", "Potion").replace(mine._id, table.item(mira, "Potion")._id), 3);
   assert.deepEqual([markers()["40"].away, "part" in markers()["40"]], [3, false], "all three, and none of the old marker's words");
+});
+
+/** Mira, a D&D Beyond character, with these things; what a correction run says of her markers now. */
+function ddbTable(items) {
+  const table = new Table(world({ items: { mira: items }, actors: { mira: { flags: { ddbimporter: { importId: "x" } } } } })), tab = table.open();
+  let n = 0;
+  return { table, claim: (sender, item, quantity) => play(table, () => tab.ask("claim", sender, { requestId: `request00000000${++n}`, item, quantity })).then(([a]) => a),
+    marker: () => table.actor(mira).flags[MODULE]?.markers?.["40"], plan: (...more) => planMarkers(table.actor(mira).flags[MODULE]?.markers, [...table.actor(mira).items, ...more].map(i => itemOf(i)), ["40"]),
+    set: fn => { for (const w of [table.world, tab.world]) fn(w.actors.find(a => a._id === mira)); } };
+}
+const listed = { id: 40, definitionId: 7 }, nothing = { remove: [], clear: [] };
+const other = (n, ddb = listed) => ({ ...potions(n, null, { ddb }), _id: "otherstack000000" });
+const synced = () => ({ ...potions(10, null, { ddb: listed }), _id: "fromthesync00000" });
+
+test("D&D Beyond: one of two stacks of one row given whole: the other is frozen and never named; used up, the sync's copy is", async () => {
+  for (const stays of [other(5), other(5, { ...listed, ignoreItemImport: true })]) {
+    const t = ddbTable([potions(5, shared(ALL), { ddb: listed }), stays]);
+    assert.equal((await t.claim(uSol, itemUuid("mira", "Potion"))).ok, true);
+    assert.deepEqual(t.plan(), nothing);
+    assert.deepEqual([t.marker().away, t.marker().part], [5, true]);
+    assert.deepEqual(t.table.actor(mira).items.map(i => [i._id, i.system.quantity, i.flags.ddbimporter.ignoreItemImport]), [[stays._id, 5, true]]);
+    t.set(a => { a.items = []; });
+    assert.deepEqual(t.plan(synced()), { remove: [{ item: "fromthesync00000", marker: "40", name: "Potion" }], clear: [] });
+  }
+});
+
+test("D&D Beyond: one of two stacks given whole, and the GM unfreezes the other: it is hers, not a sync's copy", async () => {
+  const t = ddbTable([potions(5, shared(ALL), { ddb: listed }), other(5)]);
+  await t.claim(uSol, itemUuid("mira", "Potion"));
+  t.set(a => { a.items[0].flags.ddbimporter.ignoreItemImport = false; });
+  assert.deepEqual([t.marker().away, t.plan()], [5, nothing]);
+});
+
+test("D&D Beyond: the other stack's freeze is vetoed: the claim is done all the same, and the marker waits", async () => {
+  const w = { items: { mira: [potions(5, shared(ALL), { ddb: listed }), other(5)] }, actors: { mira: { flags: { ddbimporter: { importId: "x" } } } } };
+  const { answer, table } = await one(w, "claim", uSol, { item: itemUuid("mira", "Potion") }, { before: tab => { tab.veto = op => op.action === "update" && op.parentUuid === `Actor.${mira}`; } });
+  assert.equal(answer.ok, true);
+  assert.deepEqual([table.count().things, table.actor(mira).items.length, table.actor(mira).flags[MODULE].markers["40"].part], [{ Potion: 10 }, 1, true]);
+});
+
+test("D&D Beyond: a bag with two stacks of one row: one marker, for all of them", async () => {
+  const bag = rawItem("Bag", { type: "container", flag: shared(ALL) });
+  const inside = i => ({ ...i, system: { ...i.system, container: bag._id } });
+  const t = ddbTable([bag, inside(potions(5, null, { ddb: listed })), inside(other(2))]);
+  const got = await t.claim(uSol, itemUuid("mira", "Bag"));
+  assert.deepEqual([t.marker().away, "part" in t.marker(), t.plan(synced()).remove.length], [7, false, 1]);
+  await t.claim(uMira, got.item);
+  assert.equal(t.marker(), undefined, "all seven are home");
+});
+
+test("D&D Beyond: some of a stack given whole come back and the GM unfreezes them: they are hers, not a sync's copy", async () => {
+  const t = ddbTable([potions(5, shared(ALL), { ddb: listed })]);
+  const got = await t.claim(uSol, itemUuid("mira", "Potion"));
+  await t.claim(uMira, got.item, 2);
+  t.set(a => { a.items[0].flags.ddbimporter.ignoreItemImport = false; });
+  assert.deepEqual([t.marker().away, t.plan()], [3, nothing]);
+});
+
+test("D&D Beyond: her own axe comes home while the sync's copy lies there: refused, nothing written; the copy removed, she has one", async () => {
+  const axe = (ddb, over) => rawItem("Axe", { type: "weapon", ddb: { id: 7, ...ddb }, ...over }), copy = { ...axe(), _id: "fresh00000000000" }, his = { ignoreItemImport: true };
+  const marker = { id: "7", definitionId: null, name: "Axe", type: "weapon", item: "gone", at: 1, away: 1 };
+  const loot = mode => ["loot", { pile: PILE_UUID, mode }, { pile: [axe(his)] }];
+  for (const [path, request, w] of [["claim", { item: itemUuid("sol", "Axe") }, { items: { sol: [axe(his, { flag: shared(ALL) })] } }], loot("keep"), loot("carry"), loot("share")]) {
+    const { answer, table, tab } = await one({ ...w, items: { mira: [copy], ...w.items }, actors: { mira: { flags: { ddbimporter: { importId: "x" }, [MODULE]: { markers: { 7: marker } } } } } }, path, uMira, request);
+    const plan = () => planMarkers(table.actor(mira).flags[MODULE].markers, table.actor(mira).items.map(i => itemOf(i)), ["7"]);
+    const label = `${path} ${request.mode ?? ""}`;
+    assert.deepEqual([answer.code, table.writes.length, plan().remove.map(r => r.item)], ["SYNC_COPY", 0, [copy._id]], label);
+    for (const world of [table.world, tab.world]) world.actors.find(a => a._id === mira).items = [];
+    const [again] = await play(table, () => tab.ask(path, uMira, { requestId: "request000000002", ...request }));
+    assert.deepEqual([again.ok, table.count().things], [true, { Axe: 1 }], label);
+  }
 });
 
 test("claim: every refusal, and nothing written", async () => {
@@ -256,6 +337,21 @@ test("Keep it: private, coins in the own purse, the GM alone is told; also for a
   assert.equal(t.item(sol, "Gem").system.quantity, 3);
 });
 
+test("Keep it by an unlinked token's own actor is refused: it would be on every such token there is", async () => {
+  const w = world(chest);
+  w.actors.push({ _id: "bandit0000000000", name: "Bandit", type: "npc", ownership: { [uSol]: 3 }, flags: {}, system: { currency: {} }, items: [] });
+  for (const id of ["bandit1000000000", "bandit2000000000"]) {
+    w.scenes[0].tokens.push({ ...w.scenes[0].tokens[3], _id: id, name: "Bandit", actorId: "bandit0000000000", actorLink: false, own: structuredClone(w.actors.at(-1)) });
+  }
+  const table = new Table(w), tab = table.open(), before = structuredClone(table.world.actors);
+  const actor = `Scene.${IDS.scene}.Token.bandit1000000000.Actor.bandit0000000000`;
+  for (const [n, sender] of [uSol, gm].entries()) {
+    const [answer] = await play(table, () => tab.ask("loot", sender, { requestId: `request00000000${n}`, pile: PILE_UUID, mode: "keep", actor }));
+    assert.equal(answer.code, "NOT_PINNED");
+  }
+  assert.deepEqual([table.writes.length, table.world.actors, table.pile.own.items.length], [0, before, chest.pile.length]);
+});
+
 test("one item of a pile: no coins, the pile stays; Item Piles' share records are kept", async () => {
   const potion = potions(5);
   const { answer, table } = await one({ ...chest, pileFlags: { shareItemsEnabled: true } }, "loot", uSol, { pile: PILE_UUID, mode: "keep", items: [potion._id] });
@@ -275,7 +371,7 @@ test("loot: every refusal, and nothing written", async () => {
   const noLoot = potions(2, null, { flags: { "pentaryn-dropbin": { noLoot: true } } });
   const rows = [
     ["PILE_LOCKED", { ...chest, pileFlags: { locked: true } }, ask],
-    ["PILE_CLOSED", { ...chest, pileFlags: { closed: true } }, ask],
+    ["PILE_LOCKED", { ...chest, pileFlags: { closed: true, locked: true } }, ask],
     ["PILE_FAR", { ...chest, pileY: -300 }, ask],
     ["NOT_A_PILE", { ...chest, pileFlags: { type: "merchant" } }, ask],
     ["NOT_A_PILE", { ...chest, pileFlags: { enabled: false } }, ask],
@@ -283,6 +379,7 @@ test("loot: every refusal, and nothing written", async () => {
     ["NOT_A_PILE", chest, { ...ask, pile: "Compendium.a.b.Actor.c" }],
     ["NOT_A_PILE", chest, { ...ask, pile: "Scene.nowhere" }],
     ["NOT_A_PILE", chest, { mode: "carry" }],
+    ["NOT_A_PILE", { ...chest, coins: { sol: { gp: 5 } }, actors: { sol: { flags: { "item-piles": { data: { enabled: true, type: "pile" } } } } } }, { ...ask, pile: `Actor.${sol}` }],
     ["NOT_LOOTABLE", { pile: [plate(), noLoot] }, { ...ask, items: [noLoot._id] }],
     ["NOT_LOOTABLE", chest, { ...ask, items: [rawItem("Claws")._id] }],
     ["EMPTY", { pile: [] }, ask],
@@ -298,9 +395,69 @@ test("loot: every refusal, and nothing written", async () => {
     assert.equal(table.writes.length, 0, want);
   }
   assert.equal(await code({ ...chest, combats: [{ started: true, actors: [sol] }] }, "loot", uSol, ask), "ok", "carrying it still works in a fight");
+  for (const mode of ["share", "carry", "keep"]) assert.equal(await code({ ...chest, pileFlags: { closed: true } }, "loot", uSol, { ...ask, mode }), "ok", `${mode}: a closed lid that is not locked`);
   assert.equal(await code({ ...chest, pileFlags: { locked: true }, pileY: -900, hidden: true }, "loot", gm, { ...ask, actor: sol }), "ok", "the GM is held by none of it");
   const left = await one({ pile: [plate(), noLoot] }, "loot", uSol, ask);
-  assert.deepEqual(left.table.pile, undefined, "nothing anybody could take was left");
+  assert.deepEqual(left.table.pile?.own.items.map(i => i._id), [noLoot._id], "it stays, and the chest with it");
+});
+
+test("a chest locked on its token or on its own actor alone is locked: grey on the player's page, refused on the GM's", async () => {
+  const lock = type => ({ "item-piles": { data: { enabled: true, type, locked: true } } });
+  for (const [name, pileFlags, own, want] of [["token", { locked: true }, {}, "PILE_LOCKED"], ["actor", {}, lock("container"), "PILE_LOCKED"], ["neither", {}, {}, "ok"], ["a pile has no lock", {}, lock("pile"), "ok"]]) {
+    for (const mode of LOOT_MODES) {
+      const w = world({ ...chest, pileFlags });
+      w.scenes[0].tokens.at(-1).own.flags = own;
+      const table = new Table(w), tab = table.open(), player = table.open({ user: uSol });
+      const api = player.do(() => buildApiFor({ exposed: { partyCut, pileCut }, contributions: [] }));
+      const button = player.do(() => api.canLoot({ pile: PILE_UUID, actor: `Actor.${sol}` }))[mode];
+      const [answer] = await play(table, () => tab.ask("loot", uSol, { requestId: REQ, pile: PILE_UUID, mode }));
+      assert.deepEqual([button.code ?? "ok", answer.code ?? "ok"], [want, want], `${name}, ${mode}`);
+    }
+  }
+});
+
+test("an emptied pile with something still in it that nobody may take stays, whichever button", async () => {
+  const kept = rawItem("Idol", { flags: { "pentaryn-dropbin": { noLoot: true } } });
+  const left = ({ table }) => table.pile?.own.items.map(i => i.name);
+  for (const mode of ["keep", "share"]) assert.deepEqual(left(await one({ pile: [potions(2), kept], pileFlags: { deleteWhenEmpty: true } }, "loot", uSol, { pile: PILE_UUID, mode })), ["Idol"], mode);
+  const bag = rawItem("Bag", { type: "container" });
+  assert.deepEqual(left(await one({ pile: [bag, { ...kept, system: { ...kept.system, container: bag._id } }] }, "loot", uSol, { pile: PILE_UUID, mode: "carry" })), ["Idol"], "in a bag that was taken");
+  const claws = rawItem("Claws", { type: "weapon", subtype: "natural" }), used = { ...kept, system: { ...kept.system, quantity: 0 } };
+  assert.equal(left(await one({ pile: [potions(2), claws, used, rawItem("Scare", { type: "feat" })] }, "loot", uSol, { pile: PILE_UUID, mode: "keep" })), undefined, "claws, a feat and an empty stack do not hold it");
+});
+
+test("a pile holding something the GM's page never heard of is not deleted, and the GM's page says so", async () => {
+  const sword = rawItem("Sword", { type: "weapon" });
+  const table = new Table(world({ pile: [sword], pileCoins: { gp: 3 } })), tab = table.open();
+  tab.world.scenes[0].tokens.at(-1).own.items = [];
+  const [answer] = await play(table, () => tab.ask("loot", uSol, { requestId: REQ, pile: PILE_UUID, mode: "carry" }));
+  assert.deepEqual([answer.ok, answer.emptied, table.pile?.own.items.map(i => i.name)], [true, true, ["Sword"]]);
+  assert.equal(tab.notices.filter(([level]) => level === "warn").length, 1);
+});
+
+test("something is put into the emptied pile while the server is asked what is in it: the pile stays", async () => {
+  const run = async put => {
+    const table = new Table(world({ pile: [plate()] })), tab = table.open(), other = table.open({ user: uDell, latency: 5 });
+    const ask = tab.server.bind(tab);
+    tab.server = op => {
+      void other.do(() => put?.(fromUuidSync(PILE_UUID).actor, other));
+      return ask(op);
+    };
+    const [answer] = await play(table, () => tab.ask("loot", uSol, { requestId: REQ, pile: PILE_UUID, mode: "keep" }));
+    assert.deepEqual([answer.ok, tab.notices], [true, []]);
+    return table;
+  };
+  const thing = await run((actor, other) => other.modify([{ action: "create", documentName: "Item", parent: actor, data: [rawItem("Heirloom")], keepId: true }]));
+  assert.deepEqual([thing.pile?.own.items.map(i => i.name), thing.count().things], [["Heirloom"], { Plate: 1, Heirloom: 1 }]);
+  const coins = await run(actor => actor.update({ "system.currency.gp": 50 }));
+  assert.deepEqual([coins.pile?.own.system.currency.gp, coins.count().coins], [50, 50]);
+  assert.equal((await run()).pile, undefined, "nothing put in: it goes");
+});
+
+test("two players take the last two things at once: the pile goes", async () => {
+  const table = new Table(world({ pile: [plate(), rawItem("Opal")] })), tab = table.open();
+  await play(table, ...[plate(), rawItem("Opal")].map((thing, n) => () => tab.ask("loot", [uSol, uDell][n], { requestId: `request00000000${n}`, pile: PILE_UUID, mode: "keep", items: [thing._id] })));
+  assert.deepEqual([table.pile, table.count().things], [undefined, { Plate: 1, Opal: 1 }]);
 });
 
 /* ── the party fund ────────────────────────────────────────────────────── */
@@ -313,6 +470,14 @@ test("the fund: put makes a purse, or uses the one there; take gives it back; th
   const [out] = await play(table, () => tab.ask("purse.take", uDell, { requestId: "request000000003", purse: answer.purse, coins: { gp: 8 } }));
   assert.deepEqual([out.coins, table.actor(dell).system.currency.gp, table.actor(sol).system.currency.gp, table.count().coins], [{}, 8, 12, 20]);
   assert.deepEqual(table.history.map(e => [e.kind, e.by, e.from, e.to, e.coins]), [["fund", sol, sol, [], { gp: 5 }], ["fund", sol, sol, [], { gp: 3 }], ["fund", dell, null, [dell], { gp: 8 }]]);
+});
+
+test("the fund: a purse in a shared bag, known by the bag: the coins move, and who moved them reads it in History", async () => {
+  const bag = rawItem("Sack", { type: "container", flag: shared([sol, dell]) });
+  const purse = rawItem("Party Purse", { type: "container", container: bag._id, currency: { gp: 4 }, flag: { ...shared([sol]), purse: true } });
+  const { answer, table } = await one({ items: { sol: [bag, purse] } }, "purse.take", uDell, { coins: { gp: 3 }, purse: `Actor.${sol}.Item.${purse._id}` });
+  assert.deepEqual([answer.coins, table.actor(dell).system.currency.gp, table.count().coins], [{ gp: 1 }, 3, 4]);
+  assert.deepEqual(table.history[0].knownBy, sorted([sol, dell]));
 });
 
 test("the fund: every refusal", async () => {

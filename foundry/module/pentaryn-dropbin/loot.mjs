@@ -8,9 +8,10 @@
  * to the Split buttons, on every pile and container: corpses, eye hotspots and gear piles alike.
  *
  * Clicking it calls `game.itempiles.API.transferEverything(pile, character)`. Item Piles does the
- * rest on the GM's client (its item filters, the chat card, delete-when-empty), exactly as its own
- * Take All would. Item Piles has already checked range, lock and visibility before the window
- * opened; the button is also hidden on locked or closed containers and on merchants/vaults (those
+ * rest on the GM's client (its item filters, the chat card), exactly as its own Take All would. It deletes
+ * an emptied pile only when that client is drawing the pile's scene; with the party stash active the stash
+ * deletes it. Item Piles has already checked range, lock and visibility before the window
+ * opened; the button is also hidden on locked containers and on merchants/vaults (those
  * use other windows and never get it).
  *
  * The character it loots into is, in order: the actor the window says "you're inspecting as"
@@ -25,12 +26,16 @@
  *
  * With pentaryn-stash active (0.5.0) this button is never made: the same hooks put the stash's three
  * buttons there instead (stash-ui.mjs), for the same character.
+ *
+ * The rows are this file's too: it hides a "Never loot this" item's, and opens the one item menu a window
+ * has, with the party stash's three choices (stash-ui.mjs) and, for the GM, noloot.mjs's entry.
  */
 
-import { MODULE, lootAllState } from "./loot-core.mjs";
-import { api as itemPilesApi, actorClassType, footerOf, isValidItemPile, itemOfUuid, isItemPileEmpty, getActorFlagData, transferEverything, storeOf, SELECTORS } from "./piles.mjs";
+import { LOOTABLE_TYPES, MODULE, isNoLootItem, lootAllState } from "./dropbin-core.mjs";
+import { api as itemPilesApi, actorClassType, footerOf, isValidItemPile, itemOfUuid, isItemPileEmpty, getActorFlagData, transferEverything, storeOf, stampRow as stamp, SELECTORS, STAMPED_ROW } from "./piles.mjs";
 import { stashApi } from "./stash-adapter.mjs";
-import { addStashButtons, forgetStashButtons, hasStashButtons, refreshStashButtons } from "./stash-ui.mjs";
+import { MORE, addMore, addStashButtons, forgetStashButtons, hasStashButtons, itemMenu, refreshStashButtons } from "./stash-ui.mjs";
+import { htmlRoot } from "./lib/api.mjs";
 
 const BTN = "pd-loot-all";
 /** lootAllState's reasons → their full lang keys (literal, so the i18n gate proves each). */
@@ -38,8 +43,6 @@ const REASON_KEYS = Object.freeze({
   noCharacter: "PENTARYN_DROPBIN.lootAll.noCharacter",
   empty: "PENTARYN_DROPBIN.lootAll.empty",
 });
-/** Item Piles types that have the loot window; the others (merchant, vault) have their own. */
-const LOOTED = ["pile", "container"];
 const reasonText = reason => _loc(REASON_KEYS[reason]);
 const warn = (label, err) => console.warn(`${MODULE} | loot all ${label}`, err);
 
@@ -84,6 +87,8 @@ function addButton(app) {
     if (!app?.actor || !itemPilesApi()) return false;
     const footer = footerOf(app);
     if (!footer) return false;
+    // Item Piles' Change picker sets its own store only: no hook, but the select's change event comes up here
+    htmlRoot(app.element).addEventListener("change", scheduleRefresh);
     if (stashApi()) return addStashButtons(app, () => recipientFor(app));
     let btn = footer.querySelector(`.${BTN}`);
     if (!btn) {
@@ -136,6 +141,55 @@ function refreshAll() {
   }
 }
 
+/* -------------------------------------------- */
+/*  The rows and their menu                      */
+/* -------------------------------------------- */
+
+/** On the row of a "Never loot this" item (styles/dropbin.css). */
+const HIDDEN = "pd-no-loot";
+
+/**
+ * item-piles-renderPileItem (element, item), again on every change of the item: a marked item's row is hidden
+ * on every client. The GM's rows carry their item's uuid; with the party stash everybody's.
+ */
+function stampRow(element, item) {
+  element?.classList?.toggle(HIDDEN, isNoLootItem(item));
+  const stash = stashApi();
+  if (!(game.user.isGM || stash) || !element?.dataset || typeof item?.uuid !== "string") return;
+  stamp(element, item);
+  if (stash) addMore(element);
+}
+
+/** One context menu per loot window root (a re-render keeps the Svelte root). */
+let menus = new WeakSet();
+/** The GM's entries in it (noloot.mjs); set by install. */
+let gmEntries = () => [];
+
+function installMenu(app) {
+  const stash = !!stashApi();
+  if (!game.user.isGM && !stash) return false;
+  const root = htmlRoot(app?.element);
+  if (!root) return false;
+  if (menus.has(root)) return true;
+  const Menu = foundry.applications?.ux?.ContextMenu?.implementation ?? foundry.applications?.ux?.ContextMenu;
+  if (!Menu) return false;
+  const own = () => (game.user.isGM ? gmEntries() : []);
+  if (!stash) new Menu(root, STAMPED_ROW, own(), { jQuery: false, fixed: true });
+  else {
+    // right-click on the row, and a click on its Take… button: a menu each, core keeps state on the entries
+    for (const [selector, eventName] of [[STAMPED_ROW, "contextmenu"], [`.${MORE}`, "click"]]) {
+      const take = itemMenu(app, () => recipientFor(app));
+      new Menu(root, selector, [...take.entries, ...own()], { jQuery: false, fixed: true, eventName, onOpen: take.onOpen });
+    }
+  }
+  menus.add(root);
+  return true;
+}
+
+/* -------------------------------------------- */
+/*  Refresh, a drag, the window's hooks          */
+/* -------------------------------------------- */
+
 let queued = 0;
 function scheduleRefresh() {
   if ((!live.size && !hasStashButtons()) || queued) return;
@@ -150,14 +204,23 @@ function refuseDrag(data, onto) {
   if (game.user.isGM || data?.type !== "Item") return;
   const pile = itemOfUuid(data.uuid)?.parent;
   if (pile?.documentName !== "Actor" || pile === onto || !isValidItemPile(pile)) return;
-  const loot = LOOTED.includes(getActorFlagData(pile)?.type ?? "pile");
+  const loot = LOOTABLE_TYPES.has(getActorFlagData(pile)?.type ?? "pile");
   ui.notifications.warn(loot && stashApi() ? _loc("PENTARYN_DROPBIN.drag.stash") : _loc("PENTARYN_DROPBIN.drag.window"));
   return false;
 }
 
+let warned = false;
+/** Item Piles' window changed under us: say so once a page load. A window closed by now is no news. */
+function warnUnrecognised(app) {
+  if (warned || !app?.actor || !itemPilesApi() || !htmlRoot(app.element)?.isConnected || footerOf(app)) return;
+  warned = true;
+  console.warn(`${MODULE} | loot window not recognised: no "${SELECTORS.footer}" (Item Piles ${game.modules.get("item-piles")?.version}); no loot buttons`);
+}
+
 /** The Svelte footer may mount a frame after the render hook; retry briefly. */
 function installSoon(app, tries = 20) {
-  if (addButton(app) || tries <= 0) return;
+  if (addButton(app)) return;
+  if (tries <= 0) return warnUnrecognised(app);
   setTimeout(() => installSoon(app, tries - 1), 100);
 }
 
@@ -167,9 +230,10 @@ const isInventoryApp = app => app?.constructor?.name === "ItemPileInventoryApp"
 /** The legacy API object; `loot.install(app)` adds the button to one open window. */
 export const loot = { install: addButton, refreshAll, recipientFor };
 
-/** Registration order (golden/hooks.json): the two window hooks, then the refresh triggers (the stash's last), then the two vetoes. */
+/** Registration order (golden/hooks.json): the two window hooks, then the refresh triggers (the stash's last), the two vetoes, the row stamp, the item menu. */
 export function install(reg, ctx) {
   ctx.expose({ loot });
+  gmEntries = () => ctx.exposed.noLoot.menuEntries();
   reg.on("renderItemPileInventoryApp", app => installSoon(app), { label: "loot: render" });
   // Belt and braces: Item Piles' own hook fires as the window is built, before it is in the DOM.
   reg.on("item-piles-openInterface", app => { if (isInventoryApp(app)) setTimeout(() => installSoon(app), 0); },
@@ -181,12 +245,16 @@ export function install(reg, ctx) {
   reg.on("pentaryn-stash.changed", scheduleRefresh, { label: "loot: stash changed" });
   reg.on("dropActorSheetData", (actor, _sheet, data) => refuseDrag(data, actor), { label: "loot: drag onto a sheet" });
   reg.on("dnd5e.dropItemSheetData", (item, _sheet, data) => refuseDrag(data, item?.parent), { label: "loot: drag into a bag" });
+  reg.on("item-piles-renderPileItem", stampRow, { label: "loot: row stamp" });
+  reg.on("renderItemPileInventoryApp", app => { installMenu(app); }, { label: "loot: menu" });
 }
 
-/** Forget tracked buttons and a queued refresh. */
+/** Forget the tracked buttons, the windows that have a menu (its listener goes with their DOM), a queued refresh and the warning given. */
 export function uninstall() {
   live.clear();
+  menus = new WeakSet();
   forgetStashButtons();
   clearTimeout(queued);
   queued = 0;
+  warned = false;
 }

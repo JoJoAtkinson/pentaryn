@@ -1,7 +1,7 @@
 // core/pile.mjs and core/settle.mjs: a pile's rules, and what is left of a record.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { flagApplied, flagRecord, goesBefore, goesWhenEmpty, isEmptied, isNear, lastTaker, rawFlag, sharesAfter, squaresApart, stillToDo } from "../stash-core.mjs";
+import { FLAG_KEYS, flagApplied, flagRecord, goesBefore, goesWhenEmpty, isEmptied, isNear, lastTaker, rawFlag, sharesAfter, squaresApart, stashFlag, stillToDo } from "../stash-core.mjs";
 import { NOW, cut, shared } from "./fixtures/party.mjs";
 
 const at = (x, y, w = 1, h = 1) => ({ x: x * 100, y: y * 100, w: w * 100, h: h * 100 });
@@ -53,6 +53,12 @@ test("flag rows: there already, still to write, begun or not", () => {
   assert.equal(stillToDo(record, world({ 1: bare, 2: bare }), { start: true }).flags.length, 2);
   assert.deepEqual([stillToDo(record, world({ 1: item, 2: bare })).action, stillToDo(record, world({ 1: item, 2: bare })).flags.length], ["finish", 1]);
   assert.equal(stillToDo(record, world({ 1: item, 2: item })).action, "done");
+});
+
+test("the flag's keys: read, written and listed alike", () => {
+  const { stamp: _stamp, ...read } = stashFlag({});
+  assert.deepEqual(new Set(Object.keys(read)), new Set(FLAG_KEYS));
+  assert.deepEqual(new Set(Object.keys(rawFlag({ shared: true, since: NOW, group: "gear", purse: true, knownBy: ["a"] }))), new Set(FLAG_KEYS));
 });
 
 test("the older record first, then the id; the last one who took a thing whole", () => {

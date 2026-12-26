@@ -34,3 +34,27 @@ test("the two lock vetoes are one handler, registered with the same labels in th
     assert.equal(iface.fn(chest), undefined, "the GM is not refused");
   } finally { uninstall(); }
 });
+
+test("an unlinked chest is locked when its token or its actor says so", async () => {
+  const pile = locked => ip({ enabled: true, type: "container", locked });
+  const unlinked = (id, onToken, onActor) => {
+    const actor = makeActor(F, { id, name: "Chest", type: "npc", isToken: true, flags: pile(onActor) });
+    actor.token = { documentName: "Token", actor, flags: pile(onToken), object: null };
+    return actor;
+  };
+  const records = [], readies = [];
+  install({ on: (name, fn) => records.push({ name, fn }) }, { log: null, onReady: (fn, label) => readies.push({ fn, label }) });
+  try {
+    await readies.find(r => r.label === "locks").fn();
+    const vetoes = ["item-piles-preRenderInterface", "item-piles-preRenderActorSheet"].map(name => records.find(r => r.name === name).fn);
+    for (const [label, actor, want] of [
+      ["token only", unlinked("actorChest000002", true, false), false],
+      ["actor only", unlinked("actorChest000003", false, true), false],
+      ["neither", unlinked("actorChest000004", false, false), undefined],
+    ]) for (const veto of vetoes) {
+      F.become({ userId: PLAYER });
+      try { assert.equal(veto(actor), want, `${label}: a player`); } finally { F.become({ userId: GM }); }
+      assert.equal(veto(actor), undefined, `${label}: the GM`);
+    }
+  } finally { uninstall(); }
+});

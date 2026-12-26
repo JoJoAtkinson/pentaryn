@@ -12,7 +12,11 @@ import { MODULE } from "./loot-core.mjs";
 /** Where the JSON mirror goes (Data/assets/drop-bin/drop-log.json). */
 export const DIR = "assets/drop-bin";
 export const FILE = "drop-log.json";
-/** Two entries with the same key this close together are one event seen on two clients. */
+/**
+ * Two entries with the same key this close together are one event seen on two clients. Also the time in
+ * which a drop row replaces its delete row (dropReplacesTail) and for which a transfer or a gift is
+ * remembered (rememberTransfer, takeMoved, takeGift): shorter, and one drop leaves two rows.
+ */
 export const DEDUPE_MS = 2000;
 /** The JSON mirror is written this long after the last entry of a burst (export() writes at once). */
 export const MIRROR_DEBOUNCE_MS = 2000;
@@ -74,6 +78,19 @@ export function dropReplacesTail(log, entry, dedupeMs = DEDUPE_MS, sourceId = nu
     && tail.fromActorId === entry.fromActorId && entry.t - tail.t < dedupeMs);
 }
 
+/**
+ * The rows kept over a reload, `{entry, opts}`, without a delete whose drop is kept too: the log may hold
+ * that drop in its place already, and the delete would come back as a second loss.
+ */
+export function foldKept(rows) {
+  const out = [];
+  for (const row of rows) {
+    if (dropReplacesTail(out.map(r => r.entry), row.entry, DEDUPE_MS, row.opts?.sourceId)) out.pop();
+    out.push(row);
+  }
+  return out;
+}
+
 /** Most transfers kept (wave 3 item 1): far more than one burst of drops within `dedupeMs`. */
 export const TRANSFERS_KEPT = 32;
 
@@ -94,10 +111,10 @@ export function rememberTransfer(transfers, transfer, dedupeMs = DEDUPE_MS) {
  * new id. Only this actor's transfers younger than `dedupeMs` count (another actor's, such as a player
  * looting a corpse in between, are passed over); the newest is tried first, by `_id`, then by name,
  * type and quantity. A matched item is removed from its transfer, so it never matches a second drop.
- * `transfers` may be one transfer or a list. @returns {{ id, transfers }} — `id` null on no match.
+ * @returns {{ id, transfers }} — `id` null on no match.
  */
 export function takeMoved(transfers, { actorId, item, quantity, now, dedupeMs = DEDUPE_MS }) {
-  const list = Array.isArray(transfers) ? transfers : transfers ? [transfers] : [];
+  const list = transfers ?? [];
   const live = i => list[i] && list[i].actorId === actorId && now - list[i].t < dedupeMs;
   const tests = [m => !!item?._id && m._id === item._id,
     m => m.name === item?.name && m.type === item?.type && m.quantity === quantity];
@@ -115,19 +132,26 @@ export function takeMoved(transfers, { actorId, item, quantity, now, dedupeMs = 
   return { id: null, transfers: list };
 }
 
-/** takeMoved's id alone: the transfers are left as they are. */
-export function movedSourceId(transfers, query) {
-  return takeMoved(transfers, query).id;
+/**
+ * The accepted gift (`{actorId, itemId, t}`) this delete is the giver's end of, taken out of the list so
+ * it counts once: the receiver has the thing already. @returns {{ gift, gifts }}, `gift` null on no match.
+ */
+export function takeGift(gifts, { actorId, itemId, now, dedupeMs = DEDUPE_MS }) {
+  const gift = gifts.find(g => g.actorId === actorId && g.itemId === itemId && now - g.t < dedupeMs) ?? null;
+  return { gift, gifts: gift ? gifts.filter(g => g !== gift) : gifts };
 }
 
 /**
  * Append `entry` as number `counter + 1`, recognise it as a repeat of the tail, or (a drop finishing
  * the tail's delete, dropReplacesTail) put it in the tail's place under the tail's number. `sourceId`:
- * as dropReplacesTail. Never mutates its inputs. @returns {{ log, counter, n, duplicate }} — on a
- * duplicate the log and counter are the ones passed in and `n` is the tail's number.
+ * as dropReplacesTail. `kept`: a row kept over a reload; it may have been written after all, by that page
+ * or by another GM, and others after it, so the whole log is searched for it. Never mutates its inputs.
+ * @returns {{ log, counter, n, duplicate }} — on a duplicate the log and counter are the ones passed in
+ * and `n` is the number of the row that is there.
  */
-export function appendEntry(log, counter, entry, dedupeMs = DEDUPE_MS, { sourceId } = {}) {
-  const tail = duplicateOfTail(log, entry, dedupeMs);
+export function appendEntry(log, counter, entry, dedupeMs = DEDUPE_MS, { sourceId, kept } = {}) {
+  const tail = kept ? log.find(e => dedupeKey(e) === dedupeKey(entry) && Math.abs(entry.t - e.t) < dedupeMs)
+    : duplicateOfTail(log, entry, dedupeMs);
   if (tail) return { log, counter, n: tail.n, duplicate: true };
   if (dropReplacesTail(log, entry, dedupeMs, sourceId)) {
     const n = log[log.length - 1].n;
@@ -139,7 +163,8 @@ export function appendEntry(log, counter, entry, dedupeMs = DEDUPE_MS, { sourceI
 
 /**
  * One ledger entry (key order is the stored shape; golden/ledger-entry.json pins it). `item` is the
- * item's complete source object, so a restore is faithful after the pile, actor or scene is gone.
+ * item's complete source object, so a restore is faithful after the pile, actor or scene is gone. It is
+ * that one document: a container's contents are rows of their own.
  * `t` and `iso` come from the same `now`.
  */
 export function makeEntry(reason, { actor, item, quantity, user, scene, now }) {
@@ -191,6 +216,37 @@ export function resolvePile(target, fromUuid) {
   return { doc: find(target.tokenUuid) ?? find(target.actorUuid), uuid };
 }
 
+/**
+ * A copy this close to the loss is the thing itself, handed over. The same rule as HANDED_MS in
+ * pentaryn-stash/notices.mjs: change both.
+ */
+export const HANDED_MS = 10000;
+
+/**
+ * Where the thing of `entry` still, or again, is, as `{actor, item}`; null when nowhere, so a restore
+ * doubles nothing. In this order: in its pile; restored from this row before, wherever it went; a delete
+ * that never went through, or was undone; under its old id on somebody who got it since (Item Piles keeps
+ * the id; the rest of a stack keeps it too, but is older than the loss); the same name and type, made at
+ * that moment (dnd5e's sheet drag gives a new id). `pile` is the pile's actor, or null.
+ */
+export function stillThere(entry, { actors, target, pile }) {
+  const everyone = [...new Set([target, ...actors])];
+  const find = (who, test) => {
+    for (const actor of who) {
+      const item = [...(actor?.items ?? [])].find(test);
+      if (item) return { actor, item };
+    }
+    return null;
+  };
+  const sameId = i => !!entry.item._id && i.id === entry.item._id;
+  const since = i => (i._stats?.createdTime ?? 0) - entry.t;
+  return find([pile], sameId)
+    ?? find([pile, ...everyone], i => i.flags?.[MODULE]?.restored === entry.n)
+    ?? (entry.reason === "delete" ? find(everyone.filter(a => a === target || a.id === entry.fromActorId), sameId) : null)
+    ?? find(everyone, i => sameId(i) && since(i) >= -HANDED_MS)
+    ?? find(everyone, i => i.name === entry.item.name && i.type === entry.item.type && Math.abs(since(i)) < HANDED_MS);
+}
+
 /** Item Piles passes one delta or an array of them. */
 export const normaliseDeltas = itemDeltas => (Array.isArray(itemDeltas) ? itemDeltas : [itemDeltas].filter(Boolean));
 
@@ -213,21 +269,25 @@ export const searchLog = (log, text) => {
 };
 
 /**
- * Whether a `preDeleteItem` is a loss to record: this client's own delete, off an Actor of the
- * character type (Item Piles' ACTOR_CLASS_TYPE) that is not itself a pile, not one of our own
- * restores, and not a party stash move (0.5.0): that item is on another sheet, and restoring it here
- * would double it.
+ * Whether what leaves this actor is recorded: not when it is marked as a test character. Its own flags
+ * say it, with no walk to a root actor: an unlinked token's actor includes the world actor's flags, and
+ * dnd5e copies the original's onto a transformed form.
  */
-export function shouldCaptureDelete({ userId, selfId, actor, characterType, isPile, options }) {
+export const keepsLedger = actor => actor?.flags?.[MODULE]?.noLedger !== true;
+
+/**
+ * Whether a `preDeleteItem` is a loss to record: this client's own delete of a physical item, off an Actor of the
+ * character type (Item Piles' ACTOR_CLASS_TYPE) that is not itself a pile, and not a party stash move
+ * (0.5.0): that item is on another sheet, and restoring it here would double it.
+ */
+export function shouldCaptureDelete({ userId, selfId, actor, characterType, isPile, options, item }) {
   if (userId !== selfId) return false;                 // one client records, not all
   if (!actor || actor.documentName !== "Actor") return false;
   if (actor.type !== characterType) return false;     // characters only
   if (isPile?.(actor)) return false;                   // piles are not losses
-  // Never true in practice (items-journal-27): restore() tags its CREATE with {restoring: true}, and a
-  // create never reaches preDeleteItem. Kept as the documented tag on our own restores (no consumer).
-  if (options?.[MODULE]?.restoring) return false;
+  if (!keepsLedger(actor)) return false;
   if (options?.[STASH_OPTION]) return false;
-  return true;
+  return item?.system?.quantity !== undefined;         // goods: dnd5e gives a spell, feat or class no quantity
 }
 
 /**

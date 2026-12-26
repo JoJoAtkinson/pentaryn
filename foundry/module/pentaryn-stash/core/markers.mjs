@@ -4,12 +4,13 @@
  * When a D&D Beyond item, or part of a stack, leaves its character, a marker stays on that character:
  *
  *   actor.flags["pentaryn-stash"].markers = {
- *     "<ddb id>": { id: "<ddb id>", definitionId: "<id>"|null, name: "Rope", type: "consumable", item: "<old item id>", at: 1790000000000,
+ *     "<ddb id>": { id: "<ddb id>", definitionId: "<id>"|null, name: "Rope", type: "consumable", item: "<item id>", at: 1790000000000,
  *                   away: 3, part: true }
  *   }
  *
  * `away`: how many are with somebody else. `part`: the rest is, or was, still here, frozen. While it is,
  * no sync refills it and the marker waits; once it is used up a sync would bring the whole stack back.
+ * `item`: what stayed of the row, else the one that left, or the one its pieces came back as.
  *
  * The key and `id` are ddb-importer's `flags.ddbimporter.id` (the character's inventory row), as a
  * string. After a sync has put a fresh copy back, the importer's correction pass deletes the copies
@@ -31,9 +32,9 @@ export function markerFor(item, now, { gone = item.quantity, part = false, befor
     away: gone + (before?.part ? before.away ?? 0 : 0), ...(part ? { part: true } : {}) };
 }
 
-/** The marker after `n` pieces came back; null when that is all of them. */
-export function markerBack(marker, n) {
-  return marker.away > n ? { ...marker, away: marker.away - n, part: true } : null;
+/** The marker after `n` pieces came back as `item`; null when that is all of them. */
+export function markerBack(marker, n, item = marker.item) {
+  return marker.away > n ? { ...marker, item, away: marker.away - n, part: true } : null;
 }
 
 /** The markers flag as a clean list; anything malformed is skipped. */
@@ -50,6 +51,18 @@ export function matchesMarker(item, marker) {
   if (item.ddb.id !== marker.id) return false;
   return !item.ddb.definitionId || !marker.definitionId || item.ddb.definitionId === marker.definitionId;
 }
+
+/** Is a frozen item of the marker's row here: given back, or the rest of a stack? */
+const isBack = (marker, items) => items.some(i => i.frozen && i.ddb?.id === marker.id && !i.ddb.action);
+
+/** The copies a sync put back for one marker; none while what is here may be the character's own. */
+function copiesOf(marker, items) {
+  if (isBack(marker, items) || (marker.part && items.some(i => i.id === marker.item))) return [];
+  return items.filter(i => matchesMarker(i, marker));
+}
+
+/** Ids of every copy waiting to be removed. Frozen, it would pass for a thing given back, and stay for good. @param {object[]} markers  markerList's */
+export const syncCopies = (markers, items) => new Set(markers.flatMap(m => copiesOf(m, items).map(i => i.id)));
 
 /**
  * Every id D&D Beyond lists for a character, from the `ddbCharacter` a finished sync hands over
@@ -72,18 +85,16 @@ export function inventoryIds(ddbCharacter) {
  * @returns {{ remove: { item: string, marker: string, name: string }[], clear: { marker: string, why: "gone"|"back" }[] }}
  *   remove: item ids to delete; clear: marker keys to delete. "back": a frozen item with that id is
  *   on the character again, so it was given back. For a `part` marker it is the rest of the stack (as is
- *   the old item itself, if somebody unfroze it): nothing goes, and the marker stays.
+ *   `marker.item` itself, if somebody unfroze it): nothing goes, and the marker stays.
  */
 export function planMarkers(flag, items, inventory = null) {
   const remove = [], clear = [];
   for (const marker of markerList(flag)) {
-    const back = items.some(i => i.frozen && i.ddb?.id === marker.id && !i.ddb.action);
-    if (back && !marker.part) {
+    if (!marker.part && isBack(marker, items)) {
       clear.push({ marker: marker.id, why: "back" });
       continue;
     }
-    const rest = marker.part && (back || items.some(i => i.id === marker.item));
-    if (!rest) for (const i of items) if (matchesMarker(i, marker)) remove.push({ item: i.id, marker: marker.id, name: i.name });
+    for (const i of copiesOf(marker, items)) remove.push({ item: i.id, marker: marker.id, name: i.name });
     if (inventory && !inventory.includes(marker.id)) clear.push({ marker: marker.id, why: "gone" });
   }
   return { remove, clear };

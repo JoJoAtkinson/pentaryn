@@ -2,7 +2,7 @@
   "id": "pentaryn-stash",
   "title": "Pentaryn Stash",
   "description": "The shared party stash: a shared item stays on whoever carries it, anyone in connected line of sight can see it and take it over, and loot is shared out by weight. Exposes game.pentaryn.stash.",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "compatibility": {
     "minimum": "14",
     "verified": "14.371"
@@ -38,6 +38,11 @@
         "id": "ddb-importer",
         "type": "module",
         "reason": "Shared items are frozen against its D&D Beyond syncs, and items given away leave a marker so a sync's copy is removed."
+      },
+      {
+        "id": "pentaryn-importer",
+        "type": "module",
+        "reason": "Removes the copy a D&D Beyond sync puts back of an item given away."
       }
     ]
   },

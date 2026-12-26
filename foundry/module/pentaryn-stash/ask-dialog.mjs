@@ -1,7 +1,7 @@
 /**
  * Pentaryn Stash — UI: the four small questions the window asks (DialogV2). Each resolves to the
- * answer, or null when the dialog is dismissed. Every sentence comes in localised from the caller;
- * anything that came from a document is escaped here. `onOpen(show)`: called once it is drawn; `show()` brings
+ * answer, or null when the dialog is dismissed (askConfirm: false). Sentences come in localised from the
+ * caller, but for OK, "How many of …?" and the guess option; anything that came from a document is escaped here. `onOpen(show)`: called once it is drawn; `show()` brings
  * it back in front.
  *
  * A number that cannot be is answered in the dialog, by the browser's own words at the box: DialogV2 takes a

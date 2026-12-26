@@ -10,7 +10,7 @@
  *   follow.mjs             a pinned player ignores activation (Scene#_onActivate patch); the safety net,
  *                          the level gap-filler and the dropped-pull replay (core's own pull moves them)
  *   sheet.mjs              "Pinned to {player}" on the actor sheet
- *   canvas-menu.mjs        the GM right-click canvas menu (menu-ui.mjs builds its DOM)
+ *   canvas-menu.mjs        the right-click canvas menu: the GM's, and a player's Move party here (menu-ui.mjs builds its DOM)
  *   switch.mjs             switching pinning on audits the pins and pulls the online pinned players
  *   watch.mjs              GM toasts when a pinned character has no token left, or a second one; the
  *                          active GM pulls the player when it is placed again (0 → 1 token)

@@ -1,5 +1,5 @@
 """Shared analysis helpers for the station checks (pure functions over an Obs). Lengths: sq = squares of 100 px."""
-import math, json
+import math, json, re
 import numpy as np
 from h import ST, G
 from an import seg_pt_dist, polyline_len
@@ -246,3 +246,18 @@ def core_measure(t, name, origin=None):
 let core=null; try{ core=tk.object.measureMovementPath(w).cost; }catch(e){ try{ core=tk.measureMovementPath(w).cost; }catch(e2){} }
 return JSON.stringify({core, charged:h.reduce((s,e)=>s+(e.cost??0),0), n:h.length})""" % (json.dumps(name), json.dumps(list(origin) if origin else None)))
     return r
+
+
+SNAP_SQ = 3.0
+
+
+def refused_or_snapped(o, leader, drop, members, inside, words=r"no route|can.?t|cannot|no way|blocked|shut|closed|locked|narrow|fit"):
+    """pentaryn-movement 0.12 (plan movement-party-2026-12 §4.1 Snap, vault matrix V10's criterion): a drop no way
+    reaches either says so (a notice; nobody ends inside the unreachable place) or snaps: the leader rests within 3
+    squares of the click on a spot a way reaches (never inside the unreachable place; no shut door or wall crossed is
+    the guards' own check). `inside(centre)`: is a final centre in the unreachable place? Returns verdict conditions."""
+    ns = o.notice_texts(); told = any(re.search(words, x, re.I) for x in ns)
+    e = leader_err(o, leader, drop); there = [n for n in members if inside(o.c1(n))]
+    snapped = not told and o.moved_doc(leader) and e <= SNAP_SQ + 0.05
+    return [("a notice says there is no route, or the leader snapped within 3 sq of the drop", told or snapped, f"notices {ns[:3]}; leader {e:.2f} sq off"),
+            ("nobody ended inside the unreachable place", not there, f"inside: {there}")]

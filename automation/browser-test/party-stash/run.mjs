@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { CASES } from "./case-kit.mjs";
 import "./cases.mjs";
 import "./cases-findings.mjs";
+import "./cases-review.mjs";
 import { CELLAR, HERE, LAYOUT, KEYS, Gm, Player, connectBrowser, docsOn, sleep, waitFor } from "./lib.mjs";
 
 const argv = process.argv.slice(2);
@@ -190,6 +191,12 @@ async function attempt(c) {
 }
 
 let exit = 1;
+// Cut off (a timeout, Ctrl-C): close our own pages, so no test player stays connected. The documents stay for teardown.js.
+for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, async () => {
+  await Promise.race([Promise.all([...Object.values(players), gm].map(p => p.close())), new Promise(r => setTimeout(r, 5000))]);
+  process.exit(130);
+});
+
 try {
   waitUp();
   await preflight();

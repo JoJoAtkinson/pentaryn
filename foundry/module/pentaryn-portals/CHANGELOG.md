@@ -1,5 +1,33 @@
 # Changelog — pentaryn-portals
 
+## 0.9.1 — 2026-12-26 (the movement review)
+
+Needs a Foundry restart (`module.json` version). CONTRACT stays `pentaryn-portals/api@1`.
+
+- **[declared] Followers come along inside one map.** When a PC takes a teleport, or stairs to another level, of its own map,
+  the active GM's page puts whoever followed it beside it (new hook `moveToken`). Not in a started fight on that map, not
+  for an undo, and only with a pentaryn-movement that has `followersOf`.
+- **[declared] A hero who follows another hero to the next map takes his own player's view along** (portal hop, `teleportToken`,
+  so pins' Teleport and Gather). `pulled` in `teleportToken`'s answer names that player too, and `pentaryn-portals.prePull` is
+  asked for each such hero.
+- Outside a fight only pentaryn-movement decides whether an arrival steps aside, so he no longer moves twice. During a fight
+  on that map, for a PC already in an encounter, on a map without squares, with *Movement help for the table* off, or without
+  that module, `spreadArrivals` works as before.
+- A landing place no longer avoids the square of a hidden creature, which gave it away.
+
+## 0.9.0 — 2026-12-24 (followers, `context/plans/movement-feature-map-2026-12.md`)
+
+Needs a Foundry restart (`module.json` version). CONTRACT stays `pentaryn-portals/api@1`.
+
+- **[declared] Who comes along is who follows.** With pentaryn-movement 0.13 on, a portal hop, Teleport party and
+  `teleportToken` (so pins' Teleport and Gather) take exactly the tokens that follow the one that moves (`linked` asks its
+  `followersOf`), another PC told to follow included. A pet nobody told to follow, a summon told to stop, a hidden one and
+  one on another floor stay. Without that module the owner rules of 0.8.0 hold.
+
+- **[declared] No grid outside a fight.** Where a token lands (Teleport party, `teleportToken`, so pins' Teleport and Gather,
+  and the followers of a portal hop) is not snapped when pentaryn-movement's `loose(scene, tokens)` says so: the first is
+  exactly at the point, the rest beside him. In a fight, for who is in an encounter, and without that module: on the grid.
+
 ## 0.8.0 — 2026-10-17 (pins gather, `context/plans/pin-2026-10-gather.md` §11, Joe's answer Q1)
 
 Needs a Foundry restart (`module.json` version). Behaviour change, no published-shape change:

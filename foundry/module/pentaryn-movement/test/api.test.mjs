@@ -8,12 +8,18 @@ import * as coreModule from "../movement-core.mjs";
 import { MODULE, VERSION } from "../movement-core.mjs";
 import { MANIFEST } from "../api-manifest.mjs";
 import { SETTINGS } from "../settings.mjs";
+import { buildApiFor } from "../api.mjs";
 import { buildApi, surfaceOf } from "../lib/api.mjs";
 import { patches } from "../lib/patch.mjs";
 
 mock.timers.enable({ apis: ["setTimeout"] });
 
 const F = await movementWorld();
+// The core classes selftest() looks into, which the stub has not.
+CONFIG.Token.documentClass = class { _constrainTestPoints() {} };
+CONFIG.Canvas.polygonBackends = { move: class { _testEdgeInclusion() {} } };
+Object.assign(CONFIG.Token.objectClass.prototype, { _getVisionBlindedStates() {}, _getVisionSourceData() {} });
+(foundry.data ??= {}).regionBehaviors = { RegionBehaviorType: class { _getTerrainEffects() {} } };
 await import("../movement.mjs");
 F.fire("init");
 F.fire("setup");
@@ -36,14 +42,32 @@ test("every described method is a function on the API; core is published unliste
   const at = path => path.split(".").reduce((o, k) => o?.[k], api);
   for (const m of api.describe().methods) assert.equal(typeof at(m.path), "function", m.path);
   assert.deepEqual(api.describe().methods.map(m => m.path),
-    ["status", "ghostFor", "combatActive", "setGhost", "setPolicy", "pinsUnderTokens", "inspect", "pathfind.status", "pathfind.route",
-      "planGroup", "stop", "telemetry", "reportTelemetry", "fileWrongMove", "selftest"]);
+    ["status", "ghostFor", "combatActive", "setGhost", "setPolicy", "pinsUnderTokens", "inspect", "stop", "leaderOf", "followersOf", "loose", "follow", "fileWrongMove", "command", "plan", "moveMenu", "keepsSelection", "answer", "setMode", "selftest"]);
   assert.ok(Object.isFrozen(api.core));
   assert.equal(api.core.MODULE, MODULE);
 });
 
 test("drift fails at build: a manifest row without an implementation", () => {
   assert.throws(() => buildApi(MANIFEST, {}), /has no implementation/);
+});
+
+test("drift fails at build: an accessor no feature exposes", () => {
+  const names = ["status", "ghostFor", "combatActive", "walkStop", "fileWrongMove", "command", "plan", "moveMenu", "keepsSelection", "answer", "setMode"];
+  for (const gone of names) {
+    const exposed = Object.fromEntries(names.filter(n => n !== gone).map(n => [n, () => {}]));
+    assert.throws(() => buildApiFor({ exposed }), new RegExp(`"${gone === "walkStop" ? "stop" : gone}" has no implementation`));
+  }
+});
+
+test("command() takes only its first argument from outside", () => {
+  let got = null;
+  const f = () => {}, exposed = { status: f, ghostFor: f, combatActive: f, walkStop: f, fileWrongMove: f, plan: f, moveMenu: f, keepsSelection: f, answer: f, setMode: f, command: (...args) => { got = args; } };
+  buildApiFor({ exposed }).command({ how: "here" }, "made up");
+  assert.deepEqual(got, [{ how: "here" }]);
+});
+
+test("a bad ref: stop() and follow() answer with a refusal, they do not throw", async () => {
+  for (const out of [api.stop("nobody"), await api.follow("nobody", null)]) assert.deepEqual([out.ok, out.code], [false, "NOT_FOUND"]);
 });
 
 test("describe() equals golden/describe.json (version, kit, published and patch routes excluded)", () => {
@@ -56,9 +80,9 @@ test("surface equals golden/surface.json (core.* is the pure module: checked aga
   assert.deepEqual(Object.keys(api.core).sort(), Object.keys(coreModule).sort());
 });
 
-test("every patch record names an adjustments row; eight patches (0.3.0: findMovementPath; 0.4.0: the drop and the click; 0.4.4: stopAnimation; 0.4.8: CanvasAnimation.animate)", () => {
+test("every patch record names an adjustments row; fourteen patches", () => {
   const listed = api.describe().patches;
-  assert.equal(listed.length, 8);
+  assert.equal(listed.length, 14);
   for (const p of listed) assert.ok(p.adjustments?.startsWith("movement-"), p.label);
 });
 
@@ -66,13 +90,26 @@ test("described settings are exactly the SETTINGS table; settings() snapshots th
   assert.deepEqual(api.describe().settings.map(s => s.key), SETTINGS.map(r => r.key));
   assert.deepEqual(api.settings(), {
     ghostPolicy: "exploration", ghostPolicyLast: "exploration", ghost: false, ownedOnTop: true,
-    pathfinding: "everyone", pathfindMine: true, groupDrags: true, assist: true, deadTerrain: "free",
+    pathfinding: "everyone", assist: true, partyMoves: "everyone", restCircle: 70,
   });
 });
 
 test("selftest passes on a healthy load", () => {
   const out = api.selftest();
   assert.equal(out.ok, true, JSON.stringify(out.checks));
+  const names = out.checks.filter(c => c.label.endsWith(" wrapped")).map(c => c.label.slice(0, -" wrapped".length));
+  // (The sort patch is there only once a canvas is drawn.)
+  for (const { label } of api.describe().patches) if (!label.startsWith("TokenLayer.objects#sortChildren")) assert.ok(names.some(n => label.startsWith(n)), `${label} is checked`);
+});
+
+test("selftest names a core method that is gone, though we only call it", () => {
+  const proto = CONFIG.Token.documentClass.prototype, was = proto._constrainTestPoints;
+  delete proto._constrainTestPoints;
+  try {
+    const out = api.selftest();
+    assert.equal(out.ok, false);
+    assert.deepEqual(out.checks.filter(c => !c.ok).map(c => c.label), ["TokenDocument#_constrainTestPoints exists"]);
+  } finally { proto._constrainTestPoints = was; }
 });
 
 test("rob-4: 'settings readable' fails, naming the keys, when a row is unregistered or unreadable", () => {
@@ -121,7 +158,7 @@ test("uninstall() leaves no hook and no patch behind; a hot re-import re-wires a
   const again = game.modules.get(MODULE).api;
   assert.notEqual(again, api);
   assert.equal(game.pentaryn.movement, again);
-  assert.deepEqual([...new Set(again.describe().hooks.map(h => h.name))], names.filter(n => n !== "setup" && n !== "ready"), "late: patched at once, no setup or ready hook (a reload's waves are resumed at once)");
+  assert.deepEqual([...new Set(again.describe().hooks.map(h => h.name))], names.filter(n => n !== "setup" && n !== "ready"), "late: patched at once, no setup or ready hook");
   assert.equal(CONFIG.Token.objectClass.prototype._getDragConstrainOptions.__pentarynMovement, true);
   assert.equal(again.selftest().ok, true, JSON.stringify(again.selftest().checks));
   mock.timers.tick(60);

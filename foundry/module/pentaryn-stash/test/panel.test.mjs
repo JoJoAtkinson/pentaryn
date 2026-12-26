@@ -2,8 +2,9 @@
 // the load strip, the bar, the crossed-out eye, the groups, search, bags, the purse and History.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readJSON } from "./kit/harness.mjs";
 import {
-  buildView, coinText, historyModel, innerState, listModel, loadModel, purseState, rowState, stripOrder, tellText,
+  HISTORY_KINDS, buildView, coinText, historyModel, innerState, listModel, loadModel, purseState, rowState, stripOrder, tellText,
 } from "../stash-core.mjs";
 import { CORRIDOR, IDS, NOW, cut, member, party, shared, token, wall } from "./fixtures/party.mjs";
 
@@ -11,8 +12,8 @@ const { bram, dell, mira, sol } = IDS;
 const DOOR = [...CORRIDOR, wall(4, 3, 5, 3, { door: 1 })];   // shuts Dell off from Mira (and so Sol)
 
 /** A view as the API gives it: the two sentence fields stubbed, group titles added. */
-function see(key, cutNow = party()) {
-  const sender = key ? { id: IDS[`u${key[0].toUpperCase()}${key.slice(1)}`], isGM: false } : { id: IDS.gm, isGM: true };
+function see(key, cutNow = party(), asGM = false) {
+  const sender = key && !asGM ? { id: IDS[`u${key[0].toUpperCase()}${key.slice(1)}`], isGM: false } : { id: IDS.gm, isGM: true };
   const v = buildView(cutNow, { viewer: key ? IDS[key] : null, sender, now: NOW, newDays: 9 });
   return {
     ...v,
@@ -63,10 +64,15 @@ test("six groups in the fixed order, empty ones left out; alphabetical inside", 
   assert.equal(m.sections[0].rows[0].code, null, "the code is in the found name already");
 });
 
-test("by carrier: party order, each header with its load, an over one marked, a far one greyed", () => {
+test("by carrier: party order, each header with the load of those in reach (a GM: everybody's), an over one marked, a far one greyed", () => {
   const m = listModel(see("sol", party({ walls: DOOR })), { by: "carrier" });
   assert.deepEqual(m.sections.map(s => [s.title, s.drop, s.out, s.over]), [["Bram", bram, true, false], ["Dell", dell, true, false], ["Mira", mira, false, true], ["Sol", sol, false, false]]);
-  assert.deepEqual(m.sections[0].load, { key: "PENTARYN_STASH.Window.Carrying", data: { carried: "141", limit: "270" } });
+  assert.deepEqual(m.sections.map(s => s.load?.data.carried ?? null), [null, null, "130", "50"], "the strip does not tell Bram's pounds either");
+  const mine = listModel(see("bram", party({ walls: DOOR })), { by: "carrier" });
+  assert.deepEqual(mine.sections[0].load, { key: "PENTARYN_STASH.Window.Carrying", data: { carried: "141", limit: "270" } });
+  assert.deepEqual(mine.sections.map(s => [s.title, s.load !== null, s.over]), [["Bram", true, false], ["Dell", true, false], ["Mira", false, false]], "nor that she is over");
+  const all = listModel(see(null, party({ walls: DOOR })), { by: "carrier" });
+  assert.deepEqual(all.sections.map(s => [s.load !== null, s.over]), [[true, false], [true, false], [true, true], [true, false]]);
 });
 
 test("search: across name, carrier and what is in a bag (which opens); nothing found is said by the counts", () => {
@@ -98,9 +104,21 @@ test("the party purse: yours always, another's only in reach and out of a fight,
   const v = see("bram");
   const purse = row(v, "Party Purse");
   assert.equal(purseState(purse, v), "ok");
-  assert.equal(purseState({ ...purse, inReach: false }, v), "off");
-  assert.equal(purseState(purse, { ...v, inCombat: true }), "off");
-  assert.equal(purseState({ ...purse, mine: true }, { ...v, inCombat: true }), "ok");
+  const state = (key, change, over = {}, gm = false) => {
+    const w = party(over);
+    w.members = w.members.map(m => ({ ...m, ...change(m) }));
+    const seen = see(key, w, gm);
+    return purseState(row(seen, "Party Purse"), seen);
+  };
+  const fights = id => m => ({ inCombat: m.id === id });
+  assert.equal(state("bram", () => ({}), { walls: DOOR }), "off");
+  assert.equal(state("bram", () => ({}), { walls: DOOR }, true), "off", "out of reach, for a GM looking as Bram too");
+  assert.equal(state("bram", fights(bram)), "off");
+  assert.equal(state("bram", fights(bram), {}, true), "ok", "a GM looking as Bram is held by no fight");
+  assert.equal(state("mira", fights(mira)), "ok", "your own");
+  const worn = m => ({ ...fights(mira)(m), items: m.items.map(i => (i.name === "Party Purse" ? { ...i, equipped: true } : i)) });
+  assert.equal(state("bram", worn), "off", "equipped, and its carrier in a fight");
+  assert.equal(purseState({ ...purse, purse: { ...purse.purse, ok: false } }, v), "off", "somebody else's character looked at");
   assert.equal(purseState(row(v, "Rope"), v), null);
   assert.equal(purseState(purse, { ...v, viewer: null }), null);
   assert.equal(coinText({ sp: 3, gp: 12, cp: 0 }), "12 gp, 3 sp");
@@ -168,4 +186,14 @@ test("History lines: who did what, coins, the fund both ways, a long list cut sh
   const long = line("shared", { items: Array.from({ length: 8 }, (_x, i) => ({ name: `Thing ${i}`, quantity: i + 1 })) });
   assert.deepEqual([long.items.length, long.more, long.items[1]], [5, 3, "Thing 1 ×2"]);
   assert.deepEqual(historyModel([{ id: "x", kind: "nonsense" }], nameOf), []);
+});
+
+test("every kind of History event has a sentence, done by a player or by a GM", () => {
+  const { History } = readJSON(new URL("../lang/en.json", import.meta.url)).PENTARYN_STASH;
+  for (const kind of HISTORY_KINDS) {
+    for (const e of [{ by: "a", from: "b", to: [] }, { by: null, from: null, to: ["a"] }]) {
+      const [line] = historyModel([{ id: "x", at: NOW, kind, items: [], coins: { gp: 1 }, ...e }], id => id ?? "The GM");
+      assert.ok(History[line?.key.split(".").at(-1)], kind);
+    }
+  }
 });

@@ -37,6 +37,7 @@ At the end the runner runs `teardown.js`, which removes everything except the "Z
 | `lib.mjs` | CDP, one context per user, real mouse and keys, window and document readers |
 | `cases.mjs` | the cases of the plan, L1 to L16 |
 | `cases-findings.mjs` | L17 to L22: double presses, wrong numbers, a drag onto a sheet, icons on an unpinned sheet, what the windows look like (measured, both themes), lost races; L23: the faces of those one has met; L24: the GM's window |
+| `cases-review.mjs` | The loot review of 2026-12-26: L25 an emptied chest with a *Never loot this* item; L26 lids and locks; L27 the GM's connection cut in the middle of *Share the load*; L28 a `noLedger` character stays out of the lost-item log; L29 the dead, linked and unlinked, looted and healed; L30 a Party Purse in a shared bag. `pentaryn-movement` with real mouse drags on the same map: L31 round the corner and a shut door; L32 a click stops a walk; L33 the party comes along |
 | `case-kit.mjs` | what the case files share, and the list of cases |
 | `run.mjs` | preflight, run-one and run-all, screenshots, JSON, teardown |
 | `geometry-check.mjs` | offline: the corridor's sight premises, by the module's own reach core |

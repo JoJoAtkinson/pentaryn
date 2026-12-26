@@ -16,10 +16,10 @@ arrive("S06.c", "dropFunnel", "funnel down to 0.3: passes", expect010=True)
 arrive("S06.e", "dropHairpin", "hairpin whose lanes share squares: the long way round, no jumping the wall", expect010=True)
 arrive("S06.f", "dropField", "a field of off-grid pillars: arrives")
 
-@check("S06.d", S, "slit 0.2 wide: refused with a notice, nobody through", path="state", kind="HARD")
+@check("S06.d", S, "slit 0.2 wide: nobody through it; refused with a notice, or the drop snaps within 3 sq to a spot a way reaches (0.12)", path="state", kind="HARD")
 def d(t):
-    o = t.drag(HS, L, pt(S, "dropSlit")); ns = o.notice_texts(); e = leader_err(o, L, pt(S, "dropSlit"))
-    return t.verdict(o, [("a notice says it cannot", any(re.search(r"no route|can.?t|cannot|no way|narrow|fit", x, re.I) for x in ns), f"{ns[:3]}"), ("the leader is not at the drop", e > 1.0, f"{e:.2f} sq off")], guards=dict(account=False, notices_ok=(r".",)))
+    o = t.drag(HS, L, pt(S, "dropSlit")); e = leader_err(o, L, pt(S, "dropSlit"))
+    return t.verdict(o, refused_or_snapped(o, L, pt(S, "dropSlit"), HS, lambda c: d_sq(c, pt(S, "dropSlit")) <= 1.0) + [("the leader is not at the drop", e > 1.0, f"{e:.2f} sq off")], guards=dict(account=False, notices_ok=(r".",)))
 
 @check("S06.g", S, "hairpin: the route is the long way (at least twice the straight distance)", path="state", kind="HARD", expect010=True)
 def g(t):

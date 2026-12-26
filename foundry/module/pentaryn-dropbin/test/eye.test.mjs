@@ -33,6 +33,20 @@ test("a resized corpse token redraws its disc once; repaints at the same size do
   assert.deepEqual([token.pdLootEye.children[1].width, token.pdLootEye.position.x], [80, 160]);
 });
 
+test("BODY4: a stack of 0 leaves no eye on a body; one thing or one coin does", async () => {
+  const eye = (quantity, currency = {}) => {
+    const actor = makeActor(F, { id: "actorArcher00001", name: "Archer", type: "npc", system: { currency } },
+      { items: [{ id: "itemArrows000001", name: "Arrows", type: "consumable", system: { quantity } }] });
+    const doc = { name: "Archer", actor, flags: { [MOD]: { corpse: true } }, isSecret: false, getSize: () => ({ width: 100, height: 100 }) };
+    const token = { document: doc, destroyed: false, effects: { zIndex: 1 }, addChild(c) { c.parent = this; return c; } };
+    F.piles.add(doc);
+    corpses.paintEye(token);
+    F.game.actors.delete(actor.id);
+    return !!token.pdLootEye?.visible;
+  };
+  assert.deepEqual([eye(0), eye(1), eye(undefined), eye(0, { gp: 0 }), eye(0, { gp: 3 })], [false, true, true, false, true]);
+});
+
 test("not the active GM: effect and hp hooks schedule no timer and never sync", async () => {
   const realSetTimeout = globalThis.setTimeout;
   let timers = 0;

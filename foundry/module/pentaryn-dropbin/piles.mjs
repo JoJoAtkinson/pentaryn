@@ -72,6 +72,9 @@ export const dropHook = () => itempiles()?.hooks?.ITEM?.DROP;
  */
 export const preTransferHook = () => itempiles()?.hooks?.ITEM?.PRE_TRANSFER;
 
+/** The hook Item Piles calls on the giver's client when a gift ("Give to character") goes over, or undefined. */
+export const giveHook = () => itempiles()?.hooks?.ITEM?.GIVE;
+
 /** The world's `item-piles.itemFilters` rows as Item Piles reads them (its ITEM_FILTERS), or undefined. */
 export const itemFilters = () => api()?.ITEM_FILTERS;
 
@@ -81,8 +84,14 @@ export const actorClassType = () => api()?.ACTOR_CLASS_TYPE;
 /** Item Piles' own pile test (its defaults applied); false without Item Piles. */
 export const isValidItemPile = doc => !!api()?.isValidItemPile?.(doc);
 
-/** Whether a pile has nothing left Item Piles would show; false without Item Piles. */
-export const isItemPileEmpty = doc => !!api()?.isItemPileEmpty?.(doc);
+/**
+ * Whether a pile (the caller has asked that) has nothing left anybody could take; false without Item Piles.
+ * Not Item Piles' own test, to which a stack of 0 is a thing. TWIN: isEmptied in pentaryn-stash/core/pile.mjs.
+ */
+export function isItemPileEmpty(doc) {
+  const ip = api(), actor = doc.actor ?? doc;
+  return !!ip && !ip.getActorItems(actor).some(i => (i.system?.quantity ?? 1) > 0) && !ip.getActorCurrencies(actor).length;
+}
 
 /** Item Piles' flag data for an actor with its defaults merged, or undefined. */
 export const getActorFlagData = actor => api()?.getActorFlagData?.(actor);

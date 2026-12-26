@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  KIT_REFUSALS, REFUSALS, checkClaim, checkGroup, checkLoot, checkPurse, checkShare, checkTell, checkUnshare,
+  KIT_REFUSALS, REFUSALS, checkClaim, checkGroup, checkLoot, checkPurse, checkShare, checkTell, checkUnshare, rowsFor, tellBar,
 } from "../stash-core.mjs";
 import { CORRIDOR, IDS, cut, member, party, shared, token, wall } from "./fixtures/party.mjs";
 
@@ -68,6 +68,11 @@ test("claim: what a yes carries — part of a stack, a whole bag, one thing out 
   assert.equal(checkClaim(worn, { actor: bram, ...PACK }, as("Bram")).code, "IN_USE", "something in the bag is in use");
 });
 
+test("claim: a bag's coins weigh what dnd5e's rule says", () => {
+  const claim = ctx => checkClaim(party(), { actor: sol, carrier: mira, item: "PartyPurse000000" }, { ...as("Sol"), ...ctx }).weight;
+  assert.deepEqual([claim({}), claim({ coinsPerLb: 50 }), claim({ coinsPerLb: 0 })], [2, 2, 0]);
+});
+
 test("a bag of several cannot be split", () => {
   const p = edit("dell", m => { m.items[0].quantity = 2; });
   assert.equal(checkClaim(p, { actor: bram, ...PACK, quantity: 1 }, as("Bram")).code, "WHOLE_BAG");
@@ -90,6 +95,51 @@ test("share: only the carrier, only what is loose, a bag freezes its contents, t
   assert.equal(share(edit("bram", m => { m.inCombat = true; }), bram, "LoveLetter000000", as("Bram")).ok, true, "sharing in a fight is fine");
 });
 
+test("a copy a sync put back of a thing given away: not shared, not taken, in no bag either, not by a GM; frozen it is theirs", () => {
+  const marker = { id: "7", definitionId: null, name: "Axe", type: "weapon", item: "gone", at: 1, away: 1 };
+  const axe = over => cut("Axe", { type: "weapon", ddb: { id: 7 }, ...over });
+  const on = (bag, item, m = marker) => edit("mira", x => { x.markers = [m]; x.items.push(cut("Sack", { type: "container", flag: bag }), item); });
+  const inSack = { container: "Sack000000000000" }, all = shared([bram, dell, mira, sol]);
+  const share = (p, item) => codeOf(checkShare(p, { actor: mira, item }, as("Mira")));
+  const claim = (p, item, ctx = as("Sol")) => codeOf(checkClaim(p, { actor: sol, carrier: mira, item }, ctx));
+  const frozen = { ddb: { id: 7, ignoreItemImport: true } };
+  assert.equal(share(on(null, axe()), "Axe0000000000000"), "SYNC_COPY");
+  assert.equal(share(on(null, axe({ equipped: true })), "Axe0000000000000"), "SYNC_COPY", "taking it off would not help");
+  assert.equal(share(on(null, axe(inSack)), "Sack000000000000"), "SYNC_COPY", "the bag it lies in");
+  for (const ctx of [as("Sol"), GM]) for (const id of ["Axe0000000000000", "Sack000000000000"]) assert.equal(claim(on(all, axe(inSack)), id, ctx), "SYNC_COPY", id);
+  assert.equal(claim(on(shared([mira]), axe(inSack)), "Axe0000000000000"), "NOT_SHARED", "whoever does not know the bag learns nothing");
+  assert.deepEqual([share(on(null, axe(frozen)), "Axe0000000000000"), claim(on(all, axe({ ...inSack, ...frozen })), "Axe0000000000000")], ["ok", "ok"]);
+  assert.equal(share(on(null, axe(), { ...marker, item: "Axe0000000000000", part: true }), "Axe0000000000000"), "ok", "the rest of a stack given in part");
+  assert.equal(share(on(null, axe({ ddb: { id: 8 } })), "Axe0000000000000"), "ok");
+});
+
+test("a thing coming home while a sync's copy of it lies there: not claimed, not looted by whoever would get it, not in a bag either", () => {
+  const axe = over => cut("Axe", { type: "weapon", ddb: { id: 7, ignoreItemImport: true }, ...over }), copy = cut("Axe", { type: "weapon", ddb: { id: 7 } });
+  const inSack = { container: "Sack000000000000" }, all = shared([bram, dell, mira, sol]), id = "Axe0000000000000";
+  const home = { markers: [{ id: "7", definitionId: null, name: "Axe", type: "weapon", item: "gone", at: 1, away: 1 }], items: [copy] };
+  const at = (items = [], over = {}) => edit("mira", (m, p) => { Object.assign(m, home, over); p.members.find(x => x.id === sol).items.push(...items); });
+  const claim = (p, item, ctx = as("Mira"), actor = mira) => codeOf(checkClaim(p, { actor, carrier: sol, item }, ctx));
+  for (const ctx of [as("Mira"), GM]) {
+    assert.equal(claim(at([axe({ flag: all })]), id, ctx), "SYNC_COPY");
+    assert.equal(claim(at([cut("Sack", { type: "container", flag: all }), axe(inSack)]), "Sack000000000000", ctx), "SYNC_COPY", "in a bag");
+  }
+  assert.equal(claim(at([axe()]), id), "NOT_SHARED", "whoever does not know it learns nothing");
+  assert.equal(claim(at([axe({ flag: all })], { items: [] }), id), "ok", "the copy is gone");
+  assert.equal(claim(at([axe({ flag: all })]), id, GM, bram), "ok", "somebody else takes it");
+  assert.equal(claim(at([axe({ flag: all, ddb: { id: 8, ignoreItemImport: true } })]), id), "ok", "another row");
+
+  const loot = (p, actor, mode, items, over = {}) => codeOf(checkLoot(p, { actor, mode, ...over }, { ...GM, pile: { ...PILE, items } }));
+  const bag = [cut("Sack", { type: "container" }), axe(inSack), cut("Helmet", { type: "equipment" })];
+  for (const items of [[axe()], bag]) {
+    assert.deepEqual(["share", "carry", "keep"].map(mode => loot(at(), mira, mode, items)), ["SYNC_COPY", "SYNC_COPY", "SYNC_COPY"]);
+    assert.deepEqual(["share", "carry", "keep"].map(mode => loot(at(), sol, mode, items)), ["SYNC_COPY", "ok", "ok"], "shared out, it could be hers");
+  }
+  assert.equal(loot(at([], { online: false }), dell, "share", bag), "ok", "she is out of reach");
+  assert.equal(loot(at(), mira, "keep", bag, { items: ["Helmet0000000000"] }), "ok", "something else out of the same pile");
+  const hench = { id: "hench", name: "Hench", owners: [IDS.uSol], ...home };
+  assert.equal(codeOf(checkLoot(party(), { actor: "hench", mode: "keep" }, { ...as("Sol"), looter: hench, pile: { ...PILE, items: [axe()] } })), "SYNC_COPY", "not pinned");
+});
+
 test("make private: the carrier only, a bag's contents too, not out of a shared bag", () => {
   const p = edit("dell", m => { m.items[1].flag = { ...m.items[1].flag, shared: true, knownBy: [bram] }; });
   assert.deepEqual(checkUnshare(p, { actor: dell, item: PACK.item }, as("Dell")), { ok: true, clear: [PACK.item, "Bedroll000000000"], unchanged: false });
@@ -109,6 +159,20 @@ test("tell them: everything the presser knows, everyone in reach, nobody else", 
   assert.equal(checkTell(party(), { actor: bram }, as("Sol")).code, "NOT_OWNER");
 });
 
+test("tell them: what the bar counts — a bag's list counts for what is in it, and a purse in one is named too", () => {
+  const p = party({ members: [
+    member("bram", { tokens: [token(0, 0)], items: [cut("Bag", { type: "container", flag: shared([bram, sol]) }), cut("Gem", { container: "Bag0000000000000", flag: shared([bram]) })] }),
+    member("sol", { tokens: [token(0, 4)] }), member("dell", { tokens: [token(4, 0)] }) ], walls: [] });
+  const bar = () => tellBar(rowsFor(p.members, bram), p.members.map(m => m.id));
+  const told = () => checkTell(p, { actor: bram }, as("Bram"));
+  assert.deepEqual([told().tell, told().who, bar().count], [[{ carrier: bram, item: "Bag0000000000000", add: [dell] }], [dell], 1], "Sol knows the gem by its bag");
+  p.members.pop();
+  assert.deepEqual([told().count, bar().count], [0, 0]);
+  p.members[0].items[0].flag.knownBy = [bram];
+  p.members[0].items.push(cut("Party Purse", { type: "container", container: "Bag0000000000000", flag: { ...shared([bram]), purse: true } }));
+  assert.deepEqual([told().tell.map(t => t.item), told().count], [["Bag0000000000000", "PartyPurse000000"], bar().count]);
+});
+
 test("move to…: a real group or none, by anyone who knows the item", () => {
   const go = (actor, group, ctx, at = ROPE) => codeOf(checkGroup(party(), { actor, ...at, group }, ctx));
   assert.equal(go(sol, "treasure", as("Sol")), "ok");
@@ -118,7 +182,7 @@ test("move to…: a real group or none, by anyone who knows the item", () => {
   assert.equal(go(sol, "gear", GM, PACK), "ok");
 });
 
-const PILE = { uuid: "Scene.x.Token.y", name: "Chest", isPile: true, locked: false, closed: false, near: true, coins: { gp: 10 }, items: [
+const PILE = { uuid: "Scene.x.Token.y", name: "Chest", isPile: true, locked: false, near: true, coins: { gp: 10 }, items: [
   cut("Sack", { type: "container", weight: 0.5 }), cut("Ruby", { subtype: "gem", container: "Sack000000000000" }), cut("Helmet", { type: "equipment", subtype: "medium", weight: 4 })] };
 
 test("loot: every refusal, for each button", () => {
@@ -133,7 +197,10 @@ test("loot: every refusal, for each button", () => {
     ["hidden by the GM", party(), request("carry"), { pile: { ...PILE, hidden: true } }, "NOT_A_PILE"],
     ["GM: hidden", party(), request("carry"), { pile: { ...PILE, hidden: true }, ...GM }, "ok"],
     ["locked", party(), request("carry"), { pile: { ...PILE, locked: true } }, "PILE_LOCKED"],
-    ["closed", party(), request("carry"), { pile: { ...PILE, closed: true } }, "PILE_CLOSED"],
+    ...["share", "carry", "keep"].flatMap(mode => [
+      [`${mode}, a lid closed but not locked`, party(), request(mode), { pile: { ...PILE, closed: true } }, "ok"],
+      [`${mode}, closed and locked`, party(), request(mode), { pile: { ...PILE, closed: true, locked: true } }, "PILE_LOCKED"],
+    ]),
     ["too far", party(), request("keep"), { pile: { ...PILE, near: false } }, "PILE_FAR"],
     ["never loot this", party(), request("keep", { items: ["DreadBlade000000"] }), {}, "NOT_LOOTABLE"],
     ["never loot this, still in there", party(), request("keep", { items: ["DreadBlade000000"] }), { pile: { ...PILE, held: [...PILE.items.map(i => i.id), "DreadBlade000000"] } }, "NOT_LOOTABLE"],
@@ -190,6 +257,12 @@ test("the party fund: enough coins, a purse you know and can reach; your own is 
   assert.equal(go("take", { actor: bram, ...PURSE, coins: { gp: 5 } }, as("Bram"), edit("mira", m => { m.online = false; })).code, "OUT_OF_REACH");
   assert.equal(go("take", { actor: bram, ...PURSE, coins: { gp: 5 } }, as("Bram"), edit("mira", m => { m.inCombat = true; })).code, "IN_COMBAT");
   assert.equal(go("take", { actor: bram, ...PURSE, coins: { gp: 5 } }, as("Bram"), edit("mira", m => { m.items[1].flag.knownBy = [mira]; })).code, "NO_PURSE", "never told of it");
+  const inSack = known => edit("mira", m => {
+    Object.assign(m.items[1], { container: "Sack000000000000", flag: { ...m.items[1].flag, knownBy: [mira] } });
+    m.items.push(cut("Sack", { type: "container", flag: shared(known) }));
+  });
+  assert.equal(codeOf(go("take", { actor: bram, ...PURSE, coins: { gp: 5 } }, as("Bram"), inSack([bram]))), "ok", "told of the bag it is in");
+  assert.equal(codeOf(go("take", { actor: bram, ...PURSE, coins: { gp: 5 } }, as("Bram"), inSack([sol]))), "NO_PURSE");
 });
 
 test("every code a validator can return has a sentence or is the kit's", () => {

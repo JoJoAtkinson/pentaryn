@@ -6,6 +6,7 @@ import { Table, play, sitDown, world } from "./fixtures/table.mjs";
 import { HOOKS, MODULE, buildView, gmParty, historyFor, listModel, loadModel, metList, metToWrite, metWith, newPairs } from "../stash-core.mjs";
 import { FIRST_LOOK_MS, install, makeRecorder, uninstall } from "../met.mjs";
 import { placesCut } from "../party-adapter.mjs";
+import { writing } from "../settings.mjs";
 
 await sitDown();
 const { bram, dell, mira, sol, far, gm, uSol, scene, other } = IDS;
@@ -212,6 +213,16 @@ test("parted again before the write: they have met all the same", async () => {
   const recorder = tab.do(() => makeRecorder(tab.log));
   await play(table, () => tab.do(async () => { recorder.look(); change({ table, tabs: [tab] }, w => { w.scenes[0].walls = [DOOR]; }); recorder.look(); }));
   assert.equal(metOf(table).bram.length, 3);
+});
+
+test("the connection is lost during the write: it counts as under way (moves.mjs loads the page again), or no later meeting would ever be written", async () => {
+  const table = new Table(world({})), tab = table.open(), recorder = tab.do(() => makeRecorder(tab.log));
+  await play(table, () => tab.do(async () => recorder.look()));
+  assert.equal(writing(), false, "the reply came");
+  change({ table, tabs: [tab] }, w => { for (const a of w.actors) delete a.flags[MODULE]; });
+  tab.blip = 2;
+  await play(table, () => tab.do(async () => recorder.look()));
+  assert.deepEqual([table.writes.length, writing()], [2, true]);
 });
 
 test("only the active GM's client: not a player's, not a second GM user's; the headless one when it is the only GM", async () => {

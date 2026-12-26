@@ -4,6 +4,7 @@
 import { IMPLS } from "./fixtures/impls.mjs";
 import * as oracle from "./fixtures/legacy-dropbin.mjs";
 import { restoreTarget } from "../ledger-core.mjs";
+import { planEyesNeedView } from "../pile-core.mjs";
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -57,14 +58,13 @@ for (const [label, M] of IMPLS) {
 
   test(`${label}: shouldCaptureDelete truth table (items-journal-27 seam)`, () => {
     const actor = { documentName: "Actor", type: "character" };
-    const base = { userId: "u", selfId: "u", actor, characterType: "character", isPile: () => false, options: {} };
+    const base = { userId: "u", selfId: "u", actor, item: { system: { quantity: 1 } }, characterType: "character", isPile: () => false, options: {} };
     assert.equal(M.shouldCaptureDelete(base), true);
     assert.equal(M.shouldCaptureDelete({ ...base, userId: "v" }), false, "another user's delete");
     assert.equal(M.shouldCaptureDelete({ ...base, actor: { documentName: "Item", type: "character" } }), false, "not an Actor parent");
     assert.equal(M.shouldCaptureDelete({ ...base, actor: null }), false);
     assert.equal(M.shouldCaptureDelete({ ...base, actor: { documentName: "Actor", type: "npc" } }), false, "not a character");
     assert.equal(M.shouldCaptureDelete({ ...base, isPile: () => true }), false, "a pile");
-    assert.equal(M.shouldCaptureDelete({ ...base, options: { "pentaryn-dropbin": { restoring: true } } }), false, "our own restore (dead today: set on create)");
   });
 
   test(`${label}: pileFlags / isPileFlagged (items-journal-23)`, () => {
@@ -125,6 +125,12 @@ for (const [label, M] of IMPLS) {
     });
   });
 }
+
+test("planEyesNeedView leaves the prototype sight of a linked NPC lying dead alone: revival would not give it back", () => {
+  const pile = (id, flags) => ({ id, flags: { "item-piles": { data: { enabled: true, type: "pile" } }, ...flags }, prototypeToken: { sight: { enabled: true } } });
+  same(planEyesNeedView([pile("a1", { "pentaryn-dropbin": { corpse: true } }), pile("a2")], []).actorUpdates,
+    [{ _id: "a2", "prototypeToken.sight.enabled": false }]);
+});
 
 /* ── the recorder: today's recordAsGM over an async store (items-journal-18) ── */
 
@@ -289,6 +295,25 @@ test("A1: naturalFilterCheck — the dnd5e ≥ 5 preset passes, the 2.x preset n
   same(core.naturalFilterCheck("nope"), { ok: null, path: null, fix: null });
   // both paths present (a world patched by hand): the dnd5e 6 one wins
   same(core.naturalFilterCheck([...v2, v5[1]]).ok, true);
+});
+
+test("LEDG3: shouldCaptureDelete keeps goods only: what has a quantity, not a spell, a feat or a class", () => {
+  const base = { userId: "u", selfId: "u", actor: { documentName: "Actor", type: "character" }, characterType: "character", isPile: () => false, options: {} };
+  const kept = item => core.shouldCaptureDelete({ ...base, item });
+  assert.deepEqual([{ type: "weapon", system: { quantity: 1 } }, { type: "container", system: { quantity: 1 } }, { type: "consumable", system: { quantity: 0 } }].map(kept), [true, true, true]);
+  assert.deepEqual([{ type: "spell", system: { level: 1 } }, { type: "feat", system: {} }, { type: "class" }].map(kept), [false, false, false]);
+});
+
+test("LEDG4: a character marked noLedger keeps no ledger; only a real true marks one", () => {
+  const marked = noLedger => ({ documentName: "Actor", type: "character", flags: { "pentaryn-dropbin": { noLedger } } });
+  const base = { userId: "u", selfId: "u", item: { system: { quantity: 1 } }, characterType: "character", isPile: () => false, options: {} };
+  for (const v of ["true", 1, false, undefined]) {
+    assert.equal(core.keepsLedger(marked(v)), true, String(v));
+    assert.equal(core.shouldCaptureDelete({ ...base, actor: marked(v) }), true, String(v));
+  }
+  assert.equal(core.keepsLedger(marked(true)), false);
+  assert.equal(core.shouldCaptureDelete({ ...base, actor: marked(true) }), false);
+  assert.deepEqual([{ flags: {} }, {}, null].map(core.keepsLedger), [true, true, true]);
 });
 
 test("0.4.0: isDeadActor — the shared rule, bare (the full twin table is in corpses.test)", () => {

@@ -2,7 +2,8 @@
  * pentaryn-stash core — an item as plain data, and what sharing means for it and its bag. PURE.
  *
  * `itemOf` is the one reader of dnd5e's item shape: everything else in core/ works on what it
- * returns (an `ItemCut`). An unidentified item never yields its real name, magic or rarity.
+ * returns (an `ItemCut`). An unidentified item never yields its real name, magic or rarity, except in
+ * `sig`, which holds its real name and data: for planning a move only, never for an answer, record, chat or log.
  */
 
 /** Item types that are things you can hand over. */
@@ -45,6 +46,17 @@ export function stashFlag(raw) {
   };
 }
 
+/** What flags.pentaryn-stash of an item holds; its `stamp` belongs to the moves. */
+export const FLAG_KEYS = Object.freeze(["shared", "since", "group", "purse", "knownBy"]);
+
+/** A list as the flag stores it. */
+export const knownByMap = ids => Object.fromEntries([...ids].sort().map(id => [id, true]));
+
+/** An ItemCut's flag as it is stored: absent keys left out, and the stamp. */
+export function rawFlag({ shared, since, knownBy, group, purse }) {
+  return { ...(shared ? { shared: true, knownBy: knownByMap(knownBy) } : {}), ...(since === null ? {} : { since }), ...(group ? { group } : {}), ...(purse ? { purse: true } : {}) };
+}
+
 /** Stable text of a value: keys sorted, Sets as sorted arrays. */
 function stable(v) {
   if (v instanceof Set) return stable([...v].sort());
@@ -59,9 +71,17 @@ const VOLATILE = new Set(["quantity", "container", "equipped", "attuned", "prepa
 /** What an effect does; its id, origin and dates differ between two copies of one item. */
 const effectOf = ({ _id, _stats, origin, sort, start, flags, ...effect }) => effect;
 
-/** The flags that make a thing another thing: a find's code, the light it gives, whose bond it carries. */
-const lastingFlags = ({ world, "pentaryn-senses": light, "pentaryn-attunement": attunement } = {}) =>
-  ({ ...(world ? { world } : {}), ...(light ? { light } : {}), ...(attunement?.bond ? { bond: attunement.bond } : {}) });
+/**
+ * The flags that make a thing another thing: a find's code, the light it gives, whose bond it carries,
+ * "Never loot this", the GM's mark on it, a pact weapon.
+ */
+function lastingFlags(flags = {}) {
+  const all = {
+    world: flags.world, light: flags["pentaryn-senses"]?.light, bond: flags["pentaryn-attunement"]?.bond,
+    noLoot: flags["pentaryn-dropbin"]?.noLoot === true, mark: flags["pentaryn-ties"]?.mark, pactWeapon: flags["pentaryn-combat"]?.pactWeapon,
+  };
+  return Object.fromEntries(Object.entries(all).filter(([, v]) => v));
+}
 
 /**
  * What makes two stacks "the same item": name, type, every lasting system field, its effects and the
@@ -96,7 +116,7 @@ function signature(raw) {
  * @property {{shared, since, knownBy, group, purse, stamp}} flag
  * @property {boolean} frozen    ddb-importer leaves it alone (ignoreItemImport)
  * @property {{id: string, definitionId: string|null, action: boolean}|null} ddb
- * @property {string} [sig]      sameness key for merging (only with `{ sig: true }`)
+ * @property {string} [sig]      sameness key for merging (only with `{ sig: true }`); holds an unidentified item's real name and data, see the header
  */
 
 /**
@@ -154,6 +174,9 @@ export function chainOf(item, map) {
   for (let cur = item; cur && !out.includes(cur); cur = cur.container ? map.get(cur.container) : null) out.push(cur);
   return out;
 }
+
+/** The nearest shared bag this item is in, at any depth; null: none. */
+export const sharedBagOf = (item, map) => chainOf(item, map).slice(1).find(i => i.flag.shared) ?? null;
 
 /** Everything inside a container, at any depth, in item order. */
 export function contentsOf(item, items) {

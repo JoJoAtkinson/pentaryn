@@ -9,12 +9,12 @@
  */
 
 import {
-  HOOKS, KIT_REFUSALS, LOOT_MODES, MODULE, NS, REFUSALS, buildView, byId, chainOf, checkLoot, contentsOf, gmParty, groupOf, historyFor,
-  inUse, inventoryIds, isNew, isRequestId, isShared, isStashable, knownTo, markerList, no, planMarkers, reachOf, requestTime, yes,
+  HOOKS, KIT_REFUSALS, LOOT_MODES, MODULE, NS, REFUSALS, buildView, byId, checkLoot, gmParty, groupOf, historyFor,
+  inventoryIds, isNew, isRequestId, isShared, isStashable, knownTo, markerList, no, planMarkers, reachOf, requestAge, shareRefusal, sharedBagOf, yes,
 } from "./stash-core.mjs";
 import { MANIFEST } from "./api-manifest.mjs";
-import { SETTINGS, setting, settingsSnapshot } from "./settings.mjs";
-import { cutOf, dynamicSyncOn, itemCuts, pinnedIds, rootIdOf, viewedScene } from "./party-adapter.mjs";
+import { SETTINGS, coinsPerLb, correctionsOn, setting, settingsSnapshot } from "./settings.mjs";
+import { actorCut, cutOf, dynamicSyncOn, itemCuts, looterOf, pinnedIds, rootIdOf, viewedScene } from "./party-adapter.mjs";
 import { groupTitles, reachText, refusalText, say } from "./text-adapter.mjs";
 import { buildApi, toPlain } from "./lib/api.mjs";
 import { CODES, codedError, errorCode, toFail } from "./lib/errors.mjs";
@@ -28,7 +28,10 @@ const RELAYED = MANIFEST.rows.filter(r => r.relay).map(r => r.path);
 
 const me = () => ({ id: game.user.id, name: game.user.name, isGM: game.user.isGM === true });
 
-/** Whose eyes: the named character, else the caller's own pinned one; null for a GM without one. */
+/**
+ * Whose eyes: the named character, else the caller's own pinned one; null for a GM without one, who sees
+ * everything. "" is a player with no pinned character: it matches no member and sees nothing.
+ */
 function viewerIn(cut, actor) {
   if (actor !== undefined && actor !== null) return rootIdOf(resolveRef(actor, "actor"));
   const own = cut.members.find(m => m.users.includes(game.user.id));
@@ -51,7 +54,7 @@ function view(ctx, { actor, party, everyone } = {}) {
   const cut = ctx.exposed.partyCut();
   const viewer = viewerIn(cut, actor);
   const v = buildView(cut, { viewer, sender: me(), now: Date.now(), newDays: setting("newDays"),
-    party: partyFor(cut, viewer, { party, everyone }) });
+    coinsPerLb: coinsPerLb(), party: partyFor(cut, viewer, { party, everyone }) });
   const titles = groupTitles();
   return {
     ...v,
@@ -73,13 +76,15 @@ function reach(ctx, { actor } = {}) {
 function item(doc) {
   const actor = doc.parent?.documentName === "Actor" ? doc.parent : null;
   const cut = cutOf(doc);
-  const items = actor ? itemCuts(actor) : [cut];
+  const markers = actor ? markerList(readFlag(actor, MODULE, "markers")) : [];
+  // a loose thing has no bag and no contents: a sheet row costs one cut, unless D&D Beyond markers make its siblings matter
+  const whole = actor && (cut.type === "container" || cut.container || markers.length);
+  const items = whole ? itemCuts(actor) : [cut];
   const map = byId(items);
   const own = map.get(cut.id) ?? cut;
   const shared = isShared(own, map);
-  const bag = chainOf(own, map).slice(1).find(i => i.flag.shared) ?? null;
-  const share = !actor || !isStashable(own) ? no("NOT_STASHABLE")
-    : [own, ...contentsOf(own, items)].some(inUse) ? no("TAKE_IT_OFF") : yes();
+  const bag = sharedBagOf(own, map);
+  const share = actor ? shareRefusal(own, items, markers) ?? yes() : no("NOT_STASHABLE");
   const since = own.flag.since ?? bag?.flag.since ?? null;
   return {
     uuid: doc.uuid, name: own.name, stashable: isStashable(own), shared, inherited: bag !== null, mine: doc.isOwner === true,
@@ -89,14 +94,14 @@ function item(doc) {
   };
 }
 
-function canLoot(ctx, { pile, actor } = {}) {
+function canLoot(ctx, { pile, actor, items = null } = {}) {
   const cut = ctx.exposed.partyCut();
   const id = viewerIn(cut, actor);
   const seen = ctx.exposed.pileCut(pile, id);
   const near = reachOf(id, cut);
-  const doc = id ? game.actors.get(id) : null;
-  const looter = doc ? { id, name: doc.name, owners: doc.testUserPermission(game.user, "OWNER") ? [game.user.id] : [] } : null;
-  const button = mode => answerOf(checkLoot(cut, { actor: id, mode }, { sender: me(), pile: seen, looter, reach: near }));
+  const doc = looterOf(actor, id);
+  const looter = doc ? actorCut(doc) : null;
+  const button = mode => answerOf(checkLoot(cut, { actor: id, mode, items }, { sender: me(), pile: seen, looter, reach: near }));
   return { ...Object.fromEntries(LOOT_MODES.map(mode => [mode, button(mode)])), inReach: near.inReach };
 }
 
@@ -136,8 +141,9 @@ function wired(value) {
 /** On the active GM: a well-formed request goes to its move, with who asked and when. */
 async function answer(ctx, path, opts, user) {
   if (!isRequestId(opts.requestId)) return no("BAD_ARGS", { what: "requestId" });
+  const asked = Date.now() - requestAge(opts.at, game.time?.serverTime);
   return ctx.exposed.moves[path]({ ...opts, dryRun: opts.dryRun === true },
-    { sender: { id: user.id, name: user.name, isGM: user.isGM === true }, now: requestTime(opts.at, Date.now()) });
+    { sender: { id: user.id, name: user.name, isGM: user.isGM === true }, now: asked, asked });
 }
 
 /**
@@ -151,7 +157,7 @@ function relayed(ctx, path) {
       if (qctx === undefined) {
         const request = Object.fromEntries(Object.entries(opts ?? {}).map(([k, v]) => [k, wired(v)]));
         request.requestId ??= foundry.utils.randomID();
-        request.at ??= game.time?.serverTime ?? Date.now();
+        request.at ??= game.time?.serverTime;                 // no clock of this computer: it may be wrong
         return await queryGM(`${MODULE}.${path}`, request);
       }
       const user = qctx.user ?? game.user;
@@ -173,14 +179,15 @@ async function resume(ctx, opts = {}) {
 }
 
 function selftest(ctx) {
-  const live = dynamicSyncOn();
+  const live = dynamicSyncOn(), cut = ctx.exposed.partyCut();
   const checks = [
     { label: "published as module.api", ok: game.modules.get(MODULE)?.api === ctx.api },
     { label: `game.pentaryn.${NS} is this API`, ok: game.pentaryn?.[NS] === ctx.api },
     { label: "settings readable", ok: Number.isFinite(ctx.setting("newDays")) },
     { label: "hooks registered", ok: ctx.reg.ids().length > 0, detail: ctx.reg.ids().length },
-    { label: "pentaryn-pins is there", ok: pinnedIds() !== null, detail: ctx.exposed.partyCut().enabled ? null : "pinning is switched off: there is no party" },
+    { label: "pentaryn-pins is there", ok: pinnedIds() !== null, detail: cut.enabled ? null : "pinning is switched off: there is no party" },
     ...ctx.exposed.checks(),
+    { label: "pentaryn-importer removes what a sync puts back", ok: !cut.members.some(m => m.ddb) || correctionsOn() },
     { label: "D&D Beyond live sync is off", ok: !live.length, detail: live.join(", ") || null },
   ];
   return { ok: checks.every(c => c.ok), checks: checks.map(c => ({ detail: null, ...c })) };

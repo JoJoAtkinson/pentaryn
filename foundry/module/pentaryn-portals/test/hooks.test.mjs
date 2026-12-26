@@ -1,7 +1,7 @@
 // The hook manifest: what portals registers, pinned against golden/hooks.json.
 // Grouped by hook name (kinds in registration order within each name): S3 moves the
 // registrations into features installed party → badges → cards, which reorders ACROSS names
-// but must not change anything WITHIN one name. 14 at 0.4.4 (13 at the audit snapshot + once init).
+// but must not change anything WITHIN one name. 15 since 0.9.0 (moveToken), 14 at 0.4.4 (13 at the audit snapshot + once init).
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { pinJSON } from "./kit/harness.mjs";
@@ -20,10 +20,10 @@ test("registration manifest equals golden/hooks.json", () => {
   pinJSON("hooks", grouped(F.hooks), import.meta.url);
 });
 
-test("14 registrations; after init and ready only the 12 `on` listeners stay", () => {
-  assert.equal(F.hooks.length, 14);
+test("15 registrations; after init and ready only the 13 `on` listeners stay", () => {
+  assert.equal(F.hooks.length, 15);
   assert.deepEqual(F.listeners(), {
-    deleteToken: 1, createRegion: 1, updateRegion: 1, deleteRegion: 1, createRegionBehavior: 1, updateRegionBehavior: 1,
+    deleteToken: 1, moveToken: 1, createRegion: 1, updateRegion: 1, deleteRegion: 1, createRegionBehavior: 1, updateRegionBehavior: 1,
     deleteRegionBehavior: 1, canvasReady: 1, sightRefresh: 1, canvasTearDown: 1, renderDialogV2: 1, renderRegionConfig: 1,
   });
 });

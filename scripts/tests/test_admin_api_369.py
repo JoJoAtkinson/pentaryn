@@ -285,3 +285,36 @@ def test_server_running_is_a_tcp_check(monkeypatch):
     monkeypatch.setattr(socket, "create_connection",
                         lambda addr, timeout=None: (_ for _ in ()).throw(OSError()))
     assert cloud.server_running() is False
+
+
+def test_ws_call_waits_for_the_session_before_it_asks(monkeypatch):
+    """14.371 hangs up on an event sent before the socket is connected."""
+    import sys
+    import types
+
+    class Ws:
+        def __init__(self):
+            self.inbox, self.greeted, self.sent = ['0{"sid":"a"}'], False, []
+
+        def send(self, data):
+            self.sent.append(data)
+            if data == "40":
+                self.inbox += ['40{"sid":"b"}', "2", '42["session",{"sessionId":"c","userId":null}]']
+            elif data.startswith("421"):
+                assert self.greeted, "asked before the server's greeting"
+                self.inbox.append('431[{"users":[1]}]')
+
+        def recv(self):
+            out = self.inbox.pop(0)
+            self.greeted = self.greeted or out.startswith('42["session"')
+            return out
+
+        def close(self):
+            self.sent.append("closed")
+
+    ws = Ws()
+    monkeypatch.setitem(sys.modules, "websocket",
+                        types.SimpleNamespace(create_connection=lambda *a, **k: ws))
+    client = admin_mod.FoundryAdmin(admin_password="x")
+    assert client._socket_call_ws("getJoinData") == {"users": [1]}
+    assert ws.sent == ["40", "3", '421["getJoinData"]', "closed"]

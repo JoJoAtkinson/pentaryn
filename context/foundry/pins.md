@@ -1,7 +1,7 @@
 ---
 title: Pentaryn Pins
 status: active
-last_modified: 2026-11-19
+last_modified: 2026-12-22
 tags: [foundry, module, pentaryn-pins]
 ---
 
@@ -11,7 +11,7 @@ tags: [foundry, module, pentaryn-pins]
 scene, a player says "activating a scene jumped me", you want the GM right-click canvas menu
 (Prompt note, Gather logged-in players here, Teleport pinned character, Teleport single…), "bring
 everyone who's logged in to this spot", "move Talo while his player is logged off", a shared steed
-did or did not come along, or a sheet says "Pinned to …".
+did or did not come along, a sheet says "Pinned to …", or a player's right-click "Move here" is missing or greyed.
 **Not this file:**
 `foundry/lib/pins.mjs` is unrelated (journal Note pins); grep for `pentaryn-pins` or
 `game.pentaryn.pins`, not `pins`. Code structure → the module README
@@ -59,6 +59,10 @@ never by copying it. A **pin** binds a character (Actor) to a player (User). Wit
 
 Unpinned players and GMs keep stock behaviour. With the switch **off**, nothing in pins does
 anything: no follow, no badge, no menu, no toasts.
+
+## Players: the right-click menu (0.7.0)
+
+A **player** right-click on empty canvas (token layer) opens a menu with pentaryn-movement's lines: **Move here**, **Follow me here**, **Go on ahead** and the portraits. It needs pentaryn-movement 0.13; no pinning switch is needed. A right-click on a token of their own at rest is still core's Token HUD (with **Follow me** on it); on anybody else's token, a door icon or their own walking token the menu opens. What each line does, who comes and who stays: [`movement.md`](movement.md).
 
 ## For the GM
 
@@ -128,7 +132,8 @@ anything: no follow, no badge, no menu, no toasts.
     characters" greys it out). A pin with no token or with several tokens is listed but cannot be
     picked, with the reason ("no token", "2 tokens"). Cancel or the X moves nothing. Teleport pinned
     character ▸ stays as it is for the logged-in case.
-  - Right-drag still pans (from 10 px, as core); right-click on a token still opens its HUD; a
+  - **The movement lines** (last): Move here, Follow me here and the rest of pentaryn-movement's own, with its reasons where one is grey. Absent when pentaryn-movement is off; with pinning off the GM's menu holds them alone. More: [`movement.md`](movement.md).
+  - Right-drag still pans (from 10 px, as core); right-click on a token (a player: his own) still opens its HUD; a
     portal badge keeps its own menu; a right-click that skips a summon preview opens nothing.
     Escape closes only the menu; a scroll or pan closes it too.
 - **Turning the switch off** leaves everyone where they are; the next activation or pull moves
@@ -136,30 +141,15 @@ anything: no follow, no badge, no menu, no toasts.
   or pull them ("Pull users to scene").
 - Activating a scene still changes the **playlist** for everyone.
 
-## Who comes along (pentaryn-portals 0.8.0)
+## Who comes along (pentaryn-portals 0.9.0)
 
 Every move of a character carries its company, decided by pentaryn-portals (`followersOf`), the
 same way for a portal hop, Teleport party, `teleportToken` (the menu's Teleport, `pins.teleport`)
 and Gather:
 
-- A **summon or familiar** follows the character that summoned it, at any distance.
-- A **companion one player owns** (a pet, a single rider's steed) follows that player's character,
-  at any distance. Unchanged.
-- A **companion several players co-own** (a shared steed, Joe 2026-10-17):
-  - **Gather:** it always comes, and lands beside the **last-moved** of its gathered owners.
-    Offline co-owners do not count. If the owner it waited for then fails to move (a refused or
-    failed move), it is carried alone beside the last owner that did move (listed among that
-    player's followers); if even that fails, it is in the "Not gathered" toast.
-  - **Any single move** (Teleport pinned character, `pins.teleport`, portals `teleportToken`, a
-    portal hop): it comes only when it stands **within 10 ft** of the moving owner, in 5e
-    distance: adjacent is 5 ft, one empty square between is 10 ft, two squares between is 15 ft
-    (stays); a diagonal square counts as one; in the scene's grid units (feet; metres at 1.5 m =
-    5 ft); on the same level. When several owners move at once and more than one is within 10 ft, or it is a
-    tie, the **last-moved** owner takes it. Otherwise it **stays**; drag it, or Gather.
-  - Teleport party (everyone together) still takes it; it lands beside the last of its owners'
-    characters.
-  - It only ever comes from a scene its moving (or last gathered) owner stands on.
-  - This replaces portals 0.7.0's rule "a co-owned steed comes when all its owners go together".
+- **Whoever follows it** comes and lands beside it: what it summoned that walks or flies by itself, anything else once told to (*Follow me*, the paw on a token's own buttons: [`movement.md`](movement.md)). One told to stop, or dragged away on its own, stays; so does a hidden one, and one on another floor.
+- It only ever comes from the scene its leader stands on.
+- Without pentaryn-movement the owner rules of portals 0.8.0 hold (summons, a player's own pets, a shared steed within 10 ft): the portals README.
 
 ## What changed in 0.4.1 (2026-11-19)
 

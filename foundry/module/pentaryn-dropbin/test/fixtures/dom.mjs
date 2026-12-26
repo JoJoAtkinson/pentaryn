@@ -70,11 +70,16 @@ export class FakeElement {
     this.parent = null;
   }
   addEventListener(type, fn) {
-    (this.listeners[type] ??= []).push(fn);
+    const fns = this.listeners[type] ??= [];
+    if (!fns.includes(fn)) fns.push(fn);
+  }
+  /** Run this element's own listeners (no bubbling). */
+  fire(type) {
+    const ev = { preventDefault() {}, stopPropagation() {}, target: this };
+    for (const fn of this.listeners[type] ?? []) fn(ev);
   }
   click() {
-    const ev = { preventDefault() {}, stopPropagation() {}, target: this };
-    for (const fn of this.listeners.click ?? []) fn(ev);
+    this.fire("click");
   }
   matches(sel) {
     if (sel.includes(",")) return sel.split(",").some(s => this.matches(s));

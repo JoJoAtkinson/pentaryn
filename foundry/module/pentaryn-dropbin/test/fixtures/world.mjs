@@ -42,18 +42,36 @@ export async function dropbinWorld() {
 
   const piles = new Set();
   F.piles = piles;
+  // As Item Piles 3.3.4: the settings of every token first, then a linked token's actor, then one update per token.
+  const writePiles = async (docs, data, tokenSettings) => {
+    const settings = [];
+    for (const t of docs) settings.push(typeof tokenSettings === "function" ? await tokenSettings(t) : tokenSettings);
+    const pile = { "flags.item-piles.data": data };
+    for (const a of new Set(docs.filter(t => t.actorLink).map(t => t.actor))) await a.update(pile);
+    for (const [i, t] of docs.entries()) await t.update({ ...settings[i], ...pile });
+    return docs.map(t => t.uuid);
+  };
   F.game.itempiles = {
-    hooks: { ITEM: { DROP: "item-piles-dropItem", PRE_TRANSFER: "item-piles-preTransferItems" } },
+    hooks: { ITEM: { DROP: "item-piles-dropItem", PRE_TRANSFER: "item-piles-preTransferItems", GIVE: "item-piles-giveItem" } },
     API: {
       ACTOR_CLASS_TYPE: "character",
       // the world setting item-piles.itemFilters as itempilesdnd5e 1.1.0's dnd5e ≥ 5 preset (A1: the healthy shape)
       ITEM_FILTERS: [{ path: "type", filters: "background,class,facility,feat,race,spell,subclass" }, { path: "system.type.value", filters: "natural" }],
-      isValidItemPile: doc => piles.has(doc) || piles.has(doc?.actor) || !!doc?.flags?.["item-piles"]?.data?.enabled,
-      isItemPileEmpty: () => false,
+      // a linked token's pile data is its actor's
+      isValidItemPile: doc => piles.has(doc) || piles.has(doc?.actor) || !!(doc?.actorLink ? doc.actor : doc)?.flags?.["item-piles"]?.data?.enabled,
+      // a bare document without an item list holds something
+      getActorItems: actor => Array.from(actor.items ?? [{ system: { quantity: 1 } }]),
+      getActorCurrencies: actor => Object.entries(actor.system?.currency ?? {}).filter(([, n]) => n > 0).map(([id, quantity]) => ({ id, quantity })),
       getActorFlagData: actor => ({ ...(actor?.flags?.["item-piles"]?.data ?? {}) }),
       transferEverything: async (...a) => F.calls.push({ op: "transferEverything", args: a.map(x => x?.name ?? x) }),
-      turnTokensIntoItemPiles: async (docs, opts) => F.calls.push({ op: "turnTokensIntoItemPiles", n: docs.length, pileSettings: F.plain(opts?.pileSettings ?? null) }),
-      revertTokensFromItemPiles: async docs => F.calls.push({ op: "revertTokensFromItemPiles", n: docs.length }),
+      turnTokensIntoItemPiles: async (docs, { pileSettings = {}, tokenSettings = {} } = {}) => {
+        F.calls.push({ op: "turnTokensIntoItemPiles", n: docs.length, pileSettings: F.plain(pileSettings) });
+        return writePiles(docs, { ...pileSettings, enabled: true }, tokenSettings);
+      },
+      revertTokensFromItemPiles: async docs => {
+        F.calls.push({ op: "revertTokensFromItemPiles", n: docs.length });
+        return writePiles(docs, { enabled: false }, {});
+      },
     },
   };
   globalThis.socketlib = {

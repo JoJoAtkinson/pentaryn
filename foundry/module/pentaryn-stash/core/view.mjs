@@ -6,9 +6,9 @@
  * A GM looking at no one character's stash sees all of the party they are given (core/met.mjs gmParty).
  */
 
-import { byId, contentsOf, inUse, totalWeight } from "./item.mjs";
+import { byId, chainOf, contentsOf, inUse, isPurse, totalWeight } from "./item.mjs";
 import { GROUPS, groupOf } from "./groups.mjs";
-import { checkClaim } from "./claim.mjs";
+import { checkClaim, mayUsePurse } from "./claim.mjs";
 import { isNew, loadStrip, rowsFor, tellBar } from "./known.mjs";
 import { metWith } from "./met.mjs";
 import { REACH, reachOf } from "./reach.mjs";
@@ -24,12 +24,13 @@ export function compareRows(a, b) {
 
 /**
  * @param {import("./claim.mjs").PartyCut} whole
- * @param {{ viewer: string|null, sender: { id: string, isGM: boolean }, now: number, newDays: number, party?: string[]|null }} opts
+ * @param {{ viewer: string|null, sender: { id: string, isGM: boolean }, now: number, newDays: number, party?: string[]|null, coinsPerLb?: number }} opts
  *   viewer: the character looking; null: a GM looking at everything
  *   party: with viewer null, the ids it is about (null: everybody)
+ *   coinsPerLb: 0 while coins weigh nothing (totalWeight's default without it)
  * @returns the `view` API row's shape without the localised texts (documented in api-manifest.mjs)
  */
-export function buildView(whole, { viewer, sender, now, newDays, party = null }) {
+export function buildView(whole, { viewer, sender, now, newDays, party = null, coinsPerLb }) {
   const cut = viewer === null && party ? { ...whole, members: whole.members.filter(m => party.includes(m.id)) } : whole;
   const member = cut.members.find(m => m.id === viewer);
   const code = !cut.enabled ? "PINNING_OFF" : viewer !== null && !member ? "NOT_PINNED" : null;
@@ -46,7 +47,7 @@ export function buildView(whole, { viewer, sender, now, newDays, party = null })
     const m = members.get(carrier);
     const { group, guessed } = groupOf(item);
     const claimOf = id => {
-      const may = viewer === null ? { ok: false, code: null, data: {} } : checkClaim(cut, { actor: viewer, carrier, item: id }, { sender, reach });
+      const may = viewer === null ? { ok: false, code: null, data: {} } : checkClaim(cut, { actor: viewer, carrier, item: id }, { sender, reach, coinsPerLb });
       return may.ok ? { ok: true, code: null, over: may.over } : { ok: false, code: may.code, data: may.data };
     };
     return {
@@ -58,7 +59,7 @@ export function buildView(whole, { viewer, sender, now, newDays, party = null })
       group,
       guessed,
       quantity: item.quantity,
-      weight: totalWeight(item, m.items),
+      weight: totalWeight(item, m.items, { coinsPerLb }),
       carrier: { id: m.id, name: m.name, img: m.img },
       mine: carrier === viewer,
       inReach: reach.inReach.includes(carrier),
@@ -69,9 +70,10 @@ export function buildView(whole, { viewer, sender, now, newDays, party = null })
       since: item.flag.since,
       knownTo,
       unknownTo: bar.unknownTo[`${carrier}.${item.id}`] ?? [],
-      purse: item.flag.purse ? { coins: item.coins } : null,
+      purse: item.flag.purse
+        ? { coins: item.coins, ok: viewer !== null && mayUsePurse(cut, { actor: viewer, carrier, item: item.id }, { sender, reach }).ok } : null,
       container: item.type === "container",
-      contents: insideOf(item, m, now, newDays).map(c => ({ ...c, claim: claimOf(c.id) })),
+      contents: insideOf(item, m, { now, newDays, coinsPerLb }).map(c => ({ ...c, claim: claimOf(c.id) })),
     };
   }).sort(compareRows);
 
@@ -96,12 +98,16 @@ export function buildView(whole, { viewer, sender, now, newDays, party = null })
 
 const withoutId = ({ id: _id, inReach: _near, ...load }) => load;
 
-/** What a shared bag holds, flat, each with the bag it sits in (the row opens to show them). */
-function insideOf(bag, m, now, newDays) {
+/**
+ * What a shared bag holds, flat, each with the bag it sits in (the row opens to show them). A Party Purse in it
+ * has a row of its own (core/known.mjs rowsFor), so it and what lies in it are left out here.
+ */
+function insideOf(bag, m, { now, newDays, coinsPerLb }) {
   const map = byId(m.items);
-  return contentsOf(bag, m.items).map(i => ({
-    uuid: `${m.uuid}.Item.${i.id}`, id: i.id, name: i.name, img: i.img, code: i.code, quantity: i.quantity,
-    weight: totalWeight(i, m.items), parent: map.get(i.container)?.id ?? bag.id, inUse: inUse(i),
+  const inPurse = i => { const chain = chainOf(i, map); return chain.slice(0, chain.indexOf(bag)).some(isPurse); };
+  return contentsOf(bag, m.items).filter(i => !inPurse(i)).map(i => ({
+    uuid: `${m.uuid}.Item.${i.id}`, id: i.id, name: i.name, img: i.img, code: i.code, group: groupOf(i).group, quantity: i.quantity,
+    weight: totalWeight(i, m.items, { coinsPerLb }), parent: map.get(i.container)?.id ?? bag.id, inUse: inUse(i),
     isNew: isNew(i.flag.since ?? bag.flag.since, now, newDays),
   })).sort((a, b) => byText(a.name, b.name) || (a.id < b.id ? -1 : 1));
 }

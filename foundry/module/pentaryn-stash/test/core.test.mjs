@@ -45,14 +45,14 @@ test("ids: 16 characters, the same for the same request, different for another i
   assert.notEqual(core.hashId("ab", "c"), core.hashId("a", "bc"));
 });
 
-test("request ids and times: a made-up one is refused, a wild clock is replaced", () => {
+test("request ids and ages: a made-up id is refused, a stamp that says nothing is no age", () => {
   for (const [v, want] of [["abcDEF123456wxyz", true], ["short", false], ["bad id with spaces", false], ["a.b.c.d.e.f", false], [null, false], [12345678, false],
     ["constructor", false], ["hasOwnProperty", false], ["toString", false]]) {   // a flag path through these reaches every object's own
     assert.equal(core.isRequestId(v), want, String(v));
   }
-  assert.equal(core.requestTime(1000000, 1000500), 1000000);
-  assert.equal(core.requestTime(1000000, 9000000), 9000000);
-  assert.equal(core.requestTime(undefined, 5), 5);
+  for (const [at, now, want] of [[3585000, 3600000, 15000], [3600000, 3600000, 0], [undefined, 3600000, 0], ["3585000", 3600000, 0], [3585000, undefined, 0], [NaN, 3600000, 0], [3600500, 3600000, 0]]) {
+    assert.equal(core.requestAge(at, now), want, `${at} at ${now}`);
+  }
 });
 
 test("the seeded source repeats itself and stays in [0, 1)", () => {

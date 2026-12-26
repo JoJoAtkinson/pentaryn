@@ -51,7 +51,18 @@ export function readLog() {
  * on first use (foundry.utils.Semaphore), once per page.
  */
 let ledgerQueue = null;
-const queue = () => (ledgerQueue ??= new foundry.utils.Semaphore(1));
+let underWay = 0;
+function queued(task) {
+  underWay++;
+  return (ledgerQueue ??= new foundry.utils.Semaphore(1)).add(task).finally(() => { underWay--; });
+}
+
+/** Is a ledger write under way, or waiting for one? */
+export const ledgerBusy = () => underWay > 0;
+
+/** The appends not answered yet, as `{entry, opts}`, in the order they came. */
+const waiting = new Set();
+export const unwritten = () => [...waiting].map(({ entry, opts }) => ({ entry, opts }));
 
 /**
  * Appends waiting for the next write (items-journal-19). The first append starts a task at once;
@@ -82,6 +93,8 @@ async function drain(items) {
     }
   } catch (err) {
     for (const it of items) it.reject(err);
+  } finally {
+    for (const it of items) waiting.delete(it);
   }
 }
 
@@ -90,17 +103,18 @@ async function drain(items) {
  * duplicate of the tail (same key within `dedupeMs`) nothing is written for it and `n` is the
  * tail's. A failed write rejects the callers in that batch only; later appends still run. An entry
  * the append throws on rejects its own caller only; the rest of its batch is still written. `opts`
- * goes to appendEntry (`sourceId`: a drop's item id on the character, wave 3 dropbin item 1).
+ * goes to appendEntry (`sourceId`: a drop's item id on the character, wave 3 dropbin item 1; `kept`).
  */
 export function appendLedger(entry, dedupeMs = DEDUPE_MS, opts = {}) {
   return new Promise((resolve, reject) => {
     const item = { entry, dedupeMs, opts, resolve, reject };
+    waiting.add(item);
     if (batch) {
       batch.push(item);
       return;
     }
     const mine = (batch = [item]);
-    queue().add(() => drain(mine));
+    queued(() => drain(mine));
   });
 }
 
@@ -117,7 +131,7 @@ async function writeLedger({ n, log }) {
  */
 export function clearLog() {
   batch = null;
-  return queue().add(() => game.settings.set(MODULE, "log", []));
+  return queued(() => game.settings.set(MODULE, "log", []));
 }
 
 /**

@@ -298,7 +298,7 @@ add("L7c", "A hero is unpinned, then pinned again: rows go, then return", ["A", 
       t.check(!(await t.p(k).chat()).some(l => l.includes("no longer pinned")), `${k} gets no unpin notice`);
     }
     const whisper = await waitFor(() => t.gm.ev(`return game.messages.find(m => (m.content ?? "").includes("no longer pinned") && m.content.includes("ZZ Stash Hero C"))?.content ?? null`), "the GM's unpin notice");
-    t.check(whisper.includes("2 shared things") && whisper.includes("ZZ C Gem") && whisper.includes("ZZ C Tonic"), "the GM is told what leaves", whisper);
+    t.check(whisper.includes("(2)") && whisper.includes("ZZ C Gem") && whisper.includes("ZZ C Tonic"), "the GM is told what leaves", whisper);
     await t.shot("unpinned", ["A"]);
     await t.gm.ev(`return (await game.pentaryn.pins.pin(game.users.get(A.user), { actor: game.actors.get(A.actor) })).ok`, { user: LAYOUT.users.C.id, actor: LAYOUT.users.C.hero });
     for (const k of ["A", "B"]) {

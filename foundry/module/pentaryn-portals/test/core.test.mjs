@@ -28,10 +28,10 @@ test("core loads with no Foundry globals present", () => {
 // plus `pull`, and returns `pulled`; teleportParty pulls with `{ level }`. Additive: CONTRACT unchanged.
 // [declared] 0.8.0 (pin-2026-10-gather.md §11, Joe 2026-10-17): the co-owned companion rule (followersOf /
 // leaderOf, every move) and teleportToken opts.gather. Behaviour change, no published-shape change: CONTRACT unchanged.
-test("module.json: id and version as shipped (0.8.0)", () => {
+test("module.json: id and version as shipped (0.9.1)", () => {
   const manifest = manifestOf(ROOT);
   assert.equal(manifest.id, "pentaryn-portals");
-  assert.equal(manifest.version, "0.8.0");
+  assert.equal(manifest.version, "0.9.1");
   assert.equal(core.CONTRACT, "pentaryn-portals/api@1");
 });
 

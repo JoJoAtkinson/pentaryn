@@ -1,10 +1,17 @@
 /*
- * Pentaryn Drop Bin — the party stash's buttons in Item Piles' loot window (stash-ui.mjs).
+ * Pentaryn Drop Bin — Item Piles' loot window: the row of a "Never loot this" item (.pd-no-loot, loot.mjs)
+ * and the party stash's buttons (stash-ui.mjs).
  *
- * Every rule needs a .pd-… class that only stash-ui.mjs sets, so without pentaryn-stash nothing here
- * matches. Item Piles' own controls (Split, Take All, a row's Take and its quantity box) are hidden, not
- * removed: Svelte owns them. adjustments.yml: itempiles-dropbin-stash-window.
+ * Every rule needs a .pd-… class of ours, and all but .pd-no-loot come from stash-ui.mjs, so without
+ * pentaryn-stash nothing else here matches. Item Piles' own controls are hidden, not removed (Svelte owns
+ * them), and found by their icons: fa-handshake Split, fa-fist-raised Take All, fa-save Config Update,
+ * fa-plus Add currency (not on a chest); in a row, its Take and its quantity box. The grey of a row whose
+ * share the character has had is undone. adjustments.yml: itempiles-dropbin-stash-window.
  */
+
+.pd-no-loot.item-piles-item-row {
+  display: none;
+}
 
 .pd-loot-stash:not([hidden]) {
   display: flex;

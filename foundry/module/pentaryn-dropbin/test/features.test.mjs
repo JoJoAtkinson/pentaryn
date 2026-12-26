@@ -25,8 +25,8 @@ const quiet = async fn => {
 };
 await quiet(async () => { F.fire("ready"); await flush(); });
 
-const created = (name, attunement) => {
-  const item = { name, _source: { system: { attunement } }, updates: [], updateSource(u) { this.updates.push(u); } };
+const created = (name, attunement, realName = name) => {
+  const item = { name, _source: { name: realName, system: { attunement } }, updates: [], updateSource(u) { this.updates.push(u); } };
   Hooks.call("preCreateItem", item, {}, {}, game.user.id);
   return item.updates;
 };
@@ -39,6 +39,7 @@ test("attunement repair: null / \"NaN\" → the first pack's value by name; unkn
     assert.deepEqual(created("Unheard Of", null), [{ "system.attunement": "" }]);
     assert.deepEqual(created("Rope", "required"), [], "a real value is never touched");
     assert.deepEqual(created("Rope", undefined), []);
+    assert.deepEqual(created("Unusual cloak", "NaN", "Cloak of Displacement"), [{ "system.attunement": "required" }], "unidentified: by its real name");
   });
 });
 

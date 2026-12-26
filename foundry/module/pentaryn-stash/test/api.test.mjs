@@ -2,11 +2,11 @@
 // work from flags alone, the reads over a party cut, and how a write travels to the GM and back.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { installFoundry } from "./kit/foundry-stub.mjs";
+import { installFoundry, makeDoc } from "./kit/foundry-stub.mjs";
 import { maxDepth, normaliseDescribe, pinJSON } from "./kit/harness.mjs";
 import { IDS, world } from "./fixtures/world.mjs";
-import { party } from "./fixtures/party.mjs";
-import { MODULE, REFUSALS } from "../stash-core.mjs";
+import { member, party, rawItem } from "./fixtures/party.mjs";
+import { MODULE, REFUSALS, checkShare, itemOf, markerList } from "../stash-core.mjs";
 import { MANIFEST } from "../api-manifest.mjs";
 import { KEYBINDINGS, SETTINGS } from "../settings.mjs";
 import { buildApiFor } from "../api.mjs";
@@ -85,6 +85,44 @@ test("item: one sheet row, from its own flags and its bag's", () => {
   assert.equal(item("bram", "LoveLetter000000").isNew, false);
 });
 
+test("item: a sync's copy of a thing given away offers no Share", () => {
+  const { stashable, shared, canShare } = api.item(`Actor.${IDS.mira}.Item.Rope000000000000`);
+  assert.deepEqual([stashable, shared, canShare], [true, false, { ok: false, code: "SYNC_COPY", reason: "D&D Beyond put back a copy of something already given away. That copy will be removed in a moment." }]);
+});
+
+test("item: offers Share exactly when the GM would take it", () => {
+  let asked = 0;
+  for (const key of ["bram", "dell", "mira"]) {
+    const actor = game.actors.get(IDS[key]), items = actor.items.map(i => itemOf(i));
+    const cut = { enabled: true, members: [member(key, { items, markers: markerList(actor.flags[MODULE]?.markers) })], scenes: {} };
+    for (const { id } of items) {
+      const mine = api.item(`Actor.${IDS[key]}.Item.${id}`);
+      if (!mine.stashable || mine.shared) continue;
+      asked += 1;
+      const gm = checkShare(cut, { actor: IDS[key], item: id }, { sender: { id: IDS.gm, isGM: true } });
+      assert.equal(mine.canShare.code, gm.code ?? null, id);
+    }
+  }
+  assert.equal(asked, 3);
+});
+
+test("item: a loose thing costs one cut, a bag and what is in one the whole inventory", () => {
+  const actor = game.actors.get(IDS.dell), real = actor.items;
+  const inBag = (name, container, over = {}) => makeDoc("Item", { id: name.padEnd(16, "0"), ...rawItem(name, { container, ...over }) }, { parent: actor });
+  const docs = [...real, inBag("Pouch", "Backpack00000000", { type: "container" }), inBag("Gem", "Pouch00000000000")];
+  let reads = 0;
+  actor.items = new Proxy(docs, { get: (o, k) => { if (k === Symbol.iterator) reads += 1; return Reflect.get(o, k); } });
+  try {
+    const seen = name => { reads = 0; const r = api.item(docs.find(d => d.name === name)); return [r.shared, r.inherited, r.canShare.code, r.canUnshare.code, r.knownBy.length, reads]; };
+    assert.deepEqual(seen("Cloak"), [false, false, "TAKE_IT_OFF", null, 0, 0]);
+    assert.deepEqual(seen("Bedroll"), [true, true, null, "IN_SHARED_BAG", 2, 1]);
+    assert.deepEqual(seen("Gem"), [true, true, null, "IN_SHARED_BAG", 2, 1], "a bag in a shared bag");
+    assert.deepEqual(seen("Backpack"), [true, false, null, null, 2, 1]);
+  } finally {
+    actor.items = real;
+  }
+});
+
 test("markers.plan: from the actor's flags; only a sync's own list clears", () => {
   const copy = { item: "Rope000000000000", marker: "983", name: "Rope" };
   assert.deepEqual(api.markers.plan(IDS.mira), { remove: [copy], clear: [] });
@@ -114,6 +152,15 @@ test("with a party cut the reads answer, in sentences, for the caller's own char
   assert.equal(live.view().viewer, null, "a GM without a character looks at all of it");
 });
 
+test("a row's weight follows dnd5e's currency-weight setting", () => {
+  const live = apiWith({ partyCut: () => party() });
+  const purse = () => live.view().rows.find(r => r.name === "Party Purse").weight;
+  assert.equal(purse(), 2);
+  const { get } = game.settings;
+  game.settings.get = (scope, key) => (`${scope}.${key}` === "dnd5e.currencyWeight" ? false : get.call(game.settings, scope, key));
+  try { assert.equal(purse(), 0); } finally { game.settings.get = get; }
+});
+
 test("a write travels: documents as uuids, a request id and time made once, the sender core vouches for", async () => {
   const seen = [];
   const moves = { claim: async (request, by) => { seen.push([request, by]); return { ok: true, item: "Actor.a.Item.b" }; }, tell: async () => ({ ok: false, code: "OUT_OF_REACH", data: { name: "Bram", reach: "NO_SIGHT" } }),
@@ -129,7 +176,7 @@ test("a write travels: documents as uuids, a request id and time made once, the 
     assert.deepEqual([request.item, request.actor, request.quantity, request.dryRun], [rope.uuid, `Actor.${IDS.bram}`, 2, false]);
     assert.match(request.requestId, /^[A-Za-z0-9]{16}$/);
     assert.deepEqual(by.sender, { id: IDS.uBram, name: "Player Bram", isGM: false });
-    assert.ok(Math.abs(by.now - Date.now()) < 5000);
+    assert.deepEqual([by.asked, Math.abs(by.now - Date.now()) < 5000], [by.now, true]);
     await live.claim({ item: rope, requestId: "request000000001" });
     assert.equal(seen[1][0].requestId, "request000000001", "a repeat keeps its id");
     assert.deepEqual(await live.tell({}), { ok: false, code: "OUT_OF_REACH", reason: "Bram is out of sight.", data: { name: "Bram", reach: "NO_SIGHT" } });
@@ -175,6 +222,25 @@ test("the key opens the window", () => {
   assert.equal(KEYBINDINGS[0].onDown(), true);
   game.modules.get(MODULE).api = real;
   assert.equal(seen.length, 1);
+});
+
+test("selftest: a D&D Beyond character in the party, and nothing that removes what a sync puts back", () => {
+  const { get } = game.settings, LABEL = "pentaryn-importer removes what a sync puts back";
+  let on;
+  game.settings.get = (scope, key) => {
+    if (`${scope}.${key}` !== "pentaryn-importer.ddbCorrections") return get.call(game.settings, scope, key);
+    if (on === undefined) throw new Error("not registered");
+    return on;
+  };
+  const row = members => apiWith({ partyCut: () => party({ members }), checks: () => [] }).selftest().checks.find(c => c.label === LABEL).ok;
+  try {
+    for (const [now, want] of [[undefined, false], [false, false], [true, true]]) {
+      on = now;
+      assert.deepEqual([row([member("bram"), member("mira", { ddb: true })]), row([member("bram")])], [want, true], String(now));
+    }
+  } finally {
+    game.settings.get = get;
+  }
 });
 
 test("selftest names exactly what is missing, and a live D&D Beyond sync", () => {

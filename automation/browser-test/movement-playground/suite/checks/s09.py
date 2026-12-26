@@ -5,10 +5,10 @@ import re
 
 S = "S09"; HS = heroes(S); L = "S09 Hero 1"
 
-@check("S09.a", S, "a drop behind the end wall: 'No route there', nobody moves", path="state", kind="HARD")
+@check("S09.a", S, "a drop behind the end wall (a sealed room): 'No route there' and nobody moves, or the drop snaps within 3 sq to the corridor's end (0.12); nobody in the sealed room", path="state", kind="HARD")
 def a(t):
-    o = t.drag(HS, L, pt(S, "dropBehind")); ns = o.notice_texts(); mv = [n for n in HS if o.moved_doc(n)]
-    return t.verdict(o, [("a notice says no route", any(re.search(r"no route|no way|can.?t|cannot", x, re.I) for x in ns), f"{ns[:3]}"), ("nobody moved", not mv, f"moved: {mv}")], guards=dict(account=False, notices_ok=(r".",)))
+    o = t.drag(HS, L, pt(S, "dropBehind"))
+    return t.verdict(o, refused_or_snapped(o, L, pt(S, "dropBehind"), HS, lambda c: 2200 < c[0] < 2400 and 5900 < c[1] < 6200), guards=dict(account=False, notices_ok=(r".",)))
 
 @check("S09.b", S, "into the pocket: the leader on the drop, the rest a line or a ball behind it", path="state", kind="HARD", expect010=True)
 def b(t):

@@ -6,10 +6,9 @@
  * not thrown by core, only shown; the caller looks at the world again either way.
  */
 
-import { MODULE, MOVE_OPTION, coinData, coinsOf, copyData, itemOf, purseData, stackData, stashFlag } from "./stash-core.mjs";
+import { FLAG_KEYS, FREEZE, MODULE, MOVE_OPTION, coinData, coinsOf, copyData, itemOf, purseData, stackData, stashFlag } from "./stash-core.mjs";
 import { flagPath, readFlag } from "./lib/flags.mjs";
 
-const FREEZE = "flags.ddbimporter.ignoreItemImport";
 export const PURSE_IMG = "icons/containers/bags/coinpouch-simple-leather-tan.webp";
 
 /** A document by uuid, or null. */
@@ -32,6 +31,10 @@ export const seen = Object.freeze({
   flag(uuid, id) {
     const item = itemAt(uuid, id);
     return item && itemOf(item);
+  },
+  marker(uuid, id) {
+    const doc = docAt(uuid);
+    return doc ? readFlag(doc, MODULE, `markers.${id}`) ?? null : undefined;
   },
 });
 
@@ -56,7 +59,7 @@ class Updates {
 /** `want` key by key, never the stamp: the same update may carry the coins of this very move. */
 function flagChanges(item, want) {
   const out = {};
-  for (const key of ["shared", "since", "group", "purse", "knownBy"]) {
+  for (const key of FLAG_KEYS) {
     if (want[key] !== undefined) out[flagPath(MODULE, key)] = key === "knownBy" ? _replace(want.knownBy) : want[key];
     else if (readFlag(item, MODULE, key) !== undefined) out[flagPath(MODULE, key)] = _del;
   }
@@ -67,8 +70,13 @@ function send(operations, id, options = {}) {
   return operations.length ? foundry.documents.modifyBatch(operations.map(o => ({ ...options, [MOVE_OPTION]: id, ...o }))) : null;
 }
 
-/** The first half: copies, joined stacks, coins received, and the flags of what stays. */
-export async function give(record, d) {
+/**
+ * The first half: copies, joined stacks, coins received, the flags of what stays, and after them all
+ * `note`, the desk's word on the record that they were written. Client and server take a batch's
+ * operations one after the other, in the order given, and stop at an error (14.370:
+ * client-backend modifyDocumentBatch, server-backend): the note never stands without the rest.
+ */
+export async function give(record, d, note = null) {
   const from = record.from && docAt(record.from);
   const creates = [];
   for (const [uuid, rows] of Map.groupBy(d.create, c => c.to)) {
@@ -89,22 +97,20 @@ export async function give(record, d) {
     const item = itemAt(row.actor, row.id);
     updates.add(item, { ...(row.want ? flagChanges(item, row.want) : {}), ...(row.freeze ? { [FREEZE]: true } : {}) });
   }
-  await send([...creates, ...updates.operations()], record.id);
+  await send([...creates, ...updates.operations(), ...(note ? [note] : [])], record.id);
 }
 
 /**
  * The second half: markers, what the giver has less of, coins given, and `pileUpdate` (the pile's
- * share records) once. Without the pre-hooks: when the copy has arrived, no other module may keep the
+ * share records) once: by the stamp it shares with the pile's coins, so the two must stay in one batch.
+ * Without the pre-hooks: when the copy has arrived, no other module may keep the
  * original there too.
  */
 export async function takeAway(record, d, pileUpdate = null) {
   const from = docAt(record.from);
   const updates = new Updates();
   for (const { actor, marker } of d.mark) updates.add(docAt(actor), { [flagPath(MODULE, `markers.${marker.id}`)]: _replace(marker) });
-  for (const { actor, id } of d.unmark) {
-    const doc = docAt(actor);
-    if (readFlag(doc, MODULE, `markers.${id}`)) updates.add(doc, { [flagPath(MODULE, `markers.${id}`)]: _del });
-  }
+  for (const { actor, id } of d.unmark) updates.add(docAt(actor), { [flagPath(MODULE, `markers.${id}`)]: _del });
   for (const row of d.reduce) {
     if (row.quantity <= 0) continue;
     const { _id, ...changes } = stackData(row, record.id);
@@ -130,10 +136,19 @@ export async function writeMet(rows) {
     updates: rows.map(({ id, met }) => ({ _id: id, ...Object.fromEntries(met.map(other => [flagPath(MODULE, `met.${other}`), true])) })) }]);
 }
 
-/** Delete an emptied pile's token. */
-export async function deleteToken(uuid, id) {
+/**
+ * Delete an emptied pile's token. False: it stays, since the server has something in it that this page does not
+ * know of: core drops what it hears while it loads. Of coins like that nobody is told: the answer has only items.
+ * `empty()` looks once more after the answer, since something may have been put in meanwhile. What is put in
+ * while the delete itself travels goes with the token: the server has no "delete if empty".
+ */
+export async function deleteToken(uuid, id, empty) {
   const token = docAt(uuid);
-  if (token) await token.delete({ [MOVE_OPTION]: id });
+  if (!token) return true;
+  const there = await CONFIG.DatabaseBackend.get(Item.implementation, { parent: token.actor });
+  if (there.some(i => !token.actor.items.has(i.id))) return false;
+  if (empty()) await token.delete({ [MOVE_OPTION]: id });
+  return true;
 }
 
 /** One whispered line, once: its id comes from the request, so a second look posts nothing. */

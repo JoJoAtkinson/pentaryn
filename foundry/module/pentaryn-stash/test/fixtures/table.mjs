@@ -23,12 +23,13 @@ const here = new AsyncLocalStorage();
 /** The tab whose code is running. */
 export const tabNow = () => here.getStore();
 const realImmediate = setImmediate;
+const START = 1790000000000, LAUNCHED = START - 3600000;
 const LANG = readJSON(new URL("../../lang/en.json", import.meta.url));
 
 /* ── the clock ─────────────────────────────────────────────────────────── */
 
 class Clock {
-  now = 1790000000000;
+  now = START;
   #timers = [];
   #seq = 0;
 
@@ -149,6 +150,8 @@ export class Table {
   writes = [];
   shown = [];
   made = 0;
+  /** How many batches the server got; each of `writes` says which one it came in. */
+  batches = 0;
   #cutAt = Infinity;
 
   constructor(world) {
@@ -162,6 +165,7 @@ export class Table {
   }
 
   receive(tab, operations) {
+    const batch = ++this.batches;
     const errors = operations.map(op => refusal(this.world, op)).filter(Boolean);
     if (errors.length) return { errors, done: [] };
     const done = [];
@@ -170,7 +174,7 @@ export class Table {
       if (error) return { errors: [error], done };
       apply(this.world, op);
       done.push(op);
-      this.writes.push({ tab: tab.socketId, op });
+      this.writes.push({ tab: tab.socketId, batch, op });
       if (this.writes.length === this.#cutAt) {
         tab.dead = true;
         break;
@@ -228,7 +232,13 @@ class Tab {
   veto = () => false;
   /** ms its page stands still (a scene drawing) once the server has its first copies: it hears nothing and does nothing. */
   holdAfterGiving = 0;
+  /** `{ write, ms, replied }`: the same, once the server has its n-th own write (1: the first), before or after the reply. */
+  hold = null;
   heldUntil = 0;
+  sent = 0;
+  /** The connection drops for a second right after its n-th own write: the server has it, the reply never comes, nor what others write. */
+  blip = null;
+  deafUntil = 0;
   /** Called after this tab's copy of the world has changed. */
   changed = () => {};
 
@@ -238,7 +248,7 @@ class Tab {
     this.game = this.#game();
     // settings.mjs keeps one store per page; here a page is a tab
     let store = null;
-    const history = events => (store ??= serialStore(MODULE, "history", { anyGM: false })).write(log => addHistory(log, events));
+    const history = events => (store ??= serialStore(MODULE, "history", { anyGM: true })).write(log => addHistory(log, events));
     this.moves = this.do(() => makeMoves(this.log, { history }));
   }
 
@@ -253,6 +263,7 @@ class Tab {
   }
 
   hear(done) {
+    if (this.table.clock.now < this.deafUntil) return;
     this.table.clock.set(() => {
       if (this.dead) return;
       for (const op of done) apply(this.world, op);
@@ -273,6 +284,17 @@ class Tab {
     });
   }
 
+  /** Read a list on the server. */
+  server(op) {
+    const { clock, world } = this.table;
+    return new Promise((resolve, reject) => {
+      clock.set(() => {
+        const list = listOf(world, op)?.map(d => ({ id: d._id }));
+        clock.set(() => { if (!this.dead) (list ? resolve(list) : reject(new Error("the parent is gone"))); }, this.latency, this);
+      }, this.latency);
+    });
+  }
+
   /** ClientDatabaseBackend: pre-hooks and strict lookups here, the rest on the server. */
   async modify(operations, { alone = false } = {}) {
     const ops = [];
@@ -290,16 +312,20 @@ class Tab {
       if (this.dead) return;
       clock.set(() => {
         if (this.dead) return;
-        const { errors, done } = this.table.receive(this, ops);
+        const { errors, done } = this.table.receive(this, ops), hold = this.hold?.write === ++this.sent ? this.hold : null;
+        const standStill = () => { this.heldUntil = clock.now + hold.ms; };
+        if (hold && !hold.replied) standStill();
+        if (this.blip === this.sent) this.deafUntil = clock.now + 1000;
         for (const t of this.table.tabs) if (t !== this) t.hear(done);
         if (this.holdAfterGiving && done.some(op => op.action === "create" && op.documentName === "Item")) {
           this.heldUntil = clock.now + this.holdAfterGiving;
           this.holdAfterGiving = 0;
         }
-        clock.set(() => {
+        if (this.deafUntil <= clock.now) clock.set(() => {
           if (this.dead) return;
           for (const op of done) apply(this.world, op);
           this.changed();
+          if (hold?.replied) standStill();
           resolve(errors);
         }, this.latency, this);
       }, this.latency);
@@ -321,10 +347,12 @@ class Tab {
         return { get: id => users().find(u => u.id === id), [Symbol.iterator]: () => users()[Symbol.iterator](), get activeGM() { return users().filter(u => u.isGM && u.active).sort((a, b) => b.role - a.role || (a.id < b.id ? -1 : 1))[0] ?? null; } };
       },
       socket: { id: tab.socketId },
+      // ms since the world was launched, an hour before the clock starts: no date
+      time: { get serverTime() { return tab.table.clock.now - LAUNCHED; } },
       get actors() { return collection(tab.world.actors, a => wrap(tab, "Actor", a)); },
       get scenes() { return collection(tab.world.scenes, s => wrap(tab, "Scene", s)); },
       get messages() { return collection(tab.world.messages, m => wrap(tab, "ChatMessage", m)); },
-      get combats() { return tab.world.combats.map(c => ({ started: c.started, combatants: c.actors.map(actorId => ({ actorId, token: null })) })); },
+      get combats() { return tab.world.combats.map(c => ({ started: c.started, combatants: c.actors.map(who => ({ actorId: who.actorId ?? who, token: who.token ? tab.game.scenes.get(who.scene ?? IDS.scene).tokens.get(who.token) : null })) })); },
       settings: {
         get(scope, key) {
           const s = setting(`${scope}.${key}`);
@@ -339,11 +367,12 @@ class Tab {
   }
 }
 
+/** An unlinked copy of a character is not one of its tokens (pentaryn-pins' characterTokens). */
 function pinsOf(tab) {
   return {
     settings: () => ({ pinning: tab.world.pinning }),
     pins: () => tab.world.users.filter(u => u.pin).map(u => ({ user: { id: u._id, name: u.name, active: u.active }, actor: { id: u.pin },
-      tokens: tab.world.scenes.flatMap(s => s.tokens.filter(t => t.actorId === u.pin || t.flags?.dnd5e?.originalActor === u.pin).map(t => ({ id: t._id, scene: s._id, level: t.level ?? null, form: null }))) })),
+      tokens: tab.world.scenes.flatMap(s => s.tokens.filter(t => (t.actorId === u.pin && t.actorLink !== false) || t.flags?.dnd5e?.originalActor === u.pin).map(t => ({ id: t._id, scene: s._id, level: t.level ?? null, form: null }))) })),
   };
 }
 
@@ -406,7 +435,10 @@ export async function sitDown() {
     const { ForcedDeletion, ForcedReplacement } = await import(pathToFileURL(`${process.env.FOUNDRY_APP_ROOT ?? DEFAULT_APP}/common/data/operators.mjs`).href);
     define("_del", () => new ForcedDeletion());
     define("_replace", () => ForcedReplacement.create);
+    define("Item", () => ({ implementation: null }));
     define("ChatMessage", () => ({ implementation: { create: (data, options) => tabNow().modify([{ ...options, action: "create", documentName: "ChatMessage", data: [data] }], { alone: true }) } }));
+    // what the server has, whatever this tab heard of
+    CONFIG.DatabaseBackend = { get: (_class, { parent }) => tabNow().server({ documentName: "Item", parentUuid: parent.uuid }) };
     foundry.documents.modifyBatch = operations => tabNow().modify(operations);
     const define2 = (key, fn) => define(key, () => (tabNow() ? fn : real[key]));
     define2("setTimeout", (fn, ms) => tabNow().table.clock.set(fn, ms, tabNow()));

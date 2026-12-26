@@ -45,20 +45,7 @@
         "combat": "The fight is over: ghost movement is available again. Click the ghost button under the Ruler to use it.",
         "off": "The GM allows ghost movement again. Click the ghost button under the Ruler to use it.",
         "exempt": "Your incorporeal creature may move through walls during the fight. Click the ghost button under the Ruler to use it."
-      },
-      "noRoute": "No route there.",
-      "stoppedShort": "Stopped short, way blocked.",
-      "named": {
-        "noRoute": "No route there: {name} is in the way. The ghost button under the Ruler lets you pass.",
-        "aToken": "a token",
-        "stayed": "Stayed where they stand, with no free spot they can reach: {names}.",
-        "notSent": "Did not move, the group's walk was ended: {names}.",
-        "stopInside": "Stopped on another token, with no free spot along its own way: {names}. Drag it clear.",
-        "walkedOn": "Could not stop clear of another token, so walked on to its own square: {names}.",
-        "speed": "Out of movement this turn, stopped short: {names}."
-      },
-      "fightGroup": "In a fight, drag one token at a time.",
-      "doorBlocked": "Door blocked: {name} is in the doorway."
+      }
     },
     "settings": {
       "policy": {
@@ -82,48 +69,106 @@
       },
       "pathfinding": {
         "name": "Drag pathfinding",
-        "hint": "When a dragged token would stop at a wall or walk into another token, find the shortest way around (through open doors, never closed ones) and show that path in the ruler; clicking a moving token stops it. Players only route around walls they have seen. Ghost movement and the GM's unconstrained tool still move in a straight line.",
+        "hint": "A dragged token finds its way round walls and foes, through open doors, and the ruler shows it. One token at a time; several dragged together move as Foundry moves them. Ghost movement and the GM's unconstrained tool still go straight.",
         "everyone": "Everyone",
         "gm": "GM only",
         "off": "Off"
       },
-      "pathfindMine": {
-        "name": "Find a path when I drag",
-        "hint": "Your drags go around walls and tokens when the GM allows drag pathfinding, with rounded corners where they cost nothing. Only on your screen."
-      },
       "assist": {
-        "name": "Drag help for the table",
-        "hint": "Off: every drag is plain Foundry dragging (no path round walls, no group plan). The GM's toolbar button (route icon, Token controls) flips it in one click. It also switches itself off after repeated failures, and tells the GM."
+        "name": "Movement help for the table",
+        "hint": "Off: drags are plain Foundry dragging, nobody follows and nobody is sent anywhere. Ghost movement has its own setting. The GM's toolbar button (route icon, Token controls) flips it in one click."
       },
-      "groupDrags": {
-        "name": "Group drags",
-        "hint": "When several tokens are dragged together, the one you grab leads. Dropped on the floor, it ends on the drop square and the others gather behind it; dropped on a token you can see, they surround that token, the leader touching it first. Outside a fight they file through doors; in a fight they walk one at a time, the leader first, each round the tokens standing when its turn comes and charged the squares it walks. Off: they move as Foundry moves them, stopping before any token in the way."
+      "partyMoves": {
+        "name": "Who may send the party",
+        "hint": "Who may send the party to a spot with the board's right-click menu: everyone, only the GM, or nobody. A player chooses with the sheep, cat or wolf button in Token controls whether he comes. Also off while the table's movement help is off.",
+        "everyone": "Everyone",
+        "gm": "GM only",
+        "off": "Off"
       },
-      "deadTerrain": {
-        "name": "A dead creature's square",
-        "hint": "Tokens walk over the dead (the Dead status, or an NPC not ticked Important at 0 HP) and are drawn on top of them. Free: the square costs nothing extra. Difficult Terrain: it costs double, as a creature's space does.",
-        "free": "Free",
-        "difficult": "Difficult Terrain"
+      "restCircle": {
+        "name": "How close heroes stand",
+        "hint": "When heroes come to rest or are stopped, each keeps a circle of this share of its token's width (in percent) clear of the others where there is room. 100: tokens side by side; lower: they may overlap at the edges. Where there is no room they overlap more; that never stops a move."
       }
     },
     "assist": {
-      "on": "Drag help on: paths round walls, groups walk together",
-      "off": "Drag help off: plain Foundry dragging for everyone",
-      "clip": "One click turns pathfinding and group drags off for the whole table, and back on. Click to stop still works."
-    },
-    "breaker": {
-      "gm": "Drag help switched itself off after repeated failures ({why}). Plain Foundry dragging until you turn it back on (route icon, Token controls).",
-      "player": "Drag help switched itself off on {user}'s screen after repeated failures ({why}). It is back after their page reloads."
+      "on": "Movement help on: ways round walls, followers, party moves",
+      "off": "Movement help off: plain Foundry dragging for everyone",
+      "clip": "One click turns ways round walls, followers and party moves off for the whole table, and back on. Ghost movement has its own button."
     },
     "telemetry": {
-      "report": "Movement report from {user}",
-      "filed": "Thanks: that move was filed for the GM.",
       "noFeedback": "The bug report module (Pentaryn Feedback) is not on: nothing was filed.",
       "wrongMove": {
         "name": "That move was wrong",
-        "hint": "Files the last ten seconds of drag movement as a bug report for the GM (Pentaryn Feedback)."
+        "hint": "Files the last ten seconds of movement as a bug report for the GM (Pentaryn Feedback)."
       },
-      "text": "That move was wrong (movement hotkey). The last ten seconds of drag movement on this screen:"
+      "text": "That move was wrong (movement hotkey). The last ten seconds of movement on this screen:"
+    },
+    "way": {
+      "nobody": "No character of yours is on this map.",
+      "fight": "In a fight everybody moves for himself.",
+      "paused": "The game is paused.",
+      "line": "No connection to the server just now.",
+      "off": "The GM has switched sending the party off.",
+      "route": "No route there.",
+      "door": "A shut door is in the way: they go up to it.",
+      "dark": "You only know the way part of the way.",
+      "changed": "That way is no longer open: nobody moved.",
+      "why": {
+        "wolf": "{names}: a lone wolf right now, stays.",
+        "away": "{names}: nobody there to move or ask.",
+        "stay": "{names}: stays this time.",
+        "silent": "{names}: no answer.",
+        "held": "{names}: cannot walk right now.",
+        "dead": "{names}: dead.",
+        "locked": "{names}: the token is locked.",
+        "route": "{names}: No route there.",
+        "grid": "{names}: this map has no square grid.",
+        "lost": "{names}: did not get there.",
+        "shut": "{names}: a wall is in the way.",
+        "region": "{names}: stopped on the way.",
+        "paused": "{names}: stopped, the game is paused.",
+        "level": "{names}: on another level.",
+        "map": "{names}: not on this map.",
+        "room": "{names}: no room there.",
+        "far": "Too far for {names}."
+      }
+    },
+    "ask": {
+      "here": "Move here",
+      "hereTitle": "Move here: you go, and whoever follows you.",
+      "follow": "Follow me here",
+      "followTitle": "Follow me here: you lead, the party comes with you.",
+      "converge": "Converge here ({n})",
+      "convergeOn": "Converge on {name} ({n})",
+      "convergeTitle": "The selected tokens each find their own way",
+      "tokenHud": "Token buttons for {name}",
+      "ahead": "Go on ahead",
+      "aheadTitle": "Go on ahead: the others go there, you stay where you are.",
+      "one": "Go there, {name}",
+      "others": "Send one person",
+      "send": "Send {name} there alone",
+      "asksFirst": "{name} is a cat: asked first",
+      "loneWolf": "{name} is a lone wolf right now",
+      "noHero": "no character of yours here",
+      "paused": "the game is paused",
+      "distance": "{n} {units}",
+      "toDoor": "{n} {units}, up to a shut door",
+      "left": "{n} {units}, {left} left",
+      "go": "Go",
+      "stay": "Stay",
+      "card": "{name}: {what}",
+      "modeOf": "{name}. {mode}",
+      "mode": {
+        "follow": "Sheep: you go where the party is sent. Click for cat.",
+        "ask": "Cat: you'll think about it. You're asked each time. Click for wolf.",
+        "never": "Wolf: you stay put. Click for sheep."
+      }
+    },
+    "follow": {
+      "me": "Follow me: comes along with {leader}. Click to turn on.",
+      "these": "The ones selected follow {leader}. Click to turn on.",
+      "stop": "Follows {leader}. Click to stop following.",
+      "ended": "{name} no longer follows {leader}."
     }
   }
 }

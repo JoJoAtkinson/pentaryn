@@ -1,0 +1,8 @@
+{
+  "id": "pentaryn-movement",
+  "title": "The table's puppet (a stand-in for the new core, for the table's own checks only)",
+  "version": "0.13.0",
+  "compatibility": { "minimum": "14", "verified": "14.370" },
+  "esmodules": ["puppet.mjs"],
+  "socket": true
+}

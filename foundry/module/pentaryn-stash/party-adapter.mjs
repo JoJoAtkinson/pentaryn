@@ -1,9 +1,10 @@
 /**
  * Pentaryn Stash — Foundry documents → the plain data core/ works on. ADAPTER.
  *
- * The only file that reads dnd5e's transform flags, ddb-importer's flags and pentaryn-pins. Nothing
- * here needs `canvas` or `token.object`: the GM applying a move is usually the headless bot, on
- * another scene or none.
+ * The only file that reads dnd5e's transform flags and asks pentaryn-pins' API. Read elsewhere:
+ * ddb-importer's item flags (core/item.mjs; write-adapter.mjs writes its freeze), pentaryn-pins' User
+ * flag (notices.mjs, watch.mjs) and its setting's key (watch.mjs). Nothing here needs `canvas` or
+ * `token.object`: the GM applying a move is usually the headless bot, on another scene or none.
  */
 
 import { MODULE, PHYSICAL, coinsOf, itemOf, markerList, metList } from "./stash-core.mjs";
@@ -69,6 +70,15 @@ export function actorIdOf(ref) {
   }
 }
 
+/**
+ * The character `id` that loot asked for by `ref` lands on. null for an unlinked token's own actor: on the world
+ * actor, every such token would have it. A wild-shaped form is its real character all the same.
+ */
+export function looterOf(ref, id) {
+  const actor = resolveRef(ref, "actor", { required: false });
+  return actor?.isToken === true && rootIdOf(actor) === actor.id ? null : game.actors.get(id) ?? null;
+}
+
 /** `{ actor: root id, id }` of an item on a character, also when it is gone by now; null for anything else. */
 export function itemAt(ref) {
   const uuid = typeof ref === "string" ? ref : ref?.uuid;
@@ -95,12 +105,12 @@ export function actorCut(actor) {
   };
 }
 
-/** Root ids of everybody in a fight that has started. */
+/** Who is in a fight that has started: token uuids, and the root id of a combatant without a token. A copy of a hero is not the hero. */
 function fighters() {
   const out = new Set();
   for (const combat of game.combats ?? []) {
     if (!combat.started) continue;
-    for (const c of combat.combatants) out.add(c.token ? rootOfToken(c.token) : rootIdOf(game.actors.get(c.actorId)));
+    for (const c of combat.combatants) out.add(c.token ? c.token.uuid : rootIdOf(game.actors.get(c.actorId)));
   }
   return out;
 }
@@ -136,7 +146,8 @@ export function partyCut() {
   const pinned = pinnedMembers();
   if (!pinned) return { enabled: false, members: [], scenes: {} };
   const fighting = fighters();
-  const members = pinned.map(({ doc, users, online, tokens }) => ({ ...actorCut(doc), users, online, inCombat: fighting.has(doc.id), tokens: tokens.map(tokenCut) }));
+  const members = pinned.map(({ doc, users, online, tokens }) => ({ ...actorCut(doc), users, online,
+    inCombat: fighting.has(doc.id) || tokens.some(t => fighting.has(t.uuid)), tokens: tokens.map(tokenCut) }));
   return { enabled: true, scenes: scenesOf(pinned), members: members.sort((a, b) => a.name.localeCompare(b.name, "en") || (a.id < b.id ? -1 : 1)) };
 }
 
@@ -154,12 +165,13 @@ export function placesCut() {
  * form (its own things are the beast's)? Cheaper than partyCut, for a sheet.
  */
 export function isMember(actor) {
-  const pins = apiOf(PINS);
-  if (pins?.settings?.().pinning !== true || rootIdOf(actor) !== actor.id) return false;
-  return pins.pins().some(p => p.actor?.id === actor.id && isOwningPlayer(game.users.get(p.user.id), actor));
+  return rootIdOf(actor) === actor.id && (pinnedMembers() ?? []).some(m => m.doc.id === actor.id);
 }
 
-/** Root ids of every character pinned to a player, pinning on or off; null without pentaryn-pins. */
+/**
+ * Root ids of every character pinned to a player; null without pentaryn-pins. On purpose looser than the
+ * party, without the ownership test and with pinning off too: only a pin taken away counts as leaving.
+ */
 export function pinnedIds() {
   const pins = apiOf(PINS);
   if (typeof pins?.pins !== "function") return null;
@@ -167,9 +179,10 @@ export function pinnedIds() {
 }
 
 /**
- * Does this change concern the party? `(kind, doc) => boolean` for one look at the pins: a token, actor or
- * item of a pinned character (their form's too), a wall on a map one of them stands on. A goblin's hit points,
- * a guard walking by and a chest's contents do not.
+ * Does this change concern the party? `(kind, doc) => boolean` for one look at the pins: a token, actor, item
+ * or effect of a pinned character (their form's too), a wall on a map one of them stands on. A goblin's hit points,
+ * a guard walking by and a chest's contents do not. Looser than the party on purpose, as pinnedIds: a change
+ * to somebody who has just lost their owner or whose pinning went off is still noticed.
  */
 export function partyFilter() {
   const pins = apiOf(PINS)?.pins?.() ?? [];
@@ -177,6 +190,7 @@ export function partyFilter() {
   const about = {
     Item: doc => ids.has(rootIdOf(doc.parent)),
     Actor: doc => ids.has(rootIdOf(doc)),
+    Effect: ({ parent }) => ids.has(rootIdOf(parent?.documentName === "Item" ? parent.parent : parent)),
     Token: doc => ids.has(rootOfToken(doc)),
     Wall: doc => scenes.has(doc.parent?.id),
   };

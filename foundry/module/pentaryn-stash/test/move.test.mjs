@@ -58,6 +58,9 @@ test("merging: only the same thing, shared the same way with the same list", () 
     ["another find's code", potion({ flags: { world: { idCode: "Q7" } } }), false],
     ["it gives light", potion({ flags: { "pentaryn-senses": { light: { dim: 5 } } } }), false],
     ["bound to somebody", potion({ flags: { "pentaryn-attunement": { bond: { key: "k" } } } }), false],
+    ["never looted", potion({ flags: { "pentaryn-dropbin": { noLoot: true } } }), false],
+    ["marked by the GM", potion({ flags: { "pentaryn-ties": { mark: { icon: "fa-fire", tip: "Warm" } } } }), false],
+    ["a pact weapon", potion({ flags: { "pentaryn-combat": { pactWeapon: true } } }), false],
     ["only the importers' marks differ", potion({ flags: { ddbimporter: { x: 1 }, "scene-packer": { y: 2 } } }), true],
   ];
   for (const [label, target, want] of table) assert.equal(canMerge(target, moved, flag), want, label);
@@ -95,7 +98,7 @@ test("D&D Beyond: a marker for each thing that leaves, saying how many of a stac
   const back = planMove({ requestId: REQ, kind: "claim", by: "u", now: NOW, how: "shared", from: { uuid: uuid(sol), items }, to: { [mira]: { uuid: uuid(mira), items: [], markers: [{ id: "2", away: 1 }, { id: "3", item: "x", away: 12, part: true }, { id: "8", away: 1 }] } },
     gives: [{ id: items[0].id, to: mira, quantity: 1 }, { id: items[2].id, to: mira, quantity: 7 }] });
   assert.deepEqual(back.unmark, [{ actor: uuid(mira), id: "2" }]);
-  assert.deepEqual(back.mark, [{ actor: uuid(mira), marker: { id: "3", item: "x", away: 5, part: true } }], "seven of the twelve are home");
+  assert.deepEqual(back.mark, [{ actor: uuid(mira), marker: { id: "3", item: back.create.at(-1).id, away: 5, part: true } }], "seven of the twelve are home, as a new item: the old one is gone");
 });
 
 test("the copy: nothing worn, the link remapped, our flag whole, frozen; the original untouched", () => {
@@ -177,6 +180,26 @@ test("a receiver deleted before their part arrived: it stays with the giver, its
   assert.deepEqual(w.actors.get(uuid(bram)).items.map(i => i.name), ["Rope"]);
   assert.deepEqual(w.actors.get(uuid(bram)).markers, {}, "it never left: no marker");
   assert.equal(w.actors.get(uuid(bram)).coins.gp, 3);
+});
+
+test("a D&D Beyond thing that stays after all leaves no marker, also in a record from before a mark row had its source", () => {
+  const rope = cut("Rope", { ddb: { id: 4 } });
+  const intent = plan({ uuid: uuid(bram), items: [rope], ddb: true }, { [sol]: [] }, [{ id: rope.id, to: sol, quantity: 1 }]);
+  const w = new World({ [uuid(bram)]: { items: [rope] } });
+  const old = { ...intent, mark: intent.mark.map(({ source: _source, ...m }) => m) };
+  // Dell got her part, so the record is not undone
+  const got = { to: uuid(dell), id: "arrived", source: null, parent: null, quantity: 1, flag: {}, coins: {} };
+  const seen = { ...w.seen, item: (to, id) => (id === "arrived" ? { quantity: 1, stamp: null } : w.seen.item(to, id)) };
+  for (const x of [intent, old]) assert.deepEqual(decideIntent({ ...x, create: [...x.create, got] }, seen).mark, []);
+});
+
+test("one of two stacks of a D&D Beyond row stays after all: no marker, though it names the other stack", () => {
+  const a = cut("Arrows", { ddb: { id: 4 } }), b = { ...cut("Arrows", { ddb: { id: 4 } }), id: "otherstack000000" }, axe = cut("Axe", {});
+  const intent = plan({ uuid: uuid(bram), items: [a, b, axe], ddb: true }, { [sol]: [], [dell]: [] }, [{ id: a.id, to: sol, quantity: 1 }, { id: axe.id, to: dell, quantity: 1 }]);
+  assert.deepEqual(intent.mark.map(m => [m.source, m.marker.item]), [[a.id, b.id]], "or this proves nothing");
+  const w = new World({ [uuid(bram)]: { items: [a, b, axe] }, [uuid(dell)]: { items: [] } });       // Sol is gone
+  w.run(intent, { start: true });
+  assert.deepEqual([w.count(), w.actors.get(uuid(bram)).markers], [{ Arrows: 2, Axe: 1 }, {}]);
 });
 
 test("the item vanished before the move began: nothing happens", () => {

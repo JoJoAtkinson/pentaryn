@@ -53,6 +53,16 @@
 .ppi-menu .ppi-disabled:hover { background: none; }
 .ppi-menu .ppi-note { margin-left: auto; font-style: italic; opacity: 0.8; }
 .ppi-menu .ppi-group { position: relative; }
+.ppi-menu .ppi-item:focus-visible { outline: 2px solid #b79bff; outline-offset: -2px; background: rgba(138, 92, 255, 0.25); }
+.ppi-menu { max-width: calc(100vw - 8px); }
+
+/* 0.7.0: the portraits of those who can be sent there alone */
+.ppi-menu .ppi-row { display: flex; flex-wrap: wrap; gap: 0.35rem; max-width: 16rem; padding: 0.35rem 0.75rem; border-top: 1px solid rgba(138, 92, 255, 0.5); }
+.ppi-menu .ppi-portrait { position: relative; flex: 0 0 auto; padding: 0; border-radius: 50%; }
+.ppi-menu .ppi-portrait img { width: 2.6rem; height: 2.6rem; border: 2px solid #8a5cff; border-radius: 50%; object-fit: cover; }
+.ppi-menu .ppi-portrait.ppi-disabled img { filter: grayscale(1); border-color: #777; }
+.ppi-menu .ppi-portrait .ppi-badge { position: absolute; right: -0.2rem; bottom: -0.1rem; padding: 0.05rem; border-radius: 50%; background: #1b1a24; font-size: 0.8rem; line-height: 1; }
+.ppi-menu .ppi-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ppi-menu .ppi-sub {
   display: none;
   position: absolute;

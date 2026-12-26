@@ -2,7 +2,8 @@
  * pentaryn-stash core — line of sight against plain wall segments. PURE: no Foundry global.
  *
  * Copied from pentaryn-prompts `core/sight.mjs` (rayPasses and what it needs) and `core/walls.mjs`,
- * with their fixtures, because a module may not import another. A fix there belongs here too.
+ * with their fixtures, because a module may not import another. A fix there belongs here too. Left out:
+ * the original's door pass (`ignoreDoors`, `doors`).
  */
 
 /** CONST.EDGE_SENSE_TYPES / EDGE_DIRECTIONS / WALL_DOOR_*, restated. */
@@ -75,21 +76,14 @@ export function thresholdApplies(w, origin) {
  * sight polygon: sense NONE and open doors pass; a one-way wall seen from its open side passes
  * (`side === dir`); collinear walls pass; LIMITED walls block from the second one crossed;
  * NORMAL blocks; PROXIMITY / DISTANCE block unless their threshold applies from the origin (as
- * core's `useThreshold`). Core's own test is the primary pass; this is the fallback and the door
- * classifier.
- *
- * `ignoreDoors: true` lets every door through, closed or not (the "would a door explain it" pass).
- * Returns `{ clear, doors }` — `doors` are the closed doors on the ray (for the secret tag).
+ * core's `useThreshold`). This is the only reach test, on purpose: the GM's client may draw no canvas.
  */
-export function rayPasses(origin, dest, walls, { ignoreDoors = false } = {}) {
+export function rayPasses(origin, dest, walls) {
   let limited = 0;
-  const doors = [];
-  let blocked = false;
   for (const raw of walls ?? []) {
     const w = asSegment(raw);
     if (!w.sight) continue;
-    const isDoor = w.door !== DOOR.NONE;
-    if (isDoor && w.ds === DOOR_STATE.OPEN) continue;
+    if (w.door !== DOOR.NONE && w.ds === DOOR_STATE.OPEN) continue;
     const o = orient(w.a, w.b, origin);
     if (o === 0) continue;
     if (w.dir !== DIR.BOTH) {
@@ -98,15 +92,9 @@ export function rayPasses(origin, dest, walls, { ignoreDoors = false } = {}) {
     }
     if (w.threshold && thresholdApplies(w, origin)) continue;
     if (segmentT(origin, dest, w.a, w.b) === null) continue;
-    if (isDoor) {
-      doors.push(w);
-      if (ignoreDoors) continue;
-    }
-    if (w.sight === SENSE.LIMITED) {
-      if (++limited >= 2) blocked = true;
-    } else blocked = true;
+    if (w.sight !== SENSE.LIMITED || ++limited >= 2) return { clear: false };
   }
-  return { clear: !blocked, doors };
+  return { clear: true };
 }
 
 /**

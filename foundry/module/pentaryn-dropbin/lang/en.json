@@ -16,7 +16,6 @@
       "keepTip": "Yours alone, not shared with the party. Coins go in your own purse.",
       "take": "Take…",
       "refused": "{label}: {reason}",
-      "notLootable": "That cannot be taken from here.",
       "left": "Left behind: {items}",
       "over": "{name} is now {over} lb over the carrying limit.",
       "amount": "{quantity} × {name}",
@@ -31,6 +30,7 @@
       "noEntry": "Drop bin: no entry #{n}.",
       "noActor": "Drop bin: cannot find an actor to restore #{n} onto.",
       "notCreated": "Drop bin: #{n} was not restored; the item was not created (another module may have refused it).",
+      "alreadyThere": "Drop bin: #{n} was not restored. {item} is already with {actor}.",
       "restored": "Restored {item} to {actor} (drop bin #{n})."
     },
     "export": {

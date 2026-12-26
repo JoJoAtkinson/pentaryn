@@ -29,6 +29,18 @@
   },
   {
     "kind": "on",
+    "name": "createActiveEffect"
+  },
+  {
+    "kind": "on",
+    "name": "updateActiveEffect"
+  },
+  {
+    "kind": "on",
+    "name": "deleteActiveEffect"
+  },
+  {
+    "kind": "on",
     "name": "createToken"
   },
   {
@@ -54,6 +66,10 @@
   {
     "kind": "on",
     "name": "updateUser"
+  },
+  {
+    "kind": "on",
+    "name": "deleteUser"
   },
   {
     "kind": "on",

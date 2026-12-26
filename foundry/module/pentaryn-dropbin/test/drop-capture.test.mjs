@@ -106,3 +106,62 @@ test("DB-AC-1 resolvePile: a uuid string, Item Piles' {tokenUuid, actorUuid}, a 
   assert.deepEqual(core.resolvePile(false, from), { doc: null, uuid: null });
   assert.deepEqual(core.resolvePile("Scene.x.Token.gone", () => { throw new Error("bad"); }), { doc: null, uuid: "Scene.x.Token.gone" });
 });
+
+// LEDG4 [declared]: a character marked flags.pentaryn-dropbin.noLedger (a test character) leaves no row.
+const added = async fn => {
+  const before = game.pentaryn.dropbin.all().length;
+  await quiet(fn);
+  return game.pentaryn.dropbin.all().slice(before).map(e => [e.reason, e.itemName]);
+};
+const NO_LEDGER = { "pentaryn-dropbin": { noLedger: true } };
+
+test("LEDG4: a test character's drop is no row, linked or as an unlinked token's actor; anyone else's is one a delta", async () => {
+  const deltas = [{ item: loot("Coil"), quantity: -1 }, { item: loot("Saw"), quantity: -1 }];
+  const drop = source => async () => { Hooks.callAll("item-piles-dropItem", source, pile, deltas, {}); await flush(); };
+  const zed = makeActor(F, { id: "actorZed00000001", name: "Zed", flags: NO_LEDGER });
+  const synthetic = { documentName: "Actor", id: zed.id, name: "Zed", type: "character", isToken: true, flags: NO_LEDGER };
+  assert.deepEqual(await added(drop(zed)), []);
+  assert.deepEqual(await added(drop({ documentName: "Token", actor: synthetic })), []);
+  assert.deepEqual(await added(drop({ documentName: "Token", actor: ann })), [["drop", "Coil"], ["drop", "Saw"]]);
+});
+
+test("LEDG4: the delete and the drop a real drop makes: neither is a row", async () => {
+  const yan = makeActor(F, { id: "actorYan00000001", name: "Yan", flags: NO_LEDGER },
+    { items: [{ id: "itemHook00000001", _id: "itemHook00000001", name: "Hook", type: "loot", system: { quantity: 1 } }] });
+  assert.deepEqual(await added(async () => {
+    const src = yan.items.get("itemHook00000001").toObject();
+    await yan.items.get("itemHook00000001").delete();
+    await flush();
+    Hooks.callAll("item-piles-dropItem", yan, pile, [{ item: src, quantity: -1 }], {});
+    await flush();
+  }), []);
+});
+
+// LEDG5 [declared]: an accepted Item Piles gift. The receiver has the thing already when item-piles-giveItem
+// fires on the giver's client (source, target, itemData, giver user, receiver user) and it is removed there:
+// a row would double it on a restore. With one user on both sides Item Piles removes first: that row stays.
+const giver = makeActor(F, { id: "actorVal00000001", name: "Val" }, {
+  items: ["Bow", "Cap", "Awl", "Pot"].map(name => ({ id: `item${name}000000001`, _id: `item${name}000000001`, name, type: "loot", system: { quantity: 1 } })) });
+const give = (name, from, to) => Hooks.callAll("item-piles-giveItem", giver, ann, { item: giver.items.get(`item${name}000000001`).toObject(), quantity: 1 }, from, to);
+const remove = async name => { await giver.items.get(`item${name}000000001`).delete(); await flush(); };
+
+test("LEDG5: a gift another player accepted is no loss; another item of the giver's still is", async () => {
+  assert.deepEqual(await added(async () => { give("Bow", GM, PLAYER); await remove("Cap"); await remove("Bow"); }), [["delete", "Cap"]]);
+});
+
+test("LEDG5: both characters are one user's: the giver's delete is a row, should it stop before the receiver has it", async () => {
+  assert.deepEqual(await added(async () => { give("Awl", GM, GM); await remove("Awl"); }), [["delete", "Awl"]]);
+});
+
+test("LEDG5: a gift counts once, and for two seconds", async () => {
+  const pot = giver.items.get("itemPot000000001");
+  assert.deepEqual(await added(async () => { give("Pot", GM, PLAYER); mock.timers.tick(core.DEDUPE_MS); await remove("Pot"); }), [["delete", "Pot"]]);
+  giver.items.set(pot.id, pot);
+  mock.timers.tick(core.DEDUPE_MS);
+  assert.deepEqual(await added(async () => {
+    give("Pot", GM, PLAYER);
+    await remove("Pot");
+    giver.items.set(pot.id, pot);
+    await remove("Pot");
+  }), [["delete", "Pot"]]);
+});

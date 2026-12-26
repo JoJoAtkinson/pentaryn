@@ -221,6 +221,11 @@ class Obs:
             P = np.array(pts)
             for s in stand:
                 if math.hypot(*(np.array(self.c0(n)) - np.array(self.c0(s)))) < (self.rad(n) + self.rad(s)) - 5: continue  # started stacked
+                # pentaryn-movement 0.12 (plan movement-party-2026-12 §4.1): a token walks through an ally, a standing
+                # token of its own disposition (the 2024 rule; dnd5e never blocks on one either); it still never RESTS on
+                # one (rest_overlaps). A standing token of another disposition is still walked round.
+                ds, dn = (self.docs.get(s) or {}).get("disp"), (self.docs.get(n) or {}).get("disp")
+                if ds is not None and ds == dn: continue
                 cs = np.array(self.c0(s)); d = np.hypot(P[:, 0] - cs[0], P[:, 1] - cs[1]); depth = (self.rad(n) + self.rad(s) - d.min()) / G
                 if depth > TOL_STAND:
                     k = (n, s); out[k] = max(out.get(k, 0), depth)

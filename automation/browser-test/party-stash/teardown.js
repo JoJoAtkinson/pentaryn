@@ -29,12 +29,6 @@ if (game.settings.settings.has("pentaryn-stash.history")) {
   const keep = log.filter(e => !touches(e));
   if (keep.length !== log.length) await game.settings.set("pentaryn-stash", "history", keep);
 }
-// a thing a test hero lost by hand (thrown away, dropped) is in dropbin's ledger; the counter stays
-if (game.settings.settings.has("pentaryn-dropbin.log")) {
-  const log = game.settings.get("pentaryn-dropbin", "log") ?? [];
-  const keep = log.filter(e => !touches(e.fromActorId));
-  if (keep.length !== log.length) await game.settings.set("pentaryn-dropbin", "log", keep);
-}
 for (const u of game.users.filter(u => u.isGM && !users.includes(u))) {
   const intents = u.getFlag("pentaryn-stash", "intents") ?? {};
   const gone = Object.entries(intents).filter(([, r]) => touches(r)).map(([id]) => id);
@@ -43,13 +37,16 @@ for (const u of game.users.filter(u => u.isGM && !users.includes(u))) {
 const leftUsers = [];
 for (const u of users) {
   if (u.id === game.user.id || u.id === P.keepUser) { leftUsers.push(u.name); continue; }
+  // Foundry 14.371 keeps a deleted user who is still connected in its list of who is online, and then NOBODY can log in
+  // (Users#_initialize throws) until the server restarts. So a user goes only once their last page is gone.
+  for (let i = 0; i < 20 && u.active; i++) await new Promise(r => setTimeout(r, 250));
+  if (u.active) { leftUsers.push(`${u.name}: still connected, close that page and run this again`); continue; }
   try { await u.delete(); } catch (err) { leftUsers.push(`${u.name}: ${err.message}`); }
 }
 const left = {
   users: leftUsers,
   actors: game.actors.filter(a => a.name.startsWith("ZZ Stash")).map(a => a.name),
   scenes: game.scenes.filter(s => s.name.startsWith("ZZ Stash")).map(s => s.name),
-  ledger: (game.settings.settings.has("pentaryn-dropbin.log") ? game.settings.get("pentaryn-dropbin", "log") : []).filter(touches).length,
   history: (game.settings.settings.has("pentaryn-stash.history") ? game.settings.get("pentaryn-stash", "history") : []).filter(touches).length,
 };
 return { ok: !left.actors.length && !left.scenes.length, removed: found, left };

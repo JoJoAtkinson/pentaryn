@@ -8,7 +8,7 @@
 export const MODULE = "pentaryn-stash";
 export const SHORT = "stash";
 export const NS = "stash";
-export const VERSION = "0.1.1";                       // === module.json version (core.test pins it)
+export const VERSION = "0.2.0";                       // === module.json version (core.test pins it)
 export const CONTRACT = "pentaryn-stash/api@1";   // bump the major on a published-shape change
 export const I18N = "PENTARYN_STASH";
 export const CSS = "pst-";
@@ -22,26 +22,28 @@ export const HOOKS = Object.freeze({
 export { REACH, connected, placeProblem, reachOf, sightPoints } from "./core/reach.mjs";
 export { gmParty, metList, metToWrite, metWith, newPairs } from "./core/met.mjs";
 export { rayPasses, wallSegment, wallSegmentsOf } from "./core/sight.mjs";
-export { hashId, isRequestId, newItemId, requestTime, seededRandom } from "./core/ids.mjs";
+export { hashId, isRequestId, newItemId, requestAge, seededRandom } from "./core/ids.mjs";
 export {
-  COINS_PER_LB, PHYSICAL, byId, chainOf, coinCount, coinsOf, contentsOf, inUse, isPurse, isShared, isStashable, itemOf,
-  knownTo, stashFlag, totalWeight,
+  COINS_PER_LB, FLAG_KEYS, PHYSICAL, byId, chainOf, coinCount, coinsOf, contentsOf, inUse, isPurse, isShared, isStashable, itemOf,
+  knownByMap, knownTo, rawFlag, sharedBagOf, stashFlag, totalWeight,
 } from "./core/item.mjs";
 export { GROUPS, MOVE_GROUPS, groupFromName, groupOf, kindCounts, kindOf } from "./core/groups.mjs";
 export { KIND_CAP, LIGHT_WEIGHT, draw, drawWeight, shareCoins, shareTheLoad } from "./core/split.mjs";
 export {
-  LOAD_WARN, isNew, knownByMap, loadOf, loadStrip, rowsFor, sinceOf, tellBar, withKnowers,
+  LOAD_WARN, isNew, loadOf, loadStrip, rowsFor, sinceOf, tellBar, withKnowers,
 } from "./core/known.mjs";
 export { GROUP_KEYS, KIT_REFUSALS, REACH_KEYS, REFUSALS, no, yes } from "./core/refusals.mjs";
 export {
-  LOOT_MODES, checkClaim, checkGroup, checkLoot, checkPurse, checkShare, checkTell, checkUnshare,
+  LOOT_MODES, checkClaim, checkGroup, checkLoot, checkPurse, checkShare, checkTell, checkUnshare, mayUsePurse, shareRefusal,
 } from "./core/claim.mjs";
-export { MOVE_OPTION, canMerge, coinData, copyData, decideIntent, flagFor, planMove, purseData, stackData } from "./core/move.mjs";
+export { canMerge, flagFor, planMove } from "./core/move.mjs";
+export { decideIntent } from "./core/decide.mjs";
+export { FREEZE, MOVE_OPTION, coinData, copyData, purseData, stackData } from "./core/move-data.mjs";
 export { goesWhenEmpty, isEmptied, isNear, sharesAfter, squaresApart } from "./core/pile.mjs";
 export {
-  flagApplied, flagRecord, goesBefore, isGiving, isMove, lastTaker, lootedFrom, rawFlag, receiversOf, stillToDo, withoutReceivers,
+  flagApplied, flagRecord, goesBefore, isGiving, isMove, lastTaker, lootedFrom, receiversOf, stillToDo, withoutReceivers,
 } from "./core/settle.mjs";
-export { inventoryIds, markerBack, markerFor, markerList, matchesMarker, planMarkers } from "./core/markers.mjs";
+export { inventoryIds, markerBack, markerFor, markerList, matchesMarker, planMarkers, syncCopies } from "./core/markers.mjs";
 export { HISTORY_KINDS, HISTORY_MAX, addHistory, historyFor } from "./core/history.mjs";
 export { buildView, compareRows, searchRows } from "./core/view.mjs";
 export {

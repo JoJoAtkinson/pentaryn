@@ -14,32 +14,29 @@ import { partyFilter } from "./party-adapter.mjs";
 /** Short enough that the far side greys well within a second. */
 export const SETTLE_MS = 80;
 
-/** Hook → what kind of change it can be. */
+/** Hook → what kind of change it is, and `of`: whose document has to be the party's. Not deleteActor: a deleted actor is pinned no more. */
 const WATCHED = Object.freeze({
-  createItem: "items", updateItem: "items", deleteItem: "items",
-  updateActor: "load",
-  createToken: "reach", updateToken: "reach", deleteToken: "reach",
-  createWall: "reach", updateWall: "reach", deleteWall: "reach",
-  updateUser: "party", userConnected: "party",
-  deleteActor: "party",
-  createSetting: "party", updateSetting: "party",
-  createCombatant: "combat", deleteCombatant: "combat", updateCombat: "combat", deleteCombat: "combat",
-});
-
-/** Hook → whose document has to be the party's. Not deleteActor: a deleted actor is pinned no more. */
-const OF_PARTY = Object.freeze({
-  createItem: "Item", updateItem: "Item", deleteItem: "Item", updateActor: "Actor",
-  createToken: "Token", updateToken: "Token", deleteToken: "Token", createWall: "Wall", updateWall: "Wall", deleteWall: "Wall",
+  createItem: { kind: "items", of: "Item" }, updateItem: { kind: "items", of: "Item" }, deleteItem: { kind: "items", of: "Item" },
+  updateActor: { kind: "load", of: "Actor" },
+  createActiveEffect: { kind: "load", of: "Effect" }, updateActiveEffect: { kind: "load", of: "Effect" }, deleteActiveEffect: { kind: "load", of: "Effect" },
+  createToken: { kind: "reach", of: "Token" }, updateToken: { kind: "reach", of: "Token" }, deleteToken: { kind: "reach", of: "Token" },
+  createWall: { kind: "reach", of: "Wall" }, updateWall: { kind: "reach", of: "Wall" }, deleteWall: { kind: "reach", of: "Wall" },
+  updateUser: { kind: userKind }, deleteUser: { kind: "party" }, userConnected: { kind: "party" },
+  deleteActor: { kind: "party" },
+  createSetting: { kind: settingKind }, updateSetting: { kind: settingKind },
+  createCombatant: { kind: "combat" }, deleteCombatant: { kind: "combat" }, updateCombat: { kind: "combat" }, deleteCombat: { kind: "combat" },
 });
 
 /** The settings the stash shows something of: the pinning switch, our own, and the History list. */
-function settingKind(key = "") {
+function settingKind({ key = "" }) {
   if (key === `${MODULE}.history`) return "history";
   return key === "pentaryn-pins.pinning" || key.startsWith(`${MODULE}.`) ? "party" : null;
 }
 
-/** A move's own record on a GM's User, or the window's switch: nothing anybody's window shows. */
-const onlyOurs = changes => Object.keys(changes?.flags ?? {}).join() === MODULE && Object.keys(changes).every(k => ["_id", "_stats", "flags"].includes(k));
+/** Of a User only the pin and the role: other modules write their own flags there all the time (pentaryn-resume after every pan). */
+function userKind(_user, changes) {
+  return changes?.flags?.["pentaryn-pins"] !== undefined || changes?.role !== undefined ? "party" : null;
+}
 
 const kinds = new Set();
 /** Changes whose document still has to be asked about: `[kind, type, doc]`. */
@@ -56,13 +53,11 @@ export function install(reg, ctx) {
     if (!changed.length) return;
     ctx.emit("changed", { kinds: changed });
   };
-  for (const [hook, kind] of Object.entries(WATCHED)) {
+  for (const [hook, { kind, of }] of Object.entries(WATCHED)) {
     reg.on(hook, (doc, changes) => {
-      if (kind === "items" && doc?.parent?.documentName !== "Actor") return;
-      if (hook === "updateUser" && onlyOurs(changes)) return;
-      const what = hook.endsWith("Setting") ? settingKind(doc?.key) : kind;
+      const what = typeof kind === "function" ? kind(doc, changes) : kind;
       if (!what) return;
-      if (OF_PARTY[hook]) asked.push([what, OF_PARTY[hook], doc]);
+      if (of) asked.push([what, of, doc]);
       else kinds.add(what);
       timer ??= setTimeout(flush, SETTLE_MS);
     }, { label: `watch: ${hook}` });

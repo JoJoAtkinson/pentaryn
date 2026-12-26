@@ -1,5 +1,5 @@
 // The hook manifest (guide S1): what movement registers, in order, pinned in golden/hooks.json. Also the
-// setup path where none of the wrapped methods exists: today's three warn texts, byte for byte.
+// setup path where none of the wrapped methods exists: the warn texts.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { pinJSON } from "./kit/harness.mjs";
@@ -11,24 +11,11 @@ const F = await movementWorld({ patchable: false });
 await import("../movement.mjs");
 const atLoad = F.hooks.slice();
 
-test("registration manifest equals golden/hooks.json (entries in today's order; 0.3.0 appends pathfind's 15, 0.4.0 the drop's and stop's setup and stop's moveToken, 0.4.1 stop's canvasReady, 0.4.2 stop's updateToken, 0.4.11 stop's refreshToken, 0.8.0 telemetry's canvasReady; 0.9.0 the drop (was group): its preMoveToken, undo-entry updateToken, createWall and updateWall, then the file's group-tag updateToken (and since step 4 its fight queue's deleteToken, updateCombat and deleteCombat); the reservations, the guard, the reload resumes, tier C and the waiting cue gone; 49 since step 4; 0.10 L2 ghost's updateToken also lifts a moving group's leader; the L3 ruling the drop's preUpdateWall after its updateWall, a door shut refused on a walker with nowhere to rest; 0.11 the dead: ghost's create/deleteActiveEffect re-sort after its updateToken, pathfind's two dnd5e occupancy hooks and its updateActor / create/deleteActiveEffect cache drops after its canvasReady)", () => {
+test("the hooks this module registers equal golden/hooks.json, in order", () => {
   pinJSON("hooks", atLoad, import.meta.url);
-  assert.deepEqual(atLoad.map(h => (h.kind === "once" ? `once ${h.name}` : h.name)), [
-    "once init", "once setup", "getSceneControlButtons", "renderSceneControls", "drawTokenLayer", "canvasReady",
-    "refreshToken", "updateActor", "updateToken", "createActiveEffect", "deleteActiveEffect", "createCombat", "updateCombat", "deleteCombat",
-    "createCombatant", "updateCombatant", "deleteCombatant", "createToken", "deleteToken", "renderTokenHUD",
-    "once setup", "createWall", "updateWall", "deleteWall", "createRegion", "updateRegion", "deleteRegion",
-    "createRegionBehavior", "updateRegionBehavior", "deleteRegionBehavior", "createToken", "updateToken", "deleteToken", "controlToken",
-    "canvasReady", "dnd5e.determineOccupiedGridSpaceBlocking", "dnd5e.determineOccupiedGridSpaceDifficult", "updateActor",
-    "createActiveEffect", "deleteActiveEffect",
-    "once setup", "preMoveToken", "updateToken", "createWall", "updateWall", "preUpdateWall", "updateToken",
-    "deleteToken", "updateCombat", "deleteCombat",
-    "once setup", "moveToken", "updateToken", "canvasReady", "refreshToken",
-    "canvasReady", "once ready",
-  ]);
 });
 
-test("setup with none of the seven methods: seven warns, byte for byte; status().patched both false", () => {
+test("setup with none of the methods: a warning each; status().patched both false", () => {
   const warns = [];
   const saved = console.warn;
   console.warn = (...a) => warns.push(a.map(String).join(" "));
@@ -41,14 +28,19 @@ test("setup with none of the seven methods: seven warns, byte for byte; status()
   assert.deepEqual(warns, [
     "pentaryn-movement | no Token#_getDragConstrainOptions; ghost drag disabled",
     "pentaryn-movement | no TokenLayer#_prepareKeyboardMovementUpdates; ghost arrow keys disabled",
-    "pentaryn-movement | no Token#findMovementPath; drag pathfinding disabled",
-    "pentaryn-movement | no Token#_prepareDragLeftDropUpdates; drop help disabled",
-    "pentaryn-movement | no Token#_onClickLeft; click to stop disabled",
-    "pentaryn-movement | no Token#stopAnimation; a stop seen by another client may log core's 'chain' TypeError",
-    "pentaryn-movement | no CanvasAnimation.animate; a stop on a slow page may miss a running tween",
+    "pentaryn-movement | Token#_onUpdate (a walk is drawn by the clock) not found; not patched",
+    "pentaryn-movement | Token#_updateDragDestination (a drag outside a fight is not snapped) not found; not patched",
+    "pentaryn-movement | Token#_addDragWaypoint (a drag outside a fight is not snapped) not found; not patched",
+    "pentaryn-movement | Token#_getShiftedPosition (a step by the keys keeps its place in the square) not found; not patched",
+    "pentaryn-movement | Token#_pasteObject (a pasted token is not snapped) not found; not patched",
+    "pentaryn-movement | Token._getDropActorPosition (a token from the sidebar is not snapped) not found; not patched",
+    "pentaryn-movement | Region#teleportTokens (a teleport outside a fight is not snapped) not found; not patched",
+    "pentaryn-movement | Token#_canDragLeftStart (who follows is not dragged along) not found; not patched",
+    "pentaryn-movement | Token#findMovementPath (one dragged token goes round the walls) not found; not patched",
+    "pentaryn-movement | Token#_prepareDragLeftDropUpdates (a way that is no longer open is not walked) not found; not patched",
+    "pentaryn-movement | no Token#_onClickRight; a right-click on a token selects it, as ever",
   ]);
   F.fire("ready");
   mock.timers.tick(0);
   assert.deepEqual(game.pentaryn.movement.status().patched, { drag: false, keyboard: false });
-  assert.equal(game.pentaryn.movement.pathfind.status().patched, false);
 });

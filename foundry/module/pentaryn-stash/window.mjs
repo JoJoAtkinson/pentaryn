@@ -62,7 +62,7 @@ export function install(reg, ctx) {
     card: CardApp,
   });
   ctx.expose({ window: { open } });
-  // three files the first opening would wait for, one trip to the server
+  // the window's and the card's templates, which the first opening would wait for
   foundry.applications.handlebars?.loadTemplates?.([StashApp, CardApp].flatMap(app => Object.values(app.PARTS).map(part => part.template)))
     ?.catch(err => ctx.log.warn("window: templates", err));
 

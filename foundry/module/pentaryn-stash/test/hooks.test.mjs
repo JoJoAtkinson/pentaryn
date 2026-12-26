@@ -32,8 +32,8 @@ test("only lifecycle hooks are registered at module scope", () => {
   assert.deepEqual(atLoad.map(h => h.name), ["init", "setup", "ready"]);
 });
 
-const WATCHED = ["createItem", "updateItem", "deleteItem", "updateActor", "createToken", "updateToken", "deleteToken",
-  "createWall", "updateWall", "deleteWall", "updateUser", "userConnected", "deleteActor", "createSetting", "updateSetting", "createCombatant", "deleteCombatant", "updateCombat", "deleteCombat"];
+const WATCHED = ["createItem", "updateItem", "deleteItem", "updateActor", "createActiveEffect", "updateActiveEffect", "deleteActiveEffect", "createToken", "updateToken", "deleteToken",
+  "createWall", "updateWall", "deleteWall", "updateUser", "deleteUser", "userConnected", "deleteActor", "createSetting", "updateSetting", "createCombatant", "deleteCombatant", "updateCombat", "deleteCombat"];
 
 test("registry labels (describe().hooks): the watcher's documents, what the active GM notices, then the window's and the sheet's hooks", () => {
   const hooks = api.describe().hooks;

@@ -32,7 +32,7 @@ check("merchant → hidden", lootAllState({ pileData: { enabled: true, type: "me
 check("vault → hidden", lootAllState({ pileData: { enabled: true, type: "vault" }, hasRecipient: true }), hide);
 check("not a pile → hidden", lootAllState({ pileData: { enabled: false, type: "pile" }, hasRecipient: true }), hide);
 check("locked container → hidden", lootAllState({ pileData: { enabled: true, type: "container", locked: true }, hasRecipient: true }), hide);
-check("closed container → hidden", lootAllState({ pileData: { enabled: true, type: "container", closed: true }, hasRecipient: true }), hide);
+check("closed, unlocked container", lootAllState({ pileData: { enabled: true, type: "container", closed: true }, hasRecipient: true }), ok);
 check("locked flag on a plain pile is ignored", lootAllState({ pileData: { ...pile, locked: true }, hasRecipient: true }), ok);
 check("no args → hidden", lootAllState(), hide);
 check("null pileData → hidden", lootAllState({ pileData: null, hasRecipient: true }), hide);

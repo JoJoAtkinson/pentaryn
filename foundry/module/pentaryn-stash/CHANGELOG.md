@@ -1,5 +1,37 @@
 # Changelog — Pentaryn Stash (`pentaryn-stash`)
 
+## 0.2.0 — 2026-12-26
+
+From the loot review, together with pentaryn-dropbin. Nothing here was tried in a browser yet. `module.json` changed: restart Foundry once.
+
+**At the table**
+
+- **No item doubled or lost when something goes wrong half-way.** When the GM's connection drops for a moment in the middle of a move, the GM's page reloads itself and finishes it; before, every later request timed out. It does so too when only a History line (a shared thing used up) or a first meeting was being written. A potion drunk before a cut-off move is finished is not given again. A part another module refused stays with the giver. A GM's page that stood still for a while looks again before it writes, so it no longer sets coins or stacks back.
+- **A move that cannot be finished holds up only the characters in it.** Everybody else goes on sharing and looting.
+- **D&D Beyond:** a copy a sync put back of something already given away can no longer be shared, claimed or frozen in a shared bag before it is removed, and the thing cannot come home while that copy lies there: "D&D Beyond put back a copy of something already given away. That copy will be removed in a moment." When one of two stacks of the same D&D Beyond row is given away, the other is frozen and is not deleted as a copy, and a sync no longer doubles the pieces. A move cut off half-way always leaves its marker.
+- **A chest whose lid is closed but not locked can be looted** with all three buttons. A locked one still cannot, also when the lock was set by a GM who was looking at another scene.
+- **An emptied chest or body stays on the map** while something is still in it: a *Never loot this* thing, one an Item Piles filter hides, one the GM's page has not heard of, or one put in at the last moment (coins too).
+- *Keep it* is refused for an unlinked token's own actor (a selected bandit): the thing landed on the world actor, and so on every such token. A character who is a loot pile himself no longer gets lit buttons on his own body.
+- When a receiver or a Party Purse is lost in the middle of a loot, the answer and History name only what really arrived.
+- **Two stacks no longer join** when only one is marked *Never loot this*, carries a GM's mark or is a pact weapon.
+- **Coins weigh what dnd5e's currency-weight setting says** in the rows and in the warning of *I'll carry it* too.
+- **A Party Purse in a shared bag has its own row,** also for somebody who knows only the bag. *Put in* and *Take out* are grey exactly when the GM's side would refuse.
+- *Tell them* tells exactly what the line at the top counts. The card of a thing in a bag names its own group.
+- **By carrier:** a header tells the load only of yourself and those in reach, as the strip does; a GM sees everybody's.
+- **History** has a line when something in a shared bag is used up or gone, and one more when a restored thing is lost again. The line of a move is no longer lost when another GM takes over in that moment.
+- A statue or double of a character in a fight no longer puts the character in the fight.
+- An effect on a character or an item (Enlarge, a Strength potion) moves the load strip at once. The window and the sheet's icons are no longer drawn again after every pan or zoom of anybody; a press, selected text and the place in a card are not lost to a change that shows nothing new.
+- A request held up for more than 9 s is refused instead of being carried out after the player pressed again.
+- The whisper after unpinning somebody reads right for one thing too, and the *Light loot* setting says that a stack counts by its total weight.
+- Screen readers: the bag button, the crossed-out eye, the load bars, the tabs and the sort switch have names or say what is pressed.
+
+**For the GM and for code**
+
+- `selftest()` has a new row, "pentaryn-importer removes what a sync puts back"; `module.json` recommends pentaryn-importer.
+- `canLoot()` takes `items`; `view()` rows have `purse.ok`, and things in a bag have `group`. New refusal `SYNC_COPY`; `PILE_CLOSED` is gone.
+- `changed` also follows active effects and deleted users; of a User only the pin and the role count.
+- `moves.mjs` and `core/move.mjs` were split into files of one job each (`plan-flags.mjs`, `plan-hands.mjs`, `plan-parts.mjs`, `pile-cut.mjs`, `core/decide.mjs`, `core/move-data.mjs`). README, comments and the manifest were brought in line with the code.
+
 ## 0.1.1 — 2026-12-22
 
 - **An icon of its own** (`icons/tug.svg`, Joe's idea): two people tugging at one backpack, on the token toolbar, the character sheet's button and the window's title. The toolbar's tooltip names the key: "Party stash (Alt+S)", or whatever the player has bound.

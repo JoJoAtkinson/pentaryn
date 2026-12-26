@@ -186,7 +186,7 @@ test("16 open sheets refresh their badge by themselves, in place (review F2: nev
 const pins = () => ({ root: doc.documentElement.listeners });
 test("17 binding: capture pointerdown/pointermove ABOVE #board (before PIXI's), capture pointerup on #board, a bubble contextmenu on its parent; once per board", () => {
   assert.deepEqual(board.listeners.slice(2).map(l => [l.type, l.capture]), [["pointerup", true]]);
-  assert.deepEqual(pins().root.filter(l => l.capture).map(l => l.type).sort(), ["keydown", "pointerdown", "pointerdown", "pointermove"]);
+  assert.deepEqual(pins().root.filter(l => l.capture).map(l => l.type).sort(), ["keydown", "pointerdown", "pointerdown", "pointermove", "wheel"]);
   assert.deepEqual(wrap.listeners.filter(l => l.type === "contextmenu").map(l => l.capture), [false]);
   F.fire("canvasReady", canvas);
   assert.equal(board.listenerCount("pointerup"), 2, "dataset.ppiBound: bound once (PIXI's and pins')");
@@ -332,10 +332,33 @@ test("17 opens on what the GM sees as empty floor: a token on another level, one
 });
 
 test("17 the menu closes on a canvas pan (wheel zoom, keyboard pan): its items act on the point it opened at", () => {
+  for (const byHand of [() => dispatch(board, "wheel", { deltaY: 100 }), () => dispatch(doc.body, "keydown", { key: "d" })]) {
+    rightClick();
+    assert.ok(menuEl());
+    byHand();
+    F.fire("canvasPan", canvas, { x: 0, y: 0, scale: 1 });
+    assert.equal(menuEl(), null);
+  }
+});
+
+test("17 the map pans by itself just as the menu opens (Foundry follows a token that an order sends off): the menu stays, and acts on the point he clicked", async () => {
+  dispatch(board, "wheel", { deltaY: 100 });               // before the menu was there
   rightClick();
+  F.fire("canvasPan", canvas, { x: 900, y: 900, scale: 1 });
   assert.ok(menuEl());
-  F.fire("canvasPan", canvas, { x: 0, y: 0, scale: 1 });
-  assert.equal(menuEl(), null);
+  close();
+});
+
+test("17 the map pans under a hand that holds the button down: the menu acts on the point that was pressed", async () => {
+  const was = canvas.offset, at = canvas.canvasCoordinatesFromClient({ x: 400, y: 300 });
+  dispatch(board, "pointerdown", { button: 2, buttons: 2, clientX: 400, clientY: 300 });
+  canvas.offset = { x: at.x + 300, y: at.y - 250 };
+  dispatch(board, "pointerup", { button: 2, buttons: 0, clientX: 400, clientY: 300 });
+  dispatch(board, "contextmenu", { button: 2, clientX: 400, clientY: 300 });
+  canvas.offset = was;
+  dispatch(menuEl().querySelector("a[data-i]"), "click");
+  await flush();
+  assert.deepEqual(placed.splice(0).map(([, o]) => o.at), [at]);
 });
 
 test("17 near the window's edge: the menu is shifted inside and the submenu flips left and up", () => {
@@ -880,6 +903,181 @@ test("gather (code review G2): SHARED_ACTOR is printed ONCE per actor, naming ev
     game.users.delete(olga.id);
     delete mira.flags[MODULE];
     consoleLines.length = 0;
+  }
+});
+
+/* ── the movement lines (0.7.0): pentaryn-movement's `moveMenu`, one shared gate ─────────── */
+
+const sent = [], asked = [];
+let closed = 0, none = false;
+const movementApi = { moveMenu: at => { asked.push(at); return none ? null : { items: [{ label: "Move here", run: () => sent.push(at) }, { label: "Follow me here", enabled: false, run: () => sent.push("no") }], close: () => { closed++; } }; } };
+const withMovement = () => game.modules.set("pentaryn-movement", { id: "pentaryn-movement", active: true, api: movementApi });
+const withoutMovement = () => game.modules.delete("pentaryn-movement");
+const labels = () => (menuEl() ? items().map(labelOf) : []), LINES = ["Move here", "Follow me here"];
+const setPinning = async value => {
+  const r = game.settings.settings.get(`${MODULE}.pinning`);
+  const onChange = r.onChange;
+  r.onChange = undefined;
+  await game.settings.set(MODULE, "pinning", value);
+  r.onChange = onChange;
+};
+
+test("move: a player gets the movement lines alone; a click runs one and the menu ends them; a greyed one does nothing", async () => {
+  withMovement();
+  F.become({ userId: IDS.taloUser });
+  try {
+    rightClick();
+    assert.deepEqual([labels(), asked.at(-1)], [LINES, { x: 400, y: 300 }]);
+    const [here, follow] = menuEl().querySelectorAll("a.ppi-item"), was = closed;
+    click(follow);
+    await flush();
+    assert.deepEqual(sent, []);
+    click(here);
+    await flush();
+    assert.deepEqual([sent, menuEl(), closed], [[{ x: 400, y: 300 }], null, was + 1]);
+  } finally {
+    F.become({ userId: IDS.gm });
+  }
+});
+
+test("move: a GM with pinning on gets the full menu and the lines last; with pinning off the lines alone", async () => {
+  withMovement();
+  rightClick();
+  const l = labels();
+  for (const want of ["Prompt note", "Gather logged-in players here", "Teleport pinned character", "Teleport single…"]) assert.ok(l.includes(want), want);
+  assert.deepEqual(l.slice(-2), LINES);
+  close();
+  await setPinning(false);
+  try {
+    rightClick();
+    assert.deepEqual(labels(), LINES);
+    close();
+  } finally {
+    await setPinning(true);
+  }
+});
+
+test("move: no movement module, or one with no lines here: a player gets no menu, nor a GM with pinning off", async () => {
+  try {
+    for (const off of [withoutMovement, () => { withMovement(); none = true; }]) {
+      off();
+      rightClick();
+      assert.ok(menuEl() && !labels().includes("Move here"), "the GM menu without them");
+      close();
+      F.become({ userId: IDS.taloUser });
+      rightClick();
+      assert.equal(menuEl(), null, "a player");
+      F.become({ userId: IDS.gm });
+      await setPinning(false);
+      rightClick();
+      assert.equal(menuEl(), null, "GM, pinning off");
+      await setPinning(true);
+    }
+  } finally {
+    none = false;
+    F.become({ userId: IDS.gm });
+    await setPinning(true);
+    withoutMovement();
+  }
+});
+
+test("move: where core answers a right-click no menu opens: a token of one's own (a GM: any, and a door); a drag-pan never opens it", () => {
+  withMovement();
+  const under = (x, y) => x === 400 && y === 300;
+  for (const who of [IDS.taloUser, IDS.gm]) {
+    F.become({ userId: who });
+    canvas.tokens.placeables = [{ bounds: { contains: under }, isOwner: true }];
+    rightClick();
+    assert.equal(menuEl(), null, `on a token, ${who}`);
+    canvas.tokens.placeables = [];
+    canvas.walls.placeables = [{ isDoor: true, doorControl: { visible: true }, midpoint: [410, 310] }];
+    const { controls } = canvas, doors = { children: [{ eventMode: "static", hitArea: { contains: () => true }, toLocal: p => p }] };
+    canvas.controls = { doors, children: [doors] };
+    rightClick();
+    canvas.controls = controls;
+    assert.equal(!!menuEl(), who === IDS.taloUser, `on a door only a GM's right-click does something (its lock), ${who}`);
+    close();
+    canvas.walls.placeables = [];
+    rightClick({ dx: 30 });
+    assert.equal(menuEl(), null, `a right-drag pan, ${who}`);
+    dispatch(board, "pointerdown", { button: 2, buttons: 2, clientX: 400, clientY: 300 });
+    dispatch(board, "pointermove", { clientX: 700, clientY: 300 });
+    dispatch(board, "pointerup", { button: 2, clientX: 401, clientY: 300 });
+    dispatch(board, "contextmenu", {});
+    assert.equal(menuEl(), null, `a pan that came back to its start, ${who}`);
+    canvas.tokens.active = false;
+    rightClick();
+    assert.equal(menuEl(), null, `another layer, ${who}`);
+    canvas.tokens.active = true;
+    canvas.tokens._placementContext = { index: 0 };
+    rightClick();
+    assert.equal(menuEl(), null, `core's placement, ${who}`);
+    delete canvas.tokens._placementContext;
+  }
+  F.become({ userId: IDS.gm });
+  withoutMovement();
+});
+
+test("move: a player gets the menu on anybody else's token, and on his own while it walks (the press does not reach core, whose HUD it would open)", () => {
+  withMovement();
+  F.become({ userId: IDS.taloUser });
+  const bounds = { contains: (x, y) => x === 400 && y === 300 };
+  const opens = token => { canvas.tokens.placeables = [{ bounds, ...token }]; rightClick(); const open = !!menuEl(); close(); return open; };
+  assert.equal(opens({ isOwner: false }), true, "a friend, a foe or a corpse");
+  assert.equal(opens({ isOwner: true, animationContexts: new Map() }), false, "his own at rest");
+  let reached = 0;
+  board.addEventListener("pointerdown", () => { reached++; }, { capture: true });
+  assert.equal(opens({ isOwner: true, animationContexts: new Map([["movement", {}]]) }), true, "his own on its way");
+  assert.equal(reached, 0);
+  assert.equal(opens({ isOwner: false }), true);
+  assert.equal(reached, 1);
+  canvas.tokens.placeables = [];
+  F.become({ userId: IDS.gm });
+  withoutMovement();
+});
+
+test("move: where tokens overlap the one on top decides: the menu over one that keeps the GM's selection, not over a selected one", () => {
+  const bounds = { contains: (x, y) => x === 400 && y === 300 }, selected = { bounds }, other = { bounds };
+  movementApi.keepsSelection = t => t === other;
+  withMovement();
+  const opens = (...tokens) => { canvas.tokens.placeables = tokens; rightClick(); const open = !!menuEl(); close(); return open; };
+  try {
+    assert.equal(opens(selected, other), true);
+    assert.equal(opens(other, selected), false);
+  } finally {
+    canvas.tokens.placeables = [];
+    delete movementApi.keepsSelection;
+    withoutMovement();
+  }
+});
+
+test("move (review): a token right-click, a pan or another layer never asks for the lines; a player without movement records no press", () => {
+  withMovement();
+  F.become({ userId: IDS.taloUser });
+  try {
+    const n = asked.length;
+    canvas.tokens.placeables = [{ bounds: { contains: (x, y) => x === 400 && y === 300 }, isOwner: true }];
+    rightClick();
+    canvas.tokens.placeables = [];
+    rightClick({ dx: 30 });
+    canvas.tokens.active = false;
+    rightClick();
+    canvas.tokens.active = true;
+    assert.equal(menuEl(), null);
+    assert.equal(asked.length, n, "the lines are asked for only by a click that would open the menu");
+    rightClick();
+    assert.equal(asked.length, n + 1, "and read once for one that does");
+    close();
+    withoutMovement();
+    let walked = 0;
+    canvas.tokens.placeables = [{ get bounds() { walked++; return { contains: () => false }; } }];
+    rightClick();
+    assert.equal(menuEl(), null);
+    assert.equal(walked, 0, "no hit test for a user who can get no menu");
+  } finally {
+    canvas.tokens.placeables = [];
+    F.become({ userId: IDS.gm });
+    withoutMovement();
   }
 });
 

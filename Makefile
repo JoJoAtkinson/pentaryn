@@ -318,17 +318,6 @@ foundry-%-rig:
 	  && app="$${FOUNDRY_APP_ROOT:-$$($(PY) -c 'from scripts.foundry import host; print(host.foundry_app_root())')}" \
 	  && cd "foundry/module/pentaryn-$*" && FOUNDRY_APP_ROOT="$$app" "$$node" "test/rigs/$(RIG)/run.mjs" $(ARGS)
 
-.PHONY: foundry-movement-sim
-# pentaryn-movement's real cores (file-core, sequence-core, the pathfind-core A*) in a Node simulator (virtual clients, a
-# fake clock, jittered latency, loss, fog stalls, a backgrounded initiator, a reload; generated maps): SEEDS seeds from
-# FROM (2000 from 1), each as B1 and as B0, every hard invariant judged, mover overlap reported (p95 depth, duration);
-# a line per failing run, exit 1 when any fails. SEED=N prints one seed's whole record; MAP=hard one map; JSON=1;
-# OPTS='{"combat":false,"click":true}' fixes scenario choices (a seed names a scenario only with its OPTS).
-# Use: context/foundry/movement.md (The simulator).
-foundry-movement-sim:
-	@cd $(ROOT) && "$$($(PY) -c 'from scripts.foundry import host; print(host.node())')" scripts/foundry/movement_sim.mjs \
-	  $(if $(SEED),--seed $(SEED),--seeds $(or $(SEEDS),2000) --from $(or $(FROM),1)) $(if $(MAP),--map $(MAP),) $(if $(JSON),--json,) $(if $(OPTS),--opts '$(OPTS)',)
-
 .PHONY: foundry-modules-check
 # Every registered module through every gate; keeps going past a failure. JSON=1 for --json.
 foundry-modules-check: ; @$(OPS) module-check --all $(if $(JSON),--json,)

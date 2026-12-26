@@ -10,7 +10,8 @@ import math
 
 SQ = 100          # px per square
 CELL = 25         # squares per station cell
-COLS = ROWS = 4
+COLS = 4
+ROWS = 5          # 0.12 (S6): a fifth row for S17 Move party; the scene is 100 x 125 squares
 
 FLOOR = "#fbf4dc"
 BACKDROP = "#e3e7ee"

@@ -440,6 +440,79 @@
           "gone"
         ]
       ]
+    },
+    {
+      "label": "one of two stacks of that row given whole: the other, frozen, stays",
+      "flag": {
+        "990": {
+          "id": "990",
+          "definitionId": "40",
+          "name": "Potion of Healing",
+          "type": "consumable",
+          "item": "oldpotion0000000",
+          "at": 1790000000000,
+          "away": 5,
+          "part": true
+        }
+      },
+      "items": [
+        {
+          "_id": "otherstack000000",
+          "name": "Potion of Healing",
+          "type": "consumable",
+          "system": {
+            "quantity": 5
+          },
+          "flags": {
+            "ddbimporter": {
+              "id": 990,
+              "definitionId": 40,
+              "ignoreItemImport": true
+            }
+          }
+        }
+      ],
+      "inventory": [
+        "990"
+      ],
+      "remove": [],
+      "clear": []
+    },
+    {
+      "label": "given whole, some came back and were unfrozen by hand: the marker names them, they stay",
+      "flag": {
+        "990": {
+          "id": "990",
+          "definitionId": "40",
+          "name": "Potion of Healing",
+          "type": "consumable",
+          "item": "cameback",
+          "at": 1790000000000,
+          "away": 3,
+          "part": true
+        }
+      },
+      "items": [
+        {
+          "_id": "cameback",
+          "name": "Potion of Healing",
+          "type": "consumable",
+          "system": {
+            "quantity": 2
+          },
+          "flags": {
+            "ddbimporter": {
+              "id": 990,
+              "definitionId": 40
+            }
+          }
+        }
+      ],
+      "inventory": [
+        "990"
+      ],
+      "remove": [],
+      "clear": []
     }
   ]
 }

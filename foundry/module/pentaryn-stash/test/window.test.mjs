@@ -133,7 +133,7 @@ test("nothing shared, and nothing matching", async () => {
   assert.equal(app.$(".pst-empty").text, "Nothing matches.");
 });
 
-test("search: typing redraws the list only, so the box keeps its focus and text; redraws keep the filter", async () => {
+test("search: typing redraws all but the tools, so the box keeps its focus and text; redraws keep the filter", async () => {
   const { app } = await show();
   const box = app.$('input[name="q"]');
   box.value = "pot";
@@ -141,7 +141,7 @@ test("search: typing redraws the list only, so the box keeps its focus and text;
   box.value = "potion";
   box.fire("input");
   await settle(SEARCH_MS * 2);
-  assert.deepEqual(app.renders.slice(1), [["list"]], "one redraw for the burst");
+  assert.deepEqual(app.renders.slice(1), [["load", "list"]], "one redraw for the burst");
   assert.equal(app.$('input[name="q"]'), box, "the very same box");
   assert.deepEqual(rows(app), ["Potion of Healing ×5"]);
   await app.refresh();
@@ -218,6 +218,23 @@ test("a refusal is the GM's sentence, escaped; over the limit is a warning; one 
   await first;
   assert.equal(calls.length, 1);
   assert.ok(!takeOf(slow.app, "Cold Iron Band").hasAttribute("disabled"));
+});
+
+test("closed and opened again while a claim is on its way: its button stays off until the answer", async () => {
+  const { app, api } = await show();
+  const calls = [];
+  let release;
+  api.claim = request => { calls.push(request); return new Promise(resolve => { release = resolve; }); };
+  const first = app.take(uuid("mira", "Ring of Secrets"));
+  await settle(5);
+  await app.close();
+  await app.render({ force: true });
+  assert.ok(takeOf(app, "Cold Iron Band").hasAttribute("disabled"));
+  assert.equal(await Promise.race([app.take(uuid("mira", "Ring of Secrets")), settle(5).then(() => "sent")]), null);
+  assert.equal(calls.length, 1);
+  release({ ok: true });
+  await first;
+  assert.ok(!takeOf(app, "Cold Iron Band").hasAttribute("disabled"));
 });
 
 test("a double press asks once: the second one brings the open question to the front; dismissed, it can be asked again", async () => {
@@ -328,6 +345,18 @@ test("the crossed-out eye names who does not know, on that row only", async () =
   assert.equal(rowEl(app, "Backpack").querySelector(".pst-eye").getAttribute("data-tooltip-text"), "Mira and Sol don't know about this");
   assert.equal(app.$$(".pst-eye").length, 1);
   assert.equal(app.$$(".pst-eye-slot").length, app.$$(".pst-row").length, "the slot is there with or without it");
+});
+
+test("what is only an icon or a bar has a name", async () => {
+  const { app } = await show();
+  const named = (el, name) => assert.deepEqual([el.getAttribute("role"), el.getAttribute("aria-label")], ["img", name]);
+  assert.equal(rowEl(app, "Backpack").querySelector('[data-action="expand"]').getAttribute("aria-label"), "Show what is inside");
+  named(rowEl(app, "Backpack").querySelector(".pst-eye"), "Mira and Sol don't know about this");
+  const bars = app.$$(".pst-bar");
+  named(bars[0], "Bram: 141 of 270 lb");
+  named(bars.at(-1), "Party: 491 of 720 lb");
+  assert.equal(app.$(".pst-switch").getAttribute("aria-label"), "Sort the list");
+  assert.deepEqual(app.$$(".pst-tab").map(b => b.getAttribute("aria-pressed")), ["true", "false"]);
 });
 
 test("the party purse: put in and take out ask for coins and send them", async () => {
@@ -656,6 +685,58 @@ test("the card: an unidentified thing shows only what the finder may read; it cl
   assert.equal(card.rendered, false);
 });
 
+test("the card of a thing in a bag names its own group, and a bag in the bag what is in it", async () => {
+  const cutNow = party();
+  cutNow.members[1].items.push(cut("Potion of Speed", { type: "consumable", subtype: "potion", container: "Backpack00000000" }),
+    cut("Pouch", { type: "container", container: "Backpack00000000" }), cut("Ruby", { subtype: "gem", container: "Pouch00000000000" }));
+  const { app } = await show(fakeApi(cutNow));
+  const card = name => app.cardInfo(uuid("dell", name));
+  assert.deepEqual([card("Potion of Speed").group, card("Ruby").group, card("Backpack").group], ["Potions & scrolls", "Treasure", "Tools & gear"]);
+  assert.deepEqual([card("Pouch").contents.map(c => c.name), card("Ruby").contents], [["Ruby"], []]);
+});
+
+test("the open card is drawn again only when something on it changed", async () => {
+  const pack = game.actors.get(dell).items[0];
+  pack.system.description = { value: "<p>Old leather.</p>" };
+  let members = party().members, walls = CORRIDOR;
+  const { app } = await show(fakeApi(() => party({ members, walls })));
+  const change = items => { members = members.map(m => (m.id === dell ? { ...m, items: items(m.items) } : m)); };
+  const card = await app.showCard(uuid("dell", "Backpack"));
+  const body = () => card.element.querySelector(".pst-card");
+  const first = body();
+  assert.match(first.text, /Bedroll.*Old leather\./);
+  await app.refresh();
+  await settle(5);
+  assert.equal(body(), first, "nothing new");
+  app.search("back");
+  await settle(SEARCH_MS * 2);
+  assert.equal(body(), first, "a search");
+  walls = DOOR;
+  await app.refresh();
+  await settle(5);
+  assert.equal(body(), first, "somebody else out of reach");
+  members = members.map(m => (m.id === bram ? { ...m, inCombat: true } : m));
+  await app.refresh();
+  await settle(5);
+  assert.ok(takeOf(app, "Backpack").hasAttribute("disabled"));
+  assert.equal(body(), first, "what the bag holds can be claimed no more: the card does not say so");
+
+  change(items => items.map(i => (i.name === "Bedroll" ? { ...i, quantity: 2 } : i)));
+  await app.refresh();
+  await settle(5);
+  const second = body();
+  assert.notEqual(second, first);
+  assert.match(second.text, /Bedroll ×2/);
+  pack.system.description.value = "<p>New leather.</p>";
+  pack._stats = { ...pack._stats, modifiedTime: Date.now() + 1000 };
+  await app.refresh();
+  await settle(5);
+  assert.match(body().text, /New leather\./, "a new description is in no row, but it is a later change of the item");
+  change(items => items.filter(i => i.name !== "Backpack"));
+  await app.refresh();
+  assert.equal(card.rendered, false);
+});
+
 test("History: the events the reader may see, in words", async () => {
   const at = Date.UTC(2026, 11, 20, 18, 0);
   const api = fakeApi(party(), { history: [
@@ -668,7 +749,7 @@ test("History: the events the reader may see, in words", async () => {
   assert.deepEqual(app.$$(".pst-history li span").map(s => s.text), ["Bram took Cold Iron Band (Q7) from Mira.", "Dell and Sol looted Rope ×2, 4 gp from Old chest."]);
   assert.equal(app.$$(".pst-row").length, 0);
   assert.ok(app.$(".pst-tools").classList.contains("pst-on-history"));
-  assert.deepEqual(app.$$(".pst-tab").map(b => b.getAttribute("aria-selected")), ["false", "true"]);
+  assert.deepEqual(app.$$(".pst-tab").map(b => b.getAttribute("aria-pressed")), ["false", "true"]);
   await app.click(app.$$(".pst-tab")[0]);
   await settle(5);
   assert.ok(app.$$(".pst-row").length > 0);
@@ -753,15 +834,35 @@ test("a refresh that shows nothing new leaves every button the same element; a r
   assert.ok(takeOf(app, "Cold Iron Band").hasAttribute("disabled"));
 });
 
-test("typing draws the list alone: a change that came in meanwhile still reaches the load strip", async () => {
+test("after a search, a tab change and a bag opened, a refresh with nothing new leaves every button the same element", async () => {
+  const { app } = await show();
+  const still = async label => {
+    const button = takeOf(app, "Potion of Healing"), renders = app.renders.length;
+    await app.refresh();
+    assert.equal(takeOf(app, "Potion of Healing"), button, label);
+    assert.equal(app.renders.length, renders, label);
+  };
+  app.search("e");
+  await settle(SEARCH_MS * 2);
+  await still("a search");
+  await app.setTab("history");
+  await app.setTab("stash");
+  await still("a tab change");
+  await app.toggleBag(uuid("dell", "Backpack"));
+  await still("a bag opened");
+  const renders = app.renders.length;
+  await app.setTab("stash");
+  assert.equal(app.renders.length, renders, "the tab it is on already: nothing to draw");
+});
+
+test("a change that came in during typing shows in the strip with the same redraw", async () => {
   let walls = CORRIDOR;
   const { app } = await show(fakeApi(() => party({ walls })));
-  const mira = () => app.$$(".pst-member")[2].classList.contains("pst-out");
   walls = DOOR;
-  await app.render({ parts: ["list"] });
-  assert.equal(mira(), false, "the strip is a moment behind");
-  await app.refresh();
-  assert.equal(mira(), true);
+  app.search("rope");
+  await settle(SEARCH_MS * 2);
+  assert.deepEqual(app.renders.slice(1), [["load", "list"]]);
+  assert.ok(app.$$(".pst-member")[2].classList.contains("pst-out"));
 });
 
 test("a change to the party redraws the open window's strip and list, once per burst; anybody else's does not", async () => {

@@ -23,6 +23,9 @@
   "init": [
     "once"
   ],
+  "moveToken": [
+    "on"
+  ],
   "ready": [
     "once"
   ],

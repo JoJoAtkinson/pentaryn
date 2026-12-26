@@ -9,6 +9,7 @@
 
 import { HOOKS, metToWrite, newPairs, seededRandom } from "./stash-core.mjs";
 import { placesCut } from "./party-adapter.mjs";
+import { counted } from "./settings.mjs";
 import { writeMet } from "./write-adapter.mjs";
 import { isActiveGM } from "./lib/election.mjs";
 
@@ -27,7 +28,7 @@ export function makeRecorder(log) {
     pairs.clear();
     try {
       const rows = metToWrite(now, placesCut().members);
-      if (rows.length) await writeMet(rows);
+      if (rows.length) await counted(() => writeMet(rows));
     } catch (err) {
       log.warn("who has met whom", err);
     } finally {

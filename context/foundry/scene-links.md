@@ -243,15 +243,7 @@ name).
 `cardFor`, `lookAt`, `teleportParty` and `open` still take a RegionDocument, not a ref. Full table
 and the data written: the module README.
 
-**Who comes along (portals 0.8.0).** A PC's summons follow it at any distance, and so does anything
-only its own player owns (a familiar, a pet). A companion **several players co-own** (a shared steed)
-comes on a portal hop, a GM Teleport or `teleportToken` only when it stands **within 10 ft** of the
-moving PC (5e distance: adjacent 5 ft, one empty square between 10 ft, in the scene's grid units; same
-level; of several owners moving together and in reach, the last one takes it); otherwise it stays and
-you drag it. Teleport party always takes it (beside the
-last of its owners' PCs), and so does pentaryn-pins' Gather (beside the last gathered owner). Until
-0.8.0 it came only when all its owners went together. Details: the module README *Co-owned
-companions* and [`pins.md`](pins.md) *Who comes along*.
+**Who comes along (portals 0.9.0).** Whoever follows the PC: its summons by themselves, a pet or steed once told to (*Follow me* on the token, [`movement.md`](movement.md)); one told to stop, or dragged away on its own, stays. Teleport party takes every PC and whoever follows one; pentaryn-pins' Gather and Teleport likewise. Since 0.9.1 also inside one map (a teleport, stairs to another level; a GM logged in, not in a fight), and a PC who follows another PC to the next scene takes his own player's view along.
 
 ## Behavior fields
 
@@ -261,7 +253,7 @@ companions* and [`pins.md`](pins.md) *Who comes along*.
 |---|---|---|
 | `destinations` | Set of Region UUIDs | More than one → picked at **random**, unless `choice`, which turns them into a menu. Use this for a well with three exits. |
 | `placement` | `random` · `center` · `relative` | `center` for a one-square landing. **`relative`** preserves the token's fractional offset inside the region bounds — the right pick for two landings of matching shape, so a party walking up abreast stays in formation. `random` scatters within the shape. |
-| `snap` | bool, default `true` | Snap the arrival to the grid. |
+| `snap` | bool, default `true` | Snap the arrival to the grid. Outside a fight pentaryn-movement (0.13) leaves it off for `center` and `relative`. |
 | `choice` | bool, default `false` | Confirmation dialog before the move. **Turn this on for stairs** — otherwise a token that merely walks across the landing is yanked upstairs. Also registers a `TOKEN_EXIT` listener so backing off cancels the open dialog. |
 | `revealed` | bool | Whether the dialog names the destination. `false` = "you feel a pull" without spoiling where. |
 | `dialog.revealed` / `dialog.unrevealed` | string or `null` | Custom prompt text for each case. `null` = Foundry's default wording. |

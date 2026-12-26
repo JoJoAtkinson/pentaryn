@@ -60,29 +60,7 @@
     },
     "name": "PENTARYN_MOVEMENT.settings.pathfinding.name",
     "hint": "PENTARYN_MOVEMENT.settings.pathfinding.hint",
-    "onChange": true
-  },
-  {
-    "key": "pathfindMine",
-    "scope": "client",
-    "config": true,
-    "type": "Boolean",
-    "default": true,
-    "choices": null,
-    "name": "PENTARYN_MOVEMENT.settings.pathfindMine.name",
-    "hint": "PENTARYN_MOVEMENT.settings.pathfindMine.hint",
-    "onChange": true
-  },
-  {
-    "key": "groupDrags",
-    "scope": "world",
-    "config": true,
-    "type": "Boolean",
-    "default": true,
-    "choices": null,
-    "name": "PENTARYN_MOVEMENT.settings.groupDrags.name",
-    "hint": "PENTARYN_MOVEMENT.settings.groupDrags.hint",
-    "onChange": true
+    "onChange": false
   },
   {
     "key": "assist",
@@ -96,17 +74,29 @@
     "onChange": true
   },
   {
-    "key": "deadTerrain",
+    "key": "partyMoves",
     "scope": "world",
     "config": true,
     "type": "String",
-    "default": "free",
+    "default": "everyone",
     "choices": {
-      "free": "PENTARYN_MOVEMENT.settings.deadTerrain.free",
-      "difficult": "PENTARYN_MOVEMENT.settings.deadTerrain.difficult"
+      "everyone": "PENTARYN_MOVEMENT.settings.partyMoves.everyone",
+      "gm": "PENTARYN_MOVEMENT.settings.partyMoves.gm",
+      "off": "PENTARYN_MOVEMENT.settings.partyMoves.off"
     },
-    "name": "PENTARYN_MOVEMENT.settings.deadTerrain.name",
-    "hint": "PENTARYN_MOVEMENT.settings.deadTerrain.hint",
-    "onChange": true
+    "name": "PENTARYN_MOVEMENT.settings.partyMoves.name",
+    "hint": "PENTARYN_MOVEMENT.settings.partyMoves.hint",
+    "onChange": false
+  },
+  {
+    "key": "restCircle",
+    "scope": "world",
+    "config": true,
+    "type": "Number",
+    "default": 70,
+    "choices": null,
+    "name": "PENTARYN_MOVEMENT.settings.restCircle.name",
+    "hint": "PENTARYN_MOVEMENT.settings.restCircle.hint",
+    "onChange": false
   }
 ]

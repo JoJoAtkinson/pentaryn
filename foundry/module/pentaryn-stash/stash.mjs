@@ -9,7 +9,7 @@
  *   party-adapter.mjs  documents → plain data · text-adapter.mjs  codes → sentences
  *   pile-adapter.mjs   Item Piles · write-adapter.mjs  a move's two halves · desk-adapter.mjs  one at a time, once
  *   watch.mjs          a feature: `pentaryn-stash.changed` on this client
- *   moves.mjs          a feature: every write, on the active GM
+ *   moves.mjs          a feature: every write, on the active GM (plan-flags, plan-hands, plan-parts, pile-cut)
  *   notices.mjs        a feature: somebody unpinned with shared things, a shared thing used up
  *   met.mjs            a feature: who has met whom, recorded by the active GM
  *   window.mjs         a feature: the window (stash-app, card-app, ask-dialog), its toolbar button

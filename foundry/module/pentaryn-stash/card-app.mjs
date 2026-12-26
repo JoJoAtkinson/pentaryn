@@ -4,7 +4,7 @@
  */
 
 import { MODULE, fmtWeight } from "./stash-core.mjs";
-import { readDetail } from "./card-adapter.mjs";
+import { readDetail, stampOf } from "./card-adapter.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -21,26 +21,36 @@ export class CardApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static #instance = null;
 
-  /** The row shown now (a row or a bag's thing from `listModel`, with its group and carrier). */
+  /** What is shown, as StashApp.cardInfo builds it: uuid, name, img, code, quantity, weight, carrier (a name), group (a title), contents. */
   info = null;
+  /** `info` and the item's last change, as text: what is drawn. */
+  #drawn = null;
+
+  /** Take this row on; true when it reads otherwise than what is drawn. */
+  #take(info) {
+    const text = JSON.stringify([info, stampOf(info.uuid)]), isNew = text !== this.#drawn;
+    this.info = info;
+    this.#drawn = text;
+    return isNew;
+  }
 
   static show(info) {
-    CardApp.#instance ??= new CardApp();
-    CardApp.#instance.info = info;
-    return CardApp.#instance.render({ force: true });
+    const card = CardApp.#instance ??= new CardApp();
+    card.#take(info);
+    return card.render({ force: true });
   }
 
   /**
    * After the stash changed. `find(uuid)` gives the row as it is now, or null when the reader may no
-   * longer see it: then the card closes.
+   * longer see it: then the card closes. It is drawn again only when something on it changed, so nobody
+   * loses their place in the text.
    */
   static sync(find) {
     const card = CardApp.#instance;
     if (!card?.rendered) return;
     const info = find(card.info?.uuid);
     if (!info) return void card.close();
-    card.info = info;
-    card.render();
+    if (card.#take(info)) card.render();
   }
 
   static async closeCard() {

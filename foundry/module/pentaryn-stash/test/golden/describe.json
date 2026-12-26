@@ -25,7 +25,7 @@
         "BAD_ARGS"
       ],
       "since": "0.1.0",
-      "doc": "Everything the window shows, in its fixed order: group, then name; reach never moves a row. code/message: PINNING_OFF or NOT_PINNED (rows empty), else null. viewer: root actor id, null for a GM looking at all; self: why the viewer itself has no reach (a REACH code) or null. Row = { uuid, id, name, img, code (two characters of an unidentified find), group, guessed (Move to… would help), quantity, weight (lb, whole stack with contents), carrier: { id, name, img }, mine, inReach, reach, reachText, inUse, claim: { ok, code, reason?, over? } (over: lb past the limit if taken whole), isNew, since, knownTo: ids, unknownTo: ids in reach who do not know it (the crossed-out eye), purse: { coins } | null, container, contents: [{ uuid, id, name, img, code, quantity, weight, parent, inUse, isNew, claim: as the row's }] }. carriers: the viewer, everybody in reach and everybody else they have met (been in reach of once, or both know a shared item). party: whose stash it is about when a GM looks at no one character's, else null (also: everybody). Load = { carried, limit, pct, state: ok|warn|over|none, over } in pounds; the top-level load is the party's, people in reach only. bar: how many of these somebody in reach does not know, and who."
+      "doc": "Everything the window shows, in its fixed order: group, then name; reach never moves a row. code/message: PINNING_OFF or NOT_PINNED (rows empty), else null. viewer: root actor id, null for a GM looking at all; self: why the viewer itself has no reach (a REACH code) or null. Row = { uuid, id, name, img, code (two characters of an unidentified find), group, guessed (Move to… would help), quantity, weight (lb, whole stack with contents), carrier: { id, name, img }, mine, inReach, reach, reachText, inUse, claim: { ok, code, reason?, over? } (over: lb past the limit if taken whole), isNew, since, knownTo: ids, unknownTo: ids in reach who do not know it (the crossed-out eye), purse: { coins, ok (the viewer may put in and take out) } | null, container, contents: [{ uuid, id, name, img, code, group, quantity, weight, parent, inUse, isNew, claim: as the row's }] }. carriers: the viewer, everybody in reach and everybody else they have met (been in reach of once, or both know a shared item). party: whose stash it is about when a GM looks at no one character's, else null (also: everybody). Load = { carried, limit, pct, state: ok|warn|over|none, over } in pounds; the top-level load is the party's, people in reach only. bar: how many of these somebody in reach does not know, and who."
     },
     {
       "path": "reach",
@@ -71,14 +71,14 @@
         "BAD_ARGS"
       ],
       "since": "0.1.0",
-      "doc": "One item's stash state from its own flags, cheap enough for a sheet row: shared (itself or by a bag it is in: inherited), and whether Share / Make private would be offered."
+      "doc": "One item's stash state from its own flags, cheap enough for a sheet row: shared (itself or by a bag it is in: inherited), and whether Share / Make private would be offered. canShare and canUnshare judge the item alone, not who asks or whether its carrier is in the party."
     },
     {
       "path": "canLoot",
       "params": [
         {
           "name": "opts",
-          "type": "{ pile: Token|Actor|uuid, actor?: Actor|uuid|id|exact name (default: the caller's own pinned character) }",
+          "type": "{ pile: Token|Actor|uuid, actor?: Actor|uuid|id|exact name (default: the caller's own pinned character), items?: ids|null (null: the whole pile) }",
           "optional": true
         }
       ],
@@ -93,7 +93,7 @@
         "BAD_ARGS"
       ],
       "since": "0.1.0",
-      "doc": "The loot window's three buttons (share: Share the load; carry: I'll carry it; keep: Keep it) with the reason each is grey, by the same checks loot() runs."
+      "doc": "The loot window's three buttons (share: Share the load; carry: I'll carry it; keep: Keep it) with the reason each is grey, by the same checks loot() runs; with items, for those things alone."
     },
     {
       "path": "history",
@@ -144,7 +144,7 @@
         "BAD_ARGS"
       ],
       "since": "0.1.0",
-      "doc": "Read-only stash state of one actor from its flags, plain JSON, depth ≤ 4. opts.as = a user ref answers with that user's view: only items a character of theirs carries or knows, and markers (D&D Beyond items that left) only for an owner."
+      "doc": "Read-only stash state of one actor from its flags, plain JSON, depth ≤ 4. opts.as = a user ref answers with that user's view: only items a character of theirs carries or knows, and markers (D&D Beyond items that left) only for an owner. shared lists the items that carry the flag themselves: a shared bag stands for what is in it."
     },
     {
       "path": "markers.plan",
@@ -183,7 +183,7 @@
       "query": false,
       "sideEffects": [],
       "since": "0.1.0",
-      "doc": "Live smoke checks after a sync: published, hooks, pentaryn-pins there, Item Piles readable, no move left half done, D&D Beyond live sync off on every character."
+      "doc": "Live smoke checks after a sync: published, hooks, pentaryn-pins there, Item Piles readable, no move left half done, pentaryn-importer's D&D Beyond corrections on when somebody in the party needs them, D&D Beyond live sync off on every character."
     },
     {
       "path": "open",
@@ -223,7 +223,7 @@
         "setting pentaryn-stash.history"
       ],
       "since": "0.1.0",
-      "doc": "Share with party: everyone in reach of the carrier learns of it. ok when at least one is shared now. Refusals: TAKE_IT_OFF (equipped or attuned, itself or something in the bag), NOT_STASHABLE, NOT_CARRIER, PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
+      "doc": "Share with party: everyone in reach of the carrier learns of it. ok when at least one is shared now. Refusals: TAKE_IT_OFF (equipped or attuned, itself or something in the bag), SYNC_COPY (a copy D&D Beyond put back of a thing given away, still to be removed), NOT_STASHABLE, NOT_CARRIER, PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
     },
     {
       "path": "unshare",
@@ -291,7 +291,7 @@
         "a whispered ChatMessage"
       ],
       "since": "0.1.0",
-      "doc": "I'll carry it: move a shared item, or part of a stack, to the actor; it stays shared. over: pounds past their limit (allowed, warned). A GM may name any party member as actor (dragging a row onto a carrier) and is not held by reach, combat or in use. Refusals: ALREADY_TAKEN (data.name: who), NOT_SHARED, ALREADY_YOURS, IN_USE, IN_COMBAT, OUT_OF_REACH (data.reach), NOT_ENOUGH (data.left), WHOLE_BAG, NOT_STASHABLE, PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
+      "doc": "I'll carry it: move a shared item, or part of a stack, to the actor; it stays shared. over: pounds past their limit (allowed, warned). A GM may name any party member as actor (dragging a row onto a carrier) and is not held by reach, combat or in use. Refusals: ALREADY_TAKEN (data.name: who), NOT_SHARED, ALREADY_YOURS, IN_USE, IN_COMBAT, OUT_OF_REACH (data.reach), NOT_ENOUGH (data.left), WHOLE_BAG, NOT_STASHABLE, SYNC_COPY (as share, or such a copy of it lies on the actor; for a GM too), PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
     },
     {
       "path": "loot",
@@ -318,7 +318,7 @@
         "a whispered ChatMessage"
       ],
       "since": "0.1.0",
-      "doc": "A loot button. share: Share the load (coins evenly, heavy to the most room, light leaning to its kind; left names what fits nobody). carry: all to the actor, shared, coins in their Party Purse. keep: all to the actor, private, coins in their own purse; tells only the GM; works for any character of the caller's. Refusals: NOT_A_PILE, PILE_LOCKED, PILE_CLOSED, PILE_FAR, NOT_LOOTABLE, ALREADY_LOOTED (one named item is not in the pile any more), EMPTY, both with data.unseen when the GM's client knows of nobody who took it (it may be behind), IN_COMBAT (share only: the looter or anybody it would go to), PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
+      "doc": "A loot button. share: Share the load (coins evenly, heavy to the most room, light leaning to its kind; left names what fits nobody). carry: all to the actor, shared, coins in their Party Purse. keep: all to the actor, private, coins in their own purse; tells only the GM; works for any character of the caller's. Refusals: NOT_A_PILE, PILE_LOCKED, PILE_FAR, NOT_LOOTABLE, ALREADY_LOOTED (one named item is not in the pile any more), EMPTY, both with data.unseen when the GM's client knows of nobody who took it (it may be behind), IN_COMBAT (share only: the looter or anybody it would go to), SYNC_COPY (on somebody it would go to lies a copy of it that D&D Beyond put back; for a GM too), PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
     },
     {
       "path": "setGroup",
@@ -356,7 +356,9 @@
       "dryRun": true,
       "sideEffects": [
         "system.currency (Actor, Party Purse)",
+        "Item created on the actor (a Party Purse, when they have none)",
         "flags.pentaryn-stash (Item)",
+        "flags.ddbimporter.ignoreItemImport (Item)",
         "flags.pentaryn-stash.intents (the GM's User)",
         "setting pentaryn-stash.history"
       ],
@@ -438,7 +440,7 @@
       "type": "Array",
       "default": [],
       "store": true,
-      "doc": "The last 200 stash events, oldest first (core/history.mjs HistoryEvent). Written by the active GM only."
+      "doc": "The last 200 stash events, oldest first (core/history.mjs HistoryEvent). Written by the active GM, or by the GM's page that finishes a move it began as that."
     }
   ],
   "events": [
@@ -468,6 +470,18 @@
       "label": "watch: updateActor"
     },
     {
+      "name": "createActiveEffect",
+      "label": "watch: createActiveEffect"
+    },
+    {
+      "name": "updateActiveEffect",
+      "label": "watch: updateActiveEffect"
+    },
+    {
+      "name": "deleteActiveEffect",
+      "label": "watch: deleteActiveEffect"
+    },
+    {
       "name": "createToken",
       "label": "watch: createToken"
     },
@@ -494,6 +508,10 @@
     {
       "name": "updateUser",
       "label": "watch: updateUser"
+    },
+    {
+      "name": "deleteUser",
+      "label": "watch: deleteUser"
     },
     {
       "name": "userConnected",
@@ -614,10 +632,15 @@
       "flags.ddbimporter.action",
       "flags.ddbimporter.ignoreItemImport",
       "flags.ddbimporter.activeUpdate",
-      "flags.world.idCode",
+      "flags.world",
       "flags.dnd5e.originalActor",
       "flags.dnd5e.previousActorIds",
       "flags.item-piles.sharing",
+      "flags.pentaryn-dropbin.noLoot",
+      "flags.pentaryn-senses",
+      "flags.pentaryn-attunement.bond",
+      "flags.pentaryn-ties.mark",
+      "flags.pentaryn-combat.pactWeapon",
       "api:pentaryn-pins.pins",
       "api:pentaryn-pins.settings"
     ]
@@ -644,6 +667,7 @@
     "NOT_STASHABLE",
     "IN_USE",
     "TAKE_IT_OFF",
+    "SYNC_COPY",
     "IN_SHARED_BAG",
     "OUT_OF_REACH",
     "IN_COMBAT",
@@ -652,7 +676,6 @@
     "BAD_GROUP",
     "NOT_A_PILE",
     "PILE_LOCKED",
-    "PILE_CLOSED",
     "PILE_FAR",
     "NOT_LOOTABLE",
     "ALREADY_LOOTED",

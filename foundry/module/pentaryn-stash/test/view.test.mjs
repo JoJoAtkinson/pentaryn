@@ -37,9 +37,49 @@ test("a row: mine, in use, over, new, the bag's contents, who does not know", ()
   assert.deepEqual([row("Backpack").weight, row("Backpack").contents.map(c => [c.name, c.parent])], [12, [["Bedroll", "Backpack00000000"]]]);
   assert.deepEqual(row("Backpack").contents[0].claim, { ok: true, code: null, over: 0 }, "a thing in a bag has its own");
   assert.deepEqual(row("Backpack").unknownTo, [mira, sol]);
-  assert.deepEqual(row("Party Purse").purse, { coins: { gp: 100 } });
+  assert.deepEqual(row("Party Purse").purse, { coins: { gp: 100 }, ok: true });
   assert.deepEqual(v.bar, { count: 1, who: [{ id: mira, name: "Mira" }, { id: sol, name: "Sol" }] });
   assert.equal(see("mira").rows.find(r => r.name === "Rope").claim.over, 15);
+});
+
+test("a thing in a bag has its own group; an unidentified one tells only that", () => {
+  const p = party();
+  p.members[1].items.push(cut("Potion of Speed", { type: "consumable", subtype: "potion", container: "Backpack00000000" }),
+    cut("Wand of Doom", { type: "equipment", subtype: "wand", identified: false, unidentified: { name: "Stick" }, container: "Backpack00000000" }));
+  const { contents } = see("bram", p).rows.find(r => r.name === "Backpack");
+  assert.deepEqual(contents.map(c => [c.name, c.group]), [["Bedroll", "gear"], ["Potion of Speed", "potions"], ["Stick", "unidentified"]]);
+});
+
+test("a Party Purse in a shared bag keeps a row of its own, and nothing is listed twice", () => {
+  const p = party(), mirasItems = p.members[2].items;
+  const purse = mirasItems.find(i => i.name === "Party Purse");
+  purse.container = "Sack000000000000";
+  mirasItems.push(cut("Sack", { type: "container", weight: 1, flag: shared([bram, mira]) }), cut("Torch", { container: "Sack000000000000" }),
+    cut("Receipt", { weight: 1, container: purse.id, flag: shared([bram]) }));
+  const seenBy = own => {
+    purse.flag.knownBy = own;
+    const { rows } = see("bram", p);
+    const row = name => rows.find(r => r.name === name);
+    const uuids = rows.flatMap(r => [r.uuid, ...r.contents.map(c => c.uuid)]);
+    assert.equal(new Set(uuids).size, uuids.length, "each thing once");
+    assert.deepEqual([row("Party Purse").purse, row("Party Purse").contents.map(c => c.name), row("Party Purse").knownTo.sort()], [{ coins: { gp: 100 }, ok: true }, ["Receipt"], [bram, mira].sort()]);
+    assert.deepEqual([row("Sack").contents.map(c => c.name), row("Sack").weight], [["Torch"], 4], "the bag still weighs it all");
+  };
+  seenBy([bram, mira]);
+  seenBy([mira]);
+  assert.ok(!names(see("sol", p)).includes("Party Purse"), "who knows neither sees nothing");
+});
+
+test("coins weigh what dnd5e's rule says, in a row, in a bag's contents and past the limit", () => {
+  const p = party(), [bramCut, , miraCut] = p.members;
+  bramCut.load = { carried: 270, limit: 270 };
+  miraCut.items.push(cut("Sack", { type: "container", flag: shared([bram, mira]) }), cut("Pouch", { type: "container", currency: { gp: 50 }, container: "Sack000000000000" }));
+  const at = coinsPerLb => {
+    const { rows } = buildView(p, { viewer: bram, sender: { id: IDS.uBram, isGM: false }, now: NOW, newDays: 9, coinsPerLb });
+    const [purse, sack] = ["Party Purse", "Sack"].map(n => rows.find(r => r.name === n));
+    return [purse.weight, purse.claim.over, sack.weight, sack.contents[0].weight, sack.contents[0].claim.over];
+  };
+  assert.deepEqual([at(undefined), at(0)], [[2, 2, 1, 1, 1], [0, 0, 0, 0, 0]]);
 });
 
 test("the carriers and their loads; the party's is those in reach", () => {

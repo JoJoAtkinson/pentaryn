@@ -35,13 +35,20 @@ def l(t):
     o = t.drag(HS, L, pt(S, "dropVault")); e = leader_err(o, L, pt(S, "dropVault"))
     return t.verdict(o, [("leader within 0.5 sq of the drop", e <= 0.5, f"{e:.2f} sq off")], num=e, unit="sq")
 
+# The room behind each door (x 5600-6200 in the y band): a shut door is never crossed into it.
+ROOMS = {"dropR2": (3100, 3400), "dropR3": (3400, 3700), "dropR4": (3700, 4000), "dropR5": (4000, 4300)}
+
 def refused(sid, pname, what):
-    @check(sid, S, f"{what}: no route; nobody goes through, a notice says so", path="state", kind="HARD")
+    # 0.12 (S6 fix round 1): the drop is in a room only a shut door leads to. A closed door says so ("No route there: a
+    # door is shut."); a locked one is a wall, so the drop snaps within 3 squares to a spot a way reaches (plan §4.1
+    # Snap, vault V10; here the east corridor, by the open door and the long way round) or says "No route there".
+    # Either way nobody ends in the room behind the door, and the guards check that no shut door or wall is crossed.
+    @check(sid, S, f"{what}: no route into the room; nobody ends behind the door, a notice says so or the drop snaps within 3 sq (0.12)", path="state", kind="HARD")
     def f(t):
-        o = t.drag(HS, L, pt(S, pname)); ns = o.notice_texts(); thru = [n for n in HS if beyond(o, n) and o.c1(n)[1] > 2800 and o.c1(n)[0] < 6400]
-        return t.verdict(o, [("a notice says there is no route", any(re.search(r"no route|can.?t|cannot|no way|blocked|shut|closed|locked", x, re.I) for x in ns), f"notices: {ns[:3]}"), ("nobody ended behind the door", not thru, f"behind: {thru}")],
-                         guards=dict(account=False, notices_ok=(r".",)))
+        o = t.drag(HS, L, pt(S, pname)); y0, y1 = ROOMS[pname]
+        return t.verdict(o, refused_or_snapped(o, L, pt(S, pname), HS, lambda c: 5600 < c[0] < 6200 and y0 < c[1] < y1), guards=dict(account=False, notices_ok=(r".",)))
     return f
+
 refused("S07.e", "dropR2", "closed door"); refused("S07.f", "dropR3", "locked door"); refused("S07.g", "dropR4", "closed double door"); refused("S07.h", "dropR5", "closed diagonal door")
 
 @check("S07.i", S, "all ordinary doors open: the double and the diagonal door let the group in", path="state", kind="HARD", scenario="allopen", expect010=True)

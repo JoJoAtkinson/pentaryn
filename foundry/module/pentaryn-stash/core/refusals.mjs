@@ -1,8 +1,9 @@
 /**
  * pentaryn-stash core — every way the stash says no, with the lang key of its sentence. PURE.
  *
- * Validators return `{ ok: false, code, data }`; api.mjs turns that into the kit's
- * `fail(code, reason, { data })`, the reason read from the key here with `data` filled in.
+ * Validators return `{ ok: false, code, data }`; text-adapter.mjs (`say`, `refusalText`) turns that into the
+ * kit's `fail(code, reason, { data })`, the reason read from the key here with `data` filled in. It has sentences
+ * of its own for NOT_ENOUGH with 1 or none left, for `data.unseen` (ALREADY_LOOTED, EMPTY) and for OUT_OF_REACH.
  */
 
 export const REFUSALS = Object.freeze({
@@ -16,6 +17,7 @@ export const REFUSALS = Object.freeze({
   NOT_STASHABLE: "PENTARYN_STASH.Refusal.NOT_STASHABLE",
   IN_USE: "PENTARYN_STASH.Refusal.IN_USE",
   TAKE_IT_OFF: "PENTARYN_STASH.Refusal.TAKE_IT_OFF",
+  SYNC_COPY: "PENTARYN_STASH.Refusal.SYNC_COPY",
   IN_SHARED_BAG: "PENTARYN_STASH.Refusal.IN_SHARED_BAG",
   OUT_OF_REACH: "PENTARYN_STASH.Refusal.OUT_OF_REACH",
   IN_COMBAT: "PENTARYN_STASH.Refusal.IN_COMBAT",
@@ -24,7 +26,6 @@ export const REFUSALS = Object.freeze({
   BAD_GROUP: "PENTARYN_STASH.Refusal.BAD_GROUP",
   NOT_A_PILE: "PENTARYN_STASH.Refusal.NOT_A_PILE",
   PILE_LOCKED: "PENTARYN_STASH.Refusal.PILE_LOCKED",
-  PILE_CLOSED: "PENTARYN_STASH.Refusal.PILE_CLOSED",
   PILE_FAR: "PENTARYN_STASH.Refusal.PILE_FAR",
   NOT_LOOTABLE: "PENTARYN_STASH.Refusal.NOT_LOOTABLE",
   ALREADY_LOOTED: "PENTARYN_STASH.Refusal.ALREADY_LOOTED",

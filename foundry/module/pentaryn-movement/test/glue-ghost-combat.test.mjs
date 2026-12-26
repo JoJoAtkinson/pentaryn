@@ -244,7 +244,7 @@ function hud(placeable) {
   const col = Object.assign(new FakeElement(), {
     children: [],
     querySelector: sel => col.children.find(b => b.className.split(" ").includes(sel.slice(1))) ?? null,
-    appendChild: b => { col.children.push(b); },
+    append: b => { col.children.push(b); },
     ownerDocument: { createElement: tag => Object.assign(new FakeElement(), {
       tag, className: "", dataset: {}, attrs: {}, listeners: {},
       setAttribute(k, v) { this.attrs[k] = v; },
@@ -269,7 +269,7 @@ test("Token HUD: the GM gets a ghost toggle on the right; a click flips the flag
   h = hud(token({ id: "g", actor: guard }));
   F.fire("renderTokenHUD", h.app, h.element);
   F.fire("renderTokenHUD", h.app, h.element);           // a re-render adds nothing twice
-  assert.equal(h.col.children.length, 1);
+  assert.equal(h.col.children.length, 1, "the ghost toggle, once (nobody here to follow: no Follow me)");
   const btn = h.col.children[0];
   assert.equal(btn.className, "control-icon pm-ghost-combat");
   assert.equal(btn.dataset.tooltipText, HUD_TIPS.off);
@@ -337,5 +337,47 @@ test("our flag arriving on an actor or a token delta queues a refresh; other cha
   F.fire("updateActor", { getActiveTokens: () => [] }, { flags: { [MOD]: { "-=ghostInCombat": null } } });
   await settle();
   assert.deepEqual(since(from, "controls.render").map(c => c.opts), [{ reset: true }], "back to the dimmed combat state");
+  await reset();
+});
+
+test("a spirit given to the player mid-fight brings his button back; a second creature flagged is drawn anew", async () => {
+  await reset();
+  await set("ghost", true);
+  const s = token({ id: "s", owner: false, actor: spirit() });
+  sceneTokens(s);
+  game.combats.contents = [combat()];
+  F.fire("createCombat");
+  await settle();
+  assert.equal(game.settings.get(MOD, "ghost"), false, "cleared: the spirit is not his");
+  s.document.isOwner = true;
+  let from = mark();
+  F.fire("updateActor", { isToken: true, getActiveTokens: () => [] }, { ownership: { [PLAYER]: 3 } });
+  await settle();
+  assert.deepEqual(toasts(from), [["info", "PENTARYN_MOVEMENT.notify.back.exempt", { localize: true }]]);
+
+  await set("ghost", true);
+  const second = flagged(), drawn = [], placed = token({ id: "f", owner: true, actor: second });
+  placed.renderFlags = { set: f => drawn.push(f) };
+  second.getActiveTokens = () => [placed];
+  sceneTokens(s, placed);
+  from = mark();
+  F.fire("updateActor", second, { flags: { [MOD]: { ghostInCombat: true } } });
+  await settle();
+  assert.deepEqual(drawn, [{ refreshState: true }]);
+  assert.deepEqual(since(from, "controls.render"), [], "the button shows nothing new");
+  await reset();
+});
+
+test("switched off on an unlinked token: off is stored over the world actor's on, and the answer is what is now true", async () => {
+  await reset();
+  asGM();
+  const calls = [], summoned = actor({ name: "Summoned", flag: true, calls });
+  Object.assign(summoned, { isToken: true, async unsetFlag() { return this; } });   // the world actor's true shows through
+  const placed = token({ id: "u", actor: summoned });
+  let r = await api.setGhost(placed, { combat: false });
+  assert.deepEqual([r.ok, r.ghostInCombat, api.inspect(placed).ghostInCombat], [true, false, false]);
+  assert.deepEqual(calls.map(c => [c.op, c.value]), [["setFlag", false]]);
+  r = await api.setGhost(actor({ name: "Spirit", feats: ["Incorporeal Passage"], flag: true }), { combat: false });
+  assert.deepEqual([r.ghostInCombat, r.feat], [true, "Incorporeal Passage"], "his nature still lets him");
   await reset();
 });

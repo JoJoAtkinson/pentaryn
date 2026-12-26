@@ -8,21 +8,16 @@
  *      on that player's screen only (and, 0.11, draw the dead under everyone).
  *   3. Pins under tokens: the placement-rule check (plan D5), since owned-on-top makes a pin under
  *      your own token unclickable for good.
- *   4. Who is dead (0.11, plan context/plans/dead-creatures-2026-12.md §3.1): the body a drag walks over.
+ *   4. Who is dead (0.11, plan context/plans/dead-creatures-2026-12.md §3.1): the body one walks over.
  */
 
 export const MODULE = "pentaryn-movement";
 export const SHORT = "movement";
 export const NS = "movement";                          // game.pentaryn.movement
-export const VERSION = "0.11.0";                    // === module.json version (a test pins it)
+export const VERSION = "0.13.1";                    // === module.json version (a test pins it)
 export const CONTRACT = "pentaryn-movement/api@1";     // bump the major on a published-shape change
 export const I18N = "PENTARYN_MOVEMENT";
 export const CSS = Object.freeze({ blocked: "pm-blocked", hud: "pm-ghost-combat" });
-/** The update option that names the group a move belongs to, so every client knows its members (file.mjs reads it, drop.mjs sends it). */
-export const GROUP_OPT = "pentarynMovementGroup";
-/** The update option that names the leader of a group drag (and its riders) in its move (ghost.mjs draws them on top while they walk, R6). */
-export const LEAD_OPT = "pentarynMovementLead";
-
 /*
  * Ghost during a fight (feedback nwhjz2, triage I1). The policy "exploration" switches ghost off
  * while a combat runs, for every token — but an incorporeal creature (Summon Undead's spirit with
@@ -41,7 +36,7 @@ export const HOOKS = Object.freeze({});
 /** Scene-control tool names (token tools) and the ghost look. */
 export const TOOL = "pentarynGhost";
 export const GM_TOOL = "pentarynGhostPolicy";
-/** The GM's one-click switch for the table's drag help (pathfinding, group movement), 0.4.9. */
+/** The GM's one-click switch for everything this module does to moving. */
 export const ASSIST_TOOL = "pentarynDragAssist";
 export const ASSIST_KEYS = Object.freeze({
   on: "PENTARYN_MOVEMENT.assist.on",
@@ -124,59 +119,41 @@ export function normalizePolicy(value) {
   return POLICIES.includes(value) ? value : DEFAULT_POLICY;
 }
 
-/**
- * Does a combat stop ghost movement on this scene?
- *
- * `combats` are plain summaries: { active, sceneId, started, combatantSceneIds: string[] }, where
- * combatantSceneIds lists only combatants the players can see (the caller drops hidden ones).
- *  - Only `active` or started encounters count (an encounter the GM has prepared but not activated
- *    doesn't). A started one counts even when it is not the active one: core records movement in it
- *    (TokenDocument#_shouldRecordMovementHistory only asks that its combat has started), so every
- *    rule keyed to "in a fight" agrees (0.4.1, live R1 D-9).
- *  - A combat linked to a scene counts on that scene once it has a combatant or has started.
- *  - An unlinked combat (sceneId null) counts on any scene where one of its combatants stands.
- * An empty encounter made by mistake does not switch ghost off.
- */
+/** Does a combat stop ghost movement on this scene (combatSceneIds)? */
 export function combatOnScene(combats, sceneId) {
-  if (!sceneId) return false;
-  for (const c of combats ?? []) {
-    if (!c || !(c.active || c.started)) continue;
-    const where = Array.isArray(c.combatantSceneIds) ? c.combatantSceneIds : [];
-    if (c.sceneId) {
-      if (c.sceneId === sceneId && (c.started || where.length > 0)) return true;
-    } else if (where.includes(sceneId)) {
-      return true;
-    }
-  }
-  return false;
+  return !!sceneId && combatSceneIds(combats).has(sceneId);
 }
 
 /**
- * Every scene id where combatOnScene(combats, id) is true, as a Set — one pass over the combats
- * instead of one per token (finding -19).
+ * Every scene id where a combat stops ghost movement, as a Set.
+ *
+ * `combats` are plain summaries: { active, sceneId, started, combatantSceneIds: string[] }, where
+ * combatantSceneIds lists only combatants the players can see (the caller drops hidden ones).
+ *  - An encounter counts when it is active or started (one the GM has prepared but not activated
+ *    doesn't; core records movement in a started one that is not the active one).
+ *  - It counts on its linked scene once it has a visible combatant or has started.
+ *  - It counts on every scene with a visible combatant when it is unlinked or started.
+ * An empty encounter made by mistake does not switch ghost off. Walking and dragging go by
+ * way/who.mjs fightOn (started only, hidden combatants included); the difference is meant.
  */
 export function combatSceneIds(combats) {
   const out = new Set();
   for (const c of combats ?? []) {
     if (!c || !(c.active || c.started)) continue;
     const where = Array.isArray(c.combatantSceneIds) ? c.combatantSceneIds : [];
-    if (c.sceneId) {
-      if (c.started || where.length > 0) out.add(c.sceneId);
-    } else {
-      for (const id of where) if (id) out.add(id);
-    }
+    if (c.sceneId && (c.started || where.length > 0)) out.add(c.sceneId);
+    if (!c.sceneId || c.started) for (const id of where) if (id) out.add(id);
   }
   return out;
 }
 
 /**
  * The ghost inputs that are the same for every token on this client, read once and kept until a
- * setting or a combat changes (finding -19). `isGM` is kept for completeness; the glue passes the
- * live value to ghostForCtx.
+ * setting or a combat changes (finding -19).
  */
-export function buildGhostContext({ isGM, policy, wish, ownedOnTop, combats } = {}) {
+export function buildGhostContext({ policy, wish, ownedOnTop, combats } = {}) {
   return Object.freeze({
-    isGM: !!isGM, policy: normalizePolicy(policy), wish: !!wish, ownedOnTop,
+    policy: normalizePolicy(policy), wish: !!wish, ownedOnTop,
     combatScenes: combatSceneIds(combats)
   });
 }
@@ -205,11 +182,16 @@ export function ghostInCombat({ items, flag } = {}) {
  * ghostFor() for one token from a ghost context: equal to ghostFor() over the live inputs. `exempt`
  * is the token's own (ghostInCombat); it only matters while a combat runs on its scene.
  */
-export function ghostForCtx(ctx, { isOwner, sceneId, isGM = ctx?.isGM, exempt = false } = {}) {
+export function ghostForCtx(ctx, { isOwner, sceneId, isGM = false, exempt = false } = {}) {
   return ghostFor({
     isGM, policy: ctx?.policy, wish: ctx?.wish, isOwner, exempt,
     combatActive: !!sceneId && !!ctx?.combatScenes?.has(sceneId)
   });
+}
+
+/** Does a fight here stop ghost, for whoever is not exempt? */
+export function fightBlocks(policy, combatActive) {
+  return normalizePolicy(policy) === "exploration" && !!combatActive;
 }
 
 /**
@@ -218,9 +200,8 @@ export function ghostForCtx(ctx, { isOwner, sceneId, isGM = ctx?.isGM, exempt = 
  * block only (an incorporeal token, or the GM's per-creature override); "off" stays off for everyone.
  */
 export function ghostAllowed({ policy, combatActive, exempt = false } = {}) {
-  const p = normalizePolicy(policy);
-  if (p === "off") return { allowed: false, reason: "off" };
-  if (p === "exploration" && combatActive && !exempt) return { allowed: false, reason: "combat" };
+  if (normalizePolicy(policy) === "off") return { allowed: false, reason: "off" };
+  if (fightBlocks(policy, combatActive) && !exempt) return { allowed: false, reason: "combat" };
   return { allowed: true, reason: null };
 }
 
@@ -272,7 +253,7 @@ export function playerTool({ isGM, policy, combatActive, wish, exempt = false } 
   const state = !allowed ? (reason ?? "off") : active ? "on" : "ready";
   // `exempt` here: the button is usable only because an incorporeal token of yours is in the fight
   // (the toolclip says so, and that your other tokens still walk normally).
-  return { visible, active, state, exempt: visible && p === "exploration" && !!combatActive && !!exempt };
+  return { visible, active, state, exempt: visible && fightBlocks(p, combatActive) && !!exempt };
 }
 
 /** The GM's flip button: pressed whenever players may ghost at all. */
@@ -339,7 +320,7 @@ export function ghostBackKey({ cleared, policy, combatActive, wish, exempt = fal
   if (!ghostBack({ cleared, policy, combatActive, wish, exempt })) return null;
   // Cleared by a fight that still runs: allowed again either because an incorporeal token of yours
   // arrived (exempt) or because the GM changed the policy; never "the fight is over".
-  if (cleared === "combat" && combatActive) return exempt && normalizePolicy(policy) === "exploration" ? NOTIFY_BACK.exempt : NOTIFY_BACK.off;
+  if (cleared === "combat" && combatActive) return exempt && fightBlocks(policy, combatActive) ? NOTIFY_BACK.exempt : NOTIFY_BACK.off;
   return NOTIFY_BACK[cleared] ?? null;
 }
 
@@ -355,17 +336,14 @@ export function ownedRank({ isGM, enabled, isOwner } = {}) {
   return !isGM && enabled !== false && isOwner ? 1 : 0;
 }
 
-/** The rank of the leader of a moving group drag (0.10 L2, R6): above owned (1), on every screen. */
-export const LEAD_RANK = 2;
-
-/** The rank of a dead creature's token (0.11): under every living token, on every screen. */
+/** The rank of a dead creature's token: under every living token, on every screen. */
 export const CORPSE_RANK = -1;
 
-/** The mesh sort for the primary canvas group: elevation still wins, then the rank (leader 2, owned 1, the dead -1), then sort. */
+/** The mesh sort for the primary canvas group: elevation still wins, then the rank (owned 1, the dead -1), then sort. */
 export function meshSort(docSort, rank) {
   const s = Number.isFinite(docSort) ? docSort : 0;
-  const k = Number.isFinite(rank) ? rank : rank ? 1 : 0;
-  return k !== 0 ? s + RAISE * k : s;
+  const k = Number.isFinite(rank) ? rank : 0;
+  return s + RAISE * k;
 }
 
 /**
@@ -395,7 +373,8 @@ export const DEAD_STATUS = "dead";
  * maximum above 0 (the rule dnd5e's Auto-Apply Downed "npcs" applies, read before the status is written). A dying PC
  * (0 HP, Unconscious), an Important NPC at 0 HP and a prop with no hit points are not. Pure: `deadId` is core's
  * defeated status id (the adapter passes CONFIG's). TWIN: pentaryn-dropbin's dropbin-core.mjs isDeadActor, the same
- * rule with the same case table in both test suites (movement test/core.test.mjs, dropbin test/corpses.test.mjs).
+ * rule with the same case table in both test suites (movement test/core.test.mjs, dropbin test/corpses.test.mjs):
+ * whoever changes one changes both.
  */
 export function isDeadActor(actor, deadId = DEAD_STATUS) {
   if (!actor) return false;
@@ -407,20 +386,12 @@ export function isDeadActor(actor, deadId = DEAD_STATUS) {
 
 /**
  * Can this actor update (its `changes`) make its creature dead or alive by the rule above? Hit points or Important
- * (the Dead status itself arrives as an ActiveEffect). The hooks that re-rank tokens and drop the path cache read it.
+ * (the Dead status itself arrives as an ActiveEffect). The hooks that re-rank tokens read it.
  */
 export function deathChange(changes) {
   const sys = changes?.system;
   if (!sys || typeof sys !== "object") return false;
   return sys.attributes?.hp !== undefined || sys.traits?.important !== undefined;
-}
-
-/** A dead creature's square for the living (world setting `deadTerrain`, plan D4): free (default) or Difficult Terrain (dnd5e's own rule). */
-export const DEAD_TERRAIN = Object.freeze(["free", "difficult"]);
-export const DEFAULT_DEAD_TERRAIN = "free";
-/** Anything unknown reads as the default. */
-export function normalizeDeadTerrain(value) {
-  return DEAD_TERRAIN.includes(value) ? value : DEFAULT_DEAD_TERRAIN;
 }
 
 /* -------------------------------------------- */

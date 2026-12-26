@@ -25,7 +25,7 @@ test("ghostForCtx(buildGhostContext(…)) equals ghostFor(…) over finding -19'
   for (const policy of ["off", "exploration", "always", "junk"]) for (const wish of [true, false])
     for (const isGM of [true, false]) for (const isOwner of [true, false]) for (const combats of COMBATS)
       for (const sceneId of [S, T, null]) {
-        const cached = ghostForCtx(buildGhostContext({ isGM, policy, wish, ownedOnTop: true, combats }), { isOwner, sceneId });
+        const cached = ghostForCtx(buildGhostContext({ policy, wish, ownedOnTop: true, combats }), { isGM, isOwner, sceneId });
         const live = ghostFor({ isGM, policy: normalizePolicy(policy), wish, isOwner, combatActive: combatOnScene(combats, sceneId) });
         assert.equal(cached, live, JSON.stringify({ policy, wish, isGM, isOwner, combats, sceneId }));
         n += 1;
@@ -33,25 +33,26 @@ test("ghostForCtx(buildGhostContext(…)) equals ghostFor(…) over finding -19'
   assert.equal(n, 480);
 });
 
-test("combatSceneIds contains a scene exactly when combatOnScene is true", () => {
-  const extra = [
-    [null, {}, { active: true }],
-    [{ active: true, sceneId: null, started: true, combatantSceneIds: ["", T, S, null] }],
-    [linked({ started: true, combatantSceneIds: [] }), linked({ sceneId: T, active: false })],
-    [linked({ active: false, started: true })],
-    [{ active: false, sceneId: null, started: true, combatantSceneIds: [T] }],
-  ];
-  for (const combats of [...COMBATS, ...extra]) {
-    const ids = combatSceneIds(combats);
-    for (const sceneId of [S, T, null, "", "sceneC"]) {
-      assert.equal(ids.has(sceneId), combatOnScene(combats, sceneId), JSON.stringify({ combats, sceneId }));
-    }
-  }
-  assert.deepEqual([...combatSceneIds(undefined)], []);
+test("combatSceneIds: the scenes where a fight is on", () => {
+  const unlinked = (o = {}) => linked({ sceneId: null, started: true, combatantSceneIds: [T], ...o });
+  for (const [name, combats, scenes] of [
+    ["nothing", undefined, []],
+    ["junk", [null, {}, { active: true }], []],
+    ["linked, prepared", [linked()], [S]],
+    ["linked, prepared, a combatant elsewhere", [linked({ combatantSceneIds: [S, T] })], [S]],
+    ["linked, prepared, empty", [linked({ combatantSceneIds: [] })], []],
+    ["linked, neither active nor started", [linked({ active: false })], []],
+    ["linked, started, empty", [linked({ started: true, combatantSceneIds: [] })], [S]],
+    ["linked, started, not the active one", [linked({ active: false, started: true })], [S]],
+    ["linked, started, spread over two maps", [linked({ started: true, combatantSceneIds: [S, T] })], [S, T]],
+    ["unlinked, prepared", [unlinked({ started: false })], [T]],
+    ["unlinked, started, not the active one", [unlinked({ active: false })], [T]],
+    ["unlinked, combatants without a scene", [unlinked({ combatantSceneIds: ["", T, S, null] })], [S, T]],
+  ]) assert.deepEqual([...combatSceneIds(combats)].sort(), scenes, name);
 });
 
-test("buildGhostContext normalises, is frozen, and an explicit isGM overrides the cached one", () => {
-  const ctx = buildGhostContext({ isGM: false, policy: "junk", wish: 1, ownedOnTop: false, combats: [] });
+test("buildGhostContext normalises, is frozen, and a GM never ghosts by it", () => {
+  const ctx = buildGhostContext({ policy: "junk", wish: 1, ownedOnTop: false, combats: [] });
   assert.equal(ctx.policy, "exploration");
   assert.equal(ctx.wish, true);
   assert.equal(ctx.ownedOnTop, false);

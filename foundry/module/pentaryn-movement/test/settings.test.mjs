@@ -1,5 +1,5 @@
 // Settings wiring: ctx.onSettingChange(key, fn) only fires when the key's SETTINGS row carries a
-// forwarding onChange (`onChange: forward(key)`). This guard turns a missing row into a failure.
+// forwarding onChange (`onChange: forward(key)`). This guard turns a missing row, or a row nobody listens to, into a failure.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { movementWorld } from "./fixtures/world.mjs";
@@ -13,7 +13,7 @@ F.fire("init");
 F.fire("setup");
 F.fire("ready");
 
-test("every key the feature reacts to has a forwarding onChange row", () => {
+test("the keys the feature reacts to are the rows with a forwarding onChange", () => {
   game.modules.get(MODULE).api.uninstall();
 
   const keys = new Set();
@@ -29,6 +29,7 @@ test("every key the feature reacts to has a forwarding onChange row", () => {
   ghost.uninstall();
 
   assert.ok(keys.size > 0, "the feature reacts to at least one setting");
+  assert.deepEqual(SETTINGS.filter(r => r.onChange).map(r => r.key).filter(key => !keys.has(key)), [], "a row nobody listens to");
   for (const key of keys) {
     const row = SETTINGS.find(r => r.key === key);
     assert.ok(row, `${key}: no SETTINGS row`);

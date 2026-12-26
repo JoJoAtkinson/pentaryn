@@ -19,7 +19,7 @@ test("core loads with no Foundry globals present", () => {
     assert.equal(name in globalThis, false, `${name} is defined in a bare node process`);
   }
   for (const fn of ["pinOf", "pickToken", "characterTokens", "activateDecision", "netDecision", "coreSwitchesLevel", "levelFollow", "replayDecision",
-    "tokenNotice", "pinnedNavTab", "auditPins", "menuTrigger", "menuAllowed", "menuPlacement", "teleportChoices", "singleChoices", "pinnedName", "gatherPlan", "gatherRow", "gatherResult"]) assert.equal(typeof core[fn], "function", fn);
+    "tokenNotice", "pinnedNavTab", "auditPins", "menuTrigger", "menuMode", "menuAllowed", "menuPlacement", "teleportChoices", "singleChoices", "pinnedName", "gatherPlan", "gatherRow", "gatherResult"]) assert.equal(typeof core[fn], "function", fn);
   for (const gone of ["viewDecision", "queueDecision", "followNeeded", "TOAST_EVERY_MS", "SETTLE_MS", "SETTLE_GIVE_UP_MS"]) {
     assert.equal(gone in core, false, `${gone} was deleted in 0.2.0 (core's own pull moves the player)`);
   }
@@ -257,11 +257,30 @@ test("menuTrigger: open once both contextmenu and the right up arrived, either o
   for (const [why, seq, want] of table) assert.deepEqual(core.menuTrigger(seq), want, why);
 });
 
+test("menuMode: one gate for the GM and the player menu", () => {
+  const table = [
+    // isGM, pinningEnabled, movementEntry -> mode
+    [true, true, true, "full"], [true, true, false, "full"],
+    [true, false, true, "movementOnly"], [true, false, false, "none"],
+    [false, true, true, "movementOnly"], [false, false, true, "movementOnly"],
+    [false, true, false, "none"], [false, false, false, "none"],
+  ];
+  for (const [isGM, pinningEnabled, movementEntry, want] of table) {
+    assert.equal(core.menuMode({ isGM, pinningEnabled, movementEntry }), want, JSON.stringify({ isGM, pinningEnabled, movementEntry }));
+  }
+  assert.equal(core.menuMode(), "none");
+  assert.equal(core.menuMode({}), "none");
+});
+
 test("menuAllowed: every gate", () => {
-  const ok = { isGM: true, enabled: true, ready: true, tokensLayer: true, onBoard: true,
+  const ok = { mode: "full", ready: true, tokensLayer: true, onBoard: true,
     down: { x: 100, y: 100, buttons: 2, dragging: false }, release: { x: 102, y: 103 }, hit: false };
   assert.equal(core.menuAllowed(ok), true);
-  for (const gate of ["isGM", "enabled", "ready", "tokensLayer", "onBoard"]) assert.equal(core.menuAllowed({ ...ok, [gate]: false }), false, gate);
+  for (const gate of ["ready", "tokensLayer", "onBoard"]) assert.equal(core.menuAllowed({ ...ok, [gate]: false }), false, gate);
+  assert.equal(core.menuAllowed({ ...ok, mode: "none" }), false, "no menu for this user");
+  assert.equal(core.menuAllowed({ ...ok, mode: undefined }), false, "no mode: no menu");
+  assert.equal(core.menuAllowed({ ...ok, mode: "movementOnly" }), true, "the movement-only menu passes the same gesture gates");
+  assert.equal(core.menuAllowed({ ...ok, mode: "movementOnly", hit: true }), false, "a token under the point is core's, for a player too");
   assert.equal(core.menuAllowed({ ...ok, down: null }), false, "no recorded right down");
   assert.equal(core.menuAllowed({ ...ok, down: { ...ok.down, buttons: 3 } }), false, "a right press chorded into a left drag");
   assert.equal(core.menuAllowed({ ...ok, down: { ...ok.down, dragging: true } }), false, "a drag live at the down");

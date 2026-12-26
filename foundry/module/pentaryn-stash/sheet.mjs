@@ -7,8 +7,9 @@
  *    rows): faint while private, lit while shared, pressed to change.
  *
  * Everything it knows about an item comes from `api.item()` (its own flags and its bag's); a press
- * goes to the GM through `share`/`unshare`, which checks it all again. Owners only, and only on the sheet of
- * a character in the party: on an unpinned one, or a wild-shaped form, a press could only be refused.
+ * goes to the GM through `share`/`unshare`, which checks it all again. Owners only. The header button is on
+ * every character's sheet; the menu entry and the icons only while the character is in the party: on an
+ * unpinned one, or a wild-shaped form, a press could only be refused.
  */
 
 import { CSS, HOOKS, listNames } from "./stash-core.mjs";

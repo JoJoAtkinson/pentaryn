@@ -19,7 +19,7 @@ class FakeContextMenu {
 }
 F.foundry.applications.ux = { ContextMenu: FakeContextMenu };
 
-const ann = makeActor(F, { id: "actorAnn00000001", name: "Ann", ownership: { default: 0, [PLAYER]: 3 } }, { items: [{ id: "itemSword0000001", name: "Sword", type: "weapon" }] });
+const ann = makeActor(F, { id: "actorAnn00000001", name: "Ann", ownership: { default: 0, [PLAYER]: 3 } }, { items: [{ id: "itemSword0000001", name: "Sword", type: "weapon", system: { quantity: 1 } }] });
 Object.defineProperty(ann, "isOwner", { value: true, configurable: true });
 const goblin = makeActor(F, { id: "actorGoblin00001", name: "Goblin", type: "npc", flags: ip({ enabled: true, type: "pile" }) },
   { items: [{ id: "itemPotion000001", name: "Potion of Healing", type: "consumable" }, { id: "itemPlate0000001", name: "Plate Armor", type: "equipment" }] });
@@ -41,9 +41,8 @@ const yes = { ok: true, code: null };
 const no = (code, reason) => ({ ok: false, code, reason });
 let may, answer, asked, sent;
 const stash = {
-  canLoot: q => { asked.push(q); if (may instanceof Error) throw may; return { ...may, inReach: [] }; },
+  canLoot: q => { asked.push(q); if (may instanceof Error) throw may; return { ...(typeof may === "function" ? may(q) : may), inReach: [] }; },
   loot: async q => { sent.push(q); return typeof answer === "function" ? answer() : answer; },
-  item: item => ({ stashable: item.name !== "Rend" }),
 };
 const withStash = (on = true) => {
   may = { share: yes, carry: yes, keep: yes };
@@ -77,7 +76,7 @@ const PILE = Object.freeze({ enabled: true, type: "pile" });
 
 /* ── the rules ──────────────────────────────────────────────────────────────────────────────────── */
 
-test("stashLootGate: Loot all's rules, but a player keeps grey buttons on a chest locked or closed under their eyes", () => {
+test("stashLootGate: Loot all's rules, but a player keeps grey buttons on a chest locked under their eyes; a closed lid hides nothing", () => {
   const chest = { enabled: true, type: "container" };
   const rows = [
     [{ pileData: PILE, hasRecipient: true }, true, ""],
@@ -86,7 +85,9 @@ test("stashLootGate: Loot all's rules, but a player keeps grey buttons on a ches
     [{ pileData: PILE, isGM: true }, false, ""],
     [{ pileData: { ...chest, locked: true }, hasRecipient: true }, true, ""],
     [{ pileData: { ...chest, locked: true }, hasRecipient: true, isGM: true }, false, ""],
-    [{ pileData: { ...chest, closed: true }, hasRecipient: true, isGM: true }, false, ""],
+    [{ pileData: { ...chest, closed: true }, hasRecipient: true, isGM: true }, true, ""],
+    [{ pileData: { ...chest, closed: true }, hasRecipient: true }, true, ""],
+    [{ pileData: { ...chest, closed: true, locked: true }, hasRecipient: true, isGM: true }, false, ""],
     [{ pileData: { enabled: true, type: "merchant" }, hasRecipient: true }, false, ""],
     [{ pileData: { enabled: true, type: "vault" }, hasRecipient: true }, false, ""],
     [{ pileData: { enabled: false, type: "pile" }, hasRecipient: true }, false, ""],
@@ -94,14 +95,14 @@ test("stashLootGate: Loot all's rules, but a player keeps grey buttons on a ches
   ];
   for (const [input, show, reason] of rows) assert.deepEqual(stashLootGate(input), { show, reason }, JSON.stringify(input));
   // where Loot all may be pressed, the three may too
-  for (const isGM of [true, false]) for (const type of ["pile", "container", "merchant"]) for (const locked of [true, false]) {
-    const q = { pileData: { enabled: true, type, locked }, hasRecipient: true, isGM };
+  for (const isGM of [true, false]) for (const type of ["pile", "container", "merchant"]) for (const locked of [true, false]) for (const closed of [true, false]) {
+    const q = { pileData: { enabled: true, type, locked, closed }, hasRecipient: true, isGM };
     if (lootAllState(q).show) assert.equal(stashLootGate(q).show, true, JSON.stringify(q));
   }
 });
 
 test("the ledger: a stash move is no loss, whatever the option carries; any other delete still is", () => {
-  const base = { userId: "u", selfId: "u", actor: { documentName: "Actor", type: "character" }, characterType: "character", isPile: () => false };
+  const base = { userId: "u", selfId: "u", actor: { documentName: "Actor", type: "character" }, item: { system: { quantity: 1 } }, characterType: "character", isPile: () => false };
   assert.equal(shouldCaptureDelete({ ...base, options: { pentarynStash: "request000000001" } }), false);
   assert.equal(shouldCaptureDelete({ ...base, options: { pentarynStash: true } }), false, "the importer clearing a copy a sync put back");
   assert.equal(shouldCaptureDelete({ ...base, options: {} }), true);
@@ -136,7 +137,7 @@ test("without pentaryn-stash: Loot all as ever, no class, no Take…, no menu fo
     assert.equal(w.root.querySelector(".pd-loot-more"), null);
     const all = w.footer.querySelector(".pd-loot-all");
     assert.deepEqual([all.innerHTML, all.disabled, all.dataset.tooltip, w.footer.children.indexOf(all)], ['<i class="fas fa-hand-holding"></i> Loot all', false, "Take everything into Ann's inventory", 1]);
-    assert.deepEqual(w.menus.map(m => [m.selector, m.menuItems.map(e => e.label), m.options]), [[".item-piles-item-row[data-pd-item-uuid]", ["Never loot this", "Lootable again"], { jQuery: false, fixed: true }]]);
+    assert.deepEqual(w.menus.map(m => [m.selector, m.menuItems.map(e => e.label), m.options]), [[".item-piles-item-row[data-pd-item-uuid]", ["Never loot this"], { jQuery: false, fixed: true }]]);
     const p = await asPlayer(() => openWindow());
     assert.equal(p.menus.length, 0);
     assert.deepEqual(p.rows.map(r => [Object.keys(r.dataset), r.children.length]), [[["name"], 1], [["name"], 1]], "a player's rows are untouched");
@@ -161,7 +162,7 @@ test("with the stash: three buttons on a line of their own, no Loot all, Item Pi
   const chest = await asPlayer(() => openWindow({ data: { enabled: true, type: "container" } }));
   assert.equal(chest.root.classList.contains("pd-stash-heap"), false, "coins may still be put into a chest");
   await asPlayer(() => openWindow({ data: PILE }));
-  assert.deepEqual(asked.at(-1), { pile: goblin, actor: ann });
+  assert.deepEqual(asked.at(-1), { pile: goblin, actor: ann, items: null });
   F.fire("renderItemPileInventoryApp", w.app);
   assert.equal(w.footer.querySelectorAll(".pd-loot-stash").length, 1, "a second render adds none");
 });
@@ -180,7 +181,19 @@ test("each button is grey with the stash's own reason, and changes when the stas
   });
 });
 
-test("a chest locked or closed under a player's eyes: grey with the reason; the GM's window goes back to Item Piles' own", async () => {
+test("a closed, unlocked chest keeps the buttons, for a player and for a GM, with the stash and without", async () => {
+  const chest = { enabled: true, type: "container", closed: true };
+  for (const as of [asPlayer, fn => fn()]) {
+    withStash();
+    const w = await as(() => openWindow({ data: chest }));
+    assert.deepEqual([w.box.hidden, ...w.buttons.map(b => b.disabled)], [false, false, false, false]);
+    withStash(false);
+    const all = (await as(() => openWindow({ data: chest }))).footer.querySelector(".pd-loot-all");
+    assert.deepEqual([all.hidden, all.disabled], [false, false]);
+  }
+});
+
+test("a chest locked under a player's eyes: grey with the reason; the GM's window goes back to Item Piles' own", async () => {
   withStash();
   const shut = no("PILE_LOCKED", "Goblin is locked.");
   const chest = { enabled: true, type: "container" };
@@ -233,6 +246,62 @@ test("a stash that cannot answer leaves the window to Item Piles, with one warni
   }
   assert.equal(warns.length, 1);
   assert.match(warns[0], /^pentaryn-dropbin \| /);
+});
+
+test("another character picked in the window (Item Piles' Change): the buttons are asked for and painted again", async () => {
+  const bea = makeActor(F, { id: "actorBea00000001", name: "Bea", ownership: { default: 0, [PLAYER]: 3 } });
+  Object.defineProperty(bea, "isOwner", { value: true, configurable: true });
+  const pick = (w, actor) => { w.app.recipient = actor; w.root.fire("change"); mock.timers.tick(60); };
+  withStash(false);
+  await asPlayer(() => {
+    const w = openWindow({ data: PILE });
+    pick(w, bea);
+    assert.equal(w.footer.querySelector(".pd-loot-all").dataset.tooltip, "Take everything into Bea's inventory");
+  });
+  withStash();
+  const { canLoot } = stash;
+  const far = no("PILE_FAR", "Goblin is too far away.");
+  stash.canLoot = q => { may = q.actor === bea ? { share: yes, carry: yes, keep: yes } : { share: far, carry: far, keep: far }; return canLoot(q); };
+  try {
+    await asPlayer(() => {
+      const w = openWindow({ data: PILE });
+      F.fire("renderItemPileInventoryApp", w.app);
+      assert.deepEqual(w.buttons.map(b => b.disabled), [true, true, true]);
+      assert.equal(w.root.listeners.change?.length, 1, "one listener, however often the window renders");
+      pick(w, bea);
+      assert.deepEqual(w.buttons.map(b => b.disabled), [false, false, false]);
+    });
+  } finally {
+    stash.canLoot = canLoot;
+  }
+  F.game.actors.delete(bea.id);
+});
+
+test("a window whose footer is not where Item Piles 3.3.4 has it: one warning a page load; none for a window that is closed by then", () => {
+  withStash();
+  const open = () => {
+    const root = el("div", { className: "item-pile-inventory" });
+    root.root = true;
+    F.fire("renderItemPileInventoryApp", { actor: goblin, element: root, recipient: ann });
+    return root;
+  };
+  const wait = () => { for (let i = 0; i < 21; i++) mock.timers.tick(100); };
+  const warns = [];
+  const keep = console.warn;
+  console.warn = (...a) => warns.push(a[0]);
+  try {
+    open().root = false;
+    wait();
+    assert.deepEqual(warns, []);
+    open();
+    wait();
+    open();
+    wait();
+  } finally {
+    console.warn = keep;
+  }
+  assert.equal(warns.length, 1);
+  assert.match(warns[0], /^pentaryn-dropbin \| loot window not recognised: no "footer\.sheet-footer" \(Item Piles .+\); no loot buttons$/);
 });
 
 /* ── a press ────────────────────────────────────────────────────────────────────────────────────── */
@@ -325,9 +394,9 @@ test("each row gets one Take… and one menu, for a player too; the GM's keeps N
     [".pd-loot-more", "click", ["Share the load", "I'll carry it", "Keep it"]],
   ]);
   const g = openWindow();
-  assert.deepEqual(g.menus.map(m => m.menuItems.map(e => e.label)), Array(2).fill(["Share the load", "I'll carry it", "Keep it", "Never loot this", "Lootable again"]));
+  assert.deepEqual(g.menus.map(m => m.menuItems.map(e => e.label)), Array(2).fill(["Share the load", "I'll carry it", "Keep it", "Never loot this"]));
   const more = g.rows[0].querySelector(".pd-loot-more");
-  assert.deepEqual(g.menus[1].menuItems.slice(3).map(e => e.visible(more)), [true, false], "from the button as well");
+  assert.deepEqual(g.menus[1].menuItems.slice(3).map(e => e.visible(more)), [true], "from the button as well");
 });
 
 test("a choice in the menu: that item only, no coins; grey ones say why and send nothing", async () => {
@@ -354,14 +423,22 @@ test("a choice in the menu: that item only, no coins; grey ones say why and send
   });
 });
 
-test("an item that can never be loot is grey in the menu; one that is gone offers nothing and loses its Take…", async () => {
+test("an item that can never be loot is grey in the menu, in the stash's words, and sends nothing; one that is gone offers nothing and loses its Take…", async () => {
   withStash();
+  const never = no("NOT_LOOTABLE", "That cannot be taken from here.");
+  may = ({ items }) => Object.fromEntries(LOOT_MODES.map(mode => [mode, items?.includes("itemRend00000001") ? never : yes]));
   const body = makeActor(F, { id: "actorWolf0000001", name: "Wolf", type: "npc", flags: ip(PILE) }, { items: [{ id: "itemRend00000001", name: "Rend", type: "weapon" }] });
-  await asPlayer(() => {
+  await asPlayer(async () => {
     const w = openWindow({ actor: body });
     const [menu] = w.menus;
+    assert.deepEqual(w.buttons.map(b => b.disabled), [false, false, false], "the pile as a whole may be looted");
     menu.options.onOpen(w.rows[0]);
+    assert.deepEqual(asked.at(-1), { pile: body, actor: ann, items: ["itemRend00000001"] });
     assert.deepEqual(menu.menuItems.map(e => e.label), ["Share the load", "I'll carry it", "Keep it"].map(l => `${l}: That cannot be taken from here.`));
+    const from = F.calls.length;
+    menu.menuItems[2].onClick({}, w.rows[0]);
+    await flush();
+    assert.deepEqual([sent, toasts(from)], [[], [["warn", "That cannot be taken from here."]]]);
     assert.equal(w.rows[0].classList.contains("pd-loot-gone"), false);
     body.items.delete("itemRend00000001");
     F.fire("deleteItem", {}, {}, GM);
@@ -388,7 +465,7 @@ test("the real stash publishes what is asked of it", { skip: !existsSync(CONTRAC
   for (const mode of LOOT_MODES) assert.ok(rows.canLoot.returns.includes(`${mode}: { ok`), mode);
   assert.match(rows.loot.params[0].type, /pile: Token\|Actor\|uuid, mode: share\|carry\|keep.*items\?: ids\|null/);
   assert.match(rows.loot.returns, /left: \[\{ name, quantity \}\]/);
-  assert.match(rows.item.returns, /stashable/);
+  assert.match(rows.canLoot.params[0].type, /pile: Token\|Actor\|uuid.*items\?: ids\|null/);
 });
 
 test("a pile's thing dragged onto a sheet or into a bag is refused with a word: the sheet would copy it and leave the pile full", async () => {

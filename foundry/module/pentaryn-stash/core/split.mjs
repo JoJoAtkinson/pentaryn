@@ -6,7 +6,8 @@
  *    A stack that fits nobody whole is divided.
  *  - Light: drawn at random, a player's chance being 1 + min(5, pieces of that kind they already
  *    carry). The counts are taken once, before anything moves. Potions and scrolls are drawn one at
- *    a time; any other stack stays together and is light or heavy by its total weight.
+ *    a time; any other stack stays together and is light or heavy by its total weight. So does a stack of
+ *    unidentified ones: dealt out singly, it would give away what they are.
  *  - Nobody is put over their limit by an item. What fits nobody stays, and is named.
  */
 
@@ -15,6 +16,7 @@ import { COINS_PER_LB, coinCount, pounds } from "./item.mjs";
 export const LIGHT_WEIGHT = 2;
 export const KIND_CAP = 5;
 
+/** Kinds as kindOf (core/groups.mjs) names them: rename one there and it has to change here. */
 const SINGLY = ["potion", "scroll"];
 const EPS = 1e-6;
 

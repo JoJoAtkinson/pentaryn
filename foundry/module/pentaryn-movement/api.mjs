@@ -1,16 +1,17 @@
 /**
  * Pentaryn Movement — the API: implementations for the manifest rows, and selftest().
  *
- * GLUE. Imports core, the adapter, settings and lib — never the feature file. The feature's state
- * reaches this file through `ctx.exposed` (what ghost.mjs passed to `ctx.expose()` in install()).
+ * GLUE. Imports core, the adapter, settings and lib — never a feature file. What a feature gives
+ * reaches this file through `ctx.exposed` (what every feature passed to `ctx.expose()` in install()).
  */
 
 import * as core from "./movement-core.mjs";
 import { HOOKS, MODULE, NS } from "./movement-core.mjs";
 import { MANIFEST } from "./api-manifest.mjs";
-import { SETTINGS, assistTripped, policyWrite, settingsMigrated, settingsSnapshot, unreadableSettings } from "./settings.mjs";
+import { SETTINGS, policyWrite, settingsSnapshot, unreadableSettings } from "./settings.mjs";
 import { pinInputs, sceneOf } from "./combat-adapter.mjs";
 import { buildApi, toPlain } from "./lib/api.mjs";
+import { resolveRef } from "./lib/resolve.mjs";
 import { patches } from "./lib/patch.mjs";
 import { publishedOf } from "./lib/publish.mjs";
 
@@ -39,17 +40,22 @@ function pinsUnderTokens(scene = canvas?.scene) {
 }
 
 function selftest(ctx) {
-  const patched = ctx.exposed.patched?.() ?? {};
   const unreadable = unreadableSettings();
   const checks = [
     { label: "published as module.api", ok: game.modules.get(MODULE)?.api === ctx.api },
     { label: `game.pentaryn.${NS} is this API`, ok: game.pentaryn?.[NS] === ctx.api },
     { label: "settings readable", ok: unreadable.length === 0, detail: unreadable },
-    { label: "Token#_getDragConstrainOptions wrapped", ok: patched.drag === true },
-    { label: "TokenLayer#_prepareKeyboardMovementUpdates wrapped", ok: patched.keyboard === true },
-    { label: "Token#findMovementPath wrapped (drag pathfinding)", ok: ctx.exposed.pathfindPatched?.() === true },
-    { label: "Token#_prepareDragLeftDropUpdates wrapped (group movement)", ok: ctx.exposed.groupPatched?.() === true },
-    { label: "Token#_onClickLeft wrapped (click to stop)", ok: ctx.exposed.stopPatched?.() === true },
+    ...["Token#_getDragConstrainOptions", "TokenLayer#_prepareKeyboardMovementUpdates", "Token#findMovementPath", "Token#_prepareDragLeftDropUpdates", "Token#_canDragLeftStart", "Token#_onUpdate",
+      "Token#_updateDragDestination", "Token#_addDragWaypoint", "Token#_getShiftedPosition", "Token#_pasteObject", "Token._getDropActorPosition", "Region#teleportTokens", "Token#_onClickRight"]
+      .map(name => ({ label: `${name} wrapped`, ok: patches().some(p => p.moduleId === MODULE && p.label.startsWith(name)) })),
+    // Core methods the module leans on without wrapping them.
+    ...Object.entries({
+      "TokenDocument#_constrainTestPoints": CONFIG.Token.documentClass?.prototype._constrainTestPoints,
+      "RegionBehaviorType#_getTerrainEffects": foundry.data?.regionBehaviors?.RegionBehaviorType?.prototype._getTerrainEffects,
+      "polygonBackends.move#_testEdgeInclusion": CONFIG.Canvas.polygonBackends?.move?.prototype._testEdgeInclusion,
+      "Token#_getVisionBlindedStates": CONFIG.Token.objectClass?.prototype._getVisionBlindedStates,
+      "Token#_getVisionSourceData": CONFIG.Token.objectClass?.prototype._getVisionSourceData,
+    }).map(([name, fn]) => ({ label: `${name} exists`, ok: typeof fn === "function" })),
     { label: "hooks registered", ok: ctx.reg.ids().length > 0, detail: ctx.reg.ids().length },
   ];
   return { ok: checks.every(c => c.ok), checks: checks.map(c => ({ detail: null, ...c })) };
@@ -62,27 +68,34 @@ function selftest(ctx) {
  */
 const isCreatureRef = on => typeof on === "string" || (on !== null && typeof on === "object");
 
-/** Build the frozen API. Throws (at ready, in node too) when manifest and implementations drift. */
+/**
+ * Build the frozen API. Throws (at ready, in node too) when manifest and implementations drift: an
+ * accessor is handed on as it is, so one that no feature exposes is a missing implementation.
+ */
 export function buildApiFor(ctx) {
   const x = ctx.exposed;
   return buildApi(MANIFEST, {
-    status: opts => ({ ...x.status(opts), group: x.groupStatus(), stop: { last: x.stopLast?.() ?? null, firstFrames: x.stopFirstFrames?.() ?? 0 },
-      assist: { tripped: assistTripped() }, migrated: settingsMigrated() }),
-    ghostFor: token => x.ghostFor(token),
-    combatActive: sceneId => x.combatActive(sceneId),
+    status: x.status,
+    ghostFor: x.ghostFor,
+    combatActive: x.combatActive,
     setGhost: (on, opts) => (isCreatureRef(on) ? x.setGhostInCombat(on, opts) : x.setGhost(on)),
     setPolicy,
     pinsUnderTokens,
     // `ref` is resolved by the kit per call (an Actor; a token gives its synthetic actor); reads throw coded.
     inspect: actor => toPlain(x.inspectActor(actor)),
-    "pathfind.status": () => x.pathfindStatus(),
-    "pathfind.route": (token, opts) => x.pathfindRoute(token, opts),
-    planGroup: (refs, point) => toPlain(x.groupDryRun(refs, point), { maxDepth: 6 }),
-    // `ref` is resolved by the kit (a TokenDocument); through the relay the kit passes core's query context last.
-    stop: (doc, opts, qctx) => x.stop(doc, opts, qctx),
-    telemetry: opts => x.telemetry(opts),
-    reportTelemetry: () => x.reportTelemetry(),
-    fileWrongMove: () => x.fileWrongMove(),
+    stop: x.walkStop,
+    leaderOf: doc => x.leaderOf(doc)?.id ?? null,
+    followersOf: (doc, opts) => x.followersOf(doc, opts).map(d => d.id),
+    loose: (scene, tokens = []) => { const s = sceneOf(scene); return !!s && x.loose(s, tokens); },
+    follow: async (doc, leader = null) => (await x.follow([doc], leader === null ? null : resolveRef(leader, "token", { sceneId: doc.parent.id }))).length > 0,
+    fileWrongMove: x.fileWrongMove,
+    // (Only the order itself comes from outside.)
+    command: x.command && function command(opts) { return x.command(opts); },
+    plan: x.plan,
+    moveMenu: x.moveMenu,
+    keepsSelection: x.keepsSelection,
+    answer: x.answer,
+    setMode: x.setMode,
     selftest: () => selftest(ctx),
     core,
   }, {

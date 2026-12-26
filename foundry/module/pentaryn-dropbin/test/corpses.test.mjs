@@ -4,6 +4,7 @@
 // no-op, `null` replaces), which is what left a revived enemy's full sheet open to every player.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { GM, PLAYER, addScene, dropbinWorld, makeActor } from "./fixtures/world.mjs";
 import { makeToken } from "./kit/foundry-stub.mjs";
 
@@ -12,8 +13,35 @@ mock.timers.enable({ apis: ["setTimeout"] });
 const MOD = "pentaryn-dropbin";
 const F = await dropbinWorld();
 await import("../dropbin.mjs");
-const { corpses } = await import("../corpses.mjs");
+const { corpses, install } = await import("../corpses.mjs");
+const { releaseOrphanBases } = await import("../corpse-actor-adapter.mjs");
 const { OBSERVER, NONE, OWNER } = CONST.DOCUMENT_OWNERSHIP_LEVELS;
+
+/* ActiveEffect as addDead uses it (as deadmark.test.mjs): fromStatusEffect builds the static-id effect, create writes it. */
+const DEAD_ID = "dnd5edead0000000";
+const creates = [];
+let createImpl = null;
+globalThis.ActiveEffect = { implementation: {
+  fromStatusEffect: async id => ({
+    id: DEAD_ID, statuses: new Set([id]), flags: {},
+    updateSource(u) { foundry.utils.mergeObject(this.flags, u.flags ?? {}); },
+    getFlag(s, k) { return this.flags?.[s]?.[k]; },
+  }),
+  create: async (effect, options) => {
+    creates.push({ on: options.parent.id, id: effect.id, flags: F.plain(effect.flags), keepId: options.keepId });
+    if (createImpl) return createImpl(effect, options);
+    options.parent.effects.push(effect);
+    options.parent.statuses.add("dead");
+    return effect;
+  },
+} };
+const createsOn = actor => creates.filter(c => c.on === actor.id);
+/** Actor#toggleStatusEffect: the status and the effect that carries it. */
+const toggler = actor => async (id, { active } = {}) => {
+  if (active) { actor.statuses.add(id); return; }
+  actor.statuses.delete(id);
+  actor.effects = actor.effects.filter(e => !e.statuses?.has(id));
+};
 
 let seq = 0;
 /** An unlinked hostile goblin token at 0 HP on its own scene; `delta.ownership` as given. */
@@ -25,7 +53,7 @@ function goblin(deltaOwnership, flags = {}) {
   Object.assign(actor, {
     isToken: true,
     statuses,
-    toggleStatusEffect: async (id, { active } = {}) => { if (active) statuses.add(id); else statuses.delete(id); },
+    toggleStatusEffect: toggler(actor),
     updateEmbeddedDocuments: async () => [],
     deleteEmbeddedDocuments: async () => [],
   });
@@ -76,9 +104,11 @@ test("PT3-1: a corpse that stopped being a pile and is re-piled keeps the pre-de
   // The next hp/effect update on the still-dead body re-runs toCorpse: saving the delta then would
   // save the corpse's {default: OBSERVER} as the "pre-death" map and a revival would leak it again.
   const tok = goblin({ default: OBSERVER }, { [MOD]: { corpse: true, sight: true, ownership: null } });
+  tok.sight.enabled = false;
   await corpses.toCorpse(tok);
   assert.equal(tok.flags[MOD].ownership, null, "the saved pre-death map survives a re-pile");
   await corpses.fromCorpse(tok);
+  assert.equal(tok.sight.enabled, true, "so does the saved sight");
   assert.equal(tok.delta.ownership ?? null, null);
   assert.equal(playerLevel(tok), NONE);
 });
@@ -153,6 +183,57 @@ test("PT3-1 live: a saved per-token map the server still holds comes back on the
   await corpses.fromCorpse(tok);
   assert.deepEqual(tok.delta.ownership, shared, "the clients get the saved map, not OBSERVER");
   assert.deepEqual(server.ownership, shared, "and the server holds it");
+});
+
+// noLoot keeps a body from becoming a corpse; one that already is must still come back when it lives.
+for (const where of ["token", "actor"]) {
+  test(`DEAD5: a corpse marked noLoot on its ${where} afterwards is still revived`, async () => {
+    const shared = { default: NONE, [PLAYER]: OBSERVER };
+    const tok = goblin({ ...shared });
+    const reverts = () => F.calls.filter(c => c.op === "revertTokensFromItemPiles").length;
+    await corpses.toCorpse(tok);
+    await (where === "token" ? tok : tok.actor).update({ [`flags.${MOD}.noLoot`]: true });
+    const before = reverts();
+    await corpses.sync(tok.actor);
+    assert.equal(reverts() - before, 0, "still dead: stays a pile");
+    assert.equal(tok.flags[MOD].corpse, true);
+    await corpses.revive(tok);
+    assert.equal(reverts() - before, 1);
+    assert.equal(tok.flags[MOD].corpse, undefined);
+    assert.deepEqual(tok.delta.ownership, shared);
+    assert.equal(tok.sight.enabled, true);
+  });
+}
+
+test("DEAD5: a corpse token whose world actor is gone is not handed to Item Piles", async () => {
+  const [tok, orphan] = linkedNpc(undefined, 2);
+  await corpses.sync(tok.actor);
+  orphan.actorId = "actorDeleted0001";
+  assert.equal(orphan.actor, null);
+  const from = F.calls.length;
+  await corpses.revive(tok);
+  assert.deepEqual(F.calls.slice(from).filter(c => c.op === "revertTokensFromItemPiles").map(c => c.n), [1]);
+});
+
+test("BODY2: a revival cut before its last write keeps the saved map, and the next one puts it back", async () => {
+  const shared = { default: NONE, [PLAYER]: OBSERVER };
+  const tok = goblin({ ...shared });
+  await corpses.toCorpse(tok);
+  const update = tok.update;
+  let ours = 0;                                              // Item Piles' revert is a token update too
+  tok.update = async function (changes, options) {
+    if ("delta.ownership" in changes && ++ours === 2) throw new Error("page gone");
+    return update.call(this, changes, options);
+  };
+  await assert.rejects(corpses.fromCorpse(tok), /page gone/);
+  tok.update = update;
+  assert.equal(tok.flags[MOD].corpse, true, "still ours to finish");
+  assert.deepEqual(tok.flags[MOD].ownership, shared);
+  assert.equal(playerLevel(tok), NONE, "and no longer observed by everybody");
+  await corpses.fromCorpse(tok);
+  assert.deepEqual(tok.delta.ownership, shared);
+  assert.equal(tok.sight.enabled, true);
+  assert.deepEqual(tok.flags[MOD], {});
 });
 
 /* ── dropbin-EC-4: two syncs on one token never convert it in parallel ──────────────────────────── */
@@ -244,15 +325,69 @@ test("dropbin-R6: a wrong argument is one prefixed warning, not a raw TypeError"
   assert.equal(tok.flags[MOD]?.corpse, undefined, "the token was not converted");
 });
 
-test("dropbin-R6: a failed corpse-flag write reverts the pile toCorpse just made", async () => {
+/* ── BODY1: the pile and our marks land in one write ─────────────────────────────────────────────── */
+
+/** Run fn with Item Piles' turnTokensIntoItemPiles replaced; `turn` is the real stand-in. */
+async function withTurn(impl, fn) {
+  const api = F.game.itempiles.API, turn = api.turnTokensIntoItemPiles;
+  api.turnTokensIntoItemPiles = (docs, opts) => impl(docs, opts, turn);
+  try { return await fn(); } finally { api.turnTokensIntoItemPiles = turn; }
+}
+const pileOn = doc => !!doc.flags["item-piles"]?.data?.enabled;
+
+test("BODY1: cut right after Item Piles' write, the token has the pile and our marks, and a revival undoes both", async () => {
   const tok = goblin(null);
-  const boom = new Error("server refused");
-  tok.update = async () => { throw boom; };
-  const reverts = () => F.calls.filter(c => c.op === "revertTokensFromItemPiles").length;
-  const before = reverts();
-  await assert.rejects(corpses.toCorpse(tok), err => err === boom);
-  assert.equal(reverts() - before, 1, "the new pile is reverted, not left without corpse flags");
+  await withTurn(async (docs, opts, turn) => { await turn(docs, opts); throw new Error("page gone"); },
+    () => assert.rejects(corpses.toCorpse(tok), /page gone/));
+  assert.equal(pileOn(tok), true);
+  assert.deepEqual(tok.flags[MOD], { corpse: true, sight: true, ownership: null });
+  assert.deepEqual([tok.delta.ownership, tok.sight.enabled], [{ default: OBSERVER }, false], "players can open it");
+  await corpses.revive(tok);
+  assert.equal(pileOn(tok), false);
+  assert.deepEqual([tok.flags[MOD], tok.delta.ownership ?? null, tok.sight.enabled], [{}, null, true]);
 });
+
+test("BODY1: a refused pile write leaves neither pile nor flags, and an unobserved base", async () => {
+  const boom = new Error("server refused");
+  const gob = goblin(null), [cpt] = linkedNpc();
+  const before = structuredClone(cpt.actor.ownership);
+  for (const tok of [gob, cpt]) {
+    await withTurn(async () => { throw boom; }, () => assert.rejects(corpses.toCorpse(tok), err => err === boom));
+    assert.equal(pileOn(tok), false);
+    assert.equal(tok.flags[MOD], undefined);
+    assert.equal(tok.sight.enabled, true);
+    assert.equal(tok.actor.statuses.has("dead"), false);
+  }
+  assert.deepEqual(cpt.actor.ownership, before);
+  assert.deepEqual(cpt.actor.flags[MOD], {});
+});
+
+test("BODY1: Item Piles answering false (a pre-turn listener said no) is a refusal: no flags, no Dead, one warning", async () => {
+  const toks = linkedNpc(undefined, 2), actor = toks[0].actor;
+  const before = structuredClone(actor.ownership);
+  const seen = await withTurn(async () => false, () => warnings(() => corpses.sync(actor)));
+  assert.equal(seen.length, 1, JSON.stringify(seen));
+  assert.deepEqual(toks.map(t => t.flags[MOD]), [undefined, undefined]);
+  assert.equal(actor.statuses.has("dead"), false);
+  assert.deepEqual([actor.ownership, actor.flags[MOD]], [before, {}]);
+});
+
+for (const where of ["the base is observed", "Item Piles wrote the actor"]) {
+  test(`BODY1: a linked conversion cut after ${where} is undone at the next ready`, async () => {
+    const [tok] = linkedNpc(), actor = tok.actor;
+    const before = structuredClone(actor.ownership);
+    await withTurn(async (docs, opts) => {
+      if (where !== "the base is observed") await actor.update({ "flags.item-piles.data": { ...opts.pileSettings, enabled: true } });
+      return new Promise(() => {});                          // the page is gone
+    }, async () => { corpses.toCorpse(tok); await flushAll(); });
+    assert.equal(actor.ownership.default, OBSERVER, "observed before the pile");
+    assert.equal(tok.flags[MOD], undefined);
+    await releaseOrphanBases();
+    assert.deepEqual(actor.ownership, before);
+    assert.deepEqual(actor.flags[MOD], {});
+    assert.equal(pileOn(actor), false);
+  });
+}
 
 /* ── dropbin-EC-3: a linked NPC's corpse is looted through the loot window, never its sheet ─────── */
 
@@ -273,7 +408,7 @@ function linkedNpc(ownership = { default: NONE, [GM]: OWNER }, count = 1) {
   Object.assign(actor, {
     isToken: false,
     statuses,
-    toggleStatusEffect: async (id, { active } = {}) => { if (active) statuses.add(id); else statuses.delete(id); },
+    toggleStatusEffect: toggler(actor),
     updateEmbeddedDocuments: async () => [],
     deleteEmbeddedDocuments: async () => [],
   });
@@ -388,6 +523,7 @@ test("dropbin-EC-3: a corpse whose pile Item Piles reverted is still vetoed (lin
   const gob = goblin(null);
   await corpses.sync(tok.actor);
   await corpses.toCorpse(gob);
+  await F.game.itempiles.API.revertTokensFromItemPiles([tok, gob]);
   assert.equal(F.game.itempiles.API.isValidItemPile(tok) || F.game.itempiles.API.isValidItemPile(gob), false, "neither is a pile now");
   for (const actor of [tok.actor, gob.actor]) {
     assert.equal(sheetVeto(actor, true, {}), false, `${actor.id}: a plain double-click opens no sheet`);
@@ -435,20 +571,10 @@ test("dropbin-EC-3: deleting the last corpse token of a linked NPC gives back it
 // back the ownership map but left both, so the actor's next token was born a pile dropbin does not manage
 // (no corpse flag) and dead. The release now clears what dropbin set: the pile (enabled: false, as Item
 // Piles' own revert writes) and Dead only when dropbin added it; a Dead the GM set before death stays.
-/** Sync with an Item Piles stand-in that also writes the pile flag on a linked token's base actor, as 3.3.4. */
-async function syncAsItemPiles(actor) {
-  const api = F.game.itempiles.API, turn = api.turnTokensIntoItemPiles;
-  api.turnTokensIntoItemPiles = async (docs, opts) => {
-    for (const a of new Set(docs.filter(t => t.actorLink).map(t => t.actor))) await a.update({ "flags.item-piles.data": { enabled: true, type: "pile" } });
-    return turn(docs, opts);
-  };
-  try { await corpses.sync(actor); } finally { api.turnTokensIntoItemPiles = turn; }
-}
-
 test("wave-3 item 2: deleting a linked corpse's last token clears dropbin's pile flag and Dead on the base actor", async () => {
   const [a, b] = linkedNpc(undefined, 2);
   const actor = a.actor, api = F.game.itempiles.API;
-  await syncAsItemPiles(actor);
+  await corpses.sync(actor);
   assert.equal(api.isValidItemPile(actor), true, "Item Piles made the base actor a pile");
   assert.equal(actor.statuses.has("dead"), true, "dropbin's Dead overlay");
   deleteToken(a);
@@ -467,7 +593,7 @@ test("wave-3 item 2: a Dead the GM set before death stays on the base actor; the
   const [tok] = linkedNpc();
   const actor = tok.actor, api = F.game.itempiles.API;
   actor.statuses.add("dead");                 // the GM's own override: dead, not ours to take away
-  await syncAsItemPiles(actor);
+  await corpses.sync(actor);
   deleteToken(tok);
   await flushAll();
   assert.equal(api.isValidItemPile(actor), false);
@@ -478,7 +604,7 @@ test("wave-3 item 2: a Dead the GM set before death stays on the base actor; the
 test("wave-3 item 2: a Dead removal that fails leaves the actor our corpse, so the next release run finishes it", async () => {
   const [tok] = linkedNpc();
   const actor = tok.actor, api = F.game.itempiles.API, toggle = actor.toggleStatusEffect;
-  await syncAsItemPiles(actor);
+  await corpses.sync(actor);
   actor.toggleStatusEffect = async () => { throw new Error("socket gone"); };
   const warns = [], { warn, log } = console;
   Object.assign(console, { warn: (...a) => warns.push(a.map(String).join(" ")), log: () => {} });
@@ -500,7 +626,7 @@ test("wave-3 item 2: a Dead removal that fails leaves the actor our corpse, so t
 
 test("wave-3 item 2: a revival leaves no dropbin flag on the base actor (Dead goes by the revival itself)", async () => {
   const [tok] = linkedNpc();
-  await syncAsItemPiles(tok.actor);
+  await corpses.sync(tok.actor);
   await corpses.revive(tok);
   assert.deepEqual(tok.actor.flags[MOD] ?? {}, {});
 });
@@ -543,23 +669,97 @@ test("dropbin-EC-3: at ready, a linked corpse actor with no corpse token left ge
   assert.equal(kept.actor.flags[MOD].corpse, true, "a corpse still on the map keeps its OBSERVER");
 });
 
-/* ── DB-AC-4: one Item Piles call per sync, Dead toggled once per actor ─────────────────────────── */
+/* ── BODY3: at ready the active GM settles the corpses it finds ───────────────────────────────────── */
+
+/** corpses.mjs' own ready, then item-piles-ready (100 ms later at the table), as often as a test wants. */
+async function reload() {
+  const ready = [], pilesReady = [];
+  install({ on() {}, once: (name, fn) => name === "item-piles-ready" && pilesReady.push(fn) }, { expose() {}, onReady: fn => ready.push(fn) });
+  for (const fn of ready) fn();
+  await flushAll();
+  for (const fn of pilesReady) await fn();
+}
+const alive = tok => { tok.actor.system.attributes.hp.value = 5; tok.actor.statuses.delete("dead"); tok.actor.effects = []; };
+const emptyWorld = () => { F.game.scenes.clear(); F.game.actors.clear(); };
+
+test("BODY3: a body healed while no GM page was there is a creature again after the reload", async () => {
+  emptyWorld();
+  const shared = { default: NONE, [PLAYER]: OBSERVER };
+  const healed = goblin({ ...shared }), cut = goblin({ ...shared }), [linked] = linkedNpc();
+  const base = structuredClone(linked.actor.ownership);
+  for (const tok of [healed, cut, linked]) { await corpses.toCorpse(tok); alive(tok); }
+  await F.game.itempiles.API.revertTokensFromItemPiles([cut]);       // a revival cut after the pile went
+  F.become({ userId: PLAYER });
+  try { await reload(); } finally { F.become({ userId: GM }); }
+  assert.deepEqual([healed, cut, linked].map(t => t.flags[MOD].corpse), [true, true, true], "only the active GM settles");
+  await reload();
+  for (const tok of [healed, cut, linked]) {
+    assert.equal(pileOn(tok), false);
+    assert.deepEqual(tok.flags[MOD], {});
+    assert.equal(tok.sight.enabled, true);
+  }
+  assert.deepEqual([healed.delta.ownership, cut.delta.ownership, linked.actor.ownership], [shared, shared, base]);
+});
+
+test("BODY3: the dead stay as they are: a pile the GM switched off, a sleeper marked Dead, an NPC never ours", async () => {
+  emptyWorld();
+  const off = goblin(null), [offLinked] = linkedNpc(), sleeper = goblin(null), prepared = goblin(null);
+  sleeper.actor.system.attributes.hp.value = 5;
+  sleeper.actor.statuses.add("dead");
+  sleeper.actor.effects.push({ id: "gmDead0000000001", statuses: new Set(["dead"]), flags: { core: { overlay: true } } });
+  for (const tok of [off, offLinked, sleeper]) await corpses.toCorpse(tok);
+  await F.game.itempiles.API.revertTokensFromItemPiles([off, offLinked]);
+  const from = F.calls.length;
+  await reload();
+  assert.deepEqual(F.calls.slice(from).filter(c => /ItemPiles$|^update/.test(c.op)), [], "nothing written");
+  assert.deepEqual([off, offLinked, sleeper, prepared].map(pileOn), [false, false, true, false]);
+  assert.equal(sleeper.actor.statuses.has("dead"), true);
+});
+
+test("BODY3: a linked conversion cut before its pile is undone at ready, then done", async () => {
+  emptyWorld();
+  const [tok] = linkedNpc(), before = structuredClone(tok.actor.ownership);
+  await withTurn(() => new Promise(() => {}), async () => { corpses.toCorpse(tok); await flushAll(); });
+  await reload();
+  assert.deepEqual([pileOn(tok), tok.flags[MOD].corpse], [true, true]);
+  assert.deepEqual(tok.actor.flags[MOD].ownership, before, "the map from before the death, not our OBSERVER one");
+});
+
+/* ── BODY5: a revival Item Piles refuses is tried again ──────────────────────────────────────────── */
+
+test("BODY5: a refused revival keeps our marks and the saved map; the next sync makes a creature of it", async () => {
+  const shared = { default: NONE, [PLAYER]: OBSERVER };
+  const gob = goblin({ ...shared }), [cpt] = linkedNpc(), api = F.game.itempiles.API, revert = api.revertTokensFromItemPiles;
+  const base = structuredClone(cpt.actor.ownership);
+  for (const tok of [gob, cpt]) {
+    await corpses.toCorpse(tok);
+    alive(tok);
+    const marks = structuredClone(tok.flags[MOD]), map = structuredClone(tok.delta?.ownership);
+    api.revertTokensFromItemPiles = async () => false;
+    let seen;
+    try { seen = await warnings(() => corpses.sync(tok.actor)); } finally { api.revertTokensFromItemPiles = revert; }
+    assert.deepEqual([pileOn(tok), tok.flags[MOD], tok.delta?.ownership, tok.sight.enabled], [true, marks, map, false]);
+    assert.equal(seen.length, 1, JSON.stringify(seen));
+    await corpses.sync(tok.actor);
+    assert.deepEqual([pileOn(tok), tok.flags[MOD], tok.sight.enabled], [false, {}, true]);
+  }
+  assert.deepEqual([gob.delta.ownership, cpt.actor.ownership], [shared, base]);
+});
+
+/* ── DB-AC-4: one Item Piles call per sync, Dead added once per actor ─────────────────────────── */
 
 // A sync of a linked NPC with several tokens on the map made one turnTokensIntoItemPiles (or revert)
 // call per token and toggled Dead on the shared base actor once per token. It now collects the tokens
 // that need converting, makes one call for all of them, writes each token's flags, then makes Dead the
 // overlay once per distinct actor. A single-token sync is unchanged (one call, n: 1).
-test("DB-AC-4: a three-token linked NPC syncs with one Item Piles call each way and one Dead toggle", async () => {
+test("DB-AC-4: a three-token linked NPC syncs with one Item Piles call each way and one Dead", async () => {
   const toks = linkedNpc(undefined, 3);
   const actor = toks[0].actor;
-  let toggles = 0;
-  const toggle = actor.toggleStatusEffect;
-  actor.toggleStatusEffect = async (...a) => { toggles++; return toggle(...a); };
   const ops = op => F.calls.filter(c => c.op === op);
   const piles = ops("turnTokensIntoItemPiles").length;
   await corpses.sync(actor);
   assert.deepEqual(ops("turnTokensIntoItemPiles").slice(piles).map(c => c.n), [3], "one call for all three tokens");
-  assert.equal(toggles, 1, "Dead toggled once on the shared actor");
+  assert.equal(createsOn(actor).length, 1, "Dead added once on the shared actor");
   assert.ok(toks.every(t => t.flags[MOD].corpse === true), "every token is our corpse");
   assert.equal(toks.every(t => t.sight.enabled === false), true, "each token's sight is off");
   const reverts = ops("revertTokensFromItemPiles").length;
@@ -593,8 +793,8 @@ test("dropbin-M5: isDead is always a boolean (manifest: returns boolean)", () =>
 
 /* ── 0.4.0: the shared definition of dead (plan dead-creatures-2026-12 §3.1) ───────────────────── */
 
-// TWIN TABLE: pentaryn-movement/test/core.test.mjs pins the same cases against its own isDeadActor
-// (movement-core.mjs). Change one, change both (plan §3.4). needsDeadMark (0.4.1) is pinned here too.
+// TWIN: pentaryn-movement/movement-core.mjs isDeadActor, the same rule; "DEAD2" below compares them over
+// this table and a grid (plan §3.4). needsDeadMark (0.4.1) is pinned here too.
 const DEAD_CASES = [
   ["null", null, false],
   ["undefined", undefined, false],
@@ -610,6 +810,9 @@ const DEAD_CASES = [
   ["NPC with hp.value null", { type: "npc", system: { attributes: { hp: { value: null, max: 7 } } } }, false],
   ["unimportant NPC alive", { type: "npc", system: { attributes: { hp: { value: 3, max: 7 } } } }, false],
   ["PC at 0 HP (dying)", { type: "character", statuses: new Set(["unconscious"]), system: { attributes: { hp: { value: 0, max: 30 } } } }, false],
+  ["PC at 0 HP without Unconscious", { type: "character", statuses: new Set(), system: { attributes: { hp: { value: 0, max: 30 } } } }, false],
+  ["vehicle at 0/50", { type: "vehicle", statuses: new Set(), system: { attributes: { hp: { value: 0, max: 50 } } } }, false],
+  ["NPC without hp data", { type: "npc", statuses: new Set(), system: { attributes: {} } }, false],
   ["a pile container (type character) at 0/0", { type: "character", system: { attributes: { hp: { value: 0, max: 0 } } } }, false],
 ];
 
@@ -619,6 +822,22 @@ test("0.4.0 twin table: isDeadActor (dropbin-core) and corpses.isDead agree, cas
     assert.strictEqual(isDeadActor(actor), want, `isDeadActor: ${label}`);
     assert.strictEqual(corpses.isDead(actor), want, `corpses.isDead: ${label}`);
   }
+});
+
+const MOVEMENT = new URL("../../pentaryn-movement/movement-core.mjs", import.meta.url);
+test("DEAD2: dropbin's and movement's isDeadActor give the same answers", { skip: !existsSync(MOVEMENT) }, async () => {
+  const { isDeadActor: ours } = await import("../dead-core.mjs");
+  const { isDeadActor: theirs } = await import(MOVEMENT);
+  for (const [label, actor] of DEAD_CASES) assert.strictEqual(ours(actor), theirs(actor), label);
+  for (const type of ["npc", "character", "vehicle", "group", undefined])
+    for (const statuses of [undefined, [], ["dead"], ["defeated"], ["unconscious"]])
+      for (const important of [undefined, false, true])
+        for (const value of [undefined, null, NaN, -3, 0, 1])
+          for (const max of [undefined, null, 0, 7])
+            for (const defeated of [undefined, null, "dead", "defeated"]) {
+              const actor = { type, statuses: statuses && new Set(statuses), system: { traits: { important }, attributes: { hp: { value, max } } } };
+              assert.strictEqual(ours(actor, defeated), theirs(actor, defeated), JSON.stringify({ type, statuses, important, value, max, defeated }));
+            }
 });
 
 // 0.4.1 deadmark: needsDeadMark is isDeadActor's hp half (the Dead status is what it writes, so a
@@ -636,7 +855,7 @@ test("0.4.1: a Dead that lands while the corpse's own add is in flight is promot
   const tok = goblin(null);
   const theirs = { id: "dnd5edead0000000", statuses: new Set(["dead"]), flags: { dnd5e: { autoDowned: true } } };
   const promoted = [];
-  tok.actor.toggleStatusEffect = async () => {
+  createImpl = async () => {
     tok.actor.effects.push(theirs);
     tok.actor.statuses.add("dead");
     throw new Error("The _id [dnd5edead0000000] already exists within the ActiveEffect collection");
@@ -648,6 +867,7 @@ test("0.4.1: a Dead that lands while the corpse's own add is in flight is promot
     await corpses.toCorpse(tok);
     assert.equal(warn.mock.callCount(), 0, "no corpse failure");
   } finally {
+    createImpl = null;
     warn.mock.restore();
     debug.mock.restore();
   }
@@ -708,6 +928,8 @@ for (const autoDowned of [true, false]) {
     const tok = goblin(null);
     await corpses.sync(tok.actor);
     assert.equal(tok.flags[MOD]?.corpse, true);
+    const keep = globalThis.dnd5e;
+    globalThis.dnd5e = { settings: { autoApplyDowned: "npcs" } };   // on: dnd5e does remove its own
     tok.actor.effects = [{ statuses: new Set(["dead"]), getFlag: (s, k) => (s === "dnd5e" && k === "autoDowned" ? autoDowned : undefined) }];
     const cleared = [];
     const toggle = tok.actor.toggleStatusEffect;
@@ -715,10 +937,82 @@ for (const autoDowned of [true, false]) {
     tok.actor.system.attributes.hp.value = 5;
     Hooks.callAll("updateActor", tok.actor, { system: { attributes: { hp: { value: 5 } } } }, {}, game.user.id);
     assert.deepEqual(cleared, autoDowned ? [] : ["dead"]);
+    globalThis.dnd5e = keep;
     mock.timers.tick(200);
     for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r));
   });
 }
+
+/** Log each Dead taken off `actor` through toggleStatusEffect. */
+function clearsOf(actor) {
+  const cleared = [], toggle = actor.toggleStatusEffect;
+  actor.toggleStatusEffect = async (id, o = {}) => { if (id === "dead" && o.active === false) cleared.push(id); return toggle(id, o); };
+  return cleared;
+}
+/** An hp write from `from` to `to` as Foundry and dnd5e announce it, then its queued sync. */
+async function hpWrite(actor, from, to) {
+  actor.system.attributes.hp.value = to;
+  Hooks.callAll("updateActor", actor, { system: { attributes: { hp: { value: to } } } }, { dnd5e: { hp: { value: from } } }, game.user.id);
+  await new Promise(r => setImmediate(r));
+  mock.timers.tick(200);
+  for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r));
+}
+const gmsDead = () => ({ id: "gmDead0000000001", statuses: new Set(["dead"]), flags: { core: { overlay: true } }, getFlag: () => undefined });
+
+test("DEAD4: damage to a body the GM marked Dead above 0 HP does not revive it; a heal does", async () => {
+  const tok = goblin(null);
+  tok.actor.system.attributes.hp.value = 12;
+  tok.actor.effects.push(gmsDead());
+  tok.actor.statuses.add("dead");
+  await corpses.sync(tok.actor);
+  assert.equal(tok.flags[MOD]?.corpse, true);
+  const cleared = clearsOf(tok.actor);
+  await hpWrite(tok.actor, 12, 4);
+  assert.deepEqual(cleared, []);
+  assert.equal(tok.flags[MOD]?.corpse, true, "still a corpse");
+  await hpWrite(tok.actor, 4, 20);
+  assert.deepEqual(cleared, ["dead"]);
+  assert.equal(tok.flags[MOD]?.corpse, undefined, "a creature again");
+});
+
+test("DEAD4: an hp edit on the world actor leaves the Dead of its unlinked corpse at 0 HP", async () => {
+  const tok = goblin(null);
+  tok.actor.effects.push(gmsDead());
+  tok.actor.statuses.add("dead");
+  await corpses.sync(tok.actor);
+  const base = makeActor(F, { id: "actorGobBase0001", name: "Goblin", type: "npc", system: { attributes: { hp: { value: 3, max: 7 } } } });
+  base.getDependentTokens = () => [tok];
+  const cleared = clearsOf(tok.actor);
+  await hpWrite(base, 3, 7);
+  assert.deepEqual(cleared, []);
+  assert.equal(tok.flags[MOD]?.corpse, true);
+});
+
+test("DEAD4: healing a linked actor with two corpse tokens takes its Dead off once and revives both", async () => {
+  const toks = linkedNpc(undefined, 2);
+  const actor = toks[0].actor;
+  actor.effects.push(gmsDead());
+  actor.statuses.add("dead");
+  await corpses.sync(actor);
+  // the delete lands a round trip later, so the hook sees Dead for as long as it runs
+  const cleared = [], toggle = actor.toggleStatusEffect;
+  actor.toggleStatusEffect = async (id, o) => { cleared.push(id); await null; return toggle(id, o); };
+  await hpWrite(actor, 0, 5);
+  assert.deepEqual(cleared, ["dead"]);
+  assert.deepEqual(toks.map(t => t.flags[MOD]?.corpse), [undefined, undefined]);
+});
+
+test("DEAD4: under Auto-Apply Downed 'none' dnd5e removes nothing, so a heal takes dropbin's own Dead off", async () => {
+  const tok = goblin(null), keep = globalThis.dnd5e;
+  globalThis.dnd5e = { settings: { autoApplyDowned: "none" } };
+  try {
+    await corpses.sync(tok.actor);
+    const cleared = clearsOf(tok.actor);
+    await hpWrite(tok.actor, 0, 5);
+    assert.deepEqual(cleared, ["dead"]);
+    assert.equal(tok.flags[MOD]?.corpse, undefined);
+  } finally { globalThis.dnd5e = keep; }
+});
 
 /* ── 0.3.0: summons are never corpses (E3); corpse piles filter noLoot items (A2) ──────────────── */
 
@@ -793,10 +1087,7 @@ async function inFight(fn) {
   const keep = globalThis.dnd5e;
   globalThis.dnd5e = { settings: { autoApplyDowned: "npcs" } };
   const now = mock.method(Date, "now", () => clock);
-  const toggles = [];
-  const toggle = tok.actor.toggleStatusEffect;
-  tok.actor.toggleStatusEffect = async (id, o = {}) => { toggles.push(id); return toggle(id, o); };
-  try { return await fn(tok, toggles); } finally {
+  try { return await fn(tok, () => createsOn(tok.actor).length); } finally {
     now.mock.restore();
     globalThis.dnd5e = keep;
     F.game.combats.delete(fight.id);
@@ -805,32 +1096,32 @@ async function inFight(fn) {
 const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r)); };
 
 test("0.4.3: in a fight, the corpse sync adds no Dead of its own while dnd5e's lands; theirs is the overlay", async () => {
-  await inFight(async (tok, toggles) => {
+  await inFight(async (tok, added) => {
     let done = false;
     const run = corpses.toCorpse(tok).then(() => { done = true; });
     await settle();
     for (let t = 0; t < 300; t += 100) { step(100); await settle(); }
-    assert.deepEqual(toggles, [], "no create while dnd5e's is on its way (it would be refused with a red toast)");
+    assert.equal(added(), 0, "no create while dnd5e's is on its way (it would be refused with a red toast)");
     tok.actor.effects.push({ id: "dnd5edead0000000", statuses: new Set(["dead"]), flags: { dnd5e: { autoDowned: true }, core: { overlay: true } } });
     tok.actor.statuses.add("dead");
     step(100);
     await settle();
     await run;
     assert.equal(done, true);
-    assert.deepEqual(toggles, [], "dnd5e's Dead is used, ours never created");
+    assert.equal(added(), 0, "dnd5e's Dead is used, ours never created");
     assert.equal(tok.flags[MOD]?.corpse, true);
   });
 });
 
 test("0.4.3: in a fight, nobody's Dead after the wait: the corpse sync adds its own, once", async () => {
-  await inFight(async (tok, toggles) => {
+  await inFight(async (tok, added) => {
     const run = corpses.toCorpse(tok);
     await settle();
     for (let t = 0; t < 1900; t += 100) { step(100); await settle(); }
-    assert.deepEqual(toggles, [], "still waiting at 1.9 s");
+    assert.equal(added(), 0, "still waiting at 1.9 s");
     for (let t = 0; t < 300; t += 100) { step(100); await settle(); }
     await run;
-    assert.deepEqual(toggles, ["dead"]);
+    assert.equal(added(), 1);
   });
 });
 
@@ -844,17 +1135,24 @@ test("0.4.3: not in any fight: the corpse sync adds Dead at once (nobody else wi
   } finally { globalThis.dnd5e = keep; }
 });
 
+// The corpse's own Dead carries dnd5e's mark: dnd5e removes it on a heal, also with no GM page listening.
+test("DEAD3: the corpse sync's own Dead is dnd5e's: static id, autoDowned, overlay", async () => {
+  const tok = goblin(null);
+  await corpses.sync(tok.actor);
+  assert.deepEqual(createsOn(tok.actor), [{ on: tok.actor.id, id: DEAD_ID, flags: { dnd5e: { autoDowned: true }, core: { overlay: true } }, keepId: true }]);
+});
+
 /* ── 0.4.4 [declared] (PR 9 review round 2) ──────────────────────────────── */
 
 // Item 3: the wait for dnd5e's or deadmark's Dead is a 2 s wall-clock deadline. A background tab's
 // timers are throttled (a 100 ms poll fires after ~1 s), so 0.4.3's 20-poll count waited ~20 s.
 test("0.4.4: the wait for someone else's Dead ends on a 2 s wall-clock deadline, also with throttled timers", async () => {
-  await inFight(async (tok, toggles) => {
+  await inFight(async (tok, added) => {
     const run = corpses.toCorpse(tok);
     await settle();
     // Each 100 ms poll fires only after a full second of wall clock (a throttled background tab).
     for (let i = 0; i < 3; i++) { clock += 900; step(100); await settle(); }
-    assert.deepEqual(toggles, ["dead"], "gave up after 2 s of wall clock (3 throttled polls), not 20 polls");
+    assert.equal(added(), 1, "gave up after 2 s of wall clock (3 throttled polls), not 20 polls");
     await run;
   });
 });
@@ -864,9 +1162,7 @@ test("0.4.4: the wait for someone else's Dead ends on a 2 s wall-clock deadline,
 // it instead of creating a second (refused, red toast).
 test("0.4.4: jitter then re-read: another tab's Dead landing during this tab's draw is promoted, not created again", async () => {
   const tok = goblin(null);
-  const toggles = [];
-  const toggle = tok.actor.toggleStatusEffect;
-  tok.actor.toggleStatusEffect = async (id, o = {}) => { toggles.push(id); return toggle(id, o); };
+  const added = () => createsOn(tok.actor).length;
   const updates = [];
   tok.actor.updateEmbeddedDocuments = async (kind, rows) => { updates.push(...rows); return rows; };
   const keep = Math.random;
@@ -876,14 +1172,14 @@ test("0.4.4: jitter then re-read: another tab's Dead landing during this tab's d
     await settle();
     mock.timers.tick(200);
     await settle();
-    assert.deepEqual(toggles, [], "still in this tab's draw");
+    assert.equal(added(), 0, "still in this tab's draw");
     // The other tab (drew less) created Dead meanwhile; it arrives here as a flat icon.
     tok.actor.effects.push({ id: "dnd5edead0000000", statuses: new Set(["dead"]), flags: {} });
     tok.actor.statuses.add("dead");
     mock.timers.tick(100);
     await settle();
     await run;
-    assert.deepEqual(toggles, [], "no second create");
+    assert.equal(added(), 0, "no second create");
     assert.deepEqual(updates, [{ _id: "dnd5edead0000000", "flags.core.overlay": true }], "the other tab's Dead is the overlay");
   } finally { Math.random = keep; }
 });
@@ -897,17 +1193,34 @@ test("0.4.5: healed during the wait for someone else's Dead: no Dead added, and 
   const keep = Math.random;
   Math.random = () => 0;                                       // no jitter: the wait alone
   try {
-    await inFight(async (tok, toggles) => {
+    await inFight(async (tok, added) => {
       const run = corpses.toCorpse(tok);
       await settle();
       for (let t = 0; t < 1000; t += 100) { step(100); await settle(); }
       tok.actor.system.attributes.hp.value = 5;                // healed mid-wait; nobody's Dead came
       for (let t = 0; t < 1200; t += 100) { step(100); await settle(); }
       await run;
-      assert.deepEqual(toggles, [], "no Dead on a living creature");
+      assert.equal(added(), 0, "no Dead on a living creature");
       assert.equal(tok.actor.statuses.has("dead"), false);
       await corpses.sync(tok.actor);                           // the hp change's queued sync
       assert.equal(tok.flags[MOD]?.corpse, undefined, "a creature again");
     });
   } finally { Math.random = keep; }
+});
+
+// The loot review's browser check (2026-12-26): Foundry 14.371 refuses a whole update of a linked token (its delta is
+// null) that carries any `delta.` key, ForcedDeletion too, with a validation error in the console and no throw. A
+// healed linked NPC lost its pile, but kept our marks and stayed without sight.
+test("a linked NPC's revival writes no delta key: Foundry would refuse the whole update", async () => {
+  const [tok] = linkedNpc();
+  tok.sight.enabled = true;
+  const update = tok.update.bind(tok);
+  tok.update = async (c, options) => (Object.keys(c).some(k => k === "delta" || k.startsWith("delta.")) ? undefined : update(c, options));
+  await corpses.toCorpse(tok);
+  assert.equal(tok.flags[MOD].corpse, true);
+  assert.equal(tok.sight.enabled, false);
+  alive(tok);
+  await corpses.fromCorpse(tok);
+  assert.equal(tok.flags[MOD]?.corpse ?? null, null, "no longer our corpse");
+  assert.equal(tok.sight.enabled, true, "its sight is back");
 });

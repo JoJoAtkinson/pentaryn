@@ -15,12 +15,6 @@ export const GM = "gmUser0000000001";
 /** What the stub TokenLayer#_prepareKeyboardMovementUpdates returns next (tests set it). */
 export const keyboard = { result: undefined, calls: 0 };
 
-/** What the stub Token#_prepareDragLeftDropUpdates returns next, and the stub Token#_onClickLeft's calls (0.4.0). */
-export const drop = { result: undefined, calls: 0 };
-export const clicks = [];
-/** Door icon presses core's DoorControl#_onMouseDown handled (a toggle). */
-export const doors = [];
-
 export async function movementWorld({ patchable = true } = {}) {
   const lang = JSON.parse(readFileSync(new URL("../../lang/en.json", import.meta.url), "utf8"));
   const F = await installFoundry({
@@ -30,65 +24,33 @@ export async function movementWorld({ patchable = true } = {}) {
     modules: ["pentaryn-movement"],
   });
 
-  // A drop publishes its reservation first only while another client could be planning (reserve.mjs racers): the
-  // fixture's GM is an active user, so the suites keep the alone-on-the-table path unless a test opts in (0.6.0).
-  F.CONFIG.debug ??= {};
-  F.CONFIG.debug["pentaryn-movement.publishFirst"] = false;
-  // The suites force throws and budget fallbacks on purpose: the circuit breaker (0.8.0) stays out of them unless a
-  // test turns it on.
-  F.CONFIG.debug["pentaryn-movement.breaker"] = false;
-
   if (patchable) {
     F.CONFIG.Token.objectClass = class Token5e {
       _getDragConstrainOptions() {
         return { ignoreWalls: false, k: 1 };
       }
-      /** Core's job shape; the stub passes the waypoints straight through (pathfind.test drives a real one). */
+      /** Core's job shape; the stub passes the waypoints straight through. */
+      _prepareDragLeftDropUpdates() { return null; }
       findMovementPath(waypoints) {
         const path = waypoints.map(w => ({ ...w }));
         return { result: path, promise: Promise.resolve(path), cancel: () => {} };
       }
-      /** Core's drop: [updates, options] as the test sets it (group.test drives a real shape). */
-      _prepareDragLeftDropUpdates() {
-        drop.calls += 1;
-        return drop.result;
+      /** Core's answer as a drag begins. */
+      _canDragLeftStart() {
+        return true;
       }
-      /** Core's click: records that it ran (select / release), after any stop. */
-      _onClickLeft(event) {
-        clicks.push({ token: this, event });
-      }
-      /** Core's stopAnimation: resolves (does not empty) each context's chain, then clears the contexts. */
-      stopAnimation() {
-        for (const ctx of this.animationContexts?.values?.() ?? []) for (const link of ctx?.chain ?? []) link?.resolve?.();
-        this.animationContexts?.clear?.();
-      }
+      /** Core's: where a drag leads, a point marked on it, a step by the keys. */
+      _updateDragDestination() {}
+      _addDragWaypoint() {}
+      _getShiftedPosition() {}
+      _pasteObject() {}
+      static _getDropActorPosition() {}
+      /** Core's _onUpdate: draws what an update changed. */
+      _onUpdate() {}
+      /** Core's right-click on a token: selects it. */
+      _onClickRight() {}
     };
-    // Core's CanvasAnimation.animate, as 14.370 orders it: the executor runs the first frame synchronously
-    // (`first`, which may complete the animation and start a nested one of the same name) before the
-    // animation is registered under its name (live H1-01).
-    F.foundry.canvas.animation = { CanvasAnimation: class CanvasAnimation {
-      static animations = {};
-      static STATES = Object.freeze({ FAILED: -2, TERMINATED: -1, WAITING: 0, RUNNING: 1, COMPLETED: 2 });
-      static animate(attributes, { name, first } = {}) {
-        if (name) this.terminateAnimation(name);
-        const animation = { name, state: 1, time: 0, resolve(completed) { if (this.state === 0 || this.state === 1) this.state = completed ? 2 : -1; } };
-        // The ticker's listener: core's takes the frame's delta (frames, at PIXI.Ticker.targetFPMS) and adds it as ms.
-        animation.fn = delta => { animation.time += delta / 0.06; };
-        first?.(animation);
-        const promise = Promise.resolve();
-        animation.promise = promise;
-        this.animations[name] = animation;
-        return promise;
-      }
-      static terminateAnimation(name) { this.animations[name]?.resolve(false); }
-    } };
-    // Core's door icon: a left press toggles the door (the stub records it).
-    F.foundry.canvas.containers = { DoorControl: class DoorControl {
-      _onMouseDown(event) {
-        doors.push({ control: this, event });
-        return "toggled";
-      }
-    } };
+    F.CONFIG.Region = { documentClass: class { teleportTokens() {} } };
     F.CONFIG.Canvas = { layers: { tokens: { layerClass: class TokenLayer5e {
       _prepareKeyboardMovementUpdates() {
         keyboard.calls += 1;
@@ -100,9 +62,10 @@ export async function movementWorld({ patchable = true } = {}) {
   F.game.combats = { contents: [] };
   Object.assign(F.canvas, {
     ready: true,
-    scene: { id: SCENE },
+    scene: { id: SCENE, tokens: [] },
     tokens: {
       objects: { sortDirty: false, children: [] },
+      controlled: [],
       setAllRenderFlags: flags => F.calls.push({ op: "setAllRenderFlags", flags }),
       recalculatePlannedMovementPaths: () => F.calls.push({ op: "recalculatePlannedMovementPaths" }),
     },
@@ -138,7 +101,7 @@ export function token({ id = "t1", owner = true, sort = 0, elevation = 0, alpha 
     alpha,
     zIndex,
     mesh: { alpha, sort: null },
-    document: { documentName: "Token", id, name, isOwner: owner, sort, elevation, alpha: docAlpha, parent: { id: sceneId }, actor },
+    document: { documentName: "Token", id, name, isOwner: owner, sort, elevation, alpha: docAlpha, flags: {}, parent: { id: sceneId, tokens: [] }, actor },
   };
 }
 

@@ -2,7 +2,7 @@
  * pentaryn-stash core — who knows what (plan 3.1), the New clock (2.5), the load strip (2.4). PURE.
  */
 
-import { byId, chainOf, isStashable, knownTo } from "./item.mjs";
+import { byId, chainOf, isPurse, isStashable, knownTo } from "./item.mjs";
 
 const DAY = 86400000;
 
@@ -17,12 +17,10 @@ export const sinceOf = (existing, now) => (Number.isFinite(existing) ? Math.min(
 /** The list after somebody learns of it, sorted, each name once. */
 export const withKnowers = (knownBy, ids) => [...new Set([...knownBy, ...ids])].sort();
 
-/** A list as the flag stores it. */
-export const knownByMap = ids => Object.fromEntries([...ids].sort().map(id => [id, true]));
-
 /**
  * The stash rows one viewer has: every shared item they know, one row per item. An item inside a
- * shared bag they also know is part of the bag's row, not a row of its own.
+ * shared bag they also know is part of the bag's row, not a row of its own;
+ * a Party Purse always has its own, with its coins and buttons, also for whoever knows only its bag.
  * @param {{id: string, items: import("./item.mjs").ItemCut[]}[]} members
  * @param {string|null} viewer  a root actor id; null: a GM, who sees every shared item
  * @returns {{ carrier: string, item: import("./item.mjs").ItemCut, knownTo: string[] }[]}
@@ -33,8 +31,9 @@ export function rowsFor(members, viewer) {
     const map = byId(m.items);
     const sees = i => i.flag.shared && (viewer === null || viewer === m.id || i.flag.knownBy.includes(viewer));
     for (const item of m.items) {
-      if (!isStashable(item) || !sees(item)) continue;
-      if (chainOf(item, map).slice(1).some(sees)) continue;
+      if (!isStashable(item)) continue;
+      const inSeenBag = chainOf(item, map).slice(1).some(sees);
+      if (isPurse(item) ? !sees(item) && !inSeenBag : !sees(item) || inSeenBag) continue;
       out.push({ carrier: m.id, item, knownTo: knownTo(item, map, m.id) });
     }
   }

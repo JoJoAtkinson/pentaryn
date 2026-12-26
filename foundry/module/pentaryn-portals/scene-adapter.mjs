@@ -8,7 +8,7 @@
  */
 
 import { MODULE, FLAG_SCOPE, SNAP_DIR, esc, cardData, dialogIdParts, cropWindow, translateShapes, blockingWallCoords, tokenBox, boxCentre,
-  occupiedBy, crowded, isAoeHandle, summonerActorId, playerOwners, isScenery, partySelection, ringSpots, wallBlocker, assignSpots,
+  occupiedBy, crowded, isAoeHandle, summonerActorId, playerOwners, isPC, isScenery, partySelection, ringSpots, wallBlocker, assignSpots,
   partyPreview, hasDestination, withoutDestination, displaceOptions, followersOf, heldCompanions, elevationOnLevel, carriedLevel, edgeGap, feetPerSquare, reachFeet, SHARED_REACH_FT,
   TELEPORT_TYPE, NEW_TELEPORT_BEHAVIOR } from "./portals-core.mjs";
 import { fail } from "./lib/errors.mjs";
@@ -247,6 +247,19 @@ export function recordOf(t, { gmIds = gmUserIds() } = {}) {
 }
 
 /**
+ * Who follows whom is pentaryn-movement's to say ("Follow me" / "Stop following", summons by themselves): each record gets
+ * `follows`, the ids of those of `leaders` it follows. A leader may be gone from the scene already. Without that module, or
+ * one before 0.13, the records stay as they are and the owner rules hold.
+ */
+export function linked(records, leaders) {
+  const of = globalThis.game?.pentaryn?.movement?.followersOf;
+  if (typeof of !== "function") return records;
+  for (const r of records) r.follows = [];
+  for (const l of leaders) for (const id of of(l.doc)) records.find(r => r.id === id)?.follows.push(l.id);
+  return records;
+}
+
+/**
  * pin-2026-10-gather.md §11: the reach test companionsOf asks for a SHARED companion in a single move —
  * `(t, leader) => boolean`, both records of tokens on `scene` (a leader may be its deleted source token:
  * its x, y and level are where it stood). True when they stand on the same level and their 5e distance
@@ -265,17 +278,19 @@ export function reachTest(scene) {
 }
 
 /**
- * Everyone who travels when the GM moves the party: linked PCs, plus every token a player owns
- * or a PC summoned (skeletons, familiars, Arcane Eye, steeds, transformed forms). Never item
+ * Everyone who travels when the GM moves the party: linked PCs, plus who follows one (pentaryn-movement);
+ * without that module every token a player owns or a PC summoned (skeletons, familiars, Arcane Eye, steeds, transformed forms). Never item
  * piles, Markers or crowd.
  */
 export function partyRecords(scene) {
   const gmIds = gmUserIds();
-  return partySelection(scene.tokens.map(t => recordOf(t, { gmIds })));
+  const records = scene.tokens.map(t => recordOf(t, { gmIds }));
+  return partySelection(linked(records, records.filter(isPC)));
 }
 
 /**
- * Snapped top-left positions for `toks`, filled outward from (cx, cy) on `dest`. With `party`
+ * Top-left positions for `toks`, filled outward from (cx, cy) on `dest`: on the grid, except where
+ * pentaryn-movement says that nothing holds them to it (no fight there). With `party`
  * (the partySelection records for `toks`, same order) each follower lands beside its PC.
  * Every token is tested by its whole footprint (portals-edge-2): a Large token never lands over a
  * stander or another arrival. `{ level }` counts only the standers on that level and the walls on
@@ -289,17 +304,19 @@ export function landingPlaces(dest, toks, cx, cy, party = null, { level } = {}) 
   // the destination's wall documents, because that scene may not be on the canvas.
   // core's own rule (CanvasDocument#includedInLevel: no levels = every level), not a copy of it (review R8)
   const walls = blockingWallCoords(onLevel ? dest.walls.filter(w => w.includedInLevel?.(level) !== false) : dest.walls);
-  // Don't land on someone already standing there (the PC who just arrived, a guard).
+  // Don't land on someone already standing there (the PC who just arrived, a guard); a square passed over gives no hidden one away.
   const moving = new Set(toks.map(t => t.id));
-  const standing = dest.tokens.filter(t => !moving.has(t.id) && (!onLevel || !t.level || t.level === level));
+  const standing = dest.tokens.filter(t => !t.hidden && !moving.has(t.id) && (!onLevel || !t.level || t.level === level));
   const occupied = occupiedBy(standing.map(t => tokenBox(t, g)));
-  // toks[i]'s box centred on a ring spot, top-left snapped to the grid: what is tested is what lands.
+  const loose = game.pentaryn?.movement?.loose?.(dest, toks) ?? false;
+  // toks[i]'s box centred on a ring spot, top-left on the grid unless loose: what is tested is what lands.
   const boxes = new Map();
   const boxAt = ({ x, y }, i) => {
     const k = `${i}|${x},${y}`;
     if (!boxes.has(k)) {
       const w = toks[i].width * g, h = toks[i].height * g;
-      const s = dest.grid.getSnappedPoint({ x: x - w / 2, y: y - h / 2 }, { mode: CONST.GRID_SNAPPING_MODES.TOP_LEFT_VERTEX });
+      const p = { x: Math.round(x - w / 2), y: Math.round(y - h / 2) };
+      const s = loose ? p : dest.grid.getSnappedPoint({ x: x - w / 2, y: y - h / 2 }, { mode: CONST.GRID_SNAPPING_MODES.TOP_LEFT_VERTEX });
       boxes.set(k, { x: s.x, y: s.y, w, h });
     }
     return boxes.get(k);
@@ -443,12 +460,13 @@ function filterPull(users, info) {
  * caller's own, whatever the rule says) to `dest`, with core's view options `{ level,
  * controlledTokens }` — `level` the carried token's LANDED level (what core passes:
  * destinationToken._source.level), not the requested one. De-duplicated, inactive dropped (core's
- * pullUsers drops them too); no emit when nobody is left. → `[{ id, name }]` of the users pulled.
+ * pullUsers drops them too); no emit when nobody is left. `but` (a hero who came along, pullHeroes): only the
+ * token's owners, those left out. → `[{ id, name }]` of the users pulled.
  */
-function pullAfterCarry(token, from, dest, { hidden, srcLevel, pull = [], gather = null }) {
+function pullAfterCarry(token, from, dest, { hidden, srcLevel, pull = [], gather = null, but = null }) {
   const landed = sourceLevel(dest.tokens.get(token.id));
   const byRule = usersToPull(pullCandidates(token, from, game.users, srcLevel), { hidden, scene: from.id, level: srcLevel })
-    .map(id => game.users.get(id)).filter(u => u?.active);
+    .map(id => game.users.get(id)).filter(u => u?.active && (!but || token.testUserPermission(u, "OWNER") && !but.some(b => b.id === u.id)));
   // `gather`: this call's own opts.gather, a per-call mark (code review G6) — never a module-wide flag
   const kept = filterPull(byRule, { scene: dest, level: typeof landed === "string" ? landed : null,
     token: dest.tokens.get(token.id) ?? token, reason: "token", pull: [...pull], gather });
@@ -456,6 +474,15 @@ function pullAfterCarry(token, from, dest, { hidden, srcLevel, pull = [], gather
   if (!users.length) return [];
   dest.pullUsers(users, { ...(typeof landed === "string" ? { level: landed } : {}), controlledTokens: [token.id] });
   return users.map(u => ({ id: u.id, name: u.name }));
+}
+
+/** The heroes among `records`, with what the pull must know of them from before the carry. */
+export const heroesOf = records => records.filter(isPC).map(({ doc }) => ({ doc, hidden: !!doc.hidden, srcLevel: sourceLevel(doc) }));
+
+/** GM, after a carry: each of `heroes` (heroesOf) who came along with another takes his own players' view with him. → `pulled` and those. */
+export function pullHeroes(heroes, from, dest, { gather = null, pulled = [] } = {}) {
+  for (const { doc, ...was } of heroes) pulled = [...pulled, ...pullAfterCarry(doc, from, dest, { ...was, gather, but: pulled })];
+  return pulled;
 }
 
 /**
@@ -482,7 +509,7 @@ export function warmRegionTrees(scene) {
 
 /** GM: move `toks` on their own scene around (cx, cy) in ONE displace update, no animation: carryTo's
  *  rule for the level and elevation (arrivals), each waypoint carrying them (displaceOptions). */
-async function moveOnScene(toks, cx, cy, party, { level, preferLevel = null } = {}) {
+export async function moveOnScene(toks, cx, cy, party, { level, preferLevel = null } = {}) {
   const scene = toks[0].parent;
   const { onFloor, patch } = arrivals(toks, scene, { level, preferLevel });
   const places = landingPlaces(scene, toks, cx, cy, party, onFloor);
@@ -498,7 +525,7 @@ async function moveOnScene(toks, cx, cy, party, { level, preferLevel = null } = 
  * travel picks it (a shared companion within 10 ft of it, or with `gather` always), but with no portal check: this is a deliberate GM move, not a hop. A non-PC
  * moves alone. No canvas and no GM view (the bot calls this too, and has no canvas). On another
  * scene the move ends with ONE pull (pullAfterCarry): the users core's Teleport Token rule picks,
- * plus `pull` — the mover pulls the owner (pins rebuild 2026-10-17 §2). The same scene never pulls:
+ * plus `pull` — the mover pulls the owner (pins rebuild 2026-10-17 §2) — and one for each hero in its company. The same scene never pulls:
  * core's same-scene rule pulls only a non-self mover, and this mover is a GM.
  * → `{ followers: [{ id, name }], moved, pulled: [{ id, name }], held? }` (`pulled` [] on the same scene;
  * absent on dryRun; `held` with `gather` only: the shared companions left for a later gathered
@@ -520,7 +547,7 @@ export async function moveCompany(token, dest, { x, y, level }, { dryRun = false
   // `leader`: assignSpots groups its company beside it even when it is not isPC (review #5)
   const lead = leads ? { ...record, leader: true } : record;
   // §11: a shared companion comes within 10 ft of the mover (reachTest), or in a gather with the last-moved owner
-  const others = leads ? from.tokens.filter(t => t.id !== token.id).map(t => recordOf(t, { gmIds })) : [];
+  const others = leads ? linked(from.tokens.filter(t => t.id !== token.id).map(t => recordOf(t, { gmIds })), [lead]) : [];
   const company = leads ? followersOf([lead], others, { near: reachTest(from), gather }) : [];
   const party = [lead, ...company];
   const toks = party.map(r => r.doc);
@@ -539,7 +566,7 @@ export async function moveCompany(token, dest, { x, y, level }, { dryRun = false
     return { followers, moved: toks.length, pulled: [], ...held };
   }
   // read before the carry: core evaluates its rule against the token's SOURCE level and visibility
-  const hidden = !!token.hidden, srcLevel = sourceLevel(token);
+  const hidden = !!token.hidden, srcLevel = sourceLevel(token), heroes = heroesOf(company);
   try {
     await carryTo(toks, dest, x, y, party, { level });
   } catch (err) {
@@ -549,7 +576,10 @@ export async function moveCompany(token, dest, { x, y, level }, { dryRun = false
   }
   // the tokens have moved: a failing pull is warned, never reported as a failed move
   let pulled = [];
-  try { pulled = pullAfterCarry(token, from, dest, { hidden, srcLevel, pull, gather }); } catch (err) { deps.log?.warn("teleportToken: the pull failed (the move stands)", err); }
+  try {
+    pulled = pullAfterCarry(token, from, dest, { hidden, srcLevel, pull, gather });
+    pulled = pullHeroes(heroes, from, dest, { gather, pulled });
+  } catch (err) { deps.log?.warn("teleportToken: the pull failed (the move stands)", err); }
   return { followers, moved: toks.length, pulled, ...held };
 }
 

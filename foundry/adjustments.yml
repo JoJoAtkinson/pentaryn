@@ -112,7 +112,7 @@ adjustments:
   - id: itempiles-corpses
     packages: [item-piles, itempilesdnd5e]
     modules: [pentaryn-dropbin]
-    files: [foundry/module/pentaryn-dropbin/corpses.mjs, foundry/module/pentaryn-dropbin/dropbin.mjs, foundry/module/pentaryn-dropbin/loot.mjs, foundry/module/pentaryn-dropbin/piles.mjs]
+    files: [foundry/module/pentaryn-dropbin/corpses.mjs, foundry/module/pentaryn-dropbin/corpse-eye-overlay.mjs, foundry/module/pentaryn-dropbin/dropbin.mjs, foundry/module/pentaryn-dropbin/loot.mjs, foundry/module/pentaryn-dropbin/piles.mjs]
     markers: ["itempiles"]
     what: turns a 0-HP NPC into a pile, the corpse eye, Loot all
     why: Item Piles has no corpse / loot-all flow
@@ -178,7 +178,7 @@ adjustments:
   - id: ddb-importer-stash-freeze
     packages: [ddb-importer]
     modules: [pentaryn-stash]
-    files: [foundry/module/pentaryn-stash/core/item.mjs, foundry/module/pentaryn-stash/core/move.mjs, foundry/module/pentaryn-stash/core/markers.mjs, foundry/module/pentaryn-stash/party-adapter.mjs, foundry/module/pentaryn-stash/write-adapter.mjs]
+    files: [foundry/module/pentaryn-stash/core/item.mjs, foundry/module/pentaryn-stash/core/move-data.mjs, foundry/module/pentaryn-stash/core/markers.mjs, foundry/module/pentaryn-stash/party-adapter.mjs, foundry/module/pentaryn-stash/write-adapter.mjs]
     markers: ["ignoreItemImport", "ddbimporter", "customItems", "activeUpdate"]
     what: the party stash sets ddb-importer's per-item freeze `flags.ddbimporter.ignoreItemImport` on every item it shares or moves, reads `flags.ddbimporter.id` / `definitionId` / `action` to leave a marker on the character an item left, reads the inventory a finished sync hands over (`ddbCharacter.source.ddb.character.inventory[].id` and `customItems[].id`) to know when a marker may go, and its selftest reports an actor with `flags.ddbimporter.activeUpdate` on
     why: a sync deletes found loot it does not list, puts back an item that was given away and refills a stack that was divided, and strips our flags from an item it re-creates; the freeze does not stop the live sync from pushing (checked in ddb-importer 7.5.9 dist/main.mjs, 2026-12-21)
@@ -189,9 +189,9 @@ adjustments:
   - id: itempiles-stash-own-transfer
     packages: [item-piles]
     modules: [pentaryn-stash]
-    files: [foundry/module/pentaryn-stash/pile-adapter.mjs, foundry/module/pentaryn-stash/core/pile.mjs, foundry/module/pentaryn-stash/moves.mjs, foundry/module/pentaryn-stash/settings.mjs]
+    files: [foundry/module/pentaryn-stash/pile-adapter.mjs, foundry/module/pentaryn-stash/core/pile.mjs, foundry/module/pentaryn-stash/pile-cut.mjs, foundry/module/pentaryn-stash/plan-hands.mjs, foundry/module/pentaryn-stash/moves.mjs, foundry/module/pentaryn-stash/settings.mjs]
     markers: ["itempiles", "flags.item-piles.sharing", "deleteWhenEmpty", "deleteEmptyPiles"]
-    what: the party stash's loot buttons read a pile through Item Piles' API (isValidItemPile, getActorFlagData, isItemPileLocked/Closed, getActorItems, getActorCurrencies, ITEM_SIMILARITIES) and do the transfer themselves; they keep its share records (`flags.item-piles.sharing`, items by similarity, coins by path) and delete an emptied pile's token by its own deleteWhenEmpty and the world's deleteEmptyPiles
+    what: the party stash's loot buttons read a pile through Item Piles' API (isValidItemPile, getActorFlagData, isItemPileLocked, getActorItems, getActorCurrencies, ITEM_SIMILARITIES) and do the transfer themselves; they keep its share records (`flags.item-piles.sharing`, items by similarity, coins by path) and delete an emptied pile's token by its own deleteWhenEmpty and the world's deleteEmptyPiles
     why: Item Piles gives to one actor at a time, takes from the pile before it creates on the receiver, merges stacks by name and type (which would mix shared and private potions), and deletes an empty pile only on a client that draws it, never on the headless GM (read in 3.3.4 private-api.js, pile-utilities.js and sharing-utilities.js, 2026-12-21)
     native_when: Item Piles splits by weight over several actors with a merge the caller decides, and deletes empty piles without a canvas; or it renames the API methods, the sharing shape or the two delete settings
     retire_class: guarded
@@ -1182,9 +1182,9 @@ adjustments:
   - id: movement-drag-constrain-ghost
     packages: [core, dnd5e]
     modules: [pentaryn-movement]
-    files: [foundry/module/pentaryn-movement/ghost.mjs]
+    files: [foundry/module/pentaryn-movement/ghost-effect.mjs]
     markers: ["_getDragConstrainOptions", "__pentarynMovement"]
-    what: wraps Token#_getDragConstrainOptions (dnd5e Token5e overrides it the same way) to add ignoreWalls / ignoreCost / ignoreTokens to a player's drag constrain options while ghost is in effect for that token
+    what: wraps Token#_getDragConstrainOptions (dnd5e Token5e overrides it the same way) to add ignoreWalls / ignoreCost / ignoreTokens to a player's drag constrain options while ghost is in effect for that token; and ignoreTokens to a single drag that movement-drag-path leads round the walls
     why: core offers the unconstrained-movement constrain options only to the GM; players have no permission or option for it
     native_when: core (or dnd5e) offers players an unconstrained-movement permission or a per-user constrain option
     retire_class: guarded
@@ -1193,7 +1193,7 @@ adjustments:
   - id: movement-keyboard-constrain-ghost
     packages: [core, dnd5e]
     modules: [pentaryn-movement]
-    files: [foundry/module/pentaryn-movement/ghost.mjs]
+    files: [foundry/module/pentaryn-movement/ghost-effect.mjs]
     markers: ["_prepareKeyboardMovementUpdates", "__pentarynMovement"]
     what: wraps TokenLayer#_prepareKeyboardMovementUpdates and adds the same three flags to result[1].movement[tokenId].constrainOptions (a private result shape) for ghosting tokens, so arrow keys ghost too
     why: keyboard movement builds its own constrain options and never calls _getDragConstrainOptions
@@ -1201,98 +1201,76 @@ adjustments:
     retire_class: guarded
     check: make foundry-movement-check
 
-  - id: movement-pathfind-find-path
+  - id: movement-drag-path
     packages: [core, dnd5e]
     modules: [pentaryn-movement]
-    files: [foundry/module/pentaryn-movement/pathfind.mjs]
-    markers: ["findMovementPath", "__pentarynMovementPath"]
-    what: wraps Token#findMovementPath on Token5e (pentaryn → dnd5e → core); when the plain path stops short of an explicit waypoint, splices A*-found corners (and corner arcs) in as non-explicit waypoints and runs the original again, keeping the result only when it reaches more waypoints; returns core's TokenFindMovementPathJob shape (result / promise / cancel), async past an 8 ms slice
-    why: core v14's findMovementPath does no search (its doc says the path "may not necessarily be one with the least cost"); no maintained module pathfinds on v14
+    files: [foundry/module/pentaryn-movement/way/drag.mjs]
+    markers: ["findMovementPath", "__pentarynMovementPath", "_prepareDragLeftDropUpdates", "__pentarynMovementDrop"]
+    what: wraps Token#findMovementPath on Token5e; for one dragged token on a square grid the way of the 0.13 core is handed to the original as non-explicit waypoints between core's own, and returned in core's job shape (result / promise / cancel), async past a few ms; where no way leads there it ends where Move here would. Wraps Token#_prepareDragLeftDropUpdates too; a way still being looked for is finished, and one that is no longer open on the map as it is then is not written (null). To finish it, it calls Token#_updateDragDestination and reads and writes core's drag record (interactionData.contexts, and of each its searching, updating, destination and foundPath)
+    why: core v14's findMovementPath does no search (its doc says the path "may not necessarily be one with the least cost")
     native_when: core or dnd5e ships a pathfinding findMovementPath (a search around walls during drag)
     retire_class: guarded
-    check: make foundry-movement-check
+    check: make foundry-movement-rig RIG=table ARGS="--case DRAGGED"
 
-  - id: dnd5e-movement-pathfind-blocking
-    packages: [dnd5e]
-    modules: [pentaryn-movement]
-    files: [foundry/module/pentaryn-movement/pathfind-adapter.mjs]
-    markers: ["isOccupiedGridSpaceBlocking", "neverBlockStatuses", "movementAutomation"]
-    what: the pathfinder treats squares as impassable through TokenLayer5e#isOccupiedGridSpaceBlocking, gated as Token5e#constrainMovementPath gates it (movementAutomation "full", a creature, no neverBlockStatuses, no ignoreTokens)
-    why: dnd5e stops a move one square before a blocking hostile; a route through one would end at the creature
-    native_when: dnd5e's own pathfinding routes around blocking creatures
-    retire_class: guarded
-    check: make foundry-movement-check
-
-  - id: movement-group-drop
-    packages: [core, dnd5e]
-    modules: [pentaryn-movement]
-    files: [foundry/module/pentaryn-movement/drop.mjs]
-    markers: ["_prepareDragLeftDropUpdates", "__pentarynMovementGroup"]
-    what: wraps Token#_prepareDragLeftDropUpdates on Token5e; takes core's [updates, { method "dragging", movement }] and, for a single drag, replaces its movement[id].waypoints with a route round the tokens standing in its way (0.9.0 drop.mjs); for a multi-token drag out of combat replaces each member's waypoints with its route to its own rest slot, the members with no start delay in the drop's own batched update and the rest in later waves through Scene#updateEmbeddedDocuments (setTimeout, within 4 s); for a multi-token drag in a started combat returns null and moves the members one at a time with TokenDocument#move (awaiting its promise and Token#movementAnimationPromise); in a started combat inserts a snapped checkpoint at every cell (kept only at the same measured cost); returns null (no updates) while a single drop's route search finishes, then commits through Scene#updateEmbeddedDocuments
-    why: core moves every dragged token by the same offset, each along its own path with no knowledge of the others, so a group overlaps and jams in doors; core commits no per-cell checkpoints, so a stop in combat could not land on a cell
-    native_when: core plans multi-token drags as a group (formation slots, staggered starts) or offers a per-cell checkpoint drag option
-    retire_class: guarded
-    check: make foundry-movement-check
-
-  - id: movement-click-stop
+  - id: movement-drag-linked
     packages: [core]
     modules: [pentaryn-movement]
-    files: [foundry/module/pentaryn-movement/stop.mjs]
-    markers: ["_onClickLeft", "__pentarynMovementStop", "stopMovement", "displace", "canvasCoordinatesFromClient", "chain.splice"]
-    what: wraps Token#_onClickLeft; when the select tool is active, no modifier is held, the user can control the token and its movement is pending, paused or animating, stops it first (out of combat a displace move to where it is drawn with animate false; in a started combat stopMovement() by the initiating client, or the stop relay query to the active GM), then calls the original so selecting still works. A pointerdown listener on canvas.app.view (after PIXI's) catches a click the wrap did not see (the token's MouseInteractionManager not in its hover state) and stops the moving token whose drawn circle holds the point. Before terminating the tween it empties each animation context's chain (a terminated tween ticked once more resumed a link with no context, core's TypeError reading chain), and resets a drawn position left off the source once the token is at rest
-    why: core has no way to stop a moving token from the canvas; stopMovement() is initiator-only and does not stop the tween
-    native_when: core stops a token's movement when it is clicked mid-move
+    files: [foundry/module/pentaryn-movement/way/link.mjs]
+    markers: ["_canDragLeftStart", "__pentarynMovementLinked"]
+    what: wraps Token#_canDragLeftStart; of a selection that is one token and those linked to it as followers, core is told only the grabbed one can be dragged (and who is on it, as a mount under its rider), so the others walk after it
+    why: core drags every controlled token; it has no notion of one token following another
+    native_when: core ships token followers (or a hook that says which of the controlled tokens a drag takes)
     retire_class: guarded
-    check: make foundry-movement-check
+    check: make foundry-movement-rig RIG=table ARGS="--case TAGALONG"
 
-  - id: core-door-control-click-precedence
+  - id: movement-pile-flag
+    packages: [item-piles]
+    modules: [pentaryn-movement]
+    files: [foundry/module/pentaryn-movement/way/who.mjs]
+    markers: ["item-piles"]
+    what: reads flags.item-piles.data (enabled, type) on the token or its actor; a pile, container or vault is a thing nobody steps aside from, a merchant is somebody
+    why: a loot token is a character or npc like any other; without the check a hero dropped on a chest is pushed off it
+    native_when: n/a
+    retire_class: never
+    check: make foundry-movement-rig RIG=table ARGS="--case STEPSNOT"
+
+  - id: movement-no-grid
     packages: [core]
     modules: [pentaryn-movement]
-    files: [foundry/module/pentaryn-movement/stop.mjs]
-    markers: ["canvas?.stage", "capture: true", "onDoorDown", "movingTokenAt", "DoorControl"]
-    what: a capture-phase pointerdown listener on canvas.stage (re-attached on canvasReady when the stage changes); a left press whose target is a door's icon (DoorControl) while a token this client could click-stop is drawn under the pointer stops propagation (the icon's own DoorControl#_onMouseDown never runs) and stops and selects that token as a click on it would; any other press reaches core's toggle
-    why: the door icon sits above the tokens, so a click on a token crossing a door hit the icon and shut the door on it (live R5-3, 8 of 8 runs), leaving it against the closed door and part-way into the wall. Not a wrap of DoorControl#_onMouseDown — libWrapper keeps a direct wrap innermost, under Monk's Active Tile Triggers' async wrapper, so it ran a frame late
-    native_when: core gives a moving token's click precedence over the door control under it
+    files: [foundry/module/pentaryn-movement/way/grid.mjs]
+    markers: ["_updateDragDestination", "_addDragWaypoint", "_getShiftedPosition", "_pasteObject", "_getDropActorPosition", "teleportTokens", "__pentarynMovementGrid"]
+    what: "wraps six methods so that outside a fight nobody is snapped to a square grid: Token#_updateDragDestination and #_addDragWaypoint get snap false, Token#_getShiftedPosition (the keys) answers one square on from where the token is, Region#teleportTokens gets snap false for the placements center and relative; Token#_pasteObject and the static Token._getDropActorPosition (a drop from the sidebar) get snap false, in a fight too, but for a fighter cut out and put back in"
+    why: core snaps every drag without Shift, every step by the keys and every teleport of a snapping behavior; it has no setting for it, per scene or per combat
+    native_when: core has a setting for snapping by scene, or only in combat
     retire_class: guarded
-    check: make foundry-movement-check
+    check: make foundry-movement-rig RIG=table ARGS="--case NOGRID,NEWCOMER,KEYSTEP,PORTED,FIGHTDRAG"
 
-  - id: movement-stop-animation-defuse
+  - id: movement-walk-picture
     packages: [core]
     modules: [pentaryn-movement]
-    files: [foundry/module/pentaryn-movement/stop.mjs]
-    markers: ["stopAnimation", "__pentarynMovementDefuse", "chain.splice"]
-    what: wraps Token#stopAnimation on every client; before the original runs it empties each animation context's chain (resolving each link, as core then would), so a tween terminated within its due frame has no queued link to resume
-    why: core's stopAnimation resolves but leaves the chain; a terminated tween ticked once more and its completion resumed a link with no context (TypeError reading 'chain'); core calls stopAnimation({reset false}) itself for an unanimated update, so another client that sees a click-stop's displace threw it (live R4-4)
-    native_when: core's stopAnimation (or #completeAnimation) empties the chain or skips a terminated context
+    files: [foundry/module/pentaryn-movement/way/walk.mjs]
+    markers: ["_onUpdate", "__pentarynMovementWalk"]
+    what: wraps Token#_onUpdate on every client; an update that belongs to a walk of the 0.13 core goes on without its movement, and the walk is drawn from the order by the server's time instead, as one animation of core's whose frames say where he is by the clock
+    why: core draws a walk from when the write arrives, for as long as the way it holds, and chains a newer one behind it; eight walkers written by five pages then set off at five moments, and one sent anew first walks to the end of his old way
+    native_when: core draws a movement by a start time its update carries, and takes a new movement from where the token is drawn
     retire_class: guarded
-    check: make foundry-movement-check
+    check: make foundry-movement-rig RIG=table
 
-  - id: movement-canvas-animation-registration
+  - id: movement-right-click-keeps-selection
     packages: [core]
     modules: [pentaryn-movement]
-    files: [foundry/module/pentaryn-movement/stop.mjs]
-    markers: ["CanvasAnimation", "__pentarynMovementAnimReg", "animFrames"]
-    what: wraps the static CanvasAnimation.animate on every client; after a named animation call, when an animation of the same name started inside its first frame is still running and the one core left registered is not, the name points back at the running one; and a fresh (not chained) token movement tween's ticker listener (animation.fn, wrapped before core adds it) is credited at most the wall time since the call in its first frame (0.6.3, S2R3-02)
-    why: core runs an animation's first frame synchronously before it registers it under its name, so a chained token tween that completes in that frame (a slow page) starts the next link and then overwrites that link's registration with its own completed animation; terminateAnimation(name) then misses the running link, which walks on after a stop (a door cut drew the token through the shut door, live H1-02) and, ending with links queued, resumes one whose context is gone (TypeError reading 'chain', token frozen off its source, live H1-01)
-    native_when: CanvasAnimation.animate registers the animation before its first frame, or Token#animate stops chaining from inside the first frame; and its first ticker frame counts only the time since the animation began
+    files: [foundry/module/pentaryn-movement/menu.mjs]
+    markers: ["_onClickRight", "__pentarynMovementKeeps"]
+    what: wraps Token#_onClickRight; a GM's right-click on another token, with two or more selected, is not passed on, so the selection stays and the movement menu opens for it (Shift gives core's own)
+    why: core selects the token that is right-clicked and lets the others go, so a selection could not be sent to a creature
+    native_when: core keeps a selection on a right-click, or has a hook before it
     retire_class: guarded
-    check: make foundry-movement-check
-
-  - id: core-movement-group-drag-internals
-    packages: [core]
-    modules: [pentaryn-movement]
-    files: [foundry/module/pentaryn-movement/drop.mjs, foundry/module/pentaryn-movement/group-adapter.mjs]
-    markers: ["_draggedToken", "_movementPlanningContext", "interactionData", "animationContexts", "movementAnimationName", "_shouldRecordMovementHistory"]
-    what: reads core's drag state (TokenLayer#_draggedToken, its mouseInteractionManager.interactionData.contexts with destination / foundPath / waypoints, TokenLayer#_movementPlanningContext and its direct flag), the movement tween (Token#animationContexts by movementAnimationName; TokenDocument x / y carry the drawn position during it) and TokenDocument#_shouldRecordMovementHistory (the combat regime)
-    why: the group plan needs every member's drag destination and core path; click to stop needs to know a token is mid-tween and where it is drawn; none of it has a public accessor
-    native_when: core exposes the drag contexts and a "token is animating" / drawn-position accessor
-    retire_class: guarded
-    check: make foundry-movement-check
+    check: make foundry-movement-rig RIG=table ARGS="--case CONVERGEON"
 
   - id: movement-layer-sort-owned
     packages: [core]
     modules: [pentaryn-movement]
-    files: [foundry/module/pentaryn-movement/ghost.mjs]
+    files: [foundry/module/pentaryn-movement/ghost-rank.mjs]
     markers: ["sortChildren", "_lastSortedIndex"]
     what: replaces canvas.tokens.objects.sortChildren (an instance property, per canvas draw) with a copy of core's placeables sort (elevation, sort, zIndex, _lastSortedIndex) plus an owned rank between elevation and sort, so a player's own token takes the click
     why: core has no hook or option for the token layer's interaction order; owned-on-top is client-only
@@ -1795,9 +1773,9 @@ adjustments:
   - id: itempiles-dropbin-never-loot
     packages: [item-piles, core]
     modules: [pentaryn-dropbin]
-    files: [foundry/module/pentaryn-dropbin/noloot.mjs, foundry/module/pentaryn-dropbin/piles.mjs]
-    markers: ["item-piles-renderPileItem", "data-pd-item-uuid", ".item-piles-item-row", "renderItemPileInventoryApp", "ContextMenu"]
-    what: Item Piles' item-piles-renderPileItem (element, item) hook stamps the GM's loot-window rows with their item's uuid (data-pd-item-uuid); at renderItemPileInventoryApp a core ContextMenu (foundry.applications.ux.ContextMenu.implementation) is installed on those rows (piles.mjs SELECTORS.itemRow = .item-piles-item-row, the frozen selector table to re-check after an Item Piles update) with "Never loot this" / "Lootable again", which write or delete flags.pentaryn-dropbin.noLoot on the Item; players see no menu, prompt or toast (the primary surface of noLoot; the sheet control is row dnd5e-dropbin-item-sheet-noloot, the pile filter row itempiles-dropbin-corpse-item-filters)
+    files: [foundry/module/pentaryn-dropbin/noloot.mjs, foundry/module/pentaryn-dropbin/loot.mjs, foundry/module/pentaryn-dropbin/piles.mjs]
+    markers: ["item-piles-renderPileItem", "data-pd-item-uuid", ".item-piles-item-row", "renderItemPileInventoryApp", "ContextMenu", "item-piles-preDeleteItemPile"]
+    what: Item Piles' item-piles-renderPileItem (element, item) hook stamps the GM's loot-window rows with their item's uuid (data-pd-item-uuid); at renderItemPileInventoryApp a core ContextMenu (foundry.applications.ux.ContextMenu.implementation) is installed on those rows (piles.mjs SELECTORS.itemRow = .item-piles-item-row, the frozen selector table to re-check after an Item Piles update) with "Never loot this", which writes flags.pentaryn-dropbin.noLoot on the Item, and the same row hook hides a marked item's row on every client by a class (pd-no-loot, dropbin.css), since Item Piles does not filter an open window again; item-piles-preDeleteItemPile answers false for a pile that still holds a marked item, which Item Piles counts as emptied and would delete with it; players see no menu, prompt or toast (the primary surface of noLoot; the sheet control is row dnd5e-dropbin-item-sheet-noloot, the pile filter row itempiles-dropbin-corpse-item-filters)
     why: Item Piles has no per-item "not loot" mark — its item filters are world-wide paths — and its loot window exposes no row menu or row-render API beyond the element hook (triage A2; iXWG4o, S7Bc3j)
     native_when: Item Piles offers a per-item exclusion flag with a row control in the loot window
     retire_class: guarded
@@ -1806,7 +1784,7 @@ adjustments:
   - id: itempiles-dropbin-stash-window
     packages: [item-piles]
     modules: [pentaryn-dropbin]
-    files: [foundry/module/pentaryn-dropbin/stash-ui.mjs, foundry/module/pentaryn-dropbin/piles.mjs, foundry/module/pentaryn-dropbin/noloot.mjs, foundry/module/pentaryn-dropbin/styles/dropbin.css]
+    files: [foundry/module/pentaryn-dropbin/stash-ui.mjs, foundry/module/pentaryn-dropbin/piles.mjs, foundry/module/pentaryn-dropbin/loot.mjs, foundry/module/pentaryn-dropbin/styles/dropbin.css]
     markers: ["pd-stash-window", "pd-stash-rows", "fa-handshake", "item-piles-item-take-button", "item-piles-quantity-container", "item-piles-renderPileItem", "fa-save", "fa-plus"]
     what: with pentaryn-stash active, dropbin puts the stash's three buttons in the loot window's footer and a Take… button in every item row (item-piles-renderPileItem), and hides Item Piles' own Split (i.fa-handshake), Take All (i.fa-fist-raised), row Take and quantity box, Config Update (i.fa-save), Add currency on a pile that is no chest (i.fa-plus), and its "your share is gone" grey, by CSS under two classes on the window; nothing of Item Piles' is removed or patched, and without the classes nothing matches
     why: Item Piles' own buttons give to one actor by its share records, past the party stash's rules, and it has no option to hide the row Take (read in 3.3.4 item-pile-inventory-shell.svelte and ListEntry.svelte, 2026-12-21)
@@ -1828,9 +1806,9 @@ adjustments:
   - id: itempiles-dropbin-corpse-item-filters
     packages: [item-piles]
     modules: [pentaryn-dropbin]
-    files: [foundry/module/pentaryn-dropbin/corpses.mjs, foundry/module/pentaryn-dropbin/noloot.mjs, foundry/module/pentaryn-dropbin/dropbin-core.mjs, foundry/module/pentaryn-dropbin/piles.mjs]
+    files: [foundry/module/pentaryn-dropbin/corpses.mjs, foundry/module/pentaryn-dropbin/noloot.mjs, foundry/module/pentaryn-dropbin/filter-core.mjs, foundry/module/pentaryn-dropbin/piles.mjs]
     markers: ["overrideItemFilters", "corpseItemFilters", "NO_LOOT_FILTER", "ITEM_FILTERS"]
-    what: every corpse pile is created with flags.item-piles.data.overrideItemFilters = the world's item filters as Item Piles reads them (its ITEM_FILTERS, piles.mjs itemFilters()) plus one row on flags.pentaryn-dropbin.noLoot (dropbin-core NO_LOOT_FILTER, corpseItemFilters), so the marked item stays on the actor and Item Piles itself keeps it out of the window, out of Loot all and out of "empty" (the corpse eye); a corpse made before 0.3.0 gets the row written by the first noLoot toggle on one of its items (noloot.mjs). The world setting item-piles.itemFilters is never written (A1 only warns at ready when its natural-weapon row is not on system.type.value)
+    what: every corpse pile is created with flags.item-piles.data.overrideItemFilters = the world's item filters as Item Piles reads them (its ITEM_FILTERS, piles.mjs itemFilters()) plus one row on flags.pentaryn-dropbin.noLoot (filter-core NO_LOOT_FILTER, corpseItemFilters), so the marked item stays on the actor and Item Piles itself keeps it out of the window, out of Loot all and out of "empty" (the corpse eye); a corpse made before 0.3.0 and a chest get the row written by the first noLoot toggle on one of their items, or by the active GM's client when a marked item arrives there (noloot.mjs). The world setting item-piles.itemFilters is never written (A1 only warns at ready when its natural-weapon row is not on system.type.value)
     why: Item Piles applies its filters per pile from overrideItemFilters or the world setting; a filter row is the only way to hide an item without taking it off the actor (triage A2, A1)
     native_when: Item Piles filters by a per-item flag natively, or migrates the world item filters across dnd5e data-path changes itself
     retire_class: guarded

@@ -1,0 +1,95 @@
+{
+ "host": "Boss",
+ "cases": {
+  "open 24, one": {
+   "busyMs": 291,
+   "longestTaskMs": 5,
+   "realWorkMs": 122,
+   "realBlockMs": 11
+  },
+  "open 150, one": {
+   "busyMs": 1970,
+   "longestTaskMs": 18,
+   "realWorkMs": 989,
+   "realBlockMs": 22
+  },
+  "maze 40, one": {
+   "busyMs": 1457,
+   "longestTaskMs": 44,
+   "realWorkMs": 185,
+   "realBlockMs": 23
+  },
+  "walls 100, one": {
+   "busyMs": 240,
+   "longestTaskMs": 4,
+   "realWorkMs": 200,
+   "realBlockMs": 13
+  },
+  "pillars 100, one": {
+   "busyMs": 791,
+   "longestTaskMs": 14,
+   "realWorkMs": 374,
+   "realBlockMs": 34
+  },
+  "shut in 100, one": {
+   "busyMs": 95,
+   "longestTaskMs": 4,
+   "realWorkMs": 147,
+   "realBlockMs": 13
+  },
+  "pillars 60, large": {
+   "busyMs": 77,
+   "longestTaskMs": 4,
+   "realWorkMs": 119,
+   "realBlockMs": 20
+  },
+  "rooms 40, party8": {
+   "busyMs": 486,
+   "longestTaskMs": 13,
+   "realWorkMs": 175,
+   "realBlockMs": 63
+  },
+  "pillars 100, party8": {
+   "busyMs": 5537,
+   "longestTaskMs": 164,
+   "realWorkMs": 17215,
+   "realBlockMs": 3586
+  },
+  "tunnel 40, party8": {
+   "busyMs": 1932,
+   "longestTaskMs": 20,
+   "realWorkMs": 154,
+   "realBlockMs": 41
+  },
+  "open 40, crowd24": {
+   "busyMs": 2992,
+   "longestTaskMs": 12,
+   "realWorkMs": 515,
+   "realBlockMs": 129
+  },
+  "pillars 60, crowd24": {
+   "busyMs": 3305,
+   "longestTaskMs": 66,
+   "realWorkMs": 439,
+   "realBlockMs": 145
+  },
+  "vault, one": {
+   "busyMs": 449,
+   "longestTaskMs": 25,
+   "realWorkMs": 193,
+   "realBlockMs": 20
+  },
+  "vault, party8": {
+   "busyMs": 641,
+   "longestTaskMs": 10,
+   "realWorkMs": 237,
+   "realBlockMs": 26
+  },
+  "pillars 60, party8": {
+   "busyMs": 589,
+   "longestTaskMs": 14,
+   "realWorkMs": 255,
+   "realBlockMs": 59
+  }
+ }
+}

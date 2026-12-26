@@ -18,15 +18,18 @@ export function stashApi() {
 /** The pile as the stash takes it: its token when it has one of its own, else the actor. */
 const pileRef = actor => actor.token ?? actor;
 
+/** The stash's `items`: one item, or null for everything. */
+const only = item => (item ? [item.id] : null);
+
 let warned = false;
 
 /**
- * Why each button is grey for this character: `{ share, carry, keep }`, "" for one that may be pressed.
- * Null, with one console warning, when the stash cannot say.
+ * Why each button is grey for this character, for the whole pile or for one item: `{ share, carry, keep }`,
+ * "" for one that may be pressed. Null, with one console warning, when the stash cannot say.
  */
-export function lootReasons(pile, actor) {
+export function lootReasons(pile, actor, item = null) {
   try {
-    const may = stashApi().canLoot({ pile: pileRef(pile), actor });
+    const may = stashApi().canLoot({ pile: pileRef(pile), actor, items: only(item) });
     return Object.fromEntries(LOOT_MODES.map(mode => [mode, may[mode].ok ? "" : may[mode].reason || may[mode].code]));
   } catch (err) {
     if (!warned) console.warn(`${MODULE} | the party stash could not be asked; Item Piles' own buttons stay`, err);
@@ -35,15 +38,6 @@ export function lootReasons(pile, actor) {
   }
 }
 
-/** May this item be taken at all? An attack in weapon's clothing may not; the stash refuses it either way. */
-export function isStashable(item) {
-  try {
-    return stashApi().item(item).stashable !== false;
-  } catch {
-    return true;
-  }
-}
-
 /** Press a button: everything (`item` null, coins too) or one item. Resolves the stash's own answer. */
 export const lootThrough = (pile, actor, mode, item = null) =>
-  stashApi().loot({ pile: pileRef(pile), mode, actor, items: item ? [item.id] : null });
+  stashApi().loot({ pile: pileRef(pile), mode, actor, items: only(item) });

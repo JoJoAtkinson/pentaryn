@@ -52,9 +52,9 @@ export function seededRandom(seed) {
 }
 
 /**
- * The time a request happened: the sender's own stamp, so every GM tab writes the same date, unless
- * it is more than five minutes from the GM's clock.
+ * How many ms ago a request was sent, by the server's clock: `at` is the sender's stamp, `serverNow` the GM's
+ * reading. 0 without either: a missing stamp, or one from the future, refuses nobody.
  */
-export function requestTime(at, now) {
-  return Number.isFinite(at) && Math.abs(at - now) <= 300000 ? Math.floor(at) : now;
+export function requestAge(at, serverNow) {
+  return Number.isFinite(at) && Number.isFinite(serverNow) ? Math.max(0, serverNow - at) : 0;
 }

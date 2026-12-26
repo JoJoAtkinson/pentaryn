@@ -93,12 +93,12 @@ if (phase === "static" || phase === "all") {
   const r0 = await runReset({ mode: "paths", station: "all", scenario: "default" });
   ok("start: reset paths/all/default ran", r0.ok, r0.error ?? r0.notes);
   ok("scene: exactly one scene named ZZ Playground", game.scenes.filter(s => s.name === "ZZ Playground").length === 1);
-  ok("scene: 100x100 squares (10000x10000 px)", sc.dimensions?.sceneWidth === 10000 || (sc.width === 10000 && sc.height === 10000), [sc.width, sc.height]);
+  ok("scene: 100x125 squares (10000x12500 px)", sc.width === 10000 && sc.height === 12500, [sc.width, sc.height]);
   ok("scene: grid 100 px, padding 0", sc.grid.size === 100 && sc.padding === 0, [sc.grid.size, sc.padding]);
   ok("scene: no background image, light background colour", !sc.background?.src && !sc.levels.contents[0]?.background?.src && (() => { const c = Color.from(sc.levels.contents[0].background.color); return (0.3 * c.r + 0.59 * c.g + 0.11 * c.b) > 0.7; })(), [sc.background?.src, sc.levels.contents[0]?.background?.color]);
   ok("scene: global light on, darkness 0", sc.environment.globalLight.enabled === true && sc.environment.darknessLevel === 0);
   ok("scene: not the active scene", game.scenes.active?.id !== sc.id, game.scenes.active?.name);
-  ok("scene: 16 stations in the data", V.stations.length === 16);
+  ok("scene: 17 stations in the data", V.stations.length === 17);
   res.measured.sceneId = sc.id;
   const tot = { walls: 0, tokens: 0, doors: 0, regions: 0 };
   for (const st of V.stations) {
@@ -120,10 +120,11 @@ if (phase === "static" || phase === "all") {
   res.measured.totals = tot;
   ok("tokens: names carry the station and are always displayed, rotation locked", sc.tokens.every(t => /^S\d\d /.test(t.name) && t.displayName === 50 && t.lockRotation === true));
   ok("tokens: hero tokens are linked, everything else unlinked", sc.tokens.every(t => { const spec = V.stations.flatMap(s => s.tokenSpecs).find(x => x.name === pgOf(t).name); return spec && t.actorLink === !!spec.linked; }));
-  ok("tokens: owners (A: Hero 1-4/Large/Huge/Slow/Fast; B: Hero 5-8/Horse/Rider)", sc.tokens.every(t => {
+  ok("tokens: owners (A: Hero 1-4/Large/Huge/Slow/Fast; B: Hero 5-8/Horse/Rider; C: Party Hero 1-2; D: Party Hero 3-4)", sc.tokens.every(t => {
     const spec = V.stations.flatMap(s => s.tokenSpecs).find(x => x.name === pgOf(t).name);
-    if (!spec.owner) return t.actor.ownership["zzPlayer0000008A"] !== 3 && t.actor.ownership["zzPlayer0000008B"] !== 3;
-    return t.actor.ownership[spec.owner === "A" ? "zzPlayer0000008A" : "zzPlayer0000008B"] === 3;
+    const P = { A: "zzPlayer0000008A", B: "zzPlayer0000008B", C: "zzPlayer0000008C", D: "zzPlayer0000008D" };
+    if (!spec.owner) return Object.values(P).every(u => t.actor.ownership[u] !== 3);
+    return t.actor.ownership[P[spec.owner]] === 3;
   }));
   // every wall is also drawn: each wall's midpoint lies on a drawn line; every station has its label
   { const dsegs = [];

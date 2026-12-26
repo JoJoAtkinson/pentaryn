@@ -8,9 +8,10 @@
  * stays on the actor but never shows in the corpse's loot window:
  *
  *   - **Primary surface: the pile inventory.** On a loot window the GM right-clicks an item row and
- *     picks *Never loot this* (or *Lootable again*). The row vanishes for everyone at once; players
- *     never see the menu.
- *   - **The item sheet header.** The same toggle in the sheet's header controls (the ⋯ menu), for
+ *     picks *Never loot this*. The row vanishes for everyone at once (a class on it, loot.mjs: Item Piles
+ *     does not filter an open window again); players never see the menu.
+ *   - **The item sheet header.** *Never loot this*, or *Lootable again* on a marked item, in the sheet's
+ *     header controls (the ⋯ menu): the way back, since a marked item has no row left to click, and for
  *     marking a creature's gear before it dies, or a world item every copy inherits from.
  *   - **The API:** `game.pentaryn.dropbin.noLoot(item, { on })`.
  *
@@ -18,32 +19,27 @@
  * hides: every corpse pile carries the world's item filters plus a row on that flag as its Item Piles
  * `overrideItemFilters` (corpses.mjs), so Item Piles itself filters the item out of the window, out of
  * Loot all and out of "is the pile empty" (the eye). A chest, any other pile that is not a corpse of
- * ours, and a corpse made before 0.3.0 have no such row; marking an item writes it on that pile when it
- * is missing (after the pile's own rows, when it has some), so the click always shows at once.
+ * ours, and a corpse made before 0.3.0 have no such row; it is written on that pile when it is missing
+ * (after the pile's own rows, when it has some): when an item there is marked, and by the active GM's
+ * client when an item marked before arrives there.
  *
- * Nothing else changes on the player's screen: no prompt, no toast, no mode.
+ * A pile that goes when it is empty stays while a marked item lies in it (Item Piles' own deletion only: a
+ * GM's Delete key does not ask).
  *
- * One window has one item menu, so this file also opens the party stash's three choices in it, for
- * players too, when pentaryn-stash is active (0.5.0; the entries are stash-ui.mjs's).
+ * Nothing else changes on the player's screen: no prompt, no toast, no mode. The loot window's rows and
+ * their menu are loot.mjs's, which puts this file's entry in the GM's.
  */
 
-import { MODULE, isNoLootItem, pileFlags, isPileFlagged, hasNoLootFilter, corpseItemFilters } from "./dropbin-core.mjs";
-import { actorClassType, itemFilters, itemOfRow as itemOf, stampRow as stamp, STAMPED_ROW } from "./piles.mjs";
-import { stashApi } from "./stash-adapter.mjs";
-import { MORE, addMore, itemMenu } from "./stash-ui.mjs";
+import { MODULE, LOOTABLE_TYPES, isNoLootItem, pileDocOf, pileFlags, isActiveGMSelf, isPileFlagged, hasNoLootFilter, corpseItemFilters } from "./dropbin-core.mjs";
+import { actorClassType, itemFilters, itemOfRow as itemOf } from "./piles.mjs";
 import { ok, fail } from "./lib/errors.mjs";
-import { htmlRoot } from "./lib/api.mjs";
 
-/** The module log, and who a window loots into (loot.mjs); set by install. */
+/** The module log; set by install. */
 let log = null;
-let recipientFor = () => null;
 
 const KEYS = Object.freeze({ never: "PENTARYN_DROPBIN.noLoot.never", again: "PENTARYN_DROPBIN.noLoot.again" });
 const ICONS = Object.freeze({ never: "fa-solid fa-ban", again: "fa-solid fa-hand-holding" });
 const del = () => new foundry.data.operators.ForcedDeletion();
-
-/** The document whose Item Piles flags make this actor a pile: an unlinked token's own token, else the actor. */
-const pileDocOf = actor => (actor?.isToken && actor.token ? actor.token : actor ?? null);
 
 /**
  * A pile or container lacking the noLoot filter row (a chest, a corpse made before 0.3.0): write its
@@ -53,7 +49,7 @@ async function ensureNoLootFilter(actor) {
   const doc = pileDocOf(actor);
   if (!doc || !isPileFlagged(doc)) return false;
   const { type = "pile", overrideItemFilters: own } = pileFlags(doc);
-  if (!["pile", "container"].includes(type) || hasNoLootFilter(own)) return false;
+  if (!LOOTABLE_TYPES.has(type) || hasNoLootFilter(own)) return false;
   await doc.update({ "flags.item-piles.data.overrideItemFilters": corpseItemFilters(Array.isArray(own) ? own : itemFilters()) });
   return true;
 }
@@ -72,6 +68,20 @@ async function set(item, { on } = {}) {
   return ok({ uuid: item.uuid, noLoot: want, filterWritten });
 }
 
+/** createItem: an item marked before (a world item, a monster's weapon) put into a pile without the row. */
+function onArrival(item) {
+  if (!isActiveGMSelf(game.users) || !isNoLootItem(item) || item.parent?.documentName !== "Actor") return;
+  ensureNoLootFilter(item.parent).catch(err => log.warn("noLoot filter failed", err));
+}
+
+/**
+ * item-piles-preDeleteItemPile (the token's placeable): a pile left with only marked items counts as emptied,
+ * and Item Piles would delete it with them. False keeps it.
+ */
+function keepPile(target) {
+  if ((target?.document ?? target)?.actor?.items?.some(isNoLootItem)) return false;
+}
+
 /** A click handler's flip: the result is logged, never an unhandled rejection. */
 function flip(item) {
   Promise.resolve(set(item)).then(
@@ -81,49 +91,16 @@ function flip(item) {
 }
 
 /* -------------------------------------------- */
-/*  The pile inventory's item context menu       */
+/*  The loot window's row menu                   */
 /* -------------------------------------------- */
 
-/** item-piles-renderPileItem (element, item): the GM's rows carry their item's uuid; with the party stash everybody's. */
-function stampRow(element, item) {
-  const stash = stashApi();
-  if (!(game.user.isGM || stash) || !element?.dataset || typeof item?.uuid !== "string") return;
-  stamp(element, item);
-  if (stash) addMore(element);
-}
-
-/** The two entries; one shows per row, by the item's state (core renders `visible` per open). */
+/** The GM's entry on a row; loot.mjs opens the menu. */
 function menuEntries() {
-  const entry = (key, when) => ({
-    label: _loc(KEYS[key]), icon: ICONS[key],
-    visible: target => { const item = itemOf(target); return !!item && isNoLootItem(item) === when; },
+  return [{
+    label: _loc(KEYS.never), icon: ICONS.never,
+    visible: target => { const item = itemOf(target); return !!item && !isNoLootItem(item); },
     onClick: (_event, target) => { const item = itemOf(target); if (item) flip(item); },
-  });
-  return [entry("never", false), entry("again", true)];
-}
-
-/** One context menu per loot window root (a re-render keeps the Svelte root). */
-let menus = new WeakSet();
-
-function installMenu(app) {
-  const stash = !!stashApi();
-  if (!game.user.isGM && !stash) return false;
-  const root = htmlRoot(app?.element);
-  if (!root) return false;
-  if (menus.has(root)) return true;
-  const Menu = foundry.applications?.ux?.ContextMenu?.implementation ?? foundry.applications?.ux?.ContextMenu;
-  if (!Menu) return false;
-  const own = () => (game.user.isGM ? menuEntries() : []);
-  if (!stash) new Menu(root, STAMPED_ROW, own(), { jQuery: false, fixed: true });
-  else {
-    // right-click on the row, and a click on its Take… button: a menu each, core keeps state on the entries
-    for (const [selector, eventName] of [[STAMPED_ROW, "contextmenu"], [`.${MORE}`, "click"]]) {
-      const take = itemMenu(app, () => recipientFor(app));
-      new Menu(root, selector, [...take.entries, ...own()], { jQuery: false, fixed: true, eventName, onOpen: take.onOpen });
-    }
-  }
-  menus.add(root);
-  return true;
+  }];
 }
 
 /* -------------------------------------------- */
@@ -147,17 +124,14 @@ function headerControl(app, controls) {
 /*  Lifecycle                                   */
 /* -------------------------------------------- */
 
-/** Registration order (golden/hooks.json): the row stamp, the loot-window menu, the item sheet control. */
+/** Registration order (golden/hooks.json): the item sheet control, the arrival, the veto. */
 export function install(reg, ctx) {
   log = ctx.log;
-  recipientFor = app => ctx.exposed.loot.recipientFor(app);
-  ctx.expose({ noLoot: { set, ensureNoLootFilter, menuEntries } });
-  reg.on("item-piles-renderPileItem", stampRow, { label: "noLoot: row stamp" });
-  reg.on("renderItemPileInventoryApp", app => { installMenu(app); }, { label: "noLoot: menu" });
+  ctx.expose({ noLoot: { set, menuEntries } });
   reg.on("getHeaderControlsItemSheet5e", headerControl, { label: "noLoot: item sheet" });
+  reg.on("createItem", onArrival, { label: "noLoot: arrival" });
+  reg.on("item-piles-preDeleteItemPile", keepPile, { label: "noLoot: keep the pile" });
 }
 
-/** Forget the windows that have a menu (their listener goes with their DOM). */
-export function uninstall() {
-  menus = new WeakSet();
-}
+/** Nothing kept: the hooks go with the registry. */
+export function uninstall() {}

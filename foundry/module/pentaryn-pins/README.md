@@ -8,7 +8,9 @@ pinned player's client shows whatever scene their pinned token is on and ignores
 activation; the sheet says "Pinned to {player}"; the GM gets a right-click canvas menu with Prompt
 note, Gather logged-in players here, Teleport pinned character (the character's summons and pets
 come along, through pentaryn-portals) and Teleport single… (0.4.0: any pinned character, its player
-logged in or not; 0.4.1: tick one or many). Exposes `game.pentaryn.pins`.
+logged in or not; 0.4.1: tick one or many). 0.7.0: where pentaryn-movement (0.13) publishes `moveMenu`, its lines
+(Move here, Follow me here, Go on ahead, portraits) come last in that menu, and a **player** right-click on
+empty canvas opens a menu with them alone; without that module, no lines and no menu. The menu is also worked by keyboard. Exposes `game.pentaryn.pins`.
 
 ## What the player sees
 
@@ -37,7 +39,7 @@ pinned character, "{character} — {player} (online|offline)", logged in or not,
 pin with no token or several is listed disabled with the reason; every ticked row runs the same
 `teleport` as a Teleport ▸ row, in list order, so an offline player's character moves with `pull: []`
 and lands them there at login). Right-drag still
-pans; token right-click opens the HUD; a portal badge keeps its own menu.
+pans; token right-click opens the HUD (where tokens overlap, the one on top decides); a portal badge keeps its own menu.
 
 ## Settings
 
@@ -210,13 +212,13 @@ only (`game.users.activeGM.isSelf`, normally the bot). Every GM-side pull goes t
 | File | Role |
 |---|---|
 | `pins.mjs` | entry (esmodules[0]): wiring, load order |
-| `pins-core.mjs` | pure: `pinOf`, `pickToken`, `activateDecision`, `netDecision`, `coreSwitchesLevel`, `levelFollow`, `replayDecision`, `tokenNotice`, `auditPins`, `gatherPlan` (who a gather moves, skips, leaves offline; the order), `menuTrigger`, `menuAllowed`, `menuPlacement`, `teleportChoices`, `pinnedName`, `singleChoices` (the Teleport single… rows: every pinned player, online or not) |
+| `pins-core.mjs` | pure: `pinOf`, `pickToken`, `activateDecision`, `netDecision`, `coreSwitchesLevel`, `levelFollow`, `replayDecision`, `tokenNotice`, `auditPins`, `gatherPlan` (who a gather moves, skips, leaves offline; the order), `menuTrigger`, `menuAllowed`, `menuPlacement`, `teleportChoices`, `pinnedName`, `singleChoices` (the Teleport single… rows: every pinned player, online or not), `menuMode` (0.6.0: which menu a user gets) |
 | `settings.mjs` | `pinning` and its onChange fan-out |
 | `world-adapter.mjs` | Foundry → plain data: pins, root actors (kit `lib/root-actor.mjs`, the rule portals uses), tokens across scenes, the audit, `pinInputs` (the one builder of the plain pin world: `auditWorld` with the GMs' pins, `gatherInputs` without; one token walk), `liveToken` (a walked record as it stands now, by id), `startedCombatTokens` (the COMBAT snapshot), `pullTargetOf` / `pullToPin` (where and how the GM pulls a player; a resolved token is reused), `listOf` (no canvas) |
 | `api-manifest.mjs` / `api.mjs` | API rows / implementations |
 | `follow.mjs` | the `_onActivate` patch, the deleteToken safety net, the moveToken level gap-filler (core's clause: kit `lib/pull-rule.mjs` `ownsOtherSighted`), the "⟵ {character}" scene-nav tab (`renderSceneNavigation`, rule `pinnedNavTab`), the `pullToScene` replay attached at `ready` (player client) |
 | `sheet.mjs` | the "Pinned to" badge |
-| `canvas-menu.mjs` / `menu-ui.mjs` | the GM right-click menu (Prompt note, Gather with its count, combat confirm and toasts, Teleport ▸, Teleport single… with its DialogV2 checkbox list (`pickedUsers`); one `gatherInputs` read per open feeds the counts and every row): event gating / DOM |
+| `canvas-menu.mjs` / `menu-ui.mjs` | the right-click menu: `menuMode` (pins-core) is the one gate, `full` (the GM with pinning on), `movementOnly` (a player, or a GM with pinning off: the movement lines alone) or `none` (core's right-click); the GM's rows (Prompt note, Gather with its count, combat confirm and toasts, Teleport ▸, Teleport single… with its DialogV2 checkbox list (`pickedUsers`), the movement lines last; one `gatherInputs` read per open feeds the counts and every row), those through `apiOf("pentaryn-movement")` only: event gating / DOM |
 | `switch.mjs` | the switch-on audit toast and pull |
 | `watch.mjs` | GM toasts: a pinned character with no token left (Stranded) or a second one (Paused); the active GM pulls the online player when it is placed again (0 → 1) |
 | `prepull.mjs` | the `pentaryn-portals.prePull` listener: drops a player pinned to a token on another scene from portals' pull (one token walk, `pinTargets`); from a gather member's carry (`data.gather`), every non-GM user |

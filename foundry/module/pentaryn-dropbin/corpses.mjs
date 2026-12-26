@@ -12,11 +12,13 @@
  *     GM says otherwise); an Important NPC at 0 HP is dying (Unconscious, death saves), not dead, or
  *   - the `dead` status on the token (the GM's override, e.g. a coup de grâce on a sleeper, or dnd5e's
  *     Auto-Apply Downed after three failed death saves).
- * To keep a 0-HP NPC alive and unlootable (knocked out for questioning), set
- * `flags.pentaryn-dropbin.noLoot = true` on its token or actor; it is then never converted.
+ * `flags.pentaryn-dropbin.noLoot = true` on a token or actor means it never becomes a loot pile; it still
+ * counts as dead everywhere else (the skull, its turn skipped, walked over). To keep an NPC alive at 0 HP
+ * (knocked out for questioning), tick Important before it drops. noLoot set on a body changes nothing until
+ * that body is revived.
  * A dnd5e summon (`flags.dnd5e.summon` on the actor: spirits, familiars, anything the summon activity
- * placed) is never a corpse either (E3): the 2024 rules make it disappear at 0 HP and pentaryn-riders
- * removes the token; dropbin leaves it alone.
+ * placed) is never a corpse either (E3). pentaryn-riders removes a fallen one only when a concentration
+ * holds it, with its setting on; any other stays on the map, not lootable, for the GM to delete.
  * An ITEM marked `flags.pentaryn-dropbin.noLoot = true` (the GM's "Never loot this", A2) stays on the
  * actor but never shows in the pile: each corpse pile carries the world's item filters plus that row
  * as its `overrideItemFilters` (noloot.mjs owns the toggle).
@@ -36,52 +38,28 @@
  *   - Players get OBSERVER on the token's own actor delta (an unlinked token), so no other token of
  *     the base actor is exposed. Item Piles cannot render a pile for a user without it. The delta's
  *     own map is remembered and put back on revival (null: the base actor's again).
- *   - A linked token ignores its delta's ownership, so a linked NPC's corpse grants OBSERVER on the
- *     base actor itself, its map saved on the actor and put back on revival (dropbin-EC-3), or when
- *     its last corpse token (or that token's scene) is deleted: see releaseBases.
- *   - No player opens a corpse's actor sheet, by any route (Joe: "Just loot, they can't open the
- *     char sheet"): see sheetGuard. The loot window is only Item Piles' own, distance-checked.
+ *
+ * Its helpers: corpse-actor-adapter.mjs (the corpse's actor: a linked NPC's ownership, the sheet veto),
+ * dead-overlay.mjs (Dead as the overlay, old corpses' clean-up), corpse-eye-overlay.mjs (the drawn eye).
  */
 
 import {
-  MODULE, showEye, eyePlacement, needsRedraw, isActiveGMSelf, isOurCorpse as ourCorpse, hasNoLoot as noLoot, isPileFlagged,
-  isSummoned, corpseItemFilters, naturalFilterCheck, isDeadActor, EYE_KEY, fadeAlpha, DEADMARK_MS, needsDeadMark, inAnyCombat,
-  deadJitter,
+  MODULE, isOurCorpse as ourCorpse, hasNoLoot as noLoot, isSummoned, corpseItemFilters, naturalFilterCheck, autoDownedDeadIds,
 } from "./dropbin-core.mjs";
 import { autoApplyDowned } from "./settings.mjs";
-import { api as itemPilesApi, isValidItemPile, isItemPileEmpty, turnTokensIntoItemPiles, revertTokensFromItemPiles, itemFilters } from "./piles.mjs";
-
-const OBSERVER = CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER;
-const EYE = "modules/pentaryn-dropbin/assets/icon-eye.webp";     // the module's own asset, never one world's (dropbin-EXT-8)
-
-const isGMRunner = () => isActiveGMSelf(game.users);
-
-/**
- * The actor's token documents on every scene (dropbin-EC-5): getActiveTokens saw only the GM's viewed
- * scene, so a linked NPC killed while the GM looked elsewhere never became a corpse there.
- * `concreteOnly`: only tokens their scene really holds, as getActiveTokens and dnd5e. Without it an
- * unpersisted clone (a Token Config preview) is a dependent too, and Item Piles throws on its uuid,
- * failing the whole batch with it.
- */
-function tokensOf(actor) {
-  if (actor.isToken) return [actor.token].filter(Boolean);
-  return actor.getDependentTokens({ concreteOnly: true });
-}
-
-/**
- * Dead by the shared rule (0.4.0, plan dead-creatures-2026-12 §3.1; `isDeadActor` in dropbin-core.mjs):
- * the Dead status, or an NPC not ticked Important at 0 HP (max > 0). An Important NPC at 0 HP is dying
- * (dnd5e's Unconscious and death saves), not a loot pile. Always a boolean (dropbin-M5).
- */
-function isDead(actor) {
-  return isDeadActor(actor, CONFIG.specialStatusEffects?.DEFEATED ?? "dead");
-}
+import { api as itemPilesApi, isValidItemPile, turnTokensIntoItemPiles, revertTokensFromItemPiles, itemFilters } from "./piles.mjs";
+import {
+  OBSERVER, isGMRunner, tokensOf, isDead, observeBase, unobserveBase, revivedOwnership, sheetGuard, onTokenDeleted, onSceneDeleted,
+  releaseBases, releaseOrphanBases,
+} from "./corpse-actor-adapter.mjs";
+import { deadAsOverlay, isLegacyEye, removeLegacyEye, migrateLegacyEyes } from "./dead-overlay.mjs";
+import { onCanvasReady, paintEye, paintAllEyes, paintEyesOf } from "./corpse-eye-overlay.mjs";
 
 function eligible(tokenDoc) {
   const actor = tokenDoc?.actor;
   if (!actor || actor.type !== "npc") return false;      // PCs and pile containers are never corpses
   if (noLoot(tokenDoc)) return false;
-  if (isSummoned(actor)) return false;                   // E3: a summon disappears at 0 HP (riders removes it)
+  if (isSummoned(actor)) return false;                   // E3: riders removes a concentration's; any other is the GM's to delete
   return true;
 }
 
@@ -117,42 +95,47 @@ async function toCorpse(tokenDoc) {
 }
 
 /**
- * Turn tokens into corpses (DB-AC-4): one Item Piles call for all of them, then each token's flags,
- * then Dead as the overlay once per distinct actor. Returns the `{ name, err }` of each part that
- * failed; a failed flag write reverts that token's new pile (dropbin-R6) and the rest go on.
+ * What makes a token our corpse, in the same token update as its pile (Item Piles merges it in), so that no
+ * cut leaves a pile that is not known as ours. Players observe the body, and an observed token with sight is
+ * a vision source for a player with nothing selected: a dead drow would keep lighting its room.
+ * Already our corpse (Item Piles reverted the pile, the body is still dead): its sight is off and its delta
+ * is our OBSERVER map, so what was saved at the first death stays (no map saved: a pre-fix corpse, null).
+ */
+function corpseMarks(tokenDoc) {
+  const ours = ourCorpse(tokenDoc), was = tokenDoc.flags?.[MODULE] ?? {};
+  const marks = { corpse: true, sight: !!((ours ? was.sight : null) ?? tokenDoc.sight.enabled) };
+  const out = { flags: { [MODULE]: marks }, sight: { enabled: false } };
+  // A linked token has no delta map of its own: its base actor's is saved instead (observeBase).
+  if (tokenDoc.actorLink) return out;
+  marks.ownership = ours ? (was.ownership ?? null) : foundry.utils.deepClone(tokenDoc.delta?.ownership ?? null);
+  return { ...out, delta: { ownership: { default: OBSERVER } } };
+}
+
+/**
+ * Turn tokens into corpses (DB-AC-4): the linked ones' base actors observed, one Item Piles call for all of
+ * them, then Dead as the overlay once per distinct actor. A page that goes after observeBase leaves a base
+ * without a corpse token, which releaseOrphanBases gives back at ready; a refused pile call gives it back
+ * here. Returns the `{ name, err }` of each part that failed.
  */
 async function toCorpses(tokenDocs) {
   const failed = await repairCorpses(tokenDocs.filter(t => isPile(t) && ourCorpse(t)));
   const docs = tokenDocs.filter(t => !isPile(t));
   if (!docs.length) return failed;
-  // The delta's own ownership before death (usually null: inherit the base actor), for a revival.
-  // Already our corpse (Item Piles reverted the pile, the body is still dead): its delta is our
-  // OBSERVER map, so keep the map saved at the first death (none saved: a pre-fix corpse, null).
-  // A linked token has no delta map of its own: its base actor's is saved instead (observeBase).
-  const saved = docs.map(t => t.actorLink ? null : ourCorpse(t) ? (t.flags[MODULE].ownership ?? null)
-    : foundry.utils.deepClone(t.delta?.ownership ?? null));
-  await turnTokensIntoItemPiles(docs, { pileSettings: pileSettings(), tokenSettings: {} });
-  const made = [];
-  for (const [i, tokenDoc] of docs.entries()) {
-    const linked = !!tokenDoc.actorLink, ownership = saved[i];
-    const fresh = freshOf(tokenDoc);
-    // Players observe the body, and an observed token with sight is a vision source for a player
-    // with nothing selected: a dead drow would keep lighting its room. Remember it for a revival.
-    try {
-      await fresh.update({ [`flags.${MODULE}.corpse`]: true, [`flags.${MODULE}.sight`]: !!fresh.sight.enabled,
-        "sight.enabled": false, ...(linked ? {} : { [`flags.${MODULE}.ownership`]: ownership, "delta.ownership": { default: OBSERVER } }) });
-      if (linked) await observeBase(fresh.actor);
-      made.push(fresh);
-    } catch (err) {
-      // dropbin-R6: a pile without our corpse flag is never reverted by a revival; undo it, then report.
-      try { await revertTokensFromItemPiles([fresh]); }
-      catch (e) { console.warn(`${MODULE} | corpses.toCorpse: could not revert the pile on ${fresh.name}`, e); }
-      failed.push({ name: fresh.name, err });
+  const bases = actorsOf(docs.filter(t => t.actorLink));
+  try {
+    for (const actor of bases) await observeBase(actor);
+    if (await turnTokensIntoItemPiles(docs, { pileSettings: pileSettings(), tokenSettings: corpseMarks }) === false) {
+      await releaseBases(bases);
+      console.warn(`${MODULE} | corpses: Item Piles refused to make a pile of ${docs[0].name}`);
+      return failed;
     }
+  } catch (err) {
+    await releaseBases(bases);
+    throw err;
   }
   // Dead as core's full-body overlay. The "lootable" eye is not a document: every client draws
-  // it on top of the token (paintEye below) while the body still holds something.
-  for (const actor of actorsOf(made)) {
+  // it on top of the token (paintEye, corpse-eye-overlay.mjs) while the body still holds something.
+  for (const actor of actorsOf(docs.map(freshOf))) {
     try { await deadAsOverlay(actor); } catch (err) { failed.push({ name: actor.name, err }); }
   }
   return failed;
@@ -177,180 +160,6 @@ async function repairCorpses(tokenDocs) {
   return failed;
 }
 
-/**
- * dropbin-EC-3: a linked corpse's players observe its base actor (Item Piles needs OBSERVER to render
- * the loot window). The base actor's map is saved in its own `corpse`/`ownership` flags at the first
- * death only: a second token of the same actor, or a re-pile, finds it already ours and keeps it.
- * `dead` (wave 3, item 2): true when the actor had no Dead yet, so the Dead toCorpses adds next is
- * ours to take away when the actor's last corpse token goes (releaseBases); a GM's Dead is not.
- */
-async function observeBase(actor) {
-  if (!actor || ourCorpse(actor)) return;
-  await actor.update({ [`flags.${MODULE}.corpse`]: true, [`flags.${MODULE}.dead`]: !actor.statuses?.has("dead"),
-    [`flags.${MODULE}.ownership`]: foundry.utils.deepClone(actor.ownership ?? null), "ownership.default": OBSERVER });
-}
-
-/**
- * Revival: the base actor's saved map written back whole (missing: players back to NONE), our flags gone.
- * `released` (wave 3, item 2: its last corpse token was deleted, not revived): also what dropbin set on
- * the base actor through Item Piles — the pile flag goes off (`enabled: false`, as Item Piles' own revert
- * writes; Item Piles writes it on a linked token's actor) — and the Dead dropbin added. Otherwise the
- * actor's next token is born a dead pile that dropbin does not manage.
- */
-async function unobserveBase(actor, { released = false } = {}) {
-  if (!actor || !ourCorpse(actor)) return;
-  const del = () => new foundry.data.operators.ForcedDeletion();
-  const saved = revivedOwnership(actor.flags[MODULE].ownership) ?? { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.NONE };
-  // Dead first: while the corpse flag is still on, a failed removal is retried by the next ready sweep.
-  if (released && actor.flags[MODULE].dead === true && actor.statuses?.has("dead")) await actor.toggleStatusEffect("dead", { active: false });
-  await actor.update({ [`flags.${MODULE}.corpse`]: del(), [`flags.${MODULE}.ownership`]: del(), [`flags.${MODULE}.dead`]: del(),
-    ownership: saved, ...(released && isPileFlagged(actor) ? { "flags.item-piles.data.enabled": false } : {}) });
-}
-
-/** A corpse's actor: a linked corpse's base actor, or an unlinked corpse's synthetic actor. */
-const isCorpseActor = actor => !!actor && (ourCorpse(actor) || (!!actor.isToken && !!actor.token && ourCorpse(actor.token)));
-
-/**
- * dropbin-EC-3 (Joe, 2026-10-12: "Just loot, they can't open the char sheet. They're dead, so they
- * can't see their stats or bio"). Item Piles fires `item-piles-preRenderActorSheet` from every actor
- * sheet's render: the canvas double-click, its Ctrl "open the sheet" bypass, the Actors sidebar, a
- * link, the combat tracker, any `bypassItemPiles` render. A player's render of a corpse's sheet is
- * vetoed there, always, and nothing else is done: opening the loot window from here skipped Item
- * Piles' `distance: 1` check (a Ctrl-double-click across the map looted the body), and its API throws
- * synchronously on a corpse whose pile is off (Item Piles reverted it), which lost the veto. A plain
- * double-click on a corpse pile never renders a sheet: Item Piles opens its own loot window, with the
- * distance check. The GM is exempt (HUD: Open sheet).
- */
-function sheetGuard(actor) {
-  if (game.user.isGM || !isCorpseActor(actor)) return;
-  return false;
-}
-
-/** A token still on a scene of the world: neither it nor its scene was deleted. */
-const onLiveScene = t => !!t?.parent && !!game.scenes?.has(t.parent.id) && !!t.parent.tokens?.has(t.id);
-
-/**
- * dropbin-EC-3: a linked corpse's base actor stays observed while any token of it is still our corpse.
- * Deleting that token (or its scene) is not a revival, so nothing put the saved map back: players kept
- * OBSERVER, and the sheet veto, on an NPC whose next token is a living creature. The active GM writes
- * the map back once no corpse token of the actor is left (deleteToken, deleteScene, and every ready),
- * and turns off the pile and the Dead dropbin set on the actor (wave 3, item 2; see unobserveBase).
- */
-async function releaseBases(actors) {
-  for (const actor of actors) {
-    try {
-      if (!ourCorpse(actor)) continue;
-      if ((actor.getDependentTokens?.({ concreteOnly: true }) ?? []).some(t => ourCorpse(t) && onLiveScene(t))) continue;
-      await unobserveBase(actor, { released: true });
-    } catch (err) {
-      console.warn(`${MODULE} | corpse: could not give back ${actor?.name}'s ownership`, err);
-    }
-  }
-}
-
-/** The world actors behind these deleted tokens that were linked corpses of ours. */
-const corpseBasesOf = tokenDocs => [...new Set(tokenDocs.filter(t => t?.actorLink && ourCorpse(t)).map(t => t.actorId))]
-  .map(id => game.actors?.get(id)).filter(Boolean);
-
-function onTokenDeleted(tokenDoc) {
-  if (!isGMRunner()) return;
-  const actors = corpseBasesOf([tokenDoc]);
-  if (actors.length) releaseBases(actors);   // not awaited (the hook stays synchronous); failures warn
-}
-
-function onSceneDeleted(scene) {
-  if (!isGMRunner()) return;
-  const actors = corpseBasesOf(Array.from(scene?.tokens ?? []));
-  if (actors.length) releaseBases(actors);
-}
-
-/** ready: a linked corpse's actor whose corpse tokens all went while no GM hook saw it. */
-async function releaseOrphanBases() {
-  if (!isGMRunner()) return;
-  await releaseBases(Array.from(game.actors ?? []).filter(a => ourCorpse(a)));
-}
-
-/**
- * Whether someone else is about to write dnd5e's Dead on this actor: dnd5e itself (on the client that
- * changed the hp, when it views the combat) or deadmark (DEADMARK_MS after the change, on this tab).
- * Both write it exactly when deadmark's rule holds: Auto-Apply Downed on, an unimportant 0-HP NPC, a
- * combatant of some combat. Off that rule (not fighting, "none", a GM-placed Dead) nobody else adds
- * it and the corpse sync adds its own at once.
- */
-const othersMarkDead = actor => needsDeadMark(actor, {
-  defeated: CONFIG.specialStatusEffects?.DEFEATED ?? "dead", autoApply: autoApplyDowned(), inCombat: inAnyCombat(actor, game.combats),
-});
-
-/** How long the corpse sync waits for that Dead (deadmark's own delay twice over), and how often it looks. */
-const DEAD_WAIT_MS = 2 * DEADMARK_MS;
-const DEAD_POLL_MS = 100;
-const deadOn = actor => actor.effects.filter(e => e.statuses?.has("dead"));
-
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-
-/** The actor as it stands now (a world actor, or a token's synthetic one), else the one held. */
-const currentOf = actor => (actor?.uuid && globalThis.fromUuidSync?.(actor.uuid)) || actor;
-
-/**
- * Wait until the actor carries a Dead effect, or `ms` of wall clock passed; its Dead effects either
- * way. A deadline, not a count of polls (0.4.4): a background tab's throttled timers stretch every
- * 100 ms poll to a second or more.
- */
-async function deadLanded(actor, ms) {
-  const deadline = Date.now() + ms;
-  while (Date.now() < deadline) {
-    const dead = deadOn(actor);
-    if (dead.length) return dead;
-    await sleep(DEAD_POLL_MS);
-  }
-  return deadOn(actor);
-}
-
-/**
- * Make sure the actor carries Dead as the big overlay (adding it, or promoting a corner icon). Our add
- * and dnd5e's (or deadmark's) share one static id, and a refused create is not silent: core's
- * SocketInterface shows a red error toast and a console.error on this client before the promise
- * rejects. So when dnd5e or deadmark is about to write it (`othersMarkDead`), the sync waits for
- * theirs (up to DEAD_WAIT_MS; it already carries the overlay) instead of racing it, and adds its own
- * only if none came (0.4.3, PR 9 review). Every tab of the active GM account runs the sync, so before
- * its own create each tab waits its own random 0–600 ms (`deadJitter`) and re-reads: another tab's
- * Dead is promoted, not raced (0.4.4). A refusal that still happens is promoted instead of failing
- * the corpse (0.4.1).
- */
-async function deadAsOverlay(actor) {
-  if (!actor) return;
-  let dead = deadOn(actor);
-  if (!dead.length && othersMarkDead(actor)) dead = await deadLanded(actor, DEAD_WAIT_MS);
-  if (!dead.length) {
-    const ms = deadJitter();
-    if (ms > 0) await sleep(ms);
-    dead = deadOn(actor);
-  }
-  if (!dead.length) {
-    // Healed or revived during the wait (0.4.5, PR 9 review): no Dead. The hp change queued a sync,
-    // which runs after this conversion and reverts the corpse; a Dead here would keep it a pile.
-    const now = currentOf(actor);
-    if (!isDead(now)) return;
-    try { await actor.toggleStatusEffect("dead", { active: true, overlay: true }); return; } catch (err) {
-      if (!/already exists/i.test(String(err?.message ?? err))) throw err;
-      console.debug(`${MODULE} | corpse: Dead on ${actor.name} was added by another writer first`);
-      dead = deadOn(actor);
-    }
-  }
-  const flat = dead.filter(e => !e.flags?.core?.overlay).map(e => ({ _id: e.id, "flags.core.overlay": true }));
-  if (flat.length) await actor.updateEmbeddedDocuments("ActiveEffect", flat);
-}
-
-/** A pre-overlay "Lootable" ActiveEffect (the old eye; migrateLegacyEyes deletes them). */
-const isLegacyEye = e => !!e?.flags?.[MODULE]?.lootable;
-
-/** Pre-overlay corpses carry a "Lootable" ActiveEffect (the old eye) and Dead as a corner icon. */
-async function removeLegacyEye(actor) {
-  const eyes = actor?.effects.filter(isLegacyEye).map(e => e.id) ?? [];
-  if (eyes.length) await actor.deleteEmbeddedDocuments("ActiveEffect", eyes);
-  return eyes.length;
-}
-
 async function fromCorpse(tokenDoc) {
   if (refused("fromCorpse", tokenDoc, "Token")) return;
   const [failure] = await fromCorpses([tokenDoc]);
@@ -366,7 +175,10 @@ async function fromCorpses(tokenDocs) {
   if (!docs.length) return [];
   // first, so a failure below leaves a corpse the next sync reverts again, never an observed creature
   for (const actor of actorsOf(docs.filter(t => t.actorLink))) await unobserveBase(actor);
-  await revertTokensFromItemPiles(docs);
+  if (await revertTokensFromItemPiles(docs) === false) { // still piles: the marks stay for the next sync
+    console.warn(`${MODULE} | corpses: Item Piles refused to revive ${docs[0].name}`);
+    return [];
+  }
   const failed = [], cleaned = new Set();
   const del = () => new foundry.data.operators.ForcedDeletion();
   for (const tokenDoc of docs) {
@@ -375,14 +187,19 @@ async function fromCorpses(tokenDocs) {
       const key = fresh.actor?.uuid ?? fresh.actor?.id;
       if (!cleaned.has(key)) { cleaned.add(key); await removeLegacyEye(fresh.actor); }
       const sight = fresh.flags?.[MODULE]?.sight ?? fresh.sight.enabled;
-      const saved = revivedOwnership(fresh.flags?.[MODULE]?.ownership);
+      // A linked token has no delta: one `delta.` key, and Foundry 14.371 refuses the whole update without a throw.
+      const linked = !!fresh.actorLink, saved = linked ? null : revivedOwnership(fresh.flags?.[MODULE]?.ownership);
       // The corpse map always goes by a ForcedDeletion, never a plain null: Foundry 14 can lose a delta
       // write on the server after broadcasting it, so the server may already hold null while every client
       // shows {default: OBSERVER}; a plain null is then no change, nothing goes out, players keep the sheet.
-      await fresh.update({ [`flags.${MODULE}.corpse`]: del(), [`flags.${MODULE}.sight`]: del(),
-        [`flags.${MODULE}.ownership`]: del(), "sight.enabled": sight, "delta.ownership": del() });
-      // A saved map goes on top of the now-empty one, so it differs from whatever the server held.
-      if (saved) await fresh.update({ "delta.ownership": saved });
+      const unmark = { [`flags.${MODULE}.corpse`]: del(), [`flags.${MODULE}.sight`]: del(), [`flags.${MODULE}.ownership`]: del() };
+      const clear = { "sight.enabled": sight, ...(linked ? {} : { "delta.ownership": del() }) };
+      // A saved map goes on top of the now-empty one, so it differs from whatever the server held. Our marks
+      // go with it, not before: cut in between, the token is still our corpse with its map, and gets it back.
+      if (saved) {
+        await fresh.update(clear);
+        await fresh.update({ ...unmark, "delta.ownership": saved });
+      } else await fresh.update({ ...unmark, ...clear });
     } catch (err) {
       failed.push({ name: fresh.name, err });
     }
@@ -390,19 +207,9 @@ async function fromCorpses(tokenDocs) {
   return failed;
 }
 
-/**
- * The delta ownership a revived body gets back (PT3-1): null (inherit the base actor again; also a
- * corpse made before the map was saved) or the saved map written whole with its `default`. The
- * update is recursive, so a `{}` merged into the corpse's `{default: OBSERVER}` changed nothing.
- * No `{recursive: false}`: on a token update that would replace all of `delta` and `flags`.
- */
-function revivedOwnership(saved) {
-  if (!saved || typeof saved !== "object") return null;
-  return { ...saved, default: saved.default ?? CONST.DOCUMENT_OWNERSHIP_LEVELS.NONE };
-}
-
 // One conversion per token at a time (dropbin-EC-4): HUD Revive's own sync and the debounced one could
 // both see "our corpse" and revert it twice, the second ForcedDeletion erasing the restored map.
+// Only sync has this, and only sync asks for dead, noLoot and a summon: toCorpse and fromCorpse called directly do not.
 const converting = new Map();
 const keyOf = t => t.uuid ?? t.id;
 
@@ -417,19 +224,18 @@ async function convertAll(dead, revived) {
 }
 
 /**
- * Convert the actor's eligible tokens in one batch (DB-AC-4): after any conversion of them already in
- * flight, re-checking dead/alive then, the dead ones become corpses and the living corpses revive.
+ * Convert the actor's tokens in one batch (DB-AC-4): after any conversion of them already in
+ * flight, re-checking dead/alive then, the eligible dead become corpses and the living corpses revive.
  */
 async function sync(actor) {
   if (!isGMRunner() || refused("sync", actor, "Actor")) return;
-  let toks = tokensOf(actor).filter(eligible);
+  let toks = tokensOf(actor);
   for (let busy; (busy = toks.filter(t => converting.has(keyOf(t)))).length;) {
     await Promise.all(busy.map(t => converting.get(keyOf(t)).catch(() => {})));
     toks = toks.map(freshOf);
   }
-  toks = toks.filter(eligible);
-  const dead = toks.filter(t => isDead(t.actor));
-  const revived = toks.filter(t => !isDead(t.actor) && ourCorpse(t));
+  const dead = toks.filter(t => eligible(t) && isDead(t.actor));
+  const revived = toks.filter(t => t.actor && ourCorpse(t) && !isDead(t.actor));   // noLoot or not
   const keys = [...dead, ...revived].map(keyOf);
   if (!keys.length) return;
   const run = convertAll(dead, revived);
@@ -455,27 +261,24 @@ function unqueue(actor) {
   pending.delete(key);
 }
 
-function onActorHp(actor, changes) {
+function onActorHp(actor, changes, options) {
   // Unticking Important on a 0-HP NPC makes it dead by the rule with no hp change: sync it now, as
   // fade.mjs does, so the pile and the Dead overlay do not wait for the next hit (review, PR 6).
   if (foundry.utils.hasProperty(changes, "system.traits.important")
     && !foundry.utils.hasProperty(changes, "system.attributes.hp")) { queue(actor); return; }
   if (!foundry.utils.hasProperty(changes, "system.attributes.hp")) return;
-  // Healing a corpse above 0 HP is a revival: the Dead mark we put on it must go too, or the
-  // "dead status counts as dead" rule keeps it lootable forever (found at the table: 65 HP and
-  // still a loot pile).
+  // Healing a corpse is a revival: its Dead must go too, or the "dead status counts as dead" rule keeps
+  // it lootable forever (found at the table: 65 HP and still a loot pile). Only a rise above the previous
+  // value (dnd5e's copy in the options; none: taken as a heal), and only this very actor's Dead. While
+  // Auto-Apply Downed is on, dnd5e removes its own (autoDowned) in the same update; deleting it here too
+  // made dnd5e's delete throw "ActiveEffect … does not exist" (GPU test).
   const hp = foundry.utils.getProperty(changes, "system.attributes.hp.value");
-  if (isGMRunner() && typeof hp === "number" && hp > 0) {
-    for (const t of tokensOf(actor)) {
-      // dnd5e's Auto-Apply Downed removes its own Dead (flagged autoDowned) in the same update;
-      // deleting it here too made dnd5e's delete throw "ActiveEffect … does not exist" (GPU test).
-      const autoDowned = t.actor?.effects?.some(e => e.statuses?.has("dead") && e.getFlag?.("dnd5e", "autoDowned"));
-      if (ourCorpse(t) && t.actor?.statuses?.has("dead") && !autoDowned) {
-        // not awaited (the hook stays synchronous); a failure is one warning, not an unhandled rejection
-        Promise.resolve(t.actor.toggleStatusEffect("dead", { active: false }))
-          .catch(err => console.warn(`${MODULE} | revive: could not clear Dead on ${t.name}`, err));
-      }
-    }
+  if (isGMRunner() && typeof hp === "number" && hp > 0 && hp > (options?.dnd5e?.hp?.value ?? -Infinity)
+    && tokensOf(actor).some(t => t.actor === actor && ourCorpse(t)) && actor.statuses.has("dead")
+    && !(autoDownedDeadIds(actor).length && autoApplyDowned() !== "none")) {
+    // not awaited (the hook stays synchronous); a failure is one warning, not an unhandled rejection
+    Promise.resolve(actor.toggleStatusEffect("dead", { active: false }))
+      .catch(err => console.warn(`${MODULE} | revive: could not clear Dead on ${actor.name}`, err));
   }
   queue(actor);
 }
@@ -485,138 +288,6 @@ function onEffect(effect) {
   if (isLegacyEye(effect)) return;
   if (effect.parent instanceof Actor) queue(effect.parent);
 }
-
-/* -------------------------------------------- */
-/*  The lootable eye: drawn, not a document      */
-/* -------------------------------------------- */
-
-/**
- * Foundry draws only one overlay per token (Token#_drawEffects keeps the last), so Dead and the
- * eye could not both be full size as effects. Dead keeps the overlay; the eye is a sprite each
- * client adds to the corpse's Token object (above its effect icons), shown while the body is
- * still a pile we made and still holds something. Emptied or revived, it hides on every client
- * by itself: there is no document to clean up. It lives on the Token, so it hides with the token
- * (vision, fog, GM-hidden) and goes away when the token is destroyed.
- */
-// `failed` remembers a load that came back empty or rejected: no reload (and no warning) per paint
-// until canvasReady clears it (dropbin-R8).
-const eyeState = { tex: null, loading: null, failed: false };
-
-function eyeTexture() {
-  const tx = eyeState.tex;
-  if (tx && !tx.destroyed && tx.baseTexture && !tx.baseTexture.destroyed) return tx;
-  eyeState.tex = null;
-  if (!eyeState.loading && !eyeState.failed) {
-    const load = foundry.canvas?.loadTexture ?? globalThis.loadTexture;
-    eyeState.loading = Promise.resolve(load?.(EYE))
-      .then(tex => { eyeState.tex = tex ?? null; if (!tex) console.warn(`${MODULE} | eye texture missing: ${EYE}`); })
-      .catch(err => console.warn(`${MODULE} | eye texture`, err))
-      .finally(() => { eyeState.loading = null; eyeState.failed = !eyeState.tex; if (eyeState.tex) paintAllEyes(); });
-  }
-  return null;
-}
-
-/** canvasReady: forget a failed eye-texture load, then repaint (which tries the load once more). */
-function onCanvasReady() {
-  eyeState.failed = false;
-  paintAllEyes();
-}
-
-function wantsEye(doc) {
-  try {
-    if (!ourCorpse(doc) || doc.isSecret) return false;
-    if (!itemPilesApi()) return false;
-    const pile = isValidItemPile(doc);
-    return showEye({ corpse: true, pile, empty: pile ? isItemPileEmpty(doc) : true });
-  } catch (err) {
-    console.warn(`${MODULE} | eye check failed for ${doc?.name}`, err);
-    return false;
-  }
-}
-
-/**
- * Paint (or hide) the eye. The document-change paths (drawToken, updateToken, the actor/item hooks,
- * canvasReady, the public API) re-ask wantsEye and cache the answer on the Token as `_pdWantsEye`;
- * refreshToken passes `cached` and reuses it, so a frame of animation makes no Item Piles query
- * (dropbin-perf-1). A token refreshed before any recompute asks once.
- */
-function paintEye(token, { cached = false } = {}) {
-  try {
-    const doc = token?.document;
-    if (!doc || token.destroyed) return;
-    let eye = token[EYE_KEY];
-    if (eye && (eye.destroyed || eye.parent !== token)) eye = token[EYE_KEY] = null;
-    if (!cached || typeof token._pdWantsEye !== "boolean") token._pdWantsEye = wantsEye(doc);
-    if (!token._pdWantsEye) { if (eye) eye.visible = false; return; }
-    const tex = eyeTexture();
-    if (!tex) return; // paints when it loads
-    if (!eye) {
-      eye = new PIXI.Container();
-      eye.eventMode = "none";
-      eye.addChild(new PIXI.Graphics(), new PIXI.Sprite(tex));
-      eye.children[1].anchor.set(0.5, 0.5);
-      token[EYE_KEY] = token.addChild(eye);
-    }
-    const { width, height } = doc.getSize();
-    const p = eyePlacement(width, height);
-    const [disc, sprite] = eye.children;
-    // hot: refreshToken repaints every frame a token animates; the disc is redrawn only when its size
-    // changed (items-journal-30). Position, sprite size, zIndex and visibility are set every time.
-    if (needsRedraw(eye._pdSize, p.size)) {
-      disc.clear().beginFill(0x000000, 0.55).drawCircle(0, 0, p.size * 0.55).endFill();
-      eye._pdSize = p.size;
-    }
-    sprite.width = sprite.height = p.size;
-    eye.position.set(p.x, p.y);
-    eye.zIndex = (token.effects?.zIndex ?? 0) + 1;
-    eye.alpha = fadeAlpha(token._pdFaded === true);   // fade.mjs: a living token stands on the body
-    eye.visible = true;
-  } catch (err) {
-    console.warn(`${MODULE} | eye paint failed`, err);
-  }
-}
-
-function paintAllEyes() {
-  for (const token of canvas?.tokens?.placeables ?? []) paintEye(token);
-}
-
-function paintEyesOf(actor) {
-  if (!actor || !canvas?.ready) return;
-  for (const doc of tokensOf(actor)) if (doc.parent === canvas.scene) paintEye(doc.object);
-}
-
-
-/**
- * Migration, active GM, once per load: corpses made before the eye was drawn carry a "Lootable"
- * ActiveEffect and Dead as a corner icon. Remove the effect and promote Dead to the overlay.
- * Walks every scene's tokens (unlinked corpses) and every world actor (linked ones).
- */
-async function migrateLegacyEyes() {
-  if (!isGMRunner()) return;
-  let eyes = 0, deads = 0;
-  const fix = async (actor, corpse) => {
-    try {
-      eyes += await removeLegacyEye(actor);
-      if (corpse) {
-        const flat = actor.effects.filter(e => e.statuses?.has("dead") && !e.flags?.core?.overlay).length;
-        if (flat) { await deadAsOverlay(actor); deads += flat; }
-      }
-    } catch (err) {
-      console.warn(`${MODULE} | eye migration failed for ${actor?.name}`, err);
-    }
-  };
-  for (const scene of game.scenes) {
-    for (const t of scene.tokens) {
-      if (!t.actor) continue;
-      if (ourCorpse(t) || t.actor.effects.some(isLegacyEye)) await fix(t.actor, ourCorpse(t));
-    }
-  }
-  for (const actor of game.actors) {
-    if (actor.effects.some(isLegacyEye)) await fix(actor, false);
-  }
-  if (eyes || deads) console.log(`${MODULE} | corpses: removed ${eyes} old Lootable effect(s), Dead made the overlay on ${deads}`);
-}
-
 
 /**
  * GM escape hatches on a corpse's token HUD. Once a token is a pile, Item Piles takes over the
@@ -670,11 +341,31 @@ function warnStaleFilter() {
   console.warn(`${MODULE} | item-piles.itemFilters hides natural weapons by ${check.path ? `"${check.path}"` : "no row"}, not "system.type.value" (dnd5e 6): monster attacks show as loot. Fix (GM console): ${check.fix}`);
 }
 
+// The linked corpses' actors as ready found them, and the release of those without a corpse token.
+let bases = [], released = null;
+function releaseAtReady() {
+  bases = Array.from(game.actors).filter(a => ourCorpse(a));
+  return released = releaseOrphanBases();
+}
+
+/**
+ * item-piles-ready (its writes throw before, 100 ms after ready): settle what a GM page that went away
+ * left behind: a body healed meanwhile, a conversion or a revival cut in the middle. Only what carries our
+ * mark: an NPC prepared at 0 HP is not made lootable, nor a dead body whose pile the GM switched off.
+ */
+async function reconcile() {
+  if (!isGMRunner()) return;
+  await released;
+  const tokens = Array.from(game.scenes).flatMap(s => Array.from(s.tokens)).filter(t => ourCorpse(t) && t.actor);
+  const off = new Set(actorsOf(tokens.filter(t => isDead(t.actor) && !isPile(t))));
+  for (const actor of new Set([...bases, ...actorsOf(tokens)])) if (!off.has(actor)) await sync(actor);
+}
+
 /* -------------------------------------------- */
 /*  Lifecycle                                   */
 /* -------------------------------------------- */
 
-/** Registration order (golden/hooks.json): conversion, eye painting, migration, the GM HUD, the sheet guard, base release, the filter check. */
+/** Registration order (golden/hooks.json): conversion, eye painting, migration, the GM HUD, the sheet guard, base release, settling at item-piles-ready, the filter check. */
 export function install(reg, ctx) {
   ctx.expose({ corpses });
   const on = (name, fn, label) => reg.on(name, fn, { label });
@@ -694,7 +385,8 @@ export function install(reg, ctx) {
   on("item-piles-preRenderActorSheet", sheetGuard, "corpse: no sheet");
   on("deleteToken", onTokenDeleted, "corpse: token deleted");
   on("deleteScene", onSceneDeleted, "corpse: scene deleted");
-  ctx.onReady(() => releaseOrphanBases(), "corpse base release");
+  ctx.onReady(releaseAtReady, "corpse base release");
+  reg.once("item-piles-ready", reconcile, { label: "corpse: settle at ready" });
   ctx.onReady(warnStaleFilter, "corpse: natural-weapon filter check");
 }
 

@@ -112,7 +112,7 @@ for (const s of Object.values(L.scenes)) {
   await scene.createEmbeddedDocuments("Wall", wallsOf(s, L.grid).map(w => ({ c: w.c, door: w.door, ds: w.ds, sight: N, move: CONST.WALL_MOVEMENT_TYPES.NORMAL, light: N, sound: N, flags: w.name ? { world: { zzDoor: w.name } } : {} })));
 }
 
-// heroes: one linked character per player, owned by that player and assigned to them
+// heroes: one linked character per player, owned by that player and assigned to them; noLedger: nothing they lose gets into dropbin's ledger
 for (const u of Object.values(L.users)) {
   let actor = game.actors.get(u.hero);
   if (!actor) {
@@ -122,8 +122,9 @@ for (const u of Object.values(L.users)) {
       ownership: { default: 0, [u.id]: 3 },
       system: { abilities: { str: { value: 10 } }, traits: { size: "med" } },
       prototypeToken: { name: u.heroName, actorLink: true, lockRotation: true, disposition: 1, sight: { enabled: false } },
+      flags: { "pentaryn-dropbin": { noLedger: true } },
     }, { keepId: true });
-  }
+  } else await actor.update({ "flags.pentaryn-dropbin.noLedger": true });
   await game.users.get(u.id).update({ character: actor.id });
 }
 return { ok: true, users: wantUsers.map(u => u.name), scenes: Object.values(L.scenes).map(s => s.name), heroes: Object.values(L.users).map(u => u.heroName), activeGM: game.users.activeGM?.name ?? null, notes };

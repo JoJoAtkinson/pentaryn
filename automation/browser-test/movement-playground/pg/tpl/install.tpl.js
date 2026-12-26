@@ -44,7 +44,7 @@ const rows = I.stations.map(s => {
   return `<tr><td><b>${s.id}</b></td><td>${s.name}</td><td>${s.instruction}</td><td>${scn}</td></tr>`;
 }).join("");
 const html = `<h2>ZZ Playground</h2>
-<p>A 100x100 test map for the movement module: sixteen stations (S01-S16, left to right, top to bottom), each with a label and a one-line instruction. Only ZZ users, ZZ actors and this scene are involved. <b>Do not activate the scene</b>: open it with the Scenes sidebar (right-click &rarr; View).</p>
+<p>A 100x125 test map for the movement module: seventeen stations (S01-S17, left to right, top to bottom), each with a label and a one-line instruction. Only ZZ users, ZZ actors and this scene are involved. <b>Do not activate the scene</b>: open it with the Scenes sidebar (right-click &rarr; View).</p>
 <h3>One click</h3>
 <p>${link(NAMES[0])} &mdash; everything back on its start square, token vision off, fog off (the default, for pathfinding tests).</p>
 <p>${link(NAMES[1])} &mdash; token vision on, fog exploration on and wiped, sight on the player-owned hero tokens only.</p>

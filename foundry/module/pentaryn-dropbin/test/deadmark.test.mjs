@@ -7,7 +7,7 @@ import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { GM, PLAYER, addScene, dropbinWorld, makeActor } from "./fixtures/world.mjs";
 import { StubCollection } from "./kit/foundry-stub.mjs";
-import { needsDeadMark, inAnyCombat, needsDeadClear } from "../dropbin-core.mjs";
+import { DEADMARK_MS, needsDeadMark, inAnyCombat, needsDeadClear, dnd5eWritesDowned } from "../dropbin-core.mjs";
 
 mock.timers.enable({ apis: ["setTimeout"] });
 
@@ -88,7 +88,6 @@ const stale = npc({ name: "Stale" });
 combat("combatStale00001", [stale]);
 
 await import("../dropbin.mjs");
-const { DEADMARK_MS } = await import("../deadmark.mjs");
 const quiet = async fn => {
   const keep = { log: console.log, debug: console.debug, warn: console.warn };
   console.log = console.debug = console.warn = () => {};
@@ -386,15 +385,15 @@ test("another user's hp write on an NPC in a combat this GM views: marked (dnd5e
   assert.deepEqual(since(n).map(c => c.on), [gob.name]);
 });
 
-test("dnd5eWritesHere: own hp write while in the viewed combat only", async () => {
-  const { dnd5eWritesHere } = await import("../deadmark.mjs");
+test("dnd5eWritesDowned: own hp write while in the viewed combat only", async () => {
+  const by = (userId, autoApply = "npcs") => ({ userId, selfId: "me", autoApply });
   const hp = { system: { attributes: { hp: { value: 0 } } } };
   const imp = { system: { traits: { important: false } } };
-  assert.equal(dnd5eWritesHere({ inCombat: true }, hp, "me", "me"), true);
-  assert.equal(dnd5eWritesHere({ inCombat: false }, hp, "me", "me"), false, "not viewing its combat");
-  assert.equal(dnd5eWritesHere({ inCombat: true }, hp, "them", "me"), false, "another client's write");
-  assert.equal(dnd5eWritesHere({ inCombat: true }, imp, "me", "me"), false, "an Important toggle: dnd5e does not run updateDowned");
-  assert.equal(dnd5eWritesHere(null, hp, "me", "me"), false);
+  assert.equal(dnd5eWritesDowned({ inCombat: true }, hp, by("me")), true);
+  assert.equal(dnd5eWritesDowned({ inCombat: false }, hp, by("me")), false, "not viewing its combat");
+  assert.equal(dnd5eWritesDowned({ inCombat: true }, hp, by("them")), false, "another client's write");
+  assert.equal(dnd5eWritesDowned({ inCombat: true }, imp, by("me")), false, "an Important toggle: dnd5e does not run updateDowned");
+  assert.equal(dnd5eWritesDowned(null, hp, by("me")), false);
 });
 
 test("uninstall() cancels a pending mark", async () => {
@@ -414,10 +413,10 @@ test("uninstall() cancels a pending mark", async () => {
 // Finding 1: under 'none' dnd5e's updateDowned returns at once, so the GM's own heal of an NPC in the
 // combat its tab views is deadmark's to clear; 0.4.2 skipped it as "dnd5e's" and the Dead stayed.
 test("Auto-Apply Downed 'none': the GM's own heal on an NPC in the combat it views clears the leftover autoDowned Dead", async () => {
-  const { dnd5eWritesHere } = await import("../deadmark.mjs");
+  const by = autoApply => ({ userId: "me", selfId: "me", autoApply });
   const hp = { system: { attributes: { hp: { value: 6 } } } };
-  assert.equal(dnd5eWritesHere({ inCombat: true }, hp, "me", "me", "none"), false, "dnd5e writes nothing under none");
-  assert.equal(dnd5eWritesHere({ inCombat: true }, hp, "me", "me", "deadOnly"), true);
+  assert.equal(dnd5eWritesDowned({ inCombat: true }, hp, by("none")), false, "dnd5e writes nothing under none");
+  assert.equal(dnd5eWritesDowned({ inCombat: true }, hp, by("deadOnly")), true);
   globalThis.dnd5e.settings.autoApplyDowned = "none";
   try {
     const gob = npc();

@@ -16,7 +16,8 @@ export const HISTORY_ITEMS = 5;
 
 const say = (key, data = {}) => ({ key, data });
 
-export const listNames = names => new Intl.ListFormat("en", { style: "long", type: "conjunction" }).format(names);
+const NAMES = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
+export const listNames = names => NAMES.format(names);
 
 /** Pounds as shown: two decimals at most. */
 export const fmtWeight = n => String(Math.round((Number(n) || 0) * 100) / 100);
@@ -49,13 +50,12 @@ export function rowState(row, view) {
 export const innerState = (inner, row, view) => rowState({ ...row, claim: inner.claim }, view);
 
 /**
- * The Party Purse's Put in / Take out: null no buttons, "ok" or "off". Your own purse is always
- * yours to use; somebody else's needs them in reach and no fight (core/claim.mjs checkPurse).
+ * The Party Purse's Put in / Take out: null no buttons, "ok" or "off", by the GM's own check (core/claim.mjs
+ * mayUsePurse). Out of reach is off for a GM too, like the take button.
  */
 export function purseState(row, view) {
   if (!row.purse || view.viewer === null) return null;
-  if (row.mine) return "ok";
-  return row.inReach && !view.inCombat && row.claim?.code !== "IN_COMBAT" ? "ok" : "off";
+  return row.purse.ok && (row.mine || row.inReach) ? "ok" : "off";
 }
 
 const nameOfIn = view => {
@@ -87,6 +87,9 @@ const carrying = load => (load.limit === null
   ? say("PENTARYN_STASH.Window.CarryingNoLimit", { carried: fmtWeight(load.carried) })
   : say("PENTARYN_STASH.Window.Carrying", { carried: fmtWeight(load.carried), limit: fmtWeight(load.limit) }));
 
+/** Whose load the reader is told: their own and of those in reach; a GM everybody's. */
+const tells = (c, view) => c.inReach || c.id === view.viewer || view.viewer === null;
+
 const bar = load => ({ state: load.state, width: Math.min(100, Math.max(0, load.pct)) });
 
 /**
@@ -112,13 +115,12 @@ export function stripOrder(view, before = null) {
  */
 export function loadModel(view, order = stripOrder(view)) {
   if (!view.load) return null;
-  const tells = c => c.inReach || c.id === view.viewer || view.viewer === null;
   const members = new Map((view.carriers ?? []).map(c => {
-    const told = tells(c);
+    const told = tells(c, view);
     return [c.id, { id: c.id, name: c.name, img: c.img, inReach: c.inReach, reachText: c.reachText ?? null, ...bar(c.load),
       ...(told ? {} : { state: "none" }), tip: told ? barTip(c.name, c.load) : null }];
   }));
-  const overs = (view.carriers ?? []).filter(c => c.load.state === "over" && tells(c))
+  const overs = (view.carriers ?? []).filter(c => c.load.state === "over" && tells(c, view))
     .map(c => say("PENTARYN_STASH.Window.Over", { name: c.name, over: fmtWeight(c.load.over) }));
   const side = ids => ids.map(id => members.get(id)).filter(Boolean);
   return { near: side(order.near), far: side(order.far), overs, party: { ...bar(view.load), tip: view.load.limit === null
@@ -164,8 +166,8 @@ export function listModel(view, { query = "", by = "kind", open = new Set(), bus
   const model = row => rowModel(row, view, { open, words, busy });
   const sections = by === "carrier"
     ? (view.carriers ?? []).map(c => ({
-      id: c.id, title: c.name, img: c.img, drop: c.id, out: !c.inReach, reachText: c.reachText ?? null, load: carrying(c.load),
-      over: c.load.state === "over", rows: rows.filter(r => r.carrier.id === c.id).map(model),
+      id: c.id, title: c.name, img: c.img, drop: c.id, out: !c.inReach, reachText: c.reachText ?? null,
+      load: tells(c, view) ? carrying(c.load) : null, over: tells(c, view) && c.load.state === "over", rows: rows.filter(r => r.carrier.id === c.id).map(model),
     }))
     : (view.groups ?? []).map(g => ({
       id: g.id, title: g.title, img: null, drop: null, out: false, reachText: null, load: null, over: false,

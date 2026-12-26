@@ -19,7 +19,7 @@ Three ways to drive a real Foundry client. **All three are accepted for end-to-e
 - **One Foundry client = one `browser.createBrowserContext()`** with its own page (1600×1000). Contexts do not share cookies, so each logs in as its own user (`POST /join {action:"join", userId, password:""}`, then `/game`).
 - Background throttling is off, so every client stays live: two players acting "at the same moment" are two pages firing together.
 - Use real input (`page.mouse` → CDP `Input` events), CDP `Network.emulateNetworkConditions` per page for latency (11–105 ms is the tunnel's range), and CDP Performance / long-animation-frame entries to attribute long frames.
-- Test only as throwaway `ZZ ` users, actors and scenes, and delete them afterwards.
+- Test only as throwaway `ZZ ` users, actors and scenes. Give every test character `flags.pentaryn-dropbin.noLedger: true` in its `Actor.create`, so nothing it loses gets into the lost-item ledger (which is never trimmed), and delete what you made in a `finally`.
 - Check `uptime` before timing runs: BOSS also hosts Foundry and the WSL harness, and a load over ~3 spoils timing.
 - Nobody needs to be signed in to Windows.
 - **Plumbing** (logged with undo commands in `C:\operations-win\logs\CHANGELOG.md`, 2026-11-23): Windows firewall rule "pentaryn CDP from WSL (test harness)" (TCP 9333/9334 from 172.16.0.0/12) and a `netsh portproxy` from the WSL gateway's :9334 to Chrome's localhost-only :9333. The gateway address can change after a WSL restart; the script re-reads it.

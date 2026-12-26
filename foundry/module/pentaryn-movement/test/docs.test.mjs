@@ -11,8 +11,7 @@ test("README cites no Foundry source line numbers", () => {
   assert.deepEqual(README.match(/\.mjs:\d{3,}/g) ?? [], []);
 });
 
-test("README names the nine non-legacy rows", () => {
-  assert.deepEqual(MANIFEST.rows.filter((r) => !r.legacy).map((r) => r.path), ["inspect", "pathfind.status", "pathfind.route", "planGroup", "stop",
-    "telemetry", "reportTelemetry", "fileWrongMove", "selftest"]);
-  assert.ok(README.includes("Every row except `inspect`, `pathfind.status`, `pathfind.route`, `planGroup`, `stop`, `telemetry`, `reportTelemetry`, `fileWrongMove` and `selftest` is `legacy`"));
+test("README names the rows that are not legacy", () => {
+  const rows = MANIFEST.rows.filter(r => !r.legacy).map(r => r.path);
+  assert.ok(README.includes(`Every row except ${rows.slice(0, -1).map(r => `\`${r}\``).join(", ")} and \`${rows.at(-1)}\` is \`legacy\``));
 });

@@ -68,14 +68,24 @@ test("a burst of changes is one event, naming its kinds; a steady walk does not 
 
 test("doors, pins, logins and fights are changes; a world item is not", t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const table = [["updateWall", [wall, { ds: 1 }], ["reach"]], ["updateUser", [{}, {}], ["party"]], ["userConnected", [{}, false], ["party"]], ["updateCombat", [{}, {}], ["combat"]], ["updateActor", [game.actors.get(IDS.sol), {}], ["load"]],
+  const table = [["updateWall", [wall, { ds: 1 }], ["reach"]], ["updateUser", [{}, { _id: "x", role: 2 }], ["party"]], ["deleteUser", [{ id: "gone" }], ["party"]], ["userConnected", [{}, false], ["party"]], ["updateCombat", [{}, {}], ["combat"]], ["updateActor", [game.actors.get(IDS.sol), {}], ["load"]],
     ["deleteToken", [token], ["reach"]], ["deleteActor", [{ id: "gone" }], ["party"]],
     ["updateSetting", [{ key: "pentaryn-pins.pinning" }, {}], ["party"]], ["createSetting", [{ key: `${MODULE}.newDays` }], ["party"]], ["updateSetting", [{ key: `${MODULE}.history` }, {}], ["history"]]];
   for (const [hook, args, kinds] of table) assert.deepEqual(changes(t, () => F.fire(hook, ...args)), [kinds], hook);
   assert.deepEqual(changes(t, () => F.fire("createItem", { parent: null }, {})), []);
   assert.deepEqual(changes(t, () => F.fire("updateUser", {}, { _id: "x", _stats: {}, flags: { [MODULE]: { intents: {} } } })), [], "a move's own record is no news");
+  assert.deepEqual(changes(t, () => F.fire("updateUser", {}, { _id: "x", _stats: {}, flags: { "pentaryn-resume": { view: { x: 1 } } } })), [], "nor is where somebody's map stands");
   assert.deepEqual(changes(t, () => F.fire("updateUser", {}, { _id: "x", flags: { "pentaryn-pins": { actor: "y" } } })), [["party"]]);
   assert.deepEqual(changes(t, () => F.fire("updateSetting", { key: "core.time" }, {})), [], "nor is anybody else's setting");
+});
+
+test("an effect on a character of the party or on a thing of theirs is a change of load; on a goblin it is not", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const hero = game.actors.get(IDS.bram), goblin = { documentName: "Actor", id: "goblin0000000000", flags: {} };
+  for (const hook of ["createActiveEffect", "updateActiveEffect", "deleteActiveEffect"]) {
+    const on = parent => changes(t, () => F.fire(hook, { documentName: "ActiveEffect", parent }, {}));
+    assert.deepEqual([on(hero), on(hero.items[0]), on(goblin), on({ documentName: "Item", parent: goblin }), on({ documentName: "Item", parent: null })], [[["load"]], [["load"]], [], [], []], hook);
+  }
 });
 
 test("what happens to anybody outside the party is no news: a goblin hit, a guard walking, a chest filled, a door on another map", t => {

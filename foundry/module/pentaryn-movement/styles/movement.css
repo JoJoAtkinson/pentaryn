@@ -12,3 +12,69 @@
   bottom: 1px;
   font-size: 0.55em;
 }
+
+/* Our own icons, as masks: on ::before, as a Font Awesome glyph would be, in the button's text colour. */
+.pm-icon::before {
+  content: "";
+  display: inline-block;
+  width: 1.45em;
+  height: 1.45em;
+  vertical-align: middle;
+  background-color: currentColor;
+  -webkit-mask: var(--pm-icon) center / contain no-repeat;
+  mask: var(--pm-icon) center / contain no-repeat;
+}
+.pm-icon.pm-sheep { --pm-icon: url("../icons/sheep.svg"); }
+.pm-icon.pm-wolf { --pm-icon: url("../icons/wolf.svg"); }
+/* Follow me, on a token's own buttons: on. */
+#token-hud .control-icon.pm-follow-hud.active {
+  color: #ff8c1a;
+}
+
+/* 0.13: the three Follow modes on the token toolbar: sheep orange, cat teal, wolf grey. */
+.pm-icon.pm-cat { --pm-icon: url("../icons/cat.svg"); }
+#scene-controls button.tool.pm-icon.pm-sheep[data-tool="pentarynFollow"] { background: #ff8c1a; border-color: #ff8c1a; color: #1b1206; }
+#scene-controls button.tool.pm-icon.pm-cat[data-tool="pentarynFollow"] { background: #2fb8ac; border-color: #2fb8ac; color: #04201d; }
+#scene-controls button.tool.pm-icon.pm-wolf[data-tool="pentarynFollow"] { background: #6f737c; border-color: #6f737c; color: #ffffff; }
+#scene-controls button.tool.pm-icon[data-tool="pentarynFollow"]:hover { filter: brightness(1.12); }
+
+/* 0.13: the cat's card: at the foot of the window, above the hotbar, never over the middle of the map. */
+.pm-card {
+  position: fixed;
+  z-index: 100;
+  bottom: 7rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 1rem);
+  padding: 0.5rem 0.75rem 0.75rem;
+  overflow: hidden;
+  border: 1px solid #2fb8ac;
+  border-radius: 8px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+  background: #1b1a24;
+  color: #f0f0e0;
+  pointer-events: auto;
+}
+.theme-light .pm-card { background: #f5f1e8; color: #191813; border-color: #0d7a71; }
+.pm-card .pm-card-face { width: 2.5rem; height: 2.5rem; flex: 0 0 auto; border-radius: 50%; object-fit: cover; }
+.pm-card .pm-card-text { flex: 1 1 8rem; margin: 0; font-weight: bold; }
+.pm-card button { flex: 0 0 auto; width: auto; min-width: 4rem; margin: 0; }
+.pm-card button.pm-card-go { background: #2fb8ac; border-color: #2fb8ac; color: #04201d; }
+.pm-card .pm-card-time {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  width: 100%;
+  transform-origin: left;
+  background: #2fb8ac;
+  animation: pm-card-time linear forwards;
+}
+.theme-light .pm-card .pm-card-time { background: #0d7a71; }
+@keyframes pm-card-time { to { transform: scaleX(0); } }

@@ -28,6 +28,7 @@
         "actor ownership (linked)",
         "sight.enabled",
         "ActiveEffect (Dead)",
+        "flags.dnd5e.autoDowned",
         "flags.core.overlay",
         "ActiveEffect (Lootable, removed)"
       ],
@@ -58,10 +59,11 @@
         "actor ownership (linked)",
         "sight.enabled",
         "ActiveEffect (Dead)",
+        "flags.dnd5e.autoDowned",
         "flags.core.overlay"
       ],
       "legacy": true,
-      "doc": "Make this token a lootable corpse pile now (players get OBSERVER on its delta, a linked token's on its base actor; sight off; Dead as the overlay). Already our corpse pile: only a lost OBSERVER map or sight-off is written again. A failed corpse-flag write reverts the new pile and rejects; without Item Piles or given a non-TokenDocument, one console warning and nothing done."
+      "doc": "Make this token a lootable corpse pile now (players get OBSERVER on its delta, a linked token's on its base actor; sight off; Dead as the overlay). Already our corpse pile: only a lost OBSERVER map or sight-off is written again. The pile and the corpse flags are one write; a failed one leaves neither and rejects, and a refusal by Item Piles is one console warning; without Item Piles or given a non-TokenDocument, one console warning and nothing done. Does not ask whether it is dead, marked noLoot or a summon, nor keep two calls on one token apart: sync does."
     },
     {
       "path": "corpses.fromCorpse",
@@ -88,7 +90,7 @@
         "ActiveEffect (Lootable, removed)"
       ],
       "legacy": true,
-      "doc": "Turn a corpse we made back into a creature: revert the pile, give back its sight and pre-death delta ownership (a linked token: its base actor's). Without Item Piles or given a non-TokenDocument, one console warning and nothing done."
+      "doc": "Turn a corpse we made back into a creature: revert the pile, give back its sight and pre-death delta ownership (a linked token: its base actor's). Without Item Piles or given a non-TokenDocument, one console warning and nothing done. Does not ask whether it is still dead, nor keep two calls on one token apart: sync does."
     },
     {
       "path": "corpses.isDead",
@@ -134,7 +136,7 @@
         "ActiveEffect (Lootable, removed)"
       ],
       "legacy": true,
-      "doc": "The HUD's Revive: clear Dead, raise hp to 1, then sync (the pile reverts)."
+      "doc": "The HUD's Revive: clear Dead, raise hp to 1, then sync (the pile reverts). Does not check its argument; without Item Piles it still clears Dead and raises hp."
     },
     {
       "path": "corpses.paintEye",
@@ -177,7 +179,7 @@
         "flags.core.overlay"
       ],
       "legacy": true,
-      "doc": "Active GM: remove the pre-overlay 'Lootable' effects and make Dead the overlay. Runs once at ready."
+      "doc": "Active GM: remove the pre-overlay 'Lootable' effects and make Dead the overlay. Runs by itself at every ready."
     },
     {
       "path": "loot.install",
@@ -309,6 +311,12 @@
           "optional": true,
           "resolve": false,
           "doc": "default: the actor it left; a target that does not resolve is no-actor"
+        },
+        {
+          "name": "opts",
+          "type": "{ force? }",
+          "optional": true,
+          "doc": "force: true creates it even when the thing is still, or again, somewhere"
         }
       ],
       "returns": "Promise<Item | Notification>",
@@ -316,10 +324,11 @@
       "writes": true,
       "query": false,
       "sideEffects": [
-        "Item (created on the target actor)"
+        "Item (created on the target actor)",
+        "flags.pentaryn-dropbin.restored (Item)"
       ],
       "legacy": true,
-      "doc": "GM: recreate entry #n on the actor it left (or target) and toast. A refusal returns the warn/error Notification it showed."
+      "doc": "GM: recreate entry #n on the actor it left (or target) and toast; refused when it is still in its pile, on a character or restored before. A refusal returns the warn/error Notification it showed."
     },
     {
       "path": "export",
@@ -362,14 +371,21 @@
           "optional": true,
           "resolve": false,
           "doc": "default: the actor it left; a target that does not resolve is no-actor"
+        },
+        {
+          "name": "opts",
+          "type": "{ force? }",
+          "optional": true,
+          "doc": "force: true creates it even when the thing is still, or again, somewhere"
         }
       ],
-      "returns": "{ ok: true, item, actor } | { ok: false, reason: \"not-gm\" | \"no-entry\" | \"no-actor\" | \"not-created\" }",
+      "returns": "{ ok: true, item, actor } | { ok: false, reason: \"not-gm\" | \"no-entry\" | \"no-actor\" | \"not-created\" } | { ok: false, reason: \"already-there\", where: { actor, item } }",
       "gm": true,
       "writes": true,
       "query": false,
       "sideEffects": [
-        "Item (created on the target actor)"
+        "Item (created on the target actor)",
+        "flags.pentaryn-dropbin.restored (Item)"
       ],
       "since": "0.2.2",
       "doc": "restore() without toasts: the created Item, or why not. Use this from scripts and the bridge."
@@ -426,7 +442,7 @@
       "query": false,
       "sideEffects": [
         "flags.pentaryn-dropbin.noLoot (Item)",
-        "flags.item-piles.data.overrideItemFilters (a pile without that filter row: a chest, a corpse made before 0.3.0)"
+        "flags.item-piles.data.overrideItemFilters (a pile without that filter row: a chest, a corpse made before 0.3.0; also written by the active GM when a marked item arrives in one)"
       ],
       "since": "0.3.0",
       "doc": "GM: 'Never loot this' on an item — it stays on the actor but never shows in a pile (the pile menu and the item sheet header call this)."
@@ -537,6 +553,10 @@
       "label": "corpse base release"
     },
     {
+      "name": "item-piles-ready",
+      "label": "corpse: settle at ready"
+    },
+    {
       "name": "ready",
       "label": "corpse: natural-weapon filter check"
     },
@@ -642,15 +662,23 @@
     },
     {
       "name": "item-piles-renderPileItem",
-      "label": "noLoot: row stamp"
+      "label": "loot: row stamp"
     },
     {
       "name": "renderItemPileInventoryApp",
-      "label": "noLoot: menu"
+      "label": "loot: menu"
     },
     {
       "name": "getHeaderControlsItemSheet5e",
       "label": "noLoot: item sheet"
+    },
+    {
+      "name": "createItem",
+      "label": "noLoot: arrival"
+    },
+    {
+      "name": "item-piles-preDeleteItemPile",
+      "label": "noLoot: keep the pile"
     },
     {
       "name": "i18nInit",
@@ -693,6 +721,10 @@
       "label": "drop capture"
     },
     {
+      "name": "item-piles-giveItem",
+      "label": "gift capture"
+    },
+    {
       "name": "preDeleteItem",
       "label": "delete capture"
     },
@@ -721,15 +753,19 @@
       "flags.pentaryn-dropbin.ownership",
       "flags.pentaryn-dropbin.dead",
       "flags.pentaryn-dropbin.noLoot",
+      "flags.pentaryn-dropbin.restored (Item)",
       "flags.item-piles.data.lockedSound",
       "flags.item-piles.data.enabled",
-      "flags.item-piles.data.overrideItemFilters"
+      "flags.item-piles.data.overrideItemFilters",
+      "flags.dnd5e.autoDowned (ActiveEffect)",
+      "flags.core.overlay (ActiveEffect)"
     ],
     "reads": [
+      "flags.pentaryn-dropbin.noLedger (Actor)",
       "flags.item-piles.data",
       "flags.dnd5e.summon",
+      "flags.dnd5e.autoDowned (ActiveEffect)",
       "api:pentaryn-stash.canLoot",
-      "api:pentaryn-stash.item",
       "api:pentaryn-stash.loot"
     ]
   },

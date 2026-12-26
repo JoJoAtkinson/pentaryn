@@ -9,6 +9,10 @@
   },
   {
     "kind": "on",
+    "name": "item-piles-giveItem"
+  },
+  {
+    "kind": "on",
     "name": "preDeleteItem"
   },
   {

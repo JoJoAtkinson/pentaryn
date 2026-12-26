@@ -6,12 +6,20 @@
  * which wants a drawn token and so never happens on the headless GM: moves.mjs does both.
  */
 
-import { sharesAfter } from "./stash-core.mjs";
+import { isStashable, itemOf, sharesAfter } from "./stash-core.mjs";
 import { readFlag } from "./lib/flags.mjs";
 
 const LOOTABLE = ["pile", "container"];
 /** The GM's "Never loot this" (pentaryn-dropbin). Its corpses hide such a thing by a filter; a chest it was put into has none. */
 const neverLoot = item => readFlag(item, "pentaryn-dropbin", "noLoot") === true;
+/**
+ * Item Piles asks an unlinked chest's token, but writes a lock there only where the scene is drawn; the token's
+ * own actor always gets it. TWIN: lockedContainerData in pentaryn-dropbin/itempiles.mjs, which refuses to open it.
+ */
+const lockedOnActor = actor => {
+  const data = readFlag(actor, "item-piles", "data");
+  return !!data?.enabled && data.type === "container" && !!data.locked;
+};
 const COIN_PATH = /^system\.currency\.(\w+)$/;
 
 const api = () => globalThis.game?.itempiles?.API ?? null;
@@ -21,8 +29,9 @@ export const pilesReady = () => typeof api()?.getActorItems === "function";
 
 /**
  * What Item Piles says of an actor (a token's own one, or a world actor); null without Item Piles.
- * @returns {{ isPile, locked, closed, distance, deletes, items: Item[], held: string[], coins }|null}
- *   isPile: an enabled pile or container (a merchant or vault is not); items: what may be taken; held: ids of all it holds
+ * @returns {{ isPile, locked, distance, deletes, items: Item[], held: string[], keeps, coins }|null}
+ *   isPile: an enabled pile or container (a merchant or vault is not); items: what may be taken; held: ids of all it
+ *   holds; keeps: there is a thing among them that may not be taken ("Never loot this", an Item Piles filter)
  */
 export function readPile(actor) {
   const ip = api();
@@ -33,8 +42,10 @@ export function readPile(actor) {
     const denom = COIN_PATH.exec(c.data?.path ?? c.path ?? "")?.[1];
     if (denom) coins[denom] = c.quantity;
   }
-  return { isPile: LOOTABLE.includes(data.type), locked: !!ip.isItemPileLocked(actor), closed: !!ip.isItemPileClosed(actor),
-    distance: data.distance, deletes: data.deleteWhenEmpty, items: [...ip.getActorItems(actor)].filter(i => !neverLoot(i)), held: [...actor.items].map(i => i.id), coins };
+  const items = [...ip.getActorItems(actor)].filter(i => !neverLoot(i)), offered = new Set(items.map(i => i.id));
+  const keeps = [...actor.items].filter(i => !offered.has(i.id)).map(i => itemOf(i)).some(i => isStashable(i) && i.quantity > 0);
+  return { isPile: LOOTABLE.includes(data.type), locked: !!ip.isItemPileLocked(actor) || lockedOnActor(actor),
+    distance: data.distance, deletes: data.deleteWhenEmpty, items, held: [...actor.items].map(i => i.id), keeps, coins };
 }
 
 /** The update of a pile's own share records after `taken` (core/pile.mjs sharesAfter); {} when it keeps none. */

@@ -73,6 +73,10 @@
   },
   {
     "kind": "once",
+    "name": "item-piles-ready"
+  },
+  {
+    "kind": "once",
     "name": "ready"
   },
   {
@@ -186,6 +190,14 @@
   {
     "kind": "on",
     "name": "getHeaderControlsItemSheet5e"
+  },
+  {
+    "kind": "on",
+    "name": "createItem"
+  },
+  {
+    "kind": "on",
+    "name": "item-piles-preDeleteItemPile"
   },
   {
     "kind": "once",

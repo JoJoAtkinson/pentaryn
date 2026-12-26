@@ -10,7 +10,7 @@ import { MODULE } from "../stash-core.mjs";
 import { MANIFEST } from "../api-manifest.mjs";
 import { buildApiFor } from "../api.mjs";
 import { partyCut } from "../party-adapter.mjs";
-import { pileCut } from "../moves.mjs";
+import { pileCut } from "../pile-cut.mjs";
 import { registerQueries } from "../lib/queries.mjs";
 
 const F = await sitDown();

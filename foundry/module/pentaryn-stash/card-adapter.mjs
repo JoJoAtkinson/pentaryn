@@ -25,6 +25,11 @@ export async function readDetail(uuid) {
   return { html };
 }
 
+/** When the item last changed: a new description or an identification is in no row, but it is in this. */
+export function stampOf(uuid) {
+  return fromUuidSync(uuid)?._stats?.modifiedTime ?? null;
+}
+
 /** The coins a character carries in their own purse. */
 export function heldCoins(actorId) {
   return coinsOf(game.actors.get(actorId)?.system?.currency);
