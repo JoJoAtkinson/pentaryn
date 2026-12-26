@@ -7,6 +7,7 @@ import { CASES } from "./case-kit.mjs";
 import "./cases.mjs";
 import "./cases-findings.mjs";
 import "./cases-review.mjs";
+import "./cases-follow.mjs";
 import { CELLAR, HERE, LAYOUT, KEYS, Gm, Player, connectBrowser, docsOn, sleep, waitFor } from "./lib.mjs";
 
 const argv = process.argv.slice(2);
