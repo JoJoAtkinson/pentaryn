@@ -415,6 +415,15 @@
 .pentaryn-stash .pst-coins input {
   width: 100%;
 }
+.pentaryn-stash .pst-shops {
+  max-height: 18rem;
+  overflow-y: auto;
+}
+.pentaryn-stash .pst-shops label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
 
 /* ── our whispered chat lines: whom they went to is longer than what they say ── */
 

@@ -10,7 +10,7 @@
 
 import { DENOMS, MOVE_GROUPS } from "./stash-core.mjs";
 
-const esc = s => foundry.utils.escapeHTML(String(s ?? ""));
+export const esc = s => foundry.utils.escapeHTML(String(s ?? ""));
 
 const dialog = () => foundry.applications.api.DialogV2;
 
@@ -44,7 +44,8 @@ const opened = onOpen => (_event, dialog) => {
   });
 };
 
-const ask = ({ title, content, value, onOpen }) => dialog().prompt({
+/** One question with OK; `value(form)` is the answer. gm-market.mjs asks its own with it. */
+export const ask = ({ title, content, value, onOpen }) => dialog().prompt({
   window: { title },
   classes: ["pentaryn-stash", "pst-ask"],
   content,
