@@ -266,8 +266,9 @@ export class Client {
   /** This page believes that no GM is connected (or sees them again). The server is not touched. */
   noGM(on = true) {
     return this.ev(`
-      if (A) { window.zzGMs = game.users.filter(u => u.isGM && u.active); for (const u of window.zzGMs) u.active = false; }
-      else for (const u of window.zzGMs ?? []) u.active = true;
+      // core sets \`active\` again with every sign of life of that user, so here it is one that cannot be set
+      if (A) { window.zzGMs = game.users.filter(u => u.isGM && u.active); for (const u of window.zzGMs) Object.defineProperty(u, "active", { configurable: true, enumerable: true, get: () => false, set() {} }); }
+      else for (const u of window.zzGMs ?? []) Object.defineProperty(u, "active", { configurable: true, enumerable: true, writable: true, value: true });
       Hooks.callAll("pentaryn-stash.changed", { kinds: ["party"] });
       return true;`, on);
   }

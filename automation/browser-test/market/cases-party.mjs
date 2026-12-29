@@ -141,7 +141,7 @@ add("H1", { must: true, title: "Three chests at the campfire", online: ALL, minu
 
 add("H2", { title: "The stash keeps its dungeon rules", online: ["O", "W"], start: { at: { O: "f1" } }, before: S0 }, async k => {
   const { W, O } = k.p, away = "ZZ Odo is on another map.", row = async (p, name) => (await p.stash()).rows.find(r => r.name === name);
-  await W.openStash();
+  await W.tab("stash");                                // the window remembers the tab of the case before
   for (const name of ["Bronze Statuette", "Silver Ewer"]) { const r = await row(W, name); k.check(r?.take === "off" && `${r.sub} ${r.reason} ${r.tip}`.includes(away), `${name}: grey, and why`, r); }
   await k.shot("another-map", "W");
   await k.everywhere(["W", "O"], S0, "the Market works for both all the same");
