@@ -13,16 +13,17 @@ const NO_GOLD = Object.freeze({ coins: [], newPurse: null });
 
 /**
  * `{ requestId, who, on?, list? }` → `{ ok, who, on }`. list: the one the asker's window shows. Ticked into another party
- * a hero has left the old one. @param {object} request @param {import("./plan-market.mjs").By} by
+ * a hero has left the old one. An untick remembers the list (`was`), and a tick without one goes back there.
+ * @param {object} request @param {import("./plan-market.mjs").By} by
  */
 export async function tickSet({ requestId, who, on = true, list, dryRun }, { sender, now }) {
   const cut = partyCut(), hero = who && memberOf(cut, acting(cut, who, sender));
   if (!hero) return no("NOT_PINNED");
-  const to = on ? list ?? listToJoin(cut, hero) : null, answer = yes({ who: hero.id, on });
+  const to = on ? list ?? hero.tick?.was ?? listToJoin(cut, hero) : null, answer = yes({ who: hero.id, on });
   if (to === undefined) return no("MET_TWO");
   if (to === hero.list || dryRun) return answer;
   const by = cut.members.find(m => m.users.includes(sender.id))?.id ?? null;
-  await writeTick(hero.id, { list: to, by, at: now }, passOn({ cut, hero, id: requestId, now }), requestId);
+  await writeTick(hero.id, { list: to, by, at: now, ...(on ? {} : { was: hero.list }) }, passOn({ cut, hero, id: requestId, now }), requestId);
   return answer;
 }
 

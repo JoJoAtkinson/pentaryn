@@ -50,7 +50,8 @@
     "stash.mjs"
   ],
   "styles": [
-    "styles/stash.css"
+    "styles/stash.css",
+    "styles/market.css"
   ],
   "languages": [
     {

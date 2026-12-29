@@ -147,6 +147,9 @@ test("the last buy: the newest receipt of this party, until it is undone; what a
     const line = receiptLine({ ...X.RECEIPT, names: { ...X.RECEIPT.names, [bram]: "<Bram>" } });
     assert.match(line, /&lt;Bram&gt;<\/strong>: .*Potion of Healing.*100 gold/);
     assert.match(line, /Silver Ewer \(Dell\), Oil Painting \(Sol\)/);
+    const bags = receiptLine({ ...X.RECEIPT, gold: [], sold: [], items: [1, 1, 1].map(quantity => ({ ...X.RECEIPT.items[0], name: "Sack", quantity })) });
+    assert.equal(bags.split("Sack").length, 2, "three bags are three rows, and named once");
+    assert.match(bags, /3/);
   });
   table.world.messages.find(m => m._id === X.LAST.id).flags[MODULE].buy.undone = true;
   table.open().do(() => assert.equal(lastReceipt(LIST), null, "the one before it stays bought"));

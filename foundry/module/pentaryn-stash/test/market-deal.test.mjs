@@ -7,6 +7,7 @@ import * as X from "./fixtures/market.mjs";
 import { apart, census, changed, sit } from "./fixtures/market-table.mjs";
 import { play, sitDown } from "./fixtures/table.mjs";
 import { MODULE, hashId } from "../stash-core.mjs";
+import { lotOf } from "../shop-adapter.mjs";
 
 const F = await sitDown();
 const { bram, dell, mira, sol, uBram, gm } = IDS;
@@ -178,15 +179,74 @@ test("the GM's page goes right after sending: all of it is there, and the next t
   assert.deepEqual(census(s.table), changed(start, BOUGHT));
 });
 
-test("part of a D&D Beyond stack is sold, nobody has a purse, a shop is at half price, a bought bag was filled", async () => {
+/** Nobody has a coin or a purse, a shop is at half price, and Sol carries a D&D Beyond stack of 20 topazes. */
+function topazWorld() {
   const w = apart({ coins: {} });
   for (const a of w.actors) a.items = a.items.filter(i => !i.flags[MODULE]?.purse && !["Silver Ewer", "Oil Painting"].includes(i.name));
   w.actors.find(a => a._id === X.SMITH).flags["item-piles"].data.buyPriceModifier = 0.5;
   const seller = w.actors.find(a => a._id === sol), stack = rawItem("Topaz", { subtype: "gem", quantity: 20, price: { value: 300, denomination: "gp" }, ddb: { id: 7003 }, flag: shared(X.ALL) });
   seller.items.push(stack);
-  const s = sit(w), start = census(s.table);
+  return w;
+}
+/** The topazes go to To sell, the finite shop's only bag into This buy. */
+async function topazBuy(s) {
   await s.ask("sell.set", uBram, { item: X.uuidOf("sol", "Topaz"), before: X.uuidOf("mira", "Ruby") });
   await s.ask("wish.set", uBram, { wish: X.ROW.bag, list: "buy" });
+}
+
+const BAG = "Bag of Holding", COURIER = "Courier Bag";
+const actorIn = (w, id) => w.actors.find(a => a._id === id);
+/** A wish in This buy, written straight onto the hero. */
+const wishFor = (w, hero, key, shop, name, quantity, rank, list = "buy") => {
+  actorIn(w, hero).flags[MODULE].wishes[key.padEnd(16, "0")] = { kind: "item", list, rank, shop: `Actor.${shop}`, name, type: "container", img: "icons/svg/item-bag.svg", quantity, last: { by: hero, what: "added", at: 0 } };
+};
+/** An endless shop row of bags, and Bram wishes for three. */
+function courier(w) {
+  actorIn(w, X.SMITH).items.push(rawItem(COURIER, { type: "container", price: { value: 5, denomination: "gp" }, flags: { "item-piles": { item: { infiniteQuantity: "yes" } } } }));
+  wishFor(w, bram, "wishcourier", X.SMITH, COURIER, 3, 10);
+  return w;
+}
+
+test("containers: three of an endless one are three rows of 1; the only one of a finite shop is sold out until Undo", async () => {
+  const w = courier(apart());
+  wishFor(w, mira, "wishsecondbag", X.CURIO, BAG, 1, 20, "wish");
+  const s = sit(w), start = census(s.table), had = () => s.tab.do(() => lotOf(`Actor.${X.CURIO}`, BAG, "container").state);
+  for (const ref of [X.ROW.bag, `${mira}.${"wishsecondbag".padEnd(16, "0")}`]) await s.ask("wish.set", uBram, { wish: ref, list: "buy" });
+  const buy = await s.ask("buy", uBram, buying(s));
+  const rows = id => s.table.actor(id).items.filter(i => i.name === COURIER || i.name === BAG).map(i => i.system.quantity);
+  assert.deepEqual([buy.ok, rows(bram), rows(dell), rows(mira)], [true, [1, 1, 1], [1], []]);
+  const bought = census(s.table);
+  assert.deepEqual([bought[bram].things[COURIER], bought[dell].things[BAG], bought[X.CURIO].things[BAG], bought.fund], [3, 1, undefined, 49500], "460 gp, 1,500 sold, 1,050 + 400 + 3 × 5 spent");
+  assert.deepEqual([had(), s.market().buy.map(r => r.state), (await s.ask("buy", uBram, buying(s, { requestId: "request0again000" }))).ok, census(s.table)], ["out", ["out"], false, bought]);
+
+  assert.equal((await s.ask("undo", uBram, { receipt: buy.receipt })).ok, true);
+  assert.deepEqual([census(s.table), had()], [start, "ok"]);
+  assert.equal((await s.ask("buy", uBram, buying(s, { requestId: "request0third000" }))).ok, true);
+  assert.deepEqual(census(s.table), bought);
+});
+
+test("containers and part of a D&D Beyond stack: closed after any single write of a buy or its Undo, exactly", async () => {
+  const w = courier(topazWorld()), buy = s => s.ask("buy", uBram, buying(s)), undo = s => s.ask("undo", uBram, { receipt: RECEIPT });
+  const whole = sit(w), start = census(whole.table);
+  await topazBuy(whole);
+  await buy(whole);
+  const bought = census(whole.table);
+  assert.deepEqual([bought[bram].things[COURIER], bought[dell].things[BAG], bought[sol].things.Topaz < 20], [3, 1, true]);
+  for (let more = true, k = 1; more; k++) {
+    const { s, sent } = await closedAt(k, w, buy, topazBuy);
+    assert.deepEqual(census(s.table), bought, `a buy, after write ${k}`);
+    more = sent === k;
+  }
+  for (let more = true, k = 1; more; k++) {
+    const { s, sent } = await closedAt(k, w, undo, async s => { await topazBuy(s); await buy(s); });
+    assert.deepEqual(census(s.table), start, `an Undo, after write ${k}`);
+    more = sent === k;
+  }
+});
+
+test("part of a D&D Beyond stack is sold, nobody has a purse, a shop is at half price, a bought bag was filled", async () => {
+  const s = sit(topazWorld()), start = census(s.table);
+  await topazBuy(s);
   const buy = await s.ask("buy", uBram, buying(s));
   assert.deepEqual([buy.ok, s.table.item(sol, "Topaz").system.quantity, s.table.item(sol, "Topaz").flags.ddbimporter.ignoreItemImport, census(s.table).fund], [true, 15, true, 25000]);
   assert.deepEqual([s.table.item(sol, "Shortbow +1").system.price, s.table.item(mira, "Cloak of Protection").system.price], [{ value: 200, denomination: "gp" }, { value: 400, denomination: "gp" }], "what was paid, when that is less");

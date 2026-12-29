@@ -9,7 +9,7 @@ The stash is a view, not a container: a shared item stays on whoever carries it,
 - **Reach** is connected line of sight between pinned tokens: whoever you see, whoever they see, and so on. Walls and closed doors break it; distance, darkness and which map you are looking at do not. Out of reach is grey, readable and not claimable, with the reason. A one-way wall connects two people when either sees the other.
 - **You know about an item** only if you were in reach when it was shared or looted, or somebody told you since. What you do not know is not in your window, and a refused request does not hint at it.
 - **The party** is who has a tick on the Party tab (`core/party.mjs`): one list per party, a hero on one or on none. Everything asks it: window, reach, loot, market, buy, Undo. Who is not ticked sees only the Party tab, and nobody sees them. The ticks are filled once, from dnd5e's primary party.
-- **Met** is once in reach of each other (a chain counts), or both knowing one shared item. It only decides whom the Party tab lists.
+- **Met** is once in reach of each other (a chain counts), or both knowing one shared item. It only decides whom the Party tab lists, beside who is in the party or was unticked from it.
 - **The party market:** wishes for a shop's goods or for gold, *To sell*, and one buy that pays from the Party Purses first and from *To sell* next. Nothing in it asks for sight, distance, map, having met or being online. Undo takes back the newest buy, whole or not at all.
 - **Share the load** puts coins into the looter's Party Purse, gives heavy things to whoever has the most room, and lets light things lean toward whoever already carries their kind. A stack counts by its total weight; potions and scrolls count and go one by one. Nobody goes over their limit; what fits nobody stays and is named.
 - **New** shows for nine real days after the party got a thing, by the clock.
@@ -75,7 +75,7 @@ Every write returns `{ ok: true, … }` or `{ ok: false, code, reason, data }` a
 | Item `flags.pentaryn-stash.tag` | on what a buy or an Undo made: how settling finds it |
 | Item and Actor `flags.pentaryn-stash.stamp` | the request id of the last move that wrote this quantity or these coins; on a pile's actor also that its share records are written |
 | Actor `flags.pentaryn-stash.markers` | D&D Beyond items that left this character, by D&D Beyond id: how many are `away`, `part` when some of the row stayed, and `item`: what stayed, else the one that left or came back. One marker per D&D Beyond row, however many stacks it is split into. Dropped when all of it is back |
-| Actor `flags.pentaryn-stash.party` | `{ list, by, at }`, the tick of the Party tab; `list: null`: on none |
+| Actor `flags.pentaryn-stash.party` | `{ list, by, at, was }`, the tick of the Party tab; `list: null`: on none, and `was` is the list they were unticked from: ticked again without a list, they are back on it |
 | Actor `flags.pentaryn-stash.wishes` | `{ "<wish id>": Wish }`, on the hero who wishes |
 | Actor `flags.pentaryn-stash.coinsHere` | `true` on a D&D Beyond hero whose own coins the stash has written; pentaryn-importer then keeps a sync off them |
 | Actor `flags.pentaryn-stash.met` | `{ "<root actor id>": true }`, who this character has met; on both of the two. Never taken off |
@@ -85,7 +85,7 @@ Every write returns `{ ok: true, … }` or `{ ok: false, code, reason, data }` a
 | Pile actor `flags.item-piles.sharing` | Item Piles' own share records, in its shape, when the pile shares items or coins |
 | ChatMessage | the whispered lines; the id comes from the request, so none is posted twice |
 | ChatMessage `flags.pentaryn-stash.buy`, `.undo` | the receipt of a buy and the note of an Undo (`core/market-types.mjs`); `open` in it: the whole Deal, while not all of it is there; `undone` on a receipt taken back |
-| Item Piles shops | a row's stock and `stamp`; from *Shop prices…* the shop's `buyPriceModifier` |
+| Item Piles shops | a row's stock and `stamp`; a sold-out container gets `flags.item-piles.item.notForSale` instead, since dnd5e keeps its quantity at 1 (Undo takes it off); from *Shop prices…* the shop's `buyPriceModifier` |
 
 Things inside a shared bag carry no flag of their own; the bag's counts for them. Put into one on a D&D Beyond character's sheet, they are frozen half a second later. Every create, update and delete of a move, the emptied pile's token included, carries the operation option `pentarynStash: "<request id>"`.
 
@@ -216,7 +216,8 @@ A request that comes in more than 100 ms after it was sent waits 100 ms before i
 | `core/panel.mjs` | what the window draws from a view |
 | `window.mjs`, `sheet.mjs` | features: open, toolbar, refresh; sheet button, row icon, item menu |
 | `stash-app.mjs`, `card-app.mjs`, `ask-dialog.mjs` | the window; the description card; the four questions |
-| `templates/`, `styles/stash.css` | the window's parts and the card; theme-neutral styles |
+| `stash-market-ui.mjs`, `stash-rows-ui.mjs` | parts of the window: what To sell, Market and Party do; the row menu and dragging |
+| `templates/`, `styles/` | the window's parts and the card; theme-neutral styles |
 | `card-adapter.mjs` | the card's description |
 | `lib/`, `test/` | vendored kit; suites, goldens, fixtures |
 

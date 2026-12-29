@@ -212,7 +212,7 @@ export const MARKET_EMPTY = {
 
 export const BUY_REQUEST = "requestbuy000001";
 const RECEIPT_ID = hashId("buy", BUY_REQUEST);
-const boughtId = w => hashId("bought", BUY_REQUEST, ROW[w]);
+const boughtId = w => hashId("bought", BUY_REQUEST, ROW[w], 0);
 const rawOfHero = (key, name) => HEROES[key].items.find(i => i.name === name);
 const names = Object.fromEntries(ALL.map(id => [id, NAME[id]]));
 const bought = w => `${actorUuid(stored(w).key)}.Item.${boughtId(w)}`;

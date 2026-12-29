@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { DAY, IDS, LIST, NOW, cut as thing, member, shared, token } from "./fixtures/party.mjs";
 import * as X from "./fixtures/market.mjs";
 import { buildMarket, cpOf, gearCp, itemOf, mint, pieceCp, planPay, rankFor, seededRandom } from "../stash-core.mjs";
+import { priceFor } from "../core/worth.mjs";
 
 const { bram, dell, mira, sol } = IDS;
 const GP = 100;
@@ -45,6 +46,14 @@ test("what one piece is worth: bundles divided, single prices left alone, nothin
   assert.deepEqual([cp("Caltrops", { ...bits, weight: 0.1, ...gp(1) }), cp("Caltrops", { ...bits, weight: 2, ...gp(1) })], [5, 100]);
   assert.deepEqual([cp("Ball Bearings", { ...bits, weight: 0.002, ...gp(1) }), cp("Ball Bearings (bag of 1,000)", { ...bits, weight: 2, ...gp(1) }), cp("Ball Bearings", { ...bits, weight: 0.002, ...gp(25) })], [0, 100, 2]);
   assert.deepEqual([cp("Rope", gp(1)), cp("Rope", {}), cp("Ring", { ...gp(2000), identified: false })], [100, 0, 0]);
+});
+
+test("the price to write on a thing so that one piece is worth cp: bundles and single things, below and above 1 gp", () => {
+  const things = [["Arrows", { type: "consumable", subtype: "ammo" }], ["Caltrops", { type: "consumable", subtype: "trinket" }], ["Ball Bearings", { type: "consumable", subtype: "trinket" }], ["Rope", {}]];
+  for (const [name, opts] of things) for (const cp of [1, 5, 99, 100, 101, 2000]) {
+    const item = thing(name, opts);
+    assert.equal(pieceCp({ ...item, price: priceFor(item, cp) }), cp, `${name} at ${cp}`);
+  }
 });
 
 test("Gear value of magic without a price: by rarity, consumables half, scrolls whole, ten arrows as a potion", () => {

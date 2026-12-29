@@ -5,11 +5,13 @@ import assert from "node:assert/strict";
 import { IDS, LIST, member } from "./fixtures/party.mjs";
 import * as X from "./fixtures/market.mjs";
 import { apart, census, sit } from "./fixtures/market-table.mjs";
+import { marketNow } from "../market-cut.mjs";
+import { partyCut } from "../party-adapter.mjs";
 import { Table, play, sitDown } from "./fixtures/table.mjs";
-import { MODULE, gmList, listOf, listToJoin, peopleFor } from "../stash-core.mjs";
+import { MODULE, buildView, gmList, listOf, listToJoin, peopleFor } from "../stash-core.mjs";
 
 await sitDown();
-const { bram, dell, mira, sol, uBram, uDell, uMira, uSol } = IDS;
+const { gm, bram, dell, mira, sol, uBram, uDell, uMira, uSol } = IDS;
 const ONE = "partyone00000000", TWO = "partytwo00000000";
 
 /** Bram and Dell in one party, Mira in the other, Sol in none. */
@@ -41,6 +43,8 @@ test("who sees whom on the Party tab, whose party a GM looks at, and where a tic
   assert.equal(listToJoin(cut, cut.members[3]), ONE, "Bram has met Sol: on either side counts");
   const alone = member("sol", { list: null });
   assert.equal(listToJoin({ members: [alone, member("bram", { list: null, met: [sol] })] }, alone), sol, "nobody met is in a party: a new one");
+  const emptied = { members: [member("bram", { list: null, tick: { by: bram, at: 5, was: ONE } }), member("mira", { list: TWO, online: true })] };
+  assert.equal(gmList(emptied, null, ONE), ONE, "its last hero is unticked: still the party the window shows");
 });
 
 test("a tick: anybody sets it for anybody; the party gold stays with the party, once; back in, all is as it was", async () => {
@@ -65,6 +69,45 @@ test("a tick: anybody sets it for anybody; the party gold stays with the party, 
   assert.deepEqual([purses(bram), purses(dell)], [[0], [400]], "into the purse that is there");
   await s.ask("party.set", uBram, { who: dell, on: false });
   assert.deepEqual([purses(dell), census(s.table), s.table.shown], [[400], start, ["The _id already exists"]], "the last one out: it stays; the purse was refused to the second tab once");
+});
+
+test("ticked again with no list said, a hero is back in the party he left, though nobody has met anybody", async () => {
+  const s = sit(), start = census(s.table), tick = (sender, who, on) => s.ask("party.set", sender, { who, on });
+  const lists = () => [bram, dell, mira, sol].map(id => s.table.actor(id).flags[MODULE].party.list);
+  await tick(uBram, bram, false);
+  assert.equal((await tick(uBram, bram, true)).ok, true);
+  assert.deepEqual([lists()[0], names(s.market()), census(s.table)], [LIST, ["Bram", "Dell", "Mira", "Sol"], start]);
+  const all = [[uBram, bram], [uDell, dell], [uMira, mira], [uSol, sol]];
+  for (const [user, who] of all) await tick(user, who, false);
+  await tick(uBram, bram, false);
+  assert.deepEqual(lists(), [null, null, null, null]);
+  for (const [user, who] of all) await tick(user, who, true);
+  assert.deepEqual([lists(), names(s.market()), census(s.table)], [[LIST, LIST, LIST, LIST], ["Bram", "Dell", "Mira", "Sol"], start]);
+});
+
+test("who was unticked from a party stays on its Party tab, met or not; another party does not see them", async () => {
+  const s = sit();
+  await s.ask("party.set", uMira, { who: mira, on: false });
+  await s.ask("party.set", uMira, { who: mira, list: TWO });
+  await s.ask("party.set", uBram, { who: bram, on: false });
+  const cut = s.tab.do(() => partyCut()), row = (viewer, list) => peopleFor(cut, viewer, list).find(p => p.name === "Bram");
+  assert.equal(row(dell, LIST)?.on, false);
+  assert.equal(row(mira, TWO), undefined);
+  assert.deepEqual(peopleFor(cut, bram, listOf(cut, bram)).map(p => p.name), ["Bram"], "not ticked: only oneself");
+});
+
+test("a GM's party with its last hero unticked: it can still be shown, and ticked again it is there, not in the other one", async () => {
+  const s = sit(split()), other = s.market(mira).coins;
+  await s.ask("party.set", gm, { who: dell, on: false, list: ONE });
+  await s.ask("party.set", gm, { who: bram, on: false, list: ONE });
+  s.tab.do(() => {
+    const cut = partyCut();
+    assert.equal(gmList(cut, null, ONE), ONE);
+    marketNow(cut, null, { list: ONE });
+    buildView(cut, { viewer: null, list: ONE, sender: { id: gm, isGM: true }, now: 1, newDays: 9 });
+  });
+  await s.ask("party.set", gm, { who: bram, list: ONE });
+  assert.deepEqual([s.table.actor(bram).flags[MODULE].party.list, s.market(mira).coins], [ONE, other]);
 });
 
 test("a hero ticks himself: into the party he has met; two of them, and somebody in one has to do it", async () => {

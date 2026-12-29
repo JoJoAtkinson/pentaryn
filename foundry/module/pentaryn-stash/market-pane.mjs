@@ -96,7 +96,7 @@ export function marketPane(m, { now, gm, noGM, busy }) {
 /** What the Party tab draws: a tick for everybody in `view.people`; `ui` as in marketPane. */
 export function partyPane(view, { now, noGM, busy }) {
   const last = p => (p.at ? _loc("PENTARYN_STASH.Party.Last", { by: p.by ?? _loc("PENTARYN_STASH.Market.GM"), when: whenText(p.at, now) }) : "");
-  return { how: _loc("PENTARYN_STASH.Party.How"), rows: view.people.map(p => ({ id: p.id, name: p.name, img: p.img, on: p.on, off: noGM || busy.has(p.id),
+  return { how: noGM ? refusalText("NO_GM") : _loc("PENTARYN_STASH.Party.How"), rows: view.people.map(p => ({ id: p.id, name: p.name, img: p.img, on: p.on, off: noGM || busy.has(p.id),
     label: _loc("PENTARYN_STASH.Party.Tick", { name: p.name }), sub: [p.other ? _loc("PENTARYN_STASH.Party.Other") : "", last(p)].filter(Boolean).join(" · ") })) };
 }
 

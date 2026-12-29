@@ -25,7 +25,7 @@
         "BAD_ARGS"
       ],
       "since": "0.1.0",
-      "doc": "Everything the window shows, in its fixed order: group, then name; reach never moves a row. code/message: PINNING_OFF, NOT_PINNED or NOT_TICKED (rows empty), else null. viewer: root actor id, null for a GM without a character; self: why the viewer itself has no reach (a REACH code) or null. Row = { uuid, id, name, img, code (two characters of an unidentified find), group, guessed (Move to… would help), quantity, weight (lb, whole stack with contents), carrier: { id, name, img }, mine, inReach, reach, reachText, inUse, claim: { ok, code, reason?, over? } (over: lb past the limit if taken whole), isNew, since, knownTo: ids, unknownTo: ids in reach who do not know it (the crossed-out eye), purse: { coins, ok (the viewer may put in and take out) } | null, container, contents: [{ uuid, id, name, img, code, group, quantity, weight, parent, inUse, isNew, claim: as the row's }] }. carriers: everybody in the party. list: the party it is about, null: none. people: the Party tab: whom the viewer has met and everybody in the party (not ticked oneself: only oneself; a GM without a character: everybody pinned); on: ticked; other: in another party; by, at: the name of who changed the tick last (null: a GM) and when. Load = { carried, limit, pct, state: ok|warn|over|none, over } in pounds; the top-level load is the party's, people in reach only. bar: how many of these somebody in reach does not know, and who."
+      "doc": "Everything the window shows, in its fixed order: group, then name; reach never moves a row. code/message: PINNING_OFF, NOT_PINNED or NOT_TICKED (rows empty), else null. viewer: root actor id, null for a GM without a character; self: why the viewer itself has no reach (a REACH code) or null. Row = { uuid, id, name, img, code (two characters of an unidentified find), group, guessed (Move to… would help), quantity, weight (lb, whole stack with contents), carrier: { id, name, img }, mine, inReach, reach, reachText, inUse, claim: { ok, code, reason?, over? } (over: lb past the limit if taken whole), isNew, since, knownTo: ids, unknownTo: ids in reach who do not know it (the crossed-out eye), purse: { coins, ok (the viewer may put in and take out) } | null, container, contents: [{ uuid, id, name, img, code, group, quantity, weight, parent, inUse, isNew, claim: as the row's }] }. carriers: everybody in the party. list: the party it is about, null: none. people: the Party tab: whom the viewer has met, everybody in the party and who was unticked from it (not ticked oneself: only oneself; a GM without a character: everybody pinned); on: ticked; other: in another party; by, at: the name of who changed the tick last (null: a GM) and when. Load = { carried, limit, pct, state: ok|warn|over|none, over } in pounds; the top-level load is the party's, people in reach only. bar: how many of these somebody in reach does not know, and who."
     },
     {
       "path": "reach",
@@ -571,7 +571,7 @@
       "params": [
         {
           "name": "opts",
-          "type": "{ who: Actor|uuid|id|exact name, on?: boolean (default: true), list?: string (whose party: View.list; left out: that of the people who has met), requestId?: string, at?: number, dryRun?: boolean }"
+          "type": "{ who: Actor|uuid|id|exact name, on?: boolean (default: true), list?: string (whose party: View.list; left out: the one they were unticked from, else that of the people they have met), requestId?: string, at?: number, dryRun?: boolean }"
         }
       ],
       "returns": "Promise<{ ok: true, who: id, on: boolean } | { ok: false, code, reason, data }>",
@@ -853,7 +853,8 @@
       "flags.pentaryn-stash.buy",
       "flags.pentaryn-stash.undo",
       "flags.ddbimporter.ignoreItemImport",
-      "flags.item-piles.sharing"
+      "flags.item-piles.sharing",
+      "flags.item-piles.item.notForSale"
     ],
     "reads": [
       "flags.ddbimporter.id",

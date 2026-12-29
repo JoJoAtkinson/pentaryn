@@ -2,7 +2,7 @@
 // the start again, also after somebody took over a purse or a stack, changed coins, or the shop was restocked.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildMarket, copyData, hashId, itemOf, planBuy, planUndo, purseData, seededRandom } from "../stash-core.mjs";
+import { buildMarket, copyData, hashId, itemOf, pieceCp, planBuy, planUndo, purseData, seededRandom } from "../stash-core.mjs";
 import { IDS, LIST, NOW, member, rawItem } from "./fixtures/party.mjs";
 import * as X from "./fixtures/market.mjs";
 
@@ -161,6 +161,11 @@ test("the example: planBuy and planUndo answer the contract's Deals", () => {
 test("what a bought piece is worth: as listed, or what was paid when that was less, rounded down", () => {
   const price = lot => buyOf({ lots: { ...X.LOTS, [X.ROW.potion]: { ...X.LOTS[X.ROW.potion], ...lot } } }).items[2].cp;
   assert.deepEqual([{}, { cp: 6000 }, { cp: 4000 }, { cp: 100, lot: 20, pieceCp: 5 }, { cp: 100, lot: 30, pieceCp: 5 }, { cp: 100, lot: 30, pieceCp: 3 }].map(price), [null, null, 4000, null, 3, null]);
+  // ammunition is priced by the bundle of 20: listed at 500 gp, a lot of 20 sold for 400 gp
+  const arrows = rawItem("Arrows", { type: "consumable", subtype: "ammo", price: { value: 500, denomination: "gp" } });
+  const lots = { ...X.LOTS, [X.ROW.potion]: { ...X.LOTS[X.ROW.potion], item: X.uuidOf(X.SMITH, "Arrows"), cp: 40000, lot: 20, pieceCp: pieceCp(itemOf(arrows)) } };
+  const { cp } = buyOf({ lots, rawOf: u => (u === X.uuidOf(X.SMITH, "Arrows") ? arrows : raws.get(u)) }).items[2];
+  assert.deepEqual([lots[X.ROW.potion].pieceCp, cp, pieceCp(itemOf({ ...arrows, system: { ...arrows.system, price: { value: cp / 100, denomination: "gp" } } }))], [2500, 40000, 2000]);
 });
 
 test("part of a D&D Beyond stack sold: the rest of the row is frozen, and a marker counts what left", () => {

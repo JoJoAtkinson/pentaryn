@@ -385,7 +385,7 @@ test("the party purse: put in and take out ask for coins and send them; a player
 test("the menu: Move to… and, for the carrier only, Make private", async () => {
   const api = fakeApi();
   const { app } = await show(api);
-  assert.equal(app.menu.selector, ".pst-row");
+  assert.equal(app.menu.selector, ".pst-row, .pst-inner");
   const [move, priv] = app.menu.entries;
   assert.deepEqual([move.visible(rowEl(app, "Rope")), priv.visible(rowEl(app, "Rope")), priv.visible(rowEl(app, "Party Purse"))], [true, true, false]);
   assert.equal(move.visible(rowEl(app, "Cold Iron Band")), false, "an unidentified thing stays in Unidentified");
@@ -472,6 +472,16 @@ test("Party: a tick for everybody one knows, who changed it, and what a press as
     await tab(name);
     assert.equal(app.$(".pst-message").text, "Tick yourself on the Party tab first.", name);
   }
+});
+
+test("Party with no GM: the line above the greyed ticks says why", async () => {
+  game.users.get(IDS.gm).active = false;
+  const { app } = await show();
+  await app.click(tabOf(app, "party"));
+  await settle(5);
+  game.users.get(IDS.gm).active = true;
+  assert.equal(app.$(".pst-how").text, "No GM connected.");
+  assert.ok(app.$$(".pst-tick").length && app.$$(".pst-tick").every(t => t.hasAttribute("disabled")));
 });
 
 test("a row in the GM's hand: nothing is redrawn until it is let go; then the window catches up", async () => {

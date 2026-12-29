@@ -102,7 +102,7 @@ export function actorCut(actor) {
     load: { carried: Number(value) || 0, limit: Number.isFinite(max) ? max : null },
     coins: coinsOf(actor.system.currency), items: itemCuts(actor),
     markers: markerList(readFlag(actor, MODULE, "markers")), met: metOf(actor),
-    list: tick?.list ?? null, tick: tick ? { by: tick.by ?? null, at: tick.at ?? null } : null, wishes: { ...readFlag(actor, MODULE, "wishes") },
+    list: tick?.list ?? null, tick: tick ? { by: tick.by ?? null, at: tick.at ?? null, was: tick.was ?? null } : null, wishes: { ...readFlag(actor, MODULE, "wishes") },
   };
 }
 

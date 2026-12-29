@@ -5,8 +5,8 @@
  * Read in Item Piles 3.3.4: `API.isItemPileMerchant(actor)`; `API.getPricesForItem(item)` without a buyer answers a list
  * of price groups, `[0]` the coin price while `primary` (`totalCost` in gp, `free: true` for one without a price; a
  * group with a `secondary` price wants something else than coins); pieces in one price at `API.QUANTITY_FOR_PRICE_ATTRIBUTE`
- * (`flags.item-piles.system.quantityForPrice`); `flags.item-piles.item` `isService` and `infiniteQuantity`
- * ("default" asks the shop's own `flags.item-piles.data.infiniteQuantity`).
+ * (`flags.item-piles.system.quantityForPrice`); `flags.item-piles.item` `hidden` (players do not see the row),
+ * `notForSale`, `isService` and `infiniteQuantity` ("default" asks the shop's own `flags.item-piles.data.infiniteQuantity`).
  */
 
 import { coinCount, itemOf, pieceCp } from "./stash-core.mjs";
@@ -35,7 +35,7 @@ function rowLot(shop, item) {
   const endless = { yes: true, no: false }[sold.infiniteQuantity] ?? api().getActorFlagData(shop).infiniteQuantity === true;
   const lot = Math.max(1, Math.floor(Number(foundry.utils.getProperty(item, api().QUANTITY_FOR_PRICE_ATTRIBUTE)) || 1));
   const stock = Math.floor(cut.quantity / lot);
-  if (sold.notForSale || (!endless && stock < 1)) return row;       // Item Piles may tick that by itself when a row is sold out
+  if (sold.hidden || sold.notForSale || (!endless && stock < 1)) return row;       // not for sale: also how a sold-out bag is marked
   return { state: "ok", item: item.uuid, img: item.img, cp, lot, stock: endless ? null : stock, have: endless ? null : cut.quantity, pieceCp: pieceCp(cut) };
 }
 

@@ -21,6 +21,9 @@ export function pieceCp(item) {
   return item.price >= GP ? Math.floor(item.price / bundleOf(item)) : item.price;
 }
 
+/** The price to write on an item so that `pieceCp` reads `cp`: its inverse. */
+export const priceFor = (item, cp) => (cp < GP ? cp : cp * bundleOf(item));
+
 /** DMG 2024, "Magic Item Rarities and Values", in gold. An artifact is priceless there: here it counts as the most there is. */
 const BY_RARITY = Object.freeze({ common: 100, uncommon: 400, rare: 4000, veryRare: 40000, legendary: 200000, artifact: 200000 });
 
