@@ -231,14 +231,14 @@ export function leftOf(deal, world) {
  * The party gold somebody holds who is not in the party any more: it is everybody's, and goes to the fullest other purse,
  * or into a new one on the first of them by name. With nobody left it stays.
  * @param {{ cut: import("./claim.mjs").PartyCut, hero: import("./claim.mjs").MemberCut, id: string, now: number }} p  id: the request's
- * @returns {{ coins: { uuid: string, set: Record<string, number> }[], newPurse: import("./market-types.mjs").Deal["newPurse"] }}
+ * @returns {{ coins: { uuid: string, set: Record<string, number>, add: number }[], newPurse: import("./market-types.mjs").Deal["newPurse"] }}
  */
 export function passOn({ cut, hero, id, now }) {
   const others = party(cut, hero.list).filter(m => m !== hero), own = pursesOf([hero]).filter(p => cpOf(p.coins) > 0), theirs = pursesOf(others);
   const sum = own.reduce((n, p) => n + cpOf(p.coins), 0);
   if (!sum || !others.length) return { coins: [], newPurse: null };
-  const empty = own.map(({ uuid }) => ({ uuid, set: mint(0) }));
+  const empty = own.map(({ uuid, coins }) => ({ uuid, set: mint(0), add: -cpOf(coins) }));
   if (!theirs.length) return { coins: empty, newPurse: newPurse(others.toSorted((a, b) => (a.name < b.name ? -1 : 1))[0], sum, id, others.map(m => m.id), now) };
   const { uuid, coins } = fullest(theirs);
-  return { coins: [...empty, { uuid, set: mint(cpOf(coins) + sum) }], newPurse: null };
+  return { coins: [...empty, { uuid, set: mint(cpOf(coins) + sum), add: sum }], newPurse: null };
 }

@@ -35,7 +35,7 @@ The party buys together. Everybody wishes, everybody may sort, and **one press b
 - **Shop prices…** beside it sets one % for the ticked shops on the map you are looking at (Item Piles' own price level). Untick a shop you priced by hand. The box is empty when the shops differ.
 - **A sold-out bag stays in the shop, marked *not for sale*:** dnd5e cannot count a container down to 0. Undo takes the mark off; to restock by hand, take it off in Item Piles' item settings.
 - **Trade-in cut:** Configure Settings → Pentaryn Stash. 0 is the full listed price. It takes its % off the sum of what is sold, never off a price on an item.
-- **Helpers in the party** (same place): names with commas between them. A helper carries, wishes and sells like anybody, but has no bar and is never *Next big item*.
+- **Helpers in the party** (same place): names or first names, with commas between them. A helper carries, wishes and sells like anybody, but has no bar and is never *Next big item*.
 - **Your own shop window is unchanged.** Buy and Sell are still there for you: that is how you do a private deal. A service, a thing with no price, one that wants something else than coins: the player reads "Ask the GM for this one." or "No price yet."
 - **A GM must be connected** for anything to be written; the headless GM is enough.
 - **Take out of a Party Purse is yours alone.** Players get gold out by wishing for it. In your own window without a hero, *Put in* and *Take out* are grey: open the stash from a hero's sheet, or change the coins on the sheet.

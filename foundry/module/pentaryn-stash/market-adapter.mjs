@@ -25,12 +25,18 @@ export function lastReceipt(list) {
   return last?.flag.undone ? null : last;
 }
 
-/** Every buy and Undo whose receipt is still open, as the Deals they are (core/market-types.mjs). */
+const NOTHING = Object.freeze({ wishes: [], stock: [], sold: [], mark: [], freeze: [], back: [], items: [] });
+
+/** Every buy and Undo whose receipt is still open, and every tick whose gold is still on its way, as the Deals they are (core/market-types.mjs). */
 export function openDeals() {
-  return [...game.messages].flatMap(message => ["buy", "undo"].flatMap(kind => {
+  const ticks = [...game.actors].flatMap(({ id: actor, flags }) => {
+    const { by = null, open } = flags?.[MODULE]?.party ?? {};
+    return open ? [{ ...NOTHING, kind: "tick", receipt: { id: open.id, flag: { by, party: [actor] } }, actor, coins: open.coins, newPurse: open.newPurse }] : [];
+  });
+  return [...ticks, ...[...game.messages].flatMap(message => ["buy", "undo"].flatMap(kind => {
     const { open, ...flag } = readFlag(message, MODULE, kind) ?? {};
     return open ? [{ kind, receipt: { id: message.id, flag }, ...open }] : [];
-  }));
+  }))];
 }
 
 /** One key of our flags, whole; `value` null removes it. No sheet is drawn again for it. */

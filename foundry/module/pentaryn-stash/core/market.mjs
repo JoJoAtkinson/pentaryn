@@ -116,6 +116,9 @@ function gearOf(heroes, things, buy, lots) {
   return { gear: bars(heroes, now), afterNext: buy.length ? bars(heroes, then)[0]?.id ?? null : null };
 }
 
+/** "Tobbin" in the setting is Tobbin Quick-Step too. */
+const isHelper = (name, helpers) => helpers.some(h => `${name.toLowerCase()} `.startsWith(`${h} `));
+
 /* ── all of it ─────────────────────────────────────────────────────────── */
 
 /** The same for everybody who sees the same buy; who looks is not in it. */
@@ -137,7 +140,7 @@ function raiseOf(members, things, power) {
  * @param {string|null} p.list  whose market: the list of the Party tab (core/party.mjs)
  * @param {Record<string, import("./market-types.mjs").Lot>} p.lots  by WishRow id, for every item wish of the cut
  * @param {number} p.tradeInCut   percent
- * @param {string[]} p.helpers    names, in small letters: no bar, never next
+ * @param {string[]} p.helpers    names or first names, in small letters: no bar, never next
  * @param {boolean} p.gm          tell `raise`
  * @returns {import("./market-types.mjs").Market}
  */
@@ -152,7 +155,7 @@ export function buildMarket({ cut, viewer, list, lots, tradeInCut, helpers, gm }
     viewer, list, party: members.map(({ id, name, img }) => ({ id, name, img })),
     power, coins, sellSum, cut: tradeInCut, left: power - pay.cost, own: me ? cpOf(me.coins) : null,
     buy, wishes, sell, share: shareOf(buy, pay.cost),
-    ...gearOf(members.filter(m => !helpers.includes(m.name.toLowerCase())), things, buy, lots),
+    ...gearOf(members.filter(m => !isHelper(m.name, helpers)), things, buy, lots),
     pay, digest: digestOf(buy, pay), raise: gm ? raiseOf(members, things, power) : null, last: null,
   };
 }

@@ -71,6 +71,21 @@ test("a tick: anybody sets it for anybody; the party gold stays with the party, 
   assert.deepEqual([purses(dell), census(s.table), s.table.shown], [[400], start, ["The _id already exists"]], "the last one out: it stays; the purse was refused to the second tab once");
 });
 
+test("cut off after any step of a tick, the party gold is finished by itself, once: into a purse that is there, and into a new one", async () => {
+  for (const [who, steps] of [[dell, 4], [bram, 4]]) for (let n = 1; n <= steps; n++) {
+    const s = sit(split()), start = census(s.table);
+    if (who === bram) await s.ask("party.set", uBram, { who: dell, on: false }).then(() => s.ask("party.set", uBram, { who: dell, list: ONE }));      // the purse is Bram's now, Dell's is empty
+    s.table.cut(n);
+    await s.ask("party.set", uBram, { who, on: false, list: ONE });
+    const next = s.table.open(), settle = () => play(s.table, () => next.do(() => next.moves.resume()));
+    await settle();
+    const { list, open } = s.table.actor(who).flags[MODULE].party, writes = s.table.writes.length;
+    assert.deepEqual([census(s.table), list, open], [start, null, undefined], `after step ${n}`);
+    await settle();
+    assert.equal(s.table.writes.length, writes, "and nothing more the second time");
+  }
+});
+
 test("ticked again with no list said, a hero is back in the party he left, though nobody has met anybody", async () => {
   const s = sit(), start = census(s.table), tick = (sender, who, on) => s.ask("party.set", sender, { who, on });
   const lists = () => [bram, dell, mira, sol].map(id => s.table.actor(id).flags[MODULE].party.list);

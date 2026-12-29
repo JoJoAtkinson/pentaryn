@@ -177,3 +177,8 @@ test("property: 5,000 random parties — gold and goods before are gold, goods a
   }
   assert.ok(paid > 1000, `${paid} buys`);
 });
+
+test("a helper is known by the first name too, and nobody else by a part of theirs", () => {
+  const gear = name => build(partyOf(of("bram", [thing("Sword", { type: "weapon", ...gp(10) })]), { ...of("dell", []), name })).gear.map(g => g.name);
+  assert.deepEqual([gear("Tobbin Quick-Step"), gear("Tobbin"), gear("Tobbinson")], [["Bram"], ["Bram"], ["Tobbinson", "Bram"]]);
+});

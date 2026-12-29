@@ -210,13 +210,20 @@ export const seenBy = ids => ({
 });
 
 /** Its receipt says that a Deal is done: from now on nobody finishes it any more. An Undo marks its buy as well: the line that says so may be deleted. */
-export const closeDeal = ({ kind, receipt: { id, flag } }) =>
-  send([{ action: "update", documentName: "ChatMessage", parent: null, updates: [{ _id: id, [flagPath(MODULE, `${kind}.open`)]: _del },
+export const closeDeal = ({ kind, receipt: { id, flag }, actor }) => send(kind === "tick" ? [tickStep(actor, _del, ".open")] :
+  [{ action: "update", documentName: "ChatMessage", parent: null, updates: [{ _id: id, [flagPath(MODULE, `${kind}.open`)]: _del },
     ...(game.messages.has(flag.of) ? [{ _id: flag.of, [flagPath(MODULE, "buy.undone")]: true }] : [])] }], id, { noHook: true });
 
-/** A tick of the Party tab, and with it the party gold that somebody who leaves passes on: one batch. */
-export const writeTick = (actor, tick, gold, id) =>
-  send([{ action: "update", documentName: "Actor", parent: null, updates: [{ _id: actor, [flagPath(MODULE, "party")]: _replace(tick) }] }, ...coinSteps(gold, id)], id);
+const tickStep = (actor, value, key = "") => ({ action: "update", documentName: "Actor", parent: null, updates: [{ _id: actor, [flagPath(MODULE, `party${key}`)]: value }] });
+
+/**
+ * A tick of the Party tab, and with it the party gold that somebody who leaves passes on: one batch. While the gold is on
+ * its way the tick says so (`open`); cut off there, it is finished as a buy is (market-adapter.mjs openDeals).
+ */
+export function writeTick(actor, tick, gold, id) {
+  const steps = coinSteps(gold, id);
+  return send(steps.length ? [tickStep(actor, _replace({ ...tick, open: { id, ...gold } })), ...steps, tickStep(actor, _del, ".open")] : [tickStep(actor, _replace(tick))], id);
+}
 
 /** Is this chat message on the server, whatever this page believes? */
 export async function isOnServer(id) {

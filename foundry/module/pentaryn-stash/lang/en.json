@@ -18,7 +18,7 @@
       },
       "helpers": {
         "Name": "Helpers in the party",
-        "Hint": "Names, with commas between them. A helper can carry things and has wishes like anybody, but no bar in the Gear value picture and never the next big item."
+        "Hint": "Names or first names, with commas between them. A helper can carry things and has wishes like anybody, but no bar in the Gear value picture and never the next big item."
       }
     },
     "Keybind": {

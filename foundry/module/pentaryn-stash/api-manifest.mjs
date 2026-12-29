@@ -189,7 +189,7 @@ export const MANIFEST = Object.freeze({
    *     stamp: "<request id>",            // the last move that wrote this actor's coins; on a pile, its share records too
    *     met: { "<root actorId>": true },  // who has been in reach once: whom the Party tab lists. On both; written by the active GM
    *     party: { list: "<id>"|null, by: "<root actorId>"|null, at: ms },   // the tick of the Party tab: on whose list, null: on none; who changed it last, null: a GM
-   *                                       // was: "<id>", the list they were on when they were unticked
+   *                                       // was: "<id>", the list they were on when they were unticked; open: { id, coins, newPurse } while the party gold they pass on is on its way
    *     markers: { "<ddbId>": { id: "<ddbId>", definitionId: "<id>"|null, name, type, item: "<item id>", at: ms,
    *                             away: how many are with somebody else, part: true (only while, or after, the rest stayed here) } },
    *                                       // item: what stayed of the row, else the one that left, or the one its pieces came back as

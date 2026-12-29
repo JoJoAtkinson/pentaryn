@@ -14,6 +14,8 @@ Together with pentaryn-dropbin 0.7.0 and pentaryn-importer 1.6.0. Nothing here w
 - ***Share the load* puts coins into the looter's Party Purse** instead of splitting them. *Take out* is for the GM; players wish for gold.
 - After an Undo every open window drops the Undo line at once; on a slow page it could stay.
 - *Put in To sell* refuses a copy D&D Beyond put back of a thing sold already, and says of a class feature that only things can go there.
+- The party gold of somebody who is unticked is not lost when the GM's page or the server stops in that moment: the tick says what is on its way, and it is finished as a buy is.
+- A helper is known by the first name: *Tobbin* in the setting is Tobbin Quick-Step.
 - A second GM tab that was behind no longer writes coins or lists as they were before.
 
 **For the GM and for code**
