@@ -3,7 +3,8 @@
  *
  * Validators return `{ ok: false, code, data }`; text-adapter.mjs (`say`, `refusalText`) turns that into the
  * kit's `fail(code, reason, { data })`, the reason read from the key here with `data` filled in. It has sentences
- * of its own for NOT_ENOUGH with 1 or none left, for `data.unseen` (ALREADY_LOOTED, EMPTY) and for OUT_OF_REACH.
+ * of its own for NOT_ENOUGH with 1 or none left, for `data.unseen` (ALREADY_LOOTED, EMPTY), for OUT_OF_REACH, for
+ * NOT_IN_SHOP with some `data.left` and for CANNOT_UNDO by what is missing (`data.item`, `data.name`, `data.fund`).
  */
 
 export const REFUSALS = Object.freeze({
@@ -32,6 +33,14 @@ export const REFUSALS = Object.freeze({
   EMPTY: "PENTARYN_STASH.Refusal.EMPTY",
   NO_COINS: "PENTARYN_STASH.Refusal.NO_COINS",
   NO_PURSE: "PENTARYN_STASH.Refusal.NO_PURSE",
+  // the party market; the first four are also what a grey row says
+  NO_PRICE: "PENTARYN_STASH.Refusal.NO_PRICE",
+  EMPTY_IT: "PENTARYN_STASH.Refusal.EMPTY_IT",
+  NOT_IN_SHOP: "PENTARYN_STASH.Refusal.NOT_IN_SHOP",
+  ASK_GM: "PENTARYN_STASH.Refusal.ASK_GM",
+  LIST_CHANGED: "PENTARYN_STASH.Refusal.LIST_CHANGED",
+  SHORT: "PENTARYN_STASH.Refusal.SHORT",
+  CANNOT_UNDO: "PENTARYN_STASH.Refusal.CANNOT_UNDO",
   // kit codes the stash says in its own words
   NO_GM: "PENTARYN_STASH.Refusal.NO_GM",
   TIMEOUT: "PENTARYN_STASH.Refusal.TIMEOUT",

@@ -9,10 +9,12 @@
  *   party-adapter.mjs  documents → plain data · text-adapter.mjs  codes → sentences
  *   pile-adapter.mjs   Item Piles · write-adapter.mjs  a move's two halves · desk-adapter.mjs  one at a time, once
  *   watch.mjs          a feature: `pentaryn-stash.changed` on this client
- *   moves.mjs          a feature: every write, on the active GM (plan-flags, plan-hands, plan-parts, pile-cut)
+ *   shop-adapter.mjs, shop-prices-adapter.mjs  Item Piles' shops · market-adapter.mjs  receipts, wishes, marks
+ *   moves.mjs          a feature: every write, on the active GM (plan-flags, plan-hands, plan-parts, pile-cut;
+ *                      the party market: market-cut, plan-market, plan-deal)
  *   notices.mjs        a feature: somebody unpinned with shared things, a shared thing used up
  *   met.mjs            a feature: who has met whom, recorded by the active GM
- *   window.mjs         a feature: the window (stash-app, card-app, ask-dialog), its toolbar button
+ *   window.mjs         a feature: the window (stash-app, card-app, ask-dialog; market-pane, buy-dialog, gm-market), its toolbar button
  *   sheet.mjs          a feature: the sheet button, Share with party in the item menu and on the row
  *   lib/*.mjs          vendored kit — never edited here (scripts/foundry/blueprint/vendor.py)
  *

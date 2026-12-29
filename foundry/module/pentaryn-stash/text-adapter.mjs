@@ -2,7 +2,7 @@
  * Pentaryn Stash — codes → the sentences players read (lang/en.json). ADAPTER: `_loc` only.
  */
 
-import { GROUPS, GROUP_KEYS, REACH_KEYS, REFUSALS, coinText } from "./stash-core.mjs";
+import { GROUPS, GROUP_KEYS, REACH_KEYS, REFUSALS, coinText, gpText } from "./stash-core.mjs";
 import { fail } from "./lib/errors.mjs";
 
 /** "Duggar is out of sight." for a REACH code; null for none. */
@@ -14,6 +14,10 @@ export function reachText(code, name) {
 export function refusalText(code, data = {}) {
   if (code === "NOT_ENOUGH" && data.left === 1) return _loc("PENTARYN_STASH.NotEnough.one");
   if (code === "NOT_ENOUGH" && !data.left) return _loc("PENTARYN_STASH.NotEnough.none");
+  if (code === "NOT_IN_SHOP" && data.left > 0) return _loc("PENTARYN_STASH.OnlyLeft", data);
+  if (code === "CANNOT_UNDO" && data.item) return _loc("PENTARYN_STASH.CannotUndo.item", data);
+  if (code === "CANNOT_UNDO" && data.name) return _loc("PENTARYN_STASH.CannotUndo.gold", data);
+  if (code === "CANNOT_UNDO" && data.fund) return _loc("PENTARYN_STASH.CannotUndo.fund");
   if (data.unseen) return _loc("PENTARYN_STASH.Unseen");
   if (code === "OUT_OF_REACH") return reachText(data.reach, data.name) ?? _loc(REFUSALS.OUT_OF_REACH, data);
   return REFUSALS[code] ? _loc(REFUSALS[code], data) : [code, data.what].filter(Boolean).join(": ");
@@ -27,6 +31,22 @@ export function say(answer) {
 /** `{ id: title }` in the fixed order. */
 export function groupTitles() {
   return Object.fromEntries(GROUPS.map(id => [id, _loc(GROUP_KEYS[id])]));
+}
+
+/** A Market with the sentence of every `why` beside it. */
+export function sayMarket(market) {
+  const say = rows => rows.map(r => ({ ...r, reason: r.why ? refusalText(r.why, r.data) : null }));
+  return { ...market, buy: say(market.buy), wishes: say(market.wishes), sell: say(market.sell) };
+}
+
+const byOf = note => (note.by === null ? _loc("PENTARYN_STASH.Market.GM") : note.names[note.by] ?? "");
+
+/** "Talo bought 3 things and 100 gold": a Receipt (core/market-types.mjs) in a few words, plain text. */
+export function boughtText(receipt) {
+  const { length } = receipt.items, gp = receipt.gold.reduce((n, g) => n + g.gp, 0);
+  const things = length === 1 ? _loc("PENTARYN_STASH.Deal.One") : length ? _loc("PENTARYN_STASH.Deal.Many", { count: length }) : "";
+  const gold = gp ? _loc("PENTARYN_STASH.Deal.Gold", { gold: gpText(gp * 100) }) : "";
+  return _loc("PENTARYN_STASH.Deal.Bought", { by: byOf(receipt), what: things && gold ? _loc("PENTARYN_STASH.Deal.Both", { things, gold }) : things || gold });
 }
 
 /* ── chat lines: whispered, HTML, every name escaped ───────────────────── */
@@ -56,3 +76,17 @@ export function lootLine({ mode, name, pile, got, left }) {
 export function leftLine({ name, items }) {
   return card(`<p>${_loc("PENTARYN_STASH.Chat.unpinned", { name: esc(name), count: items.length })}</p><ul>${items.map(i => `<li>${amount(i)}</li>`).join("")}</ul>`);
 }
+
+/** The receipt of a party buy: who bought, what each hero got, what was sold. */
+export function receiptLine(receipt) {
+  const row = (who, what) => `<li><strong>${esc(who)}</strong>: ${what.join(", ")}</li>`;
+  const got = new Map();
+  for (const i of receipt.items) got.set(i.to, [...(got.get(i.to) ?? []), amount(i)]);
+  for (const g of receipt.gold) got.set(g.to, [...(got.get(g.to) ?? []), _loc("PENTARYN_STASH.Deal.Gold", { gold: gpText(g.gp * 100) })]);
+  const sold = receipt.sold.map(s => `${amount({ name: s.name, quantity: s.take })} (${esc(receipt.names[s.carrier] ?? "")})`);
+  return card(`<p>${_loc("PENTARYN_STASH.Deal.Line", { by: esc(byOf(receipt)) })}</p><ul>${[...got].map(([id, what]) => row(receipt.names[id] ?? "", what)).join("")}`
+    + `${sold.length ? row(_loc("PENTARYN_STASH.Deal.Sold"), sold) : ""}</ul>`);
+}
+
+/** An Undo. @param {import("./core/market-types.mjs").UndoNote} note */
+export const undoneLine = note => card(`<p>${_loc("PENTARYN_STASH.Deal.Undone", { by: esc(byOf(note)) })}</p>`);

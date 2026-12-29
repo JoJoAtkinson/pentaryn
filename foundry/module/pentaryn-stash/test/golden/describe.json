@@ -60,7 +60,7 @@
           "doc": "an item on a character (Actor.<id>.Item.<id>)"
         }
       ],
-      "returns": "{ uuid, name, stashable, shared, inherited, mine, canShare: { ok, code, reason? }, canUnshare: { ok, code, reason? }, group, guessed, isNew, since, knownBy: ids, purse, frozen }",
+      "returns": "{ uuid, name, stashable, shared, inherited, mine, canShare: { ok, code, reason? }, canUnshare: { ok, code, reason? }, group, guessed, isNew, since, knownBy: ids, purse, frozen, selling }",
       "gm": false,
       "writes": false,
       "query": false,
@@ -71,7 +71,7 @@
         "BAD_ARGS"
       ],
       "since": "0.1.0",
-      "doc": "One item's stash state from its own flags, cheap enough for a sheet row: shared (itself or by a bag it is in: inherited), and whether Share / Make private would be offered. canShare and canUnshare judge the item alone, not who asks or whether its carrier is in the party."
+      "doc": "One item's stash state from its own flags, cheap enough for a sheet row: shared (itself or by a bag it is in: inherited), and whether Share / Make private would be offered. canShare and canUnshare judge the item alone, not who asks or whether its carrier is in the party. selling: it is in To sell."
     },
     {
       "path": "canLoot",
@@ -117,6 +117,50 @@
       ],
       "since": "0.1.0",
       "doc": "The History tab, newest first: only events about things the reader knew at the time, under the names players see. A GM without an actor reads all that concerns the party. by null: a GM did it. fund: from set, coins put in; to set, coins taken out. used: used up; gone: off its carrier's sheet in some other way, and not by a move."
+    },
+    {
+      "path": "market",
+      "params": [
+        {
+          "name": "opts",
+          "type": "{ actor?: Actor|uuid|id|exact name (default: the caller's own pinned character) }",
+          "optional": true
+        }
+      ],
+      "returns": "Market (core/market-types.mjs), each row that says why with its reason",
+      "gm": false,
+      "writes": false,
+      "query": false,
+      "sideEffects": [],
+      "throws": [
+        "NOT_FOUND",
+        "AMBIGUOUS",
+        "BAD_ARGS"
+      ],
+      "since": "0.4.0",
+      "doc": "The party market as the window shows it: buying power, This buy, Wishes, To sell, the bars and how the buy would be paid. Money in copper. The same for everybody but `viewer` and `own`; `raise` for a GM only. A caller without a character sees the market of the real heroes."
+    },
+    {
+      "path": "canWish",
+      "params": [
+        {
+          "name": "opts",
+          "type": "{ item: Item|uuid, actor?: Actor|uuid|id|exact name (default: the caller's own pinned character) }",
+          "optional": true
+        }
+      ],
+      "returns": "{ ok, code, reason?, wish: WishRow id | null }",
+      "gm": false,
+      "writes": false,
+      "query": false,
+      "sideEffects": [],
+      "throws": [
+        "NOT_FOUND",
+        "AMBIGUOUS",
+        "BAD_ARGS"
+      ],
+      "since": "0.4.0",
+      "doc": "For the Wish button on a shop's row. wish: the actor's own wish for these goods, on either list; pressing again removes it (wish.set, quantity 0). Codes: NOT_IN_SHOP (not a shop's item), ASK_GM (no button, the reason instead), NOT_PINNED. Sold out is ok: a wish waits."
     },
     {
       "path": "inspect",
@@ -190,7 +234,7 @@
       "params": [
         {
           "name": "opts",
-          "type": "{ actor?: Actor|uuid|id|exact name (default: the caller's own pinned character), tab?: stash|history, toggle?: boolean }",
+          "type": "{ actor?: Actor|uuid|id|exact name (default: the caller's own pinned character), tab?: stash|sell|market|history, toggle?: boolean }",
           "optional": true,
           "doc": "toggle: close it when it is open (the key does)"
         }
@@ -388,6 +432,117 @@
       "doc": "Take coins out of the party fund into the actor's purse. Refusals: NO_COINS, NO_PURSE, IN_COMBAT, OUT_OF_REACH, PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
     },
     {
+      "path": "wish.add",
+      "params": [
+        {
+          "name": "opts",
+          "type": "{ item: Item|uuid (a shop's) | gold: number (whole gp), quantity?: number (lots, default 1), actor?: Actor|uuid|id|exact name (default: the caller's own pinned character), requestId?: string, at?: number, dryRun?: boolean }"
+        }
+      ],
+      "returns": "Promise<{ ok: true, wish: WishRow id } | { ok: false, code, reason, data }>",
+      "gm": false,
+      "writes": true,
+      "query": true,
+      "relay": true,
+      "dryRun": true,
+      "sideEffects": [
+        "flags.pentaryn-stash.wishes (Actor)"
+      ],
+      "since": "0.4.0",
+      "doc": "Wish for a shop's goods, or for gold; it goes to the end of Wishes. Goods wished for already: that wish, unchanged. Refusals: NOT_IN_SHOP, ASK_GM, NOT_PINNED, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
+    },
+    {
+      "path": "wish.set",
+      "params": [
+        {
+          "name": "opts",
+          "type": "{ wish: WishRow id, quantity?: number, gold?: number, list?: wish|buy, before?: WishRow id|null (null: the end), requestId?: string, at?: number, dryRun?: boolean }"
+        }
+      ],
+      "returns": "Promise<{ ok: true, wish: WishRow id } | { ok: false, code, reason, data }>",
+      "gm": false,
+      "writes": true,
+      "query": true,
+      "relay": true,
+      "dryRun": true,
+      "sideEffects": [
+        "flags.pentaryn-stash.wishes (Actor)"
+      ],
+      "since": "0.4.0",
+      "doc": "Change a wish: how many, which list, its place. quantity or gold 0 removes it. A list without before: its end. Anybody may, for anybody's. A wish that is gone: ok when it was to go, else LIST_CHANGED. Refusals: LIST_CHANGED, NOT_PINNED, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
+    },
+    {
+      "path": "sell.set",
+      "params": [
+        {
+          "name": "opts",
+          "type": "{ item: Item|uuid, on?: boolean (default: true), before?: Item uuid|null (null: the end), requestId?: string, at?: number, dryRun?: boolean }"
+        }
+      ],
+      "returns": "Promise<{ ok: true, item: uuid, on: boolean } | { ok: false, code, reason, data }>",
+      "gm": false,
+      "writes": true,
+      "query": true,
+      "relay": true,
+      "dryRun": true,
+      "sideEffects": [
+        "flags.pentaryn-stash.sell (Item)"
+      ],
+      "since": "0.4.0",
+      "doc": "Put a carried thing in To sell, move it there, or keep it (on: false). It stays with its carrier. Refusals: LIST_CHANGED (it is gone), NOT_STASHABLE, NOT_PINNED, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
+    },
+    {
+      "path": "buy",
+      "params": [
+        {
+          "name": "opts",
+          "type": "{ digest: string (Market.digest the player agreed to), actor?: Actor|uuid|id|exact name (default: the caller's own pinned character), requestId?: string, at?: number, dryRun?: boolean }"
+        }
+      ],
+      "returns": "Promise<{ ok: true, receipt: ChatMessage id } | { ok: false, code, reason, data }>",
+      "gm": false,
+      "writes": true,
+      "query": true,
+      "relay": true,
+      "dryRun": true,
+      "sideEffects": [
+        "flags.pentaryn-stash.wishes (Actor)",
+        "a shop's stock (Item)",
+        "Item created on the wishers, reduced or deleted on who carried what is sold",
+        "flags.pentaryn-stash.markers (Actor)",
+        "system.currency (Actor, Party Purse)",
+        "flags.pentaryn-stash.coinsHere (Actor)",
+        "a whispered ChatMessage"
+      ],
+      "since": "0.4.0",
+      "doc": "Buy all of this: party gold first, then To sell from the top, everything to whoever wished for it. One batch: all of it or nothing. Refusals: LIST_CHANGED (look again), SHORT, NOT_PINNED, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
+    },
+    {
+      "path": "undo",
+      "params": [
+        {
+          "name": "opts",
+          "type": "{ receipt: ChatMessage id (Market.last.id), requestId?: string, at?: number, dryRun?: boolean }"
+        }
+      ],
+      "returns": "Promise<{ ok: true, receipt: ChatMessage id } | { ok: false, code, reason, data }>",
+      "gm": false,
+      "writes": true,
+      "query": true,
+      "relay": true,
+      "dryRun": true,
+      "sideEffects": [
+        "flags.pentaryn-stash.wishes (Actor)",
+        "a shop's stock (Item)",
+        "Item deleted on the wishers, created or added to on who sold it",
+        "system.currency (Actor, Party Purse)",
+        "flags.pentaryn-stash.coinsHere (Actor)",
+        "a whispered ChatMessage"
+      ],
+      "since": "0.4.0",
+      "doc": "Take the newest buy back, whole or not at all; its wishes stand in This buy again. Refusals: CANNOT_UNDO (data.item, data.name or data.fund: what is missing), LIST_CHANGED, NOT_PINNED, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
+    },
+    {
       "path": "resume",
       "params": [
         {
@@ -417,7 +572,12 @@
     "pentaryn-stash.loot",
     "pentaryn-stash.setGroup",
     "pentaryn-stash.purse.put",
-    "pentaryn-stash.purse.take"
+    "pentaryn-stash.purse.take",
+    "pentaryn-stash.wish.add",
+    "pentaryn-stash.wish.set",
+    "pentaryn-stash.sell.set",
+    "pentaryn-stash.buy",
+    "pentaryn-stash.undo"
   ],
   "settings": [
     {
@@ -435,6 +595,20 @@
       "doc": "Real days an item shows the New pill after the party got it (0: never). Read live; nothing is written when it expires."
     },
     {
+      "key": "tradeInCut",
+      "scope": "world",
+      "type": "Number",
+      "default": 0,
+      "doc": "Party market: percent off what the things in To sell bring together. Read live; no price on an item is ever written."
+    },
+    {
+      "key": "helpers",
+      "scope": "world",
+      "type": "String",
+      "default": "Tobbin",
+      "doc": "Party market: names of pinned helpers, with commas between them. No Gear value bar, never the next big item."
+    },
+    {
       "key": "history",
       "scope": "world",
       "type": "Array",
@@ -449,7 +623,7 @@
       "name": "pentaryn-stash.changed",
       "legacyName": null,
       "pre": false,
-      "args": "({ kinds: (\"items\"|\"load\"|\"reach\"|\"party\"|\"combat\"|\"history\")[] })"
+      "args": "({ kinds: (\"items\"|\"load\"|\"reach\"|\"party\"|\"combat\"|\"history\"|\"market\")[] })"
     }
   ],
   "hooks": [
@@ -623,6 +797,11 @@
       "flags.pentaryn-stash.met",
       "flags.pentaryn-stash.intents",
       "flags.pentaryn-stash.layout",
+      "flags.pentaryn-stash.sell",
+      "flags.pentaryn-stash.wishes",
+      "flags.pentaryn-stash.coinsHere",
+      "flags.pentaryn-stash.buy",
+      "flags.pentaryn-stash.undo",
       "flags.ddbimporter.ignoreItemImport",
       "flags.item-piles.sharing"
     ],
@@ -636,7 +815,10 @@
       "flags.dnd5e.originalActor",
       "flags.dnd5e.previousActorIds",
       "flags.item-piles.sharing",
+      "flags.item-piles.item",
+      "flags.item-piles.system.quantityForPrice",
       "flags.pentaryn-dropbin.noLoot",
+      "flags.pentaryn-dropbin.noLedger",
       "flags.pentaryn-senses",
       "flags.pentaryn-attunement.bond",
       "flags.pentaryn-ties.mark",
@@ -681,6 +863,13 @@
     "ALREADY_LOOTED",
     "EMPTY",
     "NO_COINS",
-    "NO_PURSE"
+    "NO_PURSE",
+    "NO_PRICE",
+    "EMPTY_IT",
+    "NOT_IN_SHOP",
+    "ASK_GM",
+    "LIST_CHANGED",
+    "SHORT",
+    "CANNOT_UNDO"
   ]
 }

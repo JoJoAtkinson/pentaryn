@@ -66,9 +66,23 @@ function flagChanges(item, want) {
   return out;
 }
 
-function send(operations, id, options = {}) {
+/**
+ * One batch: tried whole by the server, then written whole, in this order.
+ * @param {object[]} operations  `{ action, documentName, parent, … }`
+ * @param {string} id        the request id, for the option every stash write carries
+ * @param {object} [options]  for every operation (`{ noHook: true }`)
+ */
+export function send(operations, id, options = {}) {
   return operations.length ? foundry.documents.modifyBatch(operations.map(o => ({ ...options, [MOVE_OPTION]: id, ...o }))) : null;
 }
+
+/**
+ * What is written beside new coins of `doc`: a D&D Beyond hero's own coins live in Foundry from the first time on that
+ * the stash writes them, or the next sync would put back what was given away (pentaryn-importer coins-guard.mjs).
+ */
+export const coinsHere = doc => (doc?.documentName === "Actor" && readFlag(doc, "ddbimporter") !== undefined ? { [flagPath(MODULE, "coinsHere")]: true } : {});
+
+const coinChanges = (doc, row, id) => ({ ...coinData(row, id), ...coinsHere(doc) });
 
 /**
  * The first half: copies, joined stacks, coins received, the flags of what stays, and after them all
@@ -92,7 +106,10 @@ export async function give(record, d, note = null) {
     const { _id, ...changes } = stackData(row, record.id);
     updates.add(itemAt(row.to, _id), changes);
   }
-  for (const row of d.coins) if (row.side === "in") updates.add(docAt(row.doc), coinData(row, record.id));
+  for (const row of d.coins.filter(c => c.side === "in")) {
+    const doc = docAt(row.doc);
+    updates.add(doc, coinChanges(doc, row, record.id));
+  }
   for (const row of d.flags) {
     const item = itemAt(row.actor, row.id);
     updates.add(item, { ...(row.want ? flagChanges(item, row.want) : {}), ...(row.freeze ? { [FREEZE]: true } : {}) });
@@ -116,7 +133,10 @@ export async function takeAway(record, d, pileUpdate = null) {
     const { _id, ...changes } = stackData(row, record.id);
     updates.add(itemAt(record.from, _id), changes);
   }
-  for (const row of d.coins) if (row.side === "out") updates.add(docAt(row.doc), coinData(row, record.id));
+  for (const row of d.coins.filter(c => c.side === "out")) {
+    const doc = docAt(row.doc);
+    updates.add(doc, coinChanges(doc, row, record.id));
+  }
   if (from && pileUpdate && Object.keys(pileUpdate).length && stashFlag(from).stamp !== record.id) {
     updates.add(from, { ...pileUpdate, [flagPath(MODULE, "stamp")]: record.id });
   }

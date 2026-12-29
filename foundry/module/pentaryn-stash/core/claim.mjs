@@ -20,6 +20,8 @@
  * @property {Record<string, number>} coins  the character's own purse
  * @property {import("./item.mjs").ItemCut[]} items  every physical item, bag contents included
  * @property {string[]} [met]   root actor ids they have met (core/met.mjs)
+ * @property {boolean} test     a test hero (`flags.pentaryn-dropbin.noLedger`): the market never mixes them with real ones
+ * @property {Record<string, import("./market-types.mjs").Wish>} wishes  by wish id
  * @property {object[]} markers  what of D&D Beyond's is with somebody else (core/markers.mjs markerList)
  *
  * @typedef {object} PartyCut

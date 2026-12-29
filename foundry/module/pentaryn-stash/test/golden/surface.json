@@ -1,5 +1,7 @@
 {
+  "buy": "function",
   "canLoot": "canLoot",
+  "canWish": "canWish",
   "claim": "function",
   "contract": "string",
   "describe": "function",
@@ -8,19 +10,24 @@
   "item": "item",
   "loot": "function",
   "markers.plan": "markers.plan",
+  "market": "market",
   "open": "open",
   "purse.put": "function",
   "purse.take": "function",
   "reach": "reach",
   "resume": "resume",
   "selftest": "selftest",
+  "sell.set": "function",
   "setGroup": "function",
   "settings": "settings",
   "share": "function",
   "tell": "function",
   "trace": "trace",
+  "undo": "function",
   "uninstall": "uninstall",
   "unshare": "function",
   "version": "string",
-  "view": "view"
+  "view": "view",
+  "wish.add": "function",
+  "wish.set": "function"
 }

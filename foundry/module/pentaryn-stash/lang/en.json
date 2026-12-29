@@ -11,6 +11,14 @@
       "newDays": {
         "Name": "Days an item stays New",
         "Hint": "How many real days the New pill shows in the party stash after the party got an item. 0 turns the pill off."
+      },
+      "tradeInCut": {
+        "Name": "Trade-in cut (%)",
+        "Hint": "How much less than its listed price a thing in To sell brings. 0: the full price. It changes the buying power at once and never a price on an item."
+      },
+      "helpers": {
+        "Name": "Helpers in the party",
+        "Hint": "Names, with commas between them. A helper can carry things and has wishes like anybody, but no bar in the Gear value picture and never the next big item."
       }
     },
     "Keybind": {
@@ -64,12 +72,25 @@
       "NO_PURSE": "There is no party fund there.",
       "NO_GM": "No GM connected.",
       "TIMEOUT": "The GM's client did not answer. Look before you try again.",
-      "CONFLICT": "Somebody else is moving that right now. Try again."
+      "CONFLICT": "Somebody else is moving that right now. Try again.",
+      "NO_PRICE": "No price yet. Ask the GM.",
+      "EMPTY_IT": "Empty it first.",
+      "NOT_IN_SHOP": "Not in the shop now.",
+      "ASK_GM": "Ask the GM for this one.",
+      "LIST_CHANGED": "Something changed. Nothing was bought or sold. Look again.",
+      "SHORT": "Add gold, put more in To sell, or take something off.",
+      "CANNOT_UNDO": "This buy cannot be taken back any more. Ask the GM."
     },
     "Unseen": "The GM's side doesn't see that in the pile. If it is still there, ask the GM to reload.",
     "NotEnough": {
       "one": "There is only 1 left.",
       "none": "There is none left."
+    },
+    "OnlyLeft": "Only {left} in the shop.",
+    "CannotUndo": {
+      "item": "{item} is used up or gone. Ask the GM.",
+      "gold": "{name} does not have the gold any more. Ask the GM.",
+      "fund": "The party gold is spent already. Ask the GM."
     },
     "Chat": {
       "amount": "{quantity} × {name}",
@@ -113,7 +134,9 @@
       "CarryingNoLimit": "{carried} lb",
       "Inside": "Show what is inside",
       "PutIn": "Put in",
-      "TakeOut": "Take out"
+      "TakeOut": "Take out",
+      "ToSell": "To sell",
+      "Market": "Market"
     },
     "History": {
       "shared": "{by} shared {items}.",
@@ -175,6 +198,87 @@
       "Carrier": "Carried by {name}",
       "Contents": "Inside",
       "NoDescription": "No description."
+    },
+    "Market": {
+      "Power": "Buying power",
+      "ThisBuy": "This buy",
+      "Left": "Left",
+      "Short": "Short by",
+      "Gp": "{gold} gp",
+      "Sum": "Party gold {gold} + things to sell {sell}",
+      "SumCut": "Party gold {gold} + things to sell {sell} (less {cut} %)",
+      "Own": "You hold {gold} gp of your own.",
+      "PutIn": "Put some in",
+      "Gear": "Gear value (most = 100 %)",
+      "Next": "Next big item",
+      "Share": "gets {pct}% of this buy",
+      "AfterNext": "After this buy, next: {name}",
+      "Wishes": "Wishes",
+      "WishGold": "Wish for gold",
+      "Line": "the money reaches this far",
+      "Gold": "{gold} gold",
+      "Quantity": "×{quantity}",
+      "Add": "Add",
+      "TakeOff": "Take off",
+      "Remove": "Remove",
+      "More": "One more",
+      "Less": "One less",
+      "TakeOffForNow": "Take it off for now.",
+      "Buy": "Buy all of this",
+      "Undo": "Undo",
+      "Last": "{text}, {when}.",
+      "EmptyBuy": "Drag a wish here.",
+      "EmptyWishes": "Nothing here yet. Open a shop and press Wish.",
+      "EmptySell": "Nothing to sell yet. Right-click a thing on your sheet or in the Stash.",
+      "SellOrder": "The top one is sold first.",
+      "Sell": "Put in To sell",
+      "Keep": "Keep",
+      "GM": "The GM",
+      "Acts": {
+        "wished": "{by} wished for it, {when}",
+        "added": "{by} added it, {when}",
+        "off": "{by} took it off, {when}",
+        "sorted": "{by} moved it, {when}",
+        "amount": "{by} changed how many, {when}"
+      }
+    },
+    "Buy": {
+      "Title": "Buy all of this",
+      "Sure": "Are you sure all party members agree?",
+      "Yes": "Yes, buy it",
+      "No": "Not yet",
+      "YouBuy": "You buy",
+      "YouSell": "You sell",
+      "BuyRow": "{thing} → {name}",
+      "SellRow": "{thing}, {gold} gp, from {name}",
+      "GoldAfter": "Party gold after this: {gold} gp",
+      "UndoTitle": "Undo",
+      "UndoSure": "{text}. Take all of it back?",
+      "UndoYes": "Yes, take it back",
+      "UndoNo": "No, keep it",
+      "GoldTitle": "Wish for gold",
+      "GoldHow": "How much gold?"
+    },
+    "Deal": {
+      "Bought": "{by} bought {what}",
+      "One": "1 thing",
+      "Many": "{count} things",
+      "Gold": "{gold} gold",
+      "Both": "{things} and {gold}",
+      "Line": "{by} bought for the party:",
+      "Sold": "Sold",
+      "Undone": "{by} took the last buy back. The wishes are in This buy again."
+    },
+    "Gm": {
+      "Raise": "The party could raise {total} gp: buying power {power}, own coins {coins}, shared and not for sale {shared}.",
+      "Prices": "Shop prices…",
+      "PricesTitle": "Shop prices",
+      "PricesHow": "One % for the shops on this map. Untick a shop you priced by hand.",
+      "Percent": "New prices (%)",
+      "PricesRow": "{name}, now {pct} %",
+      "NoShops": "There is no shop on this map.",
+      "PricesDone": "New prices in {count} shops.",
+      "PricesDoneOne": "New prices in 1 shop."
     }
   }
 }

@@ -19,6 +19,8 @@ test("itemOf: an unidentified thing never shows its real name, magic or rarity",
   assert.equal(itemOf({ ...raw, system: { ...raw.system, unidentified: {} } }, { unnamed: "Unidentified item" }).name, "Unidentified item");
   assert.equal(itemOf(rawItem("Ring", { rarities: new Set(["rare"]) })).magic, true);
   assert.equal(itemOf(rawItem("Ring", { rarity: "common" })).magic, true);
+  const price = { value: 25, denomination: "sp" };
+  assert.deepEqual([{ price, rarities: ["rare"] }, { price, rarities: ["rare"], identified: false }, {}].map(o => itemOf(rawItem("Ring", o))).map(i => [i.price, i.rarity]), [[250, "rare"], [0, ""], [0, ""]]);
 });
 
 test("itemOf: units, coins, D&D Beyond ids, flags as they are stored", () => {
@@ -28,7 +30,7 @@ test("itemOf: units, coins, D&D Beyond ids, flags as they are stored", () => {
   assert.deepEqual(coinsOf({ gp: "4", pp: -2 }), { gp: 4 });
   assert.deepEqual(cut("Rope", { ddb: { id: 983210627, definitionId: 12, ignoreItemImport: true } }).ddb, { id: "983210627", definitionId: "12", action: false });
   assert.equal(cut("Rope", { ddb: { id: 1, ignoreItemImport: true } }).frozen, true);
-  assert.deepEqual(stashFlag({}), { shared: false, since: null, knownBy: [], group: null, purse: false, stamp: null });
+  assert.deepEqual(stashFlag({}), { shared: false, since: null, knownBy: [], group: null, purse: false, stamp: null, sell: null });
   assert.deepEqual(stashFlag({ flags: { "pentaryn-stash": { shared: true, knownBy: { b: true, a: true, c: false } } } }).knownBy, ["a", "b"]);
 });
 

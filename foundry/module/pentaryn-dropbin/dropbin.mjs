@@ -22,12 +22,13 @@
  *   fade.mjs             FEATURE: a body's Dead overlay and eye fade while a living token stands on it
  *   loot.mjs             FEATURE: the Loot all button
  *   noloot.mjs           FEATURE: the GM's "Never loot this" on an item (pile menu, sheet header, API); a loot row's menu
+ *   shop.mjs             FEATURE: a shop window without Buy and Sell, with Wish (the party market of pentaryn-stash)
  *   i18n-shim.mjs        FEATURE: the DND5E.ItemRarity* keys itempilesdnd5e still reads
  *   ledger.mjs           FEATURE: capture, record, restore, the JSON mirror
  *   itempiles.mjs        FEATURE: attunement repair, container locks, directory filters, in-view rule
  *   lib/*.mjs            vendored kit — never edited here (scripts/foundry/blueprint/vendor.py)
  *
- * Lifecycle: module body → corpses, deadmark, fade, loot, noloot and the shim install; the `init` listener (settings) is
+ * Lifecycle: module body → corpses, deadmark, fade, loot, noloot, shop and the shim install; the `init` listener (settings) is
  * registered; then the ledger and the Item Piles patches install — all synchronously, in this
  * order, so every listener keeps its place against other modules (golden/hooks.json). ready, in
  * registration order: the corpse eye migration, base release and filter check; the deadmark sweep; the ledger (capture hooks, then the API is built
@@ -50,12 +51,13 @@ import * as deadmark from "./deadmark.mjs";
 import * as fade from "./fade.mjs";
 import * as loot from "./loot.mjs";
 import * as noloot from "./noloot.mjs";
+import * as shop from "./shop.mjs";
 import * as shim from "./i18n-shim.mjs";
 import * as ledger from "./ledger.mjs";
 import * as itempiles from "./itempiles.mjs";
 
 /** Features in load order; `init` registers between the shim and the ledger. */
-const BEFORE_INIT = [corpses, deadmark, fade, loot, noloot, shim];
+const BEFORE_INIT = [corpses, deadmark, fade, loot, noloot, shop, shim];
 const AFTER_INIT = [ledger, itempiles];
 
 const log = makeLog(MODULE);

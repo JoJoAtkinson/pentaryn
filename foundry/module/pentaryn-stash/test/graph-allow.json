@@ -3,6 +3,11 @@
   "allow": [
     { "from": "moves.mjs", "to": "plan-flags.mjs", "why": "the feature's own plans (share, private, tell, Move to…), split off by size; they read through adapters, so they cannot be core, and register nothing, so they are no feature" },
     { "from": "moves.mjs", "to": "plan-hands.mjs", "why": "the feature's own plans (claim, loot, party fund), split off by size; as plan-flags.mjs" },
-    { "from": "moves.mjs", "to": "pile-cut.mjs", "why": "pileCut: the plans and the desk's last step read a pile the same way; it stacks three adapters and a setting, so it cannot be an adapter" }
+    { "from": "moves.mjs", "to": "pile-cut.mjs", "why": "pileCut: the plans and the desk's last step read a pile the same way; it stacks three adapters and a setting, so it cannot be an adapter" },
+    { "from": "moves.mjs", "to": "market-cut.mjs", "why": "marketNow: the API and the plans read the party market the same way; it stacks adapters and settings, as pile-cut.mjs" },
+    { "from": "moves.mjs", "to": "plan-market.mjs", "why": "the party market's lists; as plan-flags.mjs" },
+    { "from": "moves.mjs", "to": "plan-deal.mjs", "why": "the party buy and its Undo; as plan-hands.mjs" },
+    { "from": "window.mjs", "to": "market-pane.mjs", "why": "the render model of the To sell and Market tabs with its words; a ui file may not import another, so the feature hands it to the window" },
+    { "from": "window.mjs", "to": "gm-market.mjs", "why": "the GM's line and price question on the Market tab; as market-pane.mjs" }
   ]
 }

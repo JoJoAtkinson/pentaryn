@@ -3,19 +3,20 @@
  *
  * GLUE. May import core, adapters, settings and lib — never a feature file. What a feature supplies
  * reaches this file through `ctx.exposed`, read at call time:
- *   moves.mjs   partyCut() → PartyCut · pileCut(ref, rootId) → PileCut|null · moves[path](request, by) ·
+ *   moves.mjs   partyCut() → PartyCut · pileCut(ref, rootId) → PileCut|null · marketNow(cut, viewer, { gm }) · moves[path](request, by) ·
  *               checks() → more selftest rows
  *   window.mjs  window.open(opts)
  */
 
 import {
   HOOKS, KIT_REFUSALS, LOOT_MODES, MODULE, NS, REFUSALS, buildView, byId, checkLoot, gmParty, groupOf, historyFor,
-  inventoryIds, isNew, isRequestId, isShared, isStashable, knownTo, markerList, no, planMarkers, reachOf, requestAge, shareRefusal, sharedBagOf, yes,
+  inventoryIds, isNew, isRequestId, isShared, isStashable, knownTo, markerList, no, planMarkers, reachOf, requestAge, sellOf, shareRefusal, sharedBagOf, wishFor, wishRef, yes,
 } from "./stash-core.mjs";
 import { MANIFEST } from "./api-manifest.mjs";
 import { SETTINGS, coinsPerLb, correctionsOn, setting, settingsSnapshot } from "./settings.mjs";
 import { actorCut, cutOf, dynamicSyncOn, itemCuts, looterOf, pinnedIds, rootIdOf, viewedScene } from "./party-adapter.mjs";
-import { groupTitles, reachText, refusalText, say } from "./text-adapter.mjs";
+import { isMerchant, lotOf } from "./shop-adapter.mjs";
+import { groupTitles, reachText, refusalText, say, sayMarket } from "./text-adapter.mjs";
 import { buildApi, toPlain } from "./lib/api.mjs";
 import { CODES, codedError, errorCode, toFail } from "./lib/errors.mjs";
 import { readFlag } from "./lib/flags.mjs";
@@ -91,6 +92,7 @@ function item(doc) {
     canShare: answerOf(share), canUnshare: answerOf(bag ? no("IN_SHARED_BAG", { name: bag.name }) : yes()),
     ...groupOf(own), isNew: isNew(since, Date.now(), setting("newDays")), since,
     knownBy: actor ? knownTo(own, map, rootIdOf(actor)) : [], purse: own.flag.purse, frozen: own.frozen,
+    selling: sellOf(own, doc.uuid) !== null,
   };
 }
 
@@ -109,6 +111,22 @@ function history(ctx, { actor, limit, party, everyone } = {}) {
   const cut = ctx.exposed.partyCut();
   const viewer = viewerIn(cut, actor);
   return historyFor(setting("history"), viewer, limit, partyFor(cut, viewer, { party, everyone }));
+}
+
+/** A player without a character looks at the real heroes' market, as a GM without one does. */
+function market(ctx, { actor } = {}) {
+  const cut = ctx.exposed.partyCut();
+  return sayMarket(ctx.exposed.marketNow(cut, viewerIn(cut, actor) || null, { gm: game.user.isGM === true }).market);
+}
+
+function canWish(ctx, { item: ref, actor } = {}) {
+  const doc = resolveRef(ref, "item"), shop = doc.parent;
+  if (!isMerchant(shop)) return { ...answerOf(no("NOT_IN_SHOP")), wish: null };
+  const cut = ctx.exposed.partyCut();
+  const hero = cut.members.find(m => m.id === viewerIn(cut, actor));
+  if (!hero) return { ...answerOf(no("NOT_PINNED")), wish: null };
+  const id = wishFor(hero.wishes, { shop: shop.uuid, name: doc.name, type: doc.type });
+  return { ...answerOf(lotOf(shop.uuid, doc.name, doc.type).state === "ask" ? no("ASK_GM") : yes()), wish: id && wishRef(hero.id, id) };
 }
 
 function inspect(actor, { as } = {}) {
@@ -201,6 +219,8 @@ export function buildApiFor(ctx) {
     item: doc => item(doc),
     canLoot: opts => canLoot(ctx, opts),
     history: opts => history(ctx, opts),
+    market: opts => market(ctx, opts),
+    canWish: opts => canWish(ctx, opts),
     inspect: (actor, opts) => inspect(actor, opts),
     "markers.plan": (actor, opts) => markersPlan(actor, opts),
     selftest: () => selftest(ctx),

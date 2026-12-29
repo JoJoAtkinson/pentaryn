@@ -248,6 +248,30 @@ export function makeDesk({ log, seen, give, takeAway, after, timing = TIMING }) 
       return line(() => serve(request, plan, asked));
     },
 
+    /**
+     * Run `fn` in this queue without a record: for what repeats without harm (one key, an absolute value) or is one
+     * batch the server takes only once. Every open record is finished first, as for a request, so `fn` sees a world
+     * nobody is in the middle of changing. `dryRun`: `fn` only plans, and waits for nobody.
+     * @template T
+     * @param {{ asked?: number, dryRun?: boolean }} request
+     * @param {() => T|Promise<T>} fn
+     * @returns {Promise<T|{ ok: false, code: "CONFLICT" }>}  CONFLICT: a record stays open, or it waited too long
+     */
+    async alone({ asked = Date.now(), dryRun = false }, fn) {
+      if (dryRun) {
+        const out = await fn();
+        return out.ok ? { ...out, dryRun: true } : out;
+      }
+      return line(async () => {
+        while (Date.now() - asked <= timing.patience) {
+          const [first] = waiting();
+          if (!first) return records().some(isOpen) ? no("CONFLICT") : fn();
+          await tryClose(first);
+        }
+        return no("CONFLICT");
+      });
+    },
+
     /** Finish or drop every open record. */
     async resume({ dryRun = false } = {}) {
       const out = { finished: [], undone: [] };

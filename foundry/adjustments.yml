@@ -197,6 +197,28 @@ adjustments:
     retire_class: guarded
     check: make foundry-stash-check
 
+  - id: itempiles-stash-market
+    packages: [item-piles]
+    modules: [pentaryn-stash]
+    files: [foundry/module/pentaryn-stash/shop-adapter.mjs, foundry/module/pentaryn-stash/shop-prices-adapter.mjs]
+    markers: ["isItemPileMerchant", "getPricesForItem", "QUANTITY_FOR_PRICE_ATTRIBUTE", "infiniteQuantity", "isService", "buyPriceModifier", "updateItemPile"]
+    what: the party market reads a shop's goods through Item Piles' API (isItemPileMerchant, getPricesForItem without a buyer, QUANTITY_FOR_PRICE_ATTRIBUTE) and its item flags isService and infiniteQuantity, writes the stock down itself in the one batch of a party buy, and the GM's "Shop prices…" writes buyPriceModifier with updateItemPile
+    why: Item Piles sells to one actor out of that actor's own coins; the party pays together, out of the Party Purses and things it sells (read in 3.3.4 item-piles.js, 2026-12-29)
+    native_when: Item Piles lets several actors pay together, or renames the API methods, the price groups' shape or these flags
+    retire_class: guarded
+    check: make foundry-stash-check
+
+  - id: ddb-importer-stash-coins
+    packages: [ddb-importer]
+    modules: [pentaryn-importer, pentaryn-stash]
+    files: [foundry/module/pentaryn-importer/coins-guard.mjs, foundry/module/pentaryn-stash/write-adapter.mjs]
+    markers: ["coinsHere", "flags.ddbimporter.importId", "preUpdateActor"]
+    what: the party stash marks a D&D Beyond character whose own coins it writes (flags.pentaryn-stash.coinsHere); on a marked actor pentaryn-importer drops system.currency from an update that carries a new flags.ddbimporter.importId, as every import's does
+    why: ddb-importer writes D&D Beyond's coins onto the sheet by default, so coins put into the Party Purse would come back and gold from the party would vanish (read in its dist/main.mjs, 2026-12-29)
+    native_when: ddb-importer keeps coins changed in Foundry, or renames importId or writes it in another update than the currency
+    retire_class: guarded
+    check: make foundry-importer-check; live, put gold in the Party Purse, sync, the hero's coins stay
+
   - id: bridge-stash-dialog-footer
     packages: [foundry-mcp-bridge]
     modules: [pentaryn-stash]
@@ -1791,6 +1813,17 @@ adjustments:
     native_when: Item Piles lets a module replace the loot window's actions, or renames these classes and icons
     retire_class: guarded
     check: make foundry-dropbin-check; live, with the stash on open a pile as a player, three buttons and no Split or Take
+
+  - id: itempiles-dropbin-shop-window
+    packages: [item-piles]
+    modules: [pentaryn-dropbin]
+    files: [foundry/module/pentaryn-dropbin/shop.mjs]
+    markers: ["item-piles-openInterface", "item-piles-renderMerchantItem", "renderMerchantApp", "item-piles-preGiveItem", "elementTarget"]
+    what: with pentaryn-stash active, a player's shop window is opened without a buyer, so Item Piles draws no Buy and no Sell; every row gets a Wish button, an actor dropped on the window is stopped, and a gift takes the item out of To sell. The GM's window is unchanged
+    why: the party decides together what to buy and pays once; Item Piles has no option for a shop to look at only (tried on 3.3.4, 2026-12-29, context/plans/party-market-2026-12/trial.md)
+    native_when: Item Piles offers a merchant without buying and selling, or renames these hooks or the window's props
+    retire_class: guarded
+    check: make foundry-dropbin-check; live, as a player open a shop, prices and Wish, no Buy and no Sell
 
   - id: itempiles-dropbin-drag-doubles
     packages: [item-piles, dnd5e]

@@ -135,6 +135,7 @@ export const MANIFEST = Object.freeze({
       "flags.ddbimporter.ignoreItemImport",
       "flags.dnd5e.cachedFor",
       "flags.pentaryn-riders.stone",
+      "flags.pentaryn-stash.coinsHere",
       "api:pentaryn-stash.markers.plan",
     ],
   },

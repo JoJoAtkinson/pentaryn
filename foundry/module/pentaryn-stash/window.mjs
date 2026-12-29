@@ -11,6 +11,9 @@ import { HOOKS, MODULE } from "./stash-core.mjs";
 import { StashApp, configureStashApp } from "./stash-app.mjs";
 import { CardApp } from "./card-app.mjs";
 import { askCoins, askConfirm, askGroup, askQuantity } from "./ask-dialog.mjs";
+import { actText, marketLabels, marketPane, sellPane } from "./market-pane.mjs";
+import { askBuy, askGold, askUndo, buyLabels } from "./buy-dialog.mjs";
+import { askPrices, gmLine, priceLabels } from "./gm-market.mjs";
 import { ok, toFail } from "./lib/errors.mjs";
 import { resolveRef } from "./lib/resolve.mjs";
 
@@ -60,6 +63,8 @@ export function install(reg, ctx) {
     log: ctx.log,
     ask: { quantity: askQuantity, coins: askCoins, confirm: askConfirm, group: askGroup },
     card: CardApp,
+    // the party market's tabs, questions and GM line, ready for the window to draw (slices E and F)
+    market: { labels: marketLabels, actText, marketPane, sellPane, buyLabels, askBuy, askUndo, askGold, gmLine, priceLabels, askPrices },
   });
   ctx.expose({ window: { open } });
   // the window's and the card's templates, which the first opening would wait for

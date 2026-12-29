@@ -56,7 +56,7 @@ test("flag rows: there already, still to write, begun or not", () => {
 });
 
 test("the flag's keys: read, written and listed alike", () => {
-  const { stamp: _stamp, ...read } = stashFlag({});
+  const { stamp: _stamp, sell: _sell, ...read } = stashFlag({});      // the moves' and the market's own
   assert.deepEqual(new Set(Object.keys(read)), new Set(FLAG_KEYS));
   assert.deepEqual(new Set(Object.keys(rawFlag({ shared: true, since: NOW, group: "gear", purse: true, knownBy: ["a"] }))), new Set(FLAG_KEYS));
 });

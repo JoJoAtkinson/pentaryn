@@ -73,6 +73,7 @@ const collection = (list, wrap) => ({
   get size() { return list.length; },
   [Symbol.iterator]: () => list.map(wrap)[Symbol.iterator](),
   filter: fn => list.map(wrap).filter(fn),
+  find: fn => list.map(wrap).find(fn),
 });
 
 function wrap(tab, documentName, data, parent = null) {
@@ -388,8 +389,21 @@ function pilesOf(tab) {
     getActorFlagData: data,
     getActorItems: actor => actor.items.filter(i => !["feat", "spell"].includes(i.type) && i._source.system.type?.value !== "natural"),   // a chest: only dropbin's corpses filter "Never loot this" here
     getActorCurrencies: actor => ["pp", "gp", "ep", "sp", "cp"].map(d => ({ type: "attribute", path: `system.currency.${d}`, quantity: actor._source.system.currency?.[d] ?? 0 })).filter(c => c.quantity > 0),
+    // the shops (3.3.4): the coin price of one lot without a buyer, in gp, in the shapes the API answers
+    QUANTITY_FOR_PRICE_ATTRIBUTE: "flags.item-piles.system.quantityForPrice",
+    isItemPileMerchant: actor => data(actor).enabled === true && data(actor).type === "merchant",
+    getPricesForItem: item => pricesFor(item, data(item.parent)),
+    updateItemPile: (actor, changes) => actor.update(Object.fromEntries(Object.entries(changes).map(([k, v]) => [`flags.item-piles.data.${k}`, v]))),
     tab,
   };
+}
+
+function pricesFor(item, { buyPriceModifier = 1 }) {
+  const { disableNormalCost, prices = [] } = item.flags["item-piles"]?.item ?? {}, { value = 0, denomination = "gp" } = item._source.system.price ?? {};
+  const cost = Math.round(value * { pp: 10, gp: 1, ep: 0.5, sp: 0.1, cp: 0.01 }[denomination] * buyPriceModifier * 100) / 100;
+  const other = prices.filter(g => g.length).map(g => ({ basePrices: [], prices: g.map(p => ({ ...p, secondary: true, cost: p.quantity })), priceString: "", totalCost: 0, baseCost: 0, primary: false, maxQuantity: 0, quantity: 1 }));
+  if (!disableNormalCost && !cost && !other.length) return [{ free: true, basePrices: [], basePriceString: "", prices: [], priceString: "", totalCost: 0, baseCost: 0, primary: true, maxQuantity: Infinity, quantity: 1 }];
+  return [...(disableNormalCost ? [] : [{ basePrices: [], prices: [{ type: "attribute", cost, abbreviation: "{#}GP" }], priceString: `${cost}GP`, totalCost: cost, baseCost: cost, primary: true, maxQuantity: 0, quantity: 1 }]), ...other];
 }
 
 /* ── the world ─────────────────────────────────────────────────────────── */
@@ -400,21 +414,22 @@ export const REQ = "request000000001";
 const NAMES = ["bram", "dell", "mira", "sol"];
 const uidOf = key => IDS[`u${key[0].toUpperCase()}${key.slice(1)}`];
 
-/** Four heroes in one room round a chest; `items`, `coins`, `actors` (over) by hero; `pile` and `flags` of the chest. */
-export function world({ items = {}, coins = {}, actors = {}, pile = [], pileCoins = {}, pileFlags = {}, hidden = false, pileY = 0, walls = [], combats = [], pinning = true, settings = {} } = {}) {
+/** Four heroes in one room round a chest; `items`, `coins`, `actors` (over) by hero; `pile` and `flags` of the chest; `shops`: raw merchant actors. */
+export function world({ items = {}, coins = {}, actors = {}, pile = [], pileCoins = {}, pileFlags = {}, hidden = false, pileY = 0, walls = [], combats = [], pinning = true, settings = {}, shops = [] } = {}) {
   const raw = list => list.map(i => ({ ...structuredClone(i), flags: { ...structuredClone(i.flags) } }));
   const hero = key => ({ _id: IDS[key], name: key[0].toUpperCase() + key.slice(1), type: "character", ownership: { default: 0, [uidOf(key)]: 3 }, flags: {},
     system: { currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0, ...coins[key] } }, items: raw(items[key] ?? []), ...structuredClone(actors[key] ?? {}) });
   const token = (key, n) => ({ _id: `t${IDS[key]}`.slice(0, 16), name: key, actorId: IDS[key], actorLink: true, x: n * 100, y: 100, width: 1, height: 1, level: null, flags: {} });
   return {
     pinning, combats, messages: [],
-    actors: [...NAMES.map(hero), { _id: "chestbase0000000", name: "Chest", type: "npc", ownership: { default: 2 }, flags: {}, system: { currency: {} }, items: [] }],
+    actors: [...NAMES.map(hero), { _id: "chestbase0000000", name: "Chest", type: "npc", ownership: { default: 2 }, flags: {}, system: { currency: {} }, items: [] },
+      ...shops.map(shop => ({ ...structuredClone(shop), items: raw(shop.items) }))],
     users: [{ _id: IDS.gm, name: "Gamemaster", role: 4, active: true, flags: {} }, { _id: "bot0000000000000", name: "Claude", role: 3, active: true, flags: {} },
       ...NAMES.map(key => ({ _id: uidOf(key), name: `Player ${key}`, role: 1, active: true, pin: IDS[key], flags: {} }))],
     scenes: [{ _id: IDS.scene, name: "Cave", grid: { size: 100, distance: 5 }, walls, tokens: [...NAMES.map(token),
       { _id: PILE, name: "Old Chest", actorId: "chestbase0000000", actorLink: false, hidden, x: 100, y: pileY, width: 2, height: 1, level: null, flags: { "item-piles": { data: { enabled: true, type: "container", distance: 3, ...pileFlags } } },
         own: { _id: "chestbase0000000", name: "Chest", type: "npc", flags: {}, system: { currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0, ...pileCoins } }, items: raw(pile) } }] }],
-    settings: Object.entries({ [`${MODULE}.history`]: [], [`${MODULE}.lightWeight`]: 2, [`${MODULE}.newDays`]: 9, "dnd5e.currencyWeight": true, "item-piles.deleteEmptyPiles": true, ...settings }).map(([_id, value]) => ({ _id, value })),
+    settings: Object.entries({ [`${MODULE}.history`]: [], [`${MODULE}.lightWeight`]: 2, [`${MODULE}.newDays`]: 9, [`${MODULE}.tradeInCut`]: 0, [`${MODULE}.helpers`]: "Tobbin", "dnd5e.currencyWeight": true, "item-piles.deleteEmptyPiles": true, ...settings }).map(([_id, value]) => ({ _id, value })),
   };
 }
 

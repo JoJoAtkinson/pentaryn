@@ -39,7 +39,10 @@ packages:
   # (adjustments rows dsn-persistent-dice-select, dsn-sidebar-tab-dom). Any DSN bump, even a patch,
   # goes to the adjudicator; after it lands run game.pentaryn.dice.selftest(). Review, not `hold`:
   # a hold would freeze Dice So Nice for good (triage plan 2026-11-19, H4 item 3, recommended).
-  review_always: [dice-so-nice]
+  # item-piles: every shop loses Buy and Sell and gets Wish through four of its hooks and two props of its window
+  # (row itempiles-dropbin-shop-window), and the party buys at the prices its API gives (row itempiles-stash-market).
+  # If one of them changes, players see Buy again, or a wrong price.
+  review_always: [dice-so-nice, item-piles]
 
 retention:
   # Every run backs up the packages it is about to change (Foundry's per-package

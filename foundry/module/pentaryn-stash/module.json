@@ -1,8 +1,8 @@
 {
   "id": "pentaryn-stash",
   "title": "Pentaryn Stash",
-  "description": "The shared party stash: a shared item stays on whoever carries it, anyone in connected line of sight can see it and take it over, and loot is shared out by weight. Exposes game.pentaryn.stash.",
-  "version": "0.2.1",
+  "description": "The shared party stash: a shared item stays on whoever carries it, anyone in connected line of sight can see it and take it over, and loot is shared out by weight. The party market: wishes from every shop, things to sell, and one buy for all of it. Exposes game.pentaryn.stash.",
+  "version": "0.4.0",
   "compatibility": {
     "minimum": "14",
     "verified": "14.371"
@@ -32,7 +32,7 @@
       {
         "id": "item-piles",
         "type": "module",
-        "reason": "The piles, corpses and chests the three loot buttons take from."
+        "reason": "The piles, corpses and chests the three loot buttons take from, and the shops the party market wishes from."
       },
       {
         "id": "ddb-importer",

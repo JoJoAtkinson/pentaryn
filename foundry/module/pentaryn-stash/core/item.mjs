@@ -6,6 +6,8 @@
  * `sig`, which holds its real name and data: for planning a move only, never for an answer, record, chat or log.
  */
 
+import { COIN_CP } from "./market-types.mjs";
+
 /** Item types that are things you can hand over. */
 export const PHYSICAL = Object.freeze(["weapon", "equipment", "consumable", "tool", "loot", "container"]);
 
@@ -43,10 +45,11 @@ export function stashFlag(raw) {
     group: typeof f.group === "string" ? f.group : null,
     purse: f.purse === true,
     stamp: typeof f.stamp === "string" ? f.stamp : null,
+    sell: f.sell && typeof f.sell === "object" ? f.sell : null,
   };
 }
 
-/** What flags.pentaryn-stash of an item holds; its `stamp` belongs to the moves. */
+/** What sharing writes of flags.pentaryn-stash; an item's `stamp` belongs to the moves, `sell` to the market: share and Make private touch neither. */
 export const FLAG_KEYS = Object.freeze(["shared", "since", "group", "purse", "knownBy"]);
 
 /** A list as the flag stores it. */
@@ -113,7 +116,10 @@ function signature(raw) {
  * @property {string|null} container  the id of the container it is in
  * @property {boolean} weightless     a container whose contents weigh nothing
  * @property {Record<string, number>} coins  a container's own coins
- * @property {{shared, since, knownBy, group, purse, stamp}} flag
+ * @property {number} price      copper for one as listed on the item; 0 while unidentified. Its worth: core/worth.mjs
+ * @property {string} rarity     dnd5e's key ("veryRare"); "" for none and while unidentified
+ * @property {{shared, since, knownBy, group, purse, stamp, sell: import("./market-types.mjs").Sell|null}} flag
+ *   sell: as stored; whether it counts says `sellOf`
  * @property {boolean} frozen    ddb-importer leaves it alone (ignoreItemImport)
  * @property {{id: string, definitionId: string|null, action: boolean}|null} ddb
  * @property {string} [sig]      sameness key for merging (only with `{ sig: true }`); holds an unidentified item's real name and data, see the header
@@ -149,6 +155,8 @@ export function itemOf(raw, { sig = false, unnamed = "?" } = {}) {
     container: s.container ?? null,
     weightless: raw.type === "container" && has(s.properties, "weightlessContents"),
     coins: raw.type === "container" ? coinsOf(s.currency) : {},
+    price: identified ? Math.max(0, Math.round((Number(s.price?.value) || 0) * (COIN_CP[s.price?.denomination] ?? COIN_CP.gp))) : 0,
+    rarity: identified ? rarity : "",
     flag: stashFlag(raw),
     frozen: ddb?.ignoreItemImport === true,
     ddb: ddb?.id === undefined || ddb?.id === null ? null
@@ -162,6 +170,9 @@ export const isStashable = item => PHYSICAL.includes(item?.type) && !item.natura
 
 /** A Party Purse in the stash. Only a container keeps coins: put into anything else they would be gone. */
 export const isPurse = item => item.type === "container" && item.flag.purse && item.flag.shared;
+
+/** The mark of a thing in To sell, or null. A copy still names the item it was made of, and is not for sale. @param {string} uuid  the item's own */
+export const sellOf = (item, uuid) => (item.flag.sell?.of === uuid ? item.flag.sell : null);
 
 /** Worn, wielded or attuned: its carrier is using it. */
 export const inUse = item => item.equipped || item.attuned;

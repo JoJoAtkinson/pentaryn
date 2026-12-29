@@ -53,6 +53,16 @@
     "noLoot": {
       "never": "Never loot this",
       "again": "Lootable again"
+    },
+    "shop": {
+      "wish": "Wish",
+      "wishTip": "Put it on the party's list. You decide together what to buy.",
+      "wished": "Wished ✓",
+      "wishedTip": "It is on the party's list. Press again to take it off.",
+      "power": "Buying power {gold} gp",
+      "openList": "Open the party list",
+      "pressWish": "Press Wish, and it goes on the party list.",
+      "failed": "That did not work. Look at the party list before you try again; the console says more."
     }
   }
 }

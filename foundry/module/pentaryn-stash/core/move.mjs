@@ -179,8 +179,12 @@ export function planMove({ requestId, kind, by, now, from, to, gives, how, known
  * One marker per D&D Beyond row, however many of its stacks leave. What stays of the row, in whichever
  * stack, is frozen: else the next correction run would take it for a sync's copy. The marker names what stays
  * as its `item`, so that it is spared even if somebody unfreezes it.
+ * @param {{ mark: object[], flags: object[] }} intent  the rows are added to these two
+ * @param {{ uuid: string, items: import("./item.mjs").ItemCut[], markers?: object[] }} from
+ * @param {Map<string, import("./item.mjs").ItemCut>} map  byId(from.items)
+ * @param {Map<string, number>} taken  item id → pieces leaving
  */
-function markRows(intent, from, map, taken, now) {
+export function markRows(intent, from, map, taken, now) {
   const leaving = [...taken.keys()].map(id => map.get(id)).filter(i => i.ddb && !i.ddb.action);
   for (const [id, stacks] of Map.groupBy(leaving, i => i.ddb.id)) {
     const [item] = stacks;

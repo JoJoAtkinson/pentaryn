@@ -15,9 +15,10 @@
  *   ddb-core.mjs           PURE DDB-correction rules (planCorrections, the stamp)
  *   ddb-adapter.mjs        a live Actor → the rules' snapshot, the lookups, the writes
  *   ddb-corrections.mjs    FEATURE: the ddb-importer sync listener, the GM-ready sweep, plan/apply
+ *   coins-guard.mjs        FEATURE: a sync leaves the coins of a hero alone once the party stash has written them
  *   lib/*.mjs              vendored kit — never edited here (scripts/foundry/blueprint/vendor.py)
  *
- * Two features, one setting, no UI. Module-scope hooks: `init` (the setting, and the relay query
+ * Three features, one setting, no UI. Module-scope hooks: `init` (the setting, and the relay query
  * every client registers — the sender needs the name too) and `ready`, which installs the features
  * (the create watch registers nothing until an import creates an actor; the DDB corrections listen on
  * ddb-importer's `characterProcessDataComplete`), publishes (module.api, the `game.pentaryn.importer`
@@ -33,6 +34,7 @@ import { MANIFEST } from "./api-manifest.mjs";
 import { registerSettings } from "./settings.mjs";
 import * as createWatch from "./create-watch.mjs";
 import * as ddbCorrections from "./ddb-corrections.mjs";
+import * as coinsGuard from "./coins-guard.mjs";
 import { isActiveGM } from "./lib/election.mjs";
 import { hookRegistry } from "./lib/hooks.mjs";
 import { publishNamespace } from "./lib/publish.mjs";
@@ -45,7 +47,7 @@ import { registerQueries } from "./lib/queries.mjs";
 const reg = hookRegistry(MODULE, log);
 
 /** Features in install order. */
-const FEATURES = [createWatch, ddbCorrections];
+const FEATURES = [createWatch, ddbCorrections, coinsGuard];
 
 const ctx = {
   log, reg, api: null, exposed: {},

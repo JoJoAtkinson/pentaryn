@@ -2,7 +2,7 @@
  * Pentaryn Stash — Foundry documents → the plain data core/ works on. ADAPTER.
  *
  * The only file that reads dnd5e's transform flags and asks pentaryn-pins' API. Read elsewhere:
- * ddb-importer's item flags (core/item.mjs; write-adapter.mjs writes its freeze), pentaryn-pins' User
+ * ddb-importer's flags (core/item.mjs; write-adapter.mjs, which writes its freeze), pentaryn-pins' User
  * flag (notices.mjs, watch.mjs) and its setting's key (watch.mjs). Nothing here needs `canvas` or
  * `token.object`: the GM applying a move is usually the headless bot, on another scene or none.
  */
@@ -102,6 +102,7 @@ export function actorCut(actor) {
     load: { carried: Number(value) || 0, limit: Number.isFinite(max) ? max : null },
     coins: coinsOf(actor.system.currency), items: itemCuts(actor),
     markers: markerList(readFlag(actor, MODULE, "markers")), met: metOf(actor),
+    test: readFlag(actor, "pentaryn-dropbin", "noLedger") === true, wishes: { ...readFlag(actor, MODULE, "wishes") },
   };
 }
 

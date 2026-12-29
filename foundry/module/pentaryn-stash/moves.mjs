@@ -9,6 +9,9 @@
  * The plans: plan-flags.mjs (flags only) and plan-hands.mjs (things and coins that change hands), made
  * with plan-parts.mjs; the pile they read: pile-cut.mjs. Here: the desk they go through, its last step,
  * and the feature.
+ *
+ * The party market needs no record. plan-market.mjs (the lists) and plan-deal.mjs (buy, Undo) write by themselves,
+ * alone on the desk; what they read: market-cut.mjs.
  */
 
 import { hashId, isEmptied, no, yes } from "./stash-core.mjs";
@@ -21,6 +24,9 @@ import { isActiveGM } from "./lib/election.mjs";
 import { setGroup, share, tell, unshare } from "./plan-flags.mjs";
 import { claim, fund, loot, withoutLost } from "./plan-hands.mjs";
 import { pileCut } from "./pile-cut.mjs";
+import { marketNow } from "./market-cut.mjs";
+import { sellSet, wishAdd, wishSet } from "./plan-market.mjs";
+import { buy, undo } from "./plan-deal.mjs";
 
 /**
  * The moves, on one desk.
@@ -65,9 +71,11 @@ export function makeMoves(log, { timing, history = recordHistory } = {}) {
 
   const desk = makeDesk({ log, seen, give, after, timing, takeAway: (record, d) => takeAway(record, d, pileUpdate(record)) });
   const at = plan => (request, by) => desk.ask({ id: request.requestId, by: by.sender.id }, () => plan(request, by, desk), { dryRun: request.dryRun === true, asked: by.asked });
+  const alone = write => (request, by) => desk.alone({ asked: by.asked, dryRun: request.dryRun === true }, () => write(request, by));
   return {
     share: at(share), unshare: at(unshare), tell: at(tell), claim: at(claim), loot: at(loot), setGroup: at(setGroup),
     "purse.put": at(fund("put")), "purse.take": at(fund("take")),
+    "wish.add": alone(wishAdd), "wish.set": alone(wishSet), "sell.set": alone(sellSet), buy: alone(buy), undo: alone(undo),
     /** Finish or undo what a reload cut off; the active GM only. Never throws. */
     async resume({ dryRun = false } = {}) {
       if (!dryRun && !isActiveGM()) return no("NOT_GM", { what: "resume" });
@@ -106,7 +114,7 @@ function reloadWhenCut(busy) {
 export function install(reg, ctx) {
   const { open, busy, ...moves } = makeMoves(ctx.log);
   ctx.expose({
-    partyCut, pileCut, moves,
+    partyCut, pileCut, marketNow, moves,
     checks: () => {
       const waiting = open();
       return [{ label: "item-piles can be read", ok: pilesReady() }, { label: "no move was left half done", ok: !waiting.length, detail: waiting.join(", ") || null }];

@@ -8,7 +8,7 @@
 export const MODULE = "pentaryn-stash";
 export const SHORT = "stash";
 export const NS = "stash";
-export const VERSION = "0.2.1";                       // === module.json version (core.test pins it)
+export const VERSION = "0.4.0";                       // === module.json version (core.test pins it)
 export const CONTRACT = "pentaryn-stash/api@1";   // bump the major on a published-shape change
 export const I18N = "PENTARYN_STASH";
 export const CSS = "pst-";
@@ -16,7 +16,7 @@ export const FLAG_SCOPE = MODULE;
 
 /** Events this module emits. */
 export const HOOKS = Object.freeze({
-  changed: Object.freeze({ name: "pentaryn-stash.changed", pre: false, args: "({ kinds: (\"items\"|\"load\"|\"reach\"|\"party\"|\"combat\"|\"history\")[] })" }),
+  changed: Object.freeze({ name: "pentaryn-stash.changed", pre: false, args: "({ kinds: (\"items\"|\"load\"|\"reach\"|\"party\"|\"combat\"|\"history\"|\"market\")[] })" }),
 });
 
 export { REACH, connected, placeProblem, reachOf, sightPoints } from "./core/reach.mjs";
@@ -25,7 +25,7 @@ export { rayPasses, wallSegment, wallSegmentsOf } from "./core/sight.mjs";
 export { hashId, isRequestId, newItemId, requestAge, seededRandom } from "./core/ids.mjs";
 export {
   COINS_PER_LB, FLAG_KEYS, PHYSICAL, byId, chainOf, coinCount, coinsOf, contentsOf, inUse, isPurse, isShared, isStashable, itemOf,
-  knownByMap, knownTo, rawFlag, sharedBagOf, stashFlag, totalWeight,
+  knownByMap, knownTo, rawFlag, sellOf, sharedBagOf, stashFlag, totalWeight,
 } from "./core/item.mjs";
 export { GROUPS, MOVE_GROUPS, groupFromName, groupOf, kindCounts, kindOf } from "./core/groups.mjs";
 export { KIND_CAP, LIGHT_WEIGHT, draw, drawWeight, shareCoins, shareTheLoad } from "./core/split.mjs";
@@ -36,7 +36,12 @@ export { GROUP_KEYS, KIT_REFUSALS, REACH_KEYS, REFUSALS, no, yes } from "./core/
 export {
   LOOT_MODES, checkClaim, checkGroup, checkLoot, checkPurse, checkShare, checkTell, checkUnshare, mayUsePurse, shareRefusal,
 } from "./core/claim.mjs";
-export { canMerge, flagFor, planMove } from "./core/move.mjs";
+export { canMerge, flagFor, markRows, planMove } from "./core/move.mjs";
+export { COIN_CP, LISTS, LOT_STATES, WISH_ACTS, gpText, wishFor, wishParts, wishRef } from "./core/market-types.mjs";
+export { gearCp, pieceCp } from "./core/worth.mjs";
+export { cpOf, mint, planPay } from "./core/pay.mjs";
+export { buildMarket, party, rankFor } from "./core/market.mjs";
+export { planBuy, planUndo } from "./core/deal.mjs";
 export { decideIntent } from "./core/decide.mjs";
 export { FREEZE, MOVE_OPTION, coinData, copyData, purseData, stackData } from "./core/move-data.mjs";
 export { goesWhenEmpty, isEmptied, isNear, sharesAfter, squaresApart } from "./core/pile.mjs";

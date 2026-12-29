@@ -2,9 +2,10 @@
  * Pentaryn Stash — the API manifest: THE CONTRACT. PURE DATA: node imports it without a Foundry
  * stub, describe() reports it, and buildApi() refuses to load when it and api.mjs drift apart.
  *
- * Who else relies on it: pentaryn-dropbin uses canLoot and loot, and its ledger skips a delete
+ * Who else relies on it: pentaryn-dropbin uses canLoot and loot, for its shops market, canWish, wish.add, wish.set,
+ * sell.set and open, and its ledger skips a delete
  * whose options carry `pentarynStash`; pentaryn-importer uses markers.plan, and deletes the copies it
- * names and, in a sync's own run, the marker keys.
+ * names and, in a sync's own run, the marker keys. It also reads `flags.pentaryn-stash.coinsHere`.
  *
  * Every relayed write runs on the active GM, takes `dryRun` (the same answer with `dryRun: true`), and carries `requestId` and `at` (game.time.serverTime),
  * filled in on the asking client: the same requestId gives the same answer and moves nothing twice.
@@ -21,6 +22,7 @@ const FREEZE = "flags.ddbimporter.ignoreItemImport (Item)";
 const HISTORY = "setting pentaryn-stash.history";
 const INTENT = "flags.pentaryn-stash.intents (the GM's User)";
 const CHAT = "a whispered ChatMessage";
+const WISHES = "flags.pentaryn-stash.wishes (Actor)";
 const COMMON = "PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL";
 
 /** A write any player may ask for: relayed to the active GM, who checks everything again. */
@@ -30,6 +32,9 @@ const write = (path, type, returns, sideEffects, doc) => ({
 });
 
 const read = (path, params, returns, throws, doc) => ({ path, params, returns, gm: false, writes: false, since: "0.1.0", throws, doc });
+/** A row of the party market. None of them asks for sight, distance, a scene, having met, or a player online. */
+const market = row => ({ ...row, since: "0.4.0" });
+const MARKET_COMMON = "NOT_PINNED, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL";
 const PARTY = "a GM without an actor sees all of the party that is playing (core/met.mjs gmParty: who is logged in and whom they have met, else who stands on the viewed scene, else everybody). "
   + "For such a GM: everyone: every pinned character; party: these ids, nothing worked out";
 const OPTS = (type, doc) => [{ name: "opts", type, optional: true, ...(doc ? { doc } : {}) }];
@@ -61,10 +66,10 @@ export const MANIFEST = Object.freeze({
       ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS", "NOT_PINNED"],
       "Who is connected to a character by line of sight, and why the rest are not: NOT_PINNED, OFFLINE, NO_TOKEN, MANY_TOKENS, OTHER_MAP, OTHER_LEVEL, NO_SIGHT."),
     read("item", [{ name: "ref", kind: "item", type: "Item|uuid", doc: "an item on a character (Actor.<id>.Item.<id>)" }],
-      "{ uuid, name, stashable, shared, inherited, mine, canShare: { ok, code, reason? }, canUnshare: { ok, code, reason? }, group, guessed, isNew, since, knownBy: ids, purse, frozen }",
+      "{ uuid, name, stashable, shared, inherited, mine, canShare: { ok, code, reason? }, canUnshare: { ok, code, reason? }, group, guessed, isNew, since, knownBy: ids, purse, frozen, selling }",
       ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
       "One item's stash state from its own flags, cheap enough for a sheet row: shared (itself or by a bag it is in: inherited), and whether Share / Make private would be offered. "
-      + "canShare and canUnshare judge the item alone, not who asks or whether its carrier is in the party."),
+      + "canShare and canUnshare judge the item alone, not who asks or whether its carrier is in the party. selling: it is in To sell."),
     read("canLoot", OPTS(`{ pile: Token|Actor|uuid, ${ACTOR}, items?: ids|null (null: the whole pile) }`),
       `{ share: { ok, code, reason? }, carry: { ok, code, reason? }, keep: { ok, code, reason? }, inReach: ids }`,
       ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
@@ -74,6 +79,13 @@ export const MANIFEST = Object.freeze({
       ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
       "The History tab, newest first: only events about things the reader knew at the time, under the names players see. A GM without an actor reads all that concerns the party. by null: a GM did it. "
       + "fund: from set, coins put in; to set, coins taken out. used: used up; gone: off its carrier's sheet in some other way, and not by a move."),
+    market(read("market", OPTS(`{ ${ACTOR} }`), "Market (core/market-types.mjs), each row that says why with its reason",
+      ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
+      "The party market as the window shows it: buying power, This buy, Wishes, To sell, the bars and how the buy would be paid. Money in copper. The same for everybody but `viewer` and `own`; "
+      + "`raise` for a GM only. A caller without a character sees the market of the real heroes.")),
+    market(read("canWish", OPTS(`{ item: Item|uuid, ${ACTOR} }`), "{ ok, code, reason?, wish: WishRow id | null }",
+      ["NOT_FOUND", "AMBIGUOUS", "BAD_ARGS"],
+      "For the Wish button on a shop's row. wish: the actor's own wish for these goods, on either list; pressing again removes it (wish.set, quantity 0). Codes: NOT_IN_SHOP (not a shop's item), ASK_GM (no button, the reason instead), NOT_PINNED. Sold out is ok: a wish waits.")),
     read("inspect", [{ name: "ref", kind: "actor", type: "Actor|Token|uuid|id|exact name", doc: "never a substring" },
       { name: "opts", type: "{ sceneId?, base?, as? }", optional: true }],
       "{ actor, root, shared: [{ id, name, group, since, purse, knownBy: ids }], markers: [{ id, name, type }] | null, frozen: number }",
@@ -91,7 +103,7 @@ export const MANIFEST = Object.freeze({
       "Live smoke checks after a sync: published, hooks, pentaryn-pins there, Item Piles readable, no move left half done, pentaryn-importer's D&D Beyond corrections on when somebody in the party needs them, D&D Beyond live sync off on every character."),
 
     /* ── the window ────────────────────────────────────────────────────── */
-    { path: "open", params: OPTS(`{ ${ACTOR}, tab?: stash|history, toggle?: boolean }`, "toggle: close it when it is open (the key does)"),
+    { path: "open", params: OPTS(`{ ${ACTOR}, tab?: stash|sell|market|history, toggle?: boolean }`, "toggle: close it when it is open (the key does)"),
       returns: `Promise<{ ok: true, open: boolean } | ${FAIL}>`, gm: false, writes: false, since: "0.1.0",
       doc: "Open the party stash on this client." },
 
@@ -131,6 +143,21 @@ export const MANIFEST = Object.freeze({
       ["system.currency (Actor, Party Purse)", INTENT, HISTORY],
       `Take coins out of the party fund into the actor's purse. Refusals: NO_COINS, NO_PURSE, IN_COMBAT, OUT_OF_REACH, ${COMMON}.`),
 
+    /* ── the party market, relayed to the active GM ────────────────────── */
+    market(write("wish.add", `{ item: Item|uuid (a shop's) | gold: number (whole gp), quantity?: number (lots, default 1), ${ACTOR}, ${RELAY} }`, "{ ok: true, wish: WishRow id }",
+      [WISHES], `Wish for a shop's goods, or for gold; it goes to the end of Wishes. Goods wished for already: that wish, unchanged. Refusals: NOT_IN_SHOP, ASK_GM, ${MARKET_COMMON}.`)),
+    market(write("wish.set", `{ wish: WishRow id, quantity?: number, gold?: number, list?: wish|buy, before?: WishRow id|null (null: the end), ${RELAY} }`, "{ ok: true, wish: WishRow id }",
+      [WISHES], `Change a wish: how many, which list, its place. quantity or gold 0 removes it. A list without before: its end. Anybody may, for anybody's. A wish that is gone: ok when it was to go, else LIST_CHANGED. Refusals: LIST_CHANGED, ${MARKET_COMMON}.`)),
+    market(write("sell.set", `{ item: Item|uuid, on?: boolean (default: true), before?: Item uuid|null (null: the end), ${RELAY} }`, "{ ok: true, item: uuid, on: boolean }",
+      ["flags.pentaryn-stash.sell (Item)"],
+      `Put a carried thing in To sell, move it there, or keep it (on: false). It stays with its carrier. Refusals: LIST_CHANGED (it is gone), NOT_STASHABLE, ${MARKET_COMMON}.`)),
+    market(write("buy", `{ digest: string (Market.digest the player agreed to), ${ACTOR}, ${RELAY} }`, "{ ok: true, receipt: ChatMessage id }",
+      [WISHES, "a shop's stock (Item)", "Item created on the wishers, reduced or deleted on who carried what is sold", "flags.pentaryn-stash.markers (Actor)", "system.currency (Actor, Party Purse)", "flags.pentaryn-stash.coinsHere (Actor)", CHAT],
+      `Buy all of this: party gold first, then To sell from the top, everything to whoever wished for it. One batch: all of it or nothing. Refusals: LIST_CHANGED (look again), SHORT, ${MARKET_COMMON}.`)),
+    market(write("undo", `{ receipt: ChatMessage id (Market.last.id), ${RELAY} }`, "{ ok: true, receipt: ChatMessage id }",
+      [WISHES, "a shop's stock (Item)", "Item deleted on the wishers, created or added to on who sold it", "system.currency (Actor, Party Purse)", "flags.pentaryn-stash.coinsHere (Actor)", CHAT],
+      `Take the newest buy back, whole or not at all; its wishes stand in This buy again. Refusals: CANNOT_UNDO (data.item, data.name or data.fund: what is missing), LIST_CHANGED, ${MARKET_COMMON}.`)),
+
     /* ── GM ────────────────────────────────────────────────────────────── */
     { path: "resume", params: OPTS("{ dryRun?: boolean }"), gm: true, writes: true, dryRun: true, since: "0.1.0",
       returns: `Promise<{ ok: true, finished: ids, undone: ids } | ${FAIL}>`,
@@ -147,6 +174,7 @@ export const MANIFEST = Object.freeze({
    *     group: "gear",                    // only after Move to… (MOVE_GROUPS)
    *     purse: true,                      // only on a Party Purse
    *     stamp: "<request id>",            // the last move that wrote this quantity or these coins
+   *     sell: { rank, by, at, of },       // in To sell (core/market-types.mjs Sell); only while `of` is the item's own uuid
    *   }
    *   Things in a shared bag carry no flag of their own: the bag's counts for them.
    *
@@ -156,7 +184,11 @@ export const MANIFEST = Object.freeze({
    *     markers: { "<ddbId>": { id: "<ddbId>", definitionId: "<id>"|null, name, type, item: "<item id>", at: ms,
    *                             away: how many are with somebody else, part: true (only while, or after, the rest stayed here) } },
    *                                       // item: what stayed of the row, else the one that left, or the one its pieces came back as
+   *     wishes: { "<wish id>": Wish },    // the party market: core/market-types.mjs Wish
+   *     coinsHere: true,                  // a D&D Beyond hero whose own coins the stash has written: a sync leaves them alone
    *   }
+   *
+   *   ChatMessage.flags.pentaryn-stash = { buy: Receipt } or { undo: UndoNote }   // core/market-types.mjs
    *   ddbId = String(item.flags.ddbimporter.id), the character's D&D Beyond inventory row. The
    *   importer deletes one with update({ "flags.pentaryn-stash.markers.<ddbId>": _del }).
    *
@@ -172,12 +204,13 @@ export const MANIFEST = Object.freeze({
     writes: [
       "flags.pentaryn-stash.shared", "flags.pentaryn-stash.since", "flags.pentaryn-stash.knownBy", "flags.pentaryn-stash.group",
       "flags.pentaryn-stash.purse", "flags.pentaryn-stash.stamp", "flags.pentaryn-stash.markers", "flags.pentaryn-stash.met", "flags.pentaryn-stash.intents",
-      "flags.pentaryn-stash.layout", "flags.ddbimporter.ignoreItemImport", "flags.item-piles.sharing",
+      "flags.pentaryn-stash.layout", "flags.pentaryn-stash.sell", "flags.pentaryn-stash.wishes", "flags.pentaryn-stash.coinsHere",
+      "flags.pentaryn-stash.buy", "flags.pentaryn-stash.undo", "flags.ddbimporter.ignoreItemImport", "flags.item-piles.sharing",
     ],
     reads: [
       "flags.ddbimporter.id", "flags.ddbimporter.definitionId", "flags.ddbimporter.action", "flags.ddbimporter.ignoreItemImport",
       "flags.ddbimporter.activeUpdate", "flags.world", "flags.dnd5e.originalActor", "flags.dnd5e.previousActorIds",
-      "flags.item-piles.sharing", "flags.pentaryn-dropbin.noLoot", "flags.pentaryn-senses", "flags.pentaryn-attunement.bond",
+      "flags.item-piles.sharing", "flags.item-piles.item", "flags.item-piles.system.quantityForPrice", "flags.pentaryn-dropbin.noLoot", "flags.pentaryn-dropbin.noLedger", "flags.pentaryn-senses", "flags.pentaryn-attunement.bond",
       "flags.pentaryn-ties.mark", "flags.pentaryn-combat.pactWeapon",
       "api:pentaryn-pins.pins", "api:pentaryn-pins.settings",
     ],

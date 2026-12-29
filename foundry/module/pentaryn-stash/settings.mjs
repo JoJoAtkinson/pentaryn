@@ -23,6 +23,18 @@ export const SETTINGS = Object.freeze([
     doc: "Real days an item shows the New pill after the party got it (0: never). Read live; nothing is written when it expires.",
   },
   {
+    key: "tradeInCut", scope: "world", config: true, type: Number, default: 0, range: { min: 0, max: 90, step: 1 },
+    name: "PENTARYN_STASH.Setting.tradeInCut.Name",
+    hint: "PENTARYN_STASH.Setting.tradeInCut.Hint",
+    doc: "Party market: percent off what the things in To sell bring together. Read live; no price on an item is ever written.",
+  },
+  {
+    key: "helpers", scope: "world", config: true, type: String, default: "Tobbin",
+    name: "PENTARYN_STASH.Setting.helpers.Name",
+    hint: "PENTARYN_STASH.Setting.helpers.Hint",
+    doc: "Party market: names of pinned helpers, with commas between them. No Gear value bar, never the next big item.",
+  },
+  {
     key: "history", store: true, type: Array, default: [],
     doc: "The last 200 stash events, oldest first (core/history.mjs HistoryEvent). Written by the active GM, or by the GM's page that finishes a move it began as that.",
   },
@@ -49,6 +61,12 @@ export function registerSettings({ log } = {}) {
 
 /** The live value; the row default when unregistered or unreadable. */
 export const setting = settingReader(MODULE, SETTINGS);
+
+/** The two settings of the party market, as core/market.mjs buildMarket takes them. */
+export const marketSettings = () => ({
+  tradeInCut: Math.min(90, Math.max(0, Number(setting("tradeInCut")) || 0)),
+  helpers: String(setting("helpers") ?? "").split(",").map(name => name.trim().toLowerCase()).filter(Boolean),
+});
 
 export function settingsSnapshot() {
   return snapshot(MODULE, SETTINGS);
