@@ -31,19 +31,23 @@ test("one player confirms, everybody else is offline on another map: the example
   assert.deepEqual(await s.ask("buy", uBram, buying(s, { dryRun: true })), { ok: true, receipt: RECEIPT, dryRun: true });
   assert.deepEqual([s.table.batches, census(s.table)], [0, start]);
   assert.deepEqual(await s.ask("buy", uBram, buying(s)), { ok: true, receipt: RECEIPT });
-  assert.deepEqual([s.table.batches, census(s.table)], [1, changed(start, BOUGHT)]);
-  const steps = s.table.writes.map(w => `${w.op.documentName} ${w.op.action}`);
+  assert.deepEqual([s.table.batches, census(s.table)], [2, changed(start, BOUGHT)], "all of it, then the receipt is closed");
+  assert.equal(open(s), false);
+  const steps = s.table.writes.filter(w => w.batch === 1).map(w => `${w.op.documentName} ${w.op.action}`);
   assert.deepEqual([steps[0], steps.at(-1), s.table.writes.every(w => w.op.noHook && w.op.pentarynStash === RECEIPT)], ["ChatMessage create", "Item create", true]);
   const [message] = s.table.world.messages, everybody = [gm, "bot0000000000000", IDS.uBram, IDS.uDell, IDS.uMira, IDS.uSol].toSorted(), bow = s.table.item(sol, "Shortbow +1"), potion = s.table.item(bram, "Potion of Healing");
   assert.deepEqual([message.whisper.toSorted(), message.flags[MODULE].buy.fund], [everybody, -5000]);
-  assert.deepEqual([bow.flags, potion.flags["item-piles"], bow.system.price, bow.system.equipped ?? false], [{ [MODULE]: {}, ddbimporter: { ignoreItemImport: true } }, undefined, { value: 400, denomination: "gp" }, false]);
+  assert.deepEqual([bow.flags, potion.flags["item-piles"], bow.system.price, bow.system.equipped ?? false], [{ [MODULE]: { tag: bow._id }, ddbimporter: { ignoreItemImport: true } }, undefined, { value: 400, denomination: "gp" }, false]);
   assert.deepEqual([Object.keys(s.table.actor(sol).flags[MODULE].markers), s.market().last, s.ids("buy")], [["7001"], { ...X.LAST, at: s.market().last.at }, []]);
 
   assert.deepEqual(await s.ask("undo", uBram, { receipt: RECEIPT }), { ok: true, receipt: hashId("undo", RECEIPT) });
-  assert.deepEqual([s.table.batches, census(s.table)], [2, start]);
+  assert.deepEqual([s.table.batches, census(s.table)], [4, start]);
   assert.deepEqual([[bram, mira, sol].map(id => s.table.actor(id).flags[MODULE].wishes), s.sells(), s.market().last], [wishes, sell, null]);
-  await s.ask("undo", uBram, { receipt: RECEIPT });
-  assert.deepEqual([s.table.batches, census(s.table), s.table.shown], [2, start, []], "once");
+  s.table.world.messages.splice(1);                                                          // somebody deletes the line that says so
+  s.tab.world.messages.splice(1);
+  assert.equal(s.market().last, null, "undone all the same");
+  assert.equal((await s.ask("undo", uBram, { receipt: RECEIPT })).code, "LIST_CHANGED");
+  assert.deepEqual([s.table.batches, census(s.table), s.table.shown], [4, start, []], "once");
 });
 
 test("the same request in two GM tabs, and sent again; an old list, too little money, an empty This buy", async () => {
@@ -76,13 +80,92 @@ test("the server refuses it: nothing is written, the page that believes otherwis
   assert.deepEqual(census(again.table), changed(start, { ...BOUGHT, ...ruby }), "the ruby is sold in its place");
 });
 
-test("somebody deletes a sold thing while the server writes: half of it stands, and everybody is told", async () => {
+test("a thing in it is deleted while the server writes: the page loads again and does the rest, by the receipt", async () => {
   const s = sit(), start = census(s.table);
   s.table.between = world => { const { items } = world.actors.find(a => a._id === sol); items.splice(items.findIndex(i => i.name === "Oil Painting"), 1); };
-  assert.equal(await reloads(async () => assert.equal((await s.ask("buy", uBram, buying(s))).code, "HALF_DONE")), 0);
-  const now = census(s.table), [receipt, note] = s.table.world.messages;
-  assert.deepEqual([now.fund, now[mira]], [start.fund, start[mira]], "giving comes last: too little, never double");
-  assert.deepEqual([receipt.flags[MODULE].buy.items.length, note.whisper, /F5/.test(note.content)], [3, receipt.whisper, true]);
+  assert.equal(await reloads(async () => assert.equal((await s.ask("buy", uBram, buying(s))).ok, true)), 1);
+  assert.deepEqual([census(s.table).fund, open(s)], [start.fund, true], "giving comes last");
+  const next = s.table.open();
+  await play(s.table, () => next.do(() => next.moves.resume()));
+  assert.deepEqual([census(s.table), open(s)], [changed(start, BOUGHT), false]);
+});
+
+/** Is the last buy's receipt still open? */
+const open = s => s.table.world.messages.some(m => (m.flags?.[MODULE]?.buy ?? m.flags?.[MODULE]?.undo)?.open !== undefined);
+/** The GM's page is closed right after the n-th write of `ask`; the next one starts. How many writes there were. */
+async function closedAt(n, w, ask, prepare = async () => {}) {
+  const s = sit(w);
+  await prepare(s);
+  const from = s.table.writes.length;
+  s.table.cut(n);
+  await ask(s);
+  const next = s.table.open(), sent = s.table.writes.length - from;
+  await play(s.table, () => next.do(() => next.moves.resume()));
+  const once = [census(s.table), s.table.batches];
+  await play(s.table, () => next.do(() => next.moves.resume()));
+  assert.deepEqual([census(s.table), s.table.batches], once, `after write ${n}: settled twice changes nothing`);
+  assert.deepEqual([open(s), s.table.shown], [false, []], `after write ${n}`);
+  return { s, sent };
+}
+
+test("the GM's page is closed after any single write of a buy or its Undo: the next one finishes it, exactly", async () => {
+  const start = census(sit().table), undo = s => s.ask("undo", uBram, { receipt: RECEIPT }), buy = s => s.ask("buy", uBram, buying(s));
+  let n = 1;
+  for (let more = true; more; n++) {
+    const { s, sent } = await closedAt(n, undefined, buy);
+    assert.deepEqual(census(s.table), changed(start, BOUGHT), `a buy, after write ${n}`);
+    more = sent === n;
+  }
+  assert.ok(n > 14, `${n} writes`);
+  for (let more = true, k = 1; more; k++) {
+    const { s, sent } = await closedAt(k, undefined, undo, buy);
+    assert.deepEqual([census(s.table), s.table.world.messages[0].flags[MODULE].buy.undone], [start, true], `an Undo, after write ${k}`);
+    more = sent === k;
+  }
+  // nobody has a purse, and 200 gp are left over: a new one
+  const poor = () => { const w = apart(); for (const a of w.actors) a.items = a.items.filter(i => !i.flags[MODULE]?.purse); return w; }, first = census(sit(poor()).table);
+  for (let more = true, k = 1; more; k++) {
+    const { s, sent } = await closedAt(k, poor(), buy);
+    assert.equal(census(s.table).fund, first.fund + 150000 - 105000, `a new purse, after write ${k}`);
+    more = sent === k;
+  }
+});
+
+/** The server and every page, half-way: the receipt is there and open, `change` says what else. */
+async function halfWay(change) {
+  const s = sit();
+  await s.ask("buy", uBram, buying(s));
+  const { open: sent } = s.table.writes[0].op.data[0].flags[MODULE].buy;
+  s.table.world.messages[0].flags[MODULE].buy.open = structuredClone(sent);
+  change(s.table);
+  const next = s.table.open();
+  await play(s.table, () => next.do(() => next.moves.resume()));
+  assert.equal(open(s), false);
+  return s;
+}
+
+test("still open: a second copy goes, a split stack stays, coins that came meanwhile count; a hero who is gone", async () => {
+  const start = census(sit().table), full = changed(start, BOUGHT), potion = t => t.item(bram, "Potion of Healing");
+  const copy = (item, over = {}) => ({ ...structuredClone(item), _id: `copy${item._id}`.slice(0, 16), ...over });
+  const twice = await halfWay(t => t.actor(dell).items.push(copy(potion(t))));
+  assert.deepEqual(census(twice.table), full, "3 + 3: one of them goes");
+  const split = await halfWay(t => { potion(t).system.quantity = 2; t.actor(dell).items.push(copy(potion(t), { system: { ...potion(t).system, quantity: 1 } })); });
+  assert.deepEqual(census(split.table), changed(full, { [bram]: { things: { "Potion of Healing": -1 } }, [dell]: { things: { "Potion of Healing": 1 } } }), "2 + 1 is what was bought");
+  const coins = await halfWay(t => { const { system, flags } = t.actor(bram); system.currency.gp += 7 - 100; delete flags[MODULE].stamp; });
+  assert.deepEqual(census(coins.table), changed(full, { [bram]: { own: 700 } }));
+  const gone = await halfWay(t => { t.world.actors = t.world.actors.filter(a => a._id !== mira); for (const u of t.world.users) if (u.pin === mira) u.pin = null; });
+  assert.deepEqual([census(gone.table)[bram].things["Cloak of Protection"], /Cloak of Protection/.test(gone.table.world.messages.at(-1).content)], [1, true], "whoever pressed the button has it, and the GM a line");
+});
+
+test("closed: what happens to a bought thing is nobody's business any more", async () => {
+  const s = sit();
+  await s.ask("buy", uBram, buying(s));
+  const items = s.table.actor(bram).items, drunk = items.findIndex(i => i.name === "Potion of Healing"), bow = s.table.item(sol, "Shortbow +1");
+  items.splice(drunk, 1);
+  s.table.actor(dell).items.push({ ...structuredClone(bow), _id: "gmscopy000000000" });
+  const now = census(s.table), next = s.table.open();
+  await play(s.table, () => next.do(() => next.moves.resume()));
+  assert.deepEqual(census(s.table), now);
 });
 
 test("the GM's page goes right after sending: all of it is there, and the next tab knows", async () => {

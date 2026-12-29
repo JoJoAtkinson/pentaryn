@@ -24,6 +24,7 @@ const WATCHED = Object.freeze({
   createWall: { kind: "reach", of: "Wall" }, updateWall: { kind: "reach", of: "Wall" }, deleteWall: { kind: "reach", of: "Wall" },
   updateUser: { kind: userKind }, deleteUser: { kind: "party" }, userConnected: { kind: "party" },
   deleteActor: { kind: "party" },
+  controlToken: { kind: () => (game.user.isGM ? "party" : null) },     // whose party a GM without a character looks at
   createSetting: { kind: settingKind }, updateSetting: { kind: settingKind },
   createCombatant: { kind: "combat" }, deleteCombatant: { kind: "combat" }, updateCombat: { kind: "combat" }, deleteCombat: { kind: "combat" },
 });

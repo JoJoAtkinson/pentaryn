@@ -38,20 +38,30 @@ const find = id => records().find(r => r.record.id === id) ?? null;
 /**
  * @param {object} deps
  * @param {object} deps.log
+ * @param {() => Promise} [deps.first]  before everything that is written here: finishes the buys left open (plan-deal.mjs)
  * @param {object} deps.seen  the world, as core/settle.mjs stillToDo asks for it
  * @param {(record, d, note: object|null) => Promise} deps.give  @param {(record, d) => Promise} deps.takeAway
  *   the two halves; note: an operation to write last of all in the first
  * @param {(record, lost: string[]) => Promise<object>} deps.after  History, chat, the emptied pile;
  *   must be safe to repeat; returns the answer
  */
-export function makeDesk({ log, seen, give, takeAway, after, timing = TIMING }) {
+export function makeDesk({ log, seen, give, takeAway, after, first: before = async () => {}, timing = TIMING }) {
   let queue = null, inLine = 0, stopped = false;
   /** Ids of open records this page could not finish: they hold up their own characters only, and are tried again by resume(). */
   const aside = new Set();
-  async function line(fn) {
+  /**
+   * One after the other. A request that took long to get here came to a page that stood still, maybe with another tab of
+   * this GM beside it that has answered long ago: it hears first what was done meanwhile, or it would write old numbers.
+   */
+  async function line(fn, asked = Date.now()) {
+    const late = Date.now() - asked > timing.poll;
     inLine++;
     try {
-      return await (queue ??= new foundry.utils.Semaphore(1)).add(() => (stopped ? new Promise(() => {}) : fn()));
+      return await (queue ??= new foundry.utils.Semaphore(1)).add(async () => {
+        if (late) await sleep(timing.poll);
+        if (!stopped) await before();
+        return stopped ? new Promise(() => {}) : fn();
+      });
     } finally {
       inLine--;
     }
@@ -246,7 +256,7 @@ export function makeDesk({ log, seen, give, takeAway, after, timing = TIMING }) 
         const out = record?.answer ?? answer;
         return out.ok ? { ...out, dryRun: true } : out;
       }
-      return line(() => serve(request, plan, asked));
+      return line(() => serve(request, plan, asked), asked);
     },
 
     /**
@@ -270,7 +280,7 @@ export function makeDesk({ log, seen, give, takeAway, after, timing = TIMING }) 
           await tryClose(first);
         }
         return no("CONFLICT");
-      });
+      }, asked);
     },
 
     /**

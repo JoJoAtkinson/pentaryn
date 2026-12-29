@@ -64,7 +64,7 @@ export async function boot() {
     };
     return { calls, view: o => read.view(o), history: o => (reply.history ? reply.history : read.history(o)), item: i => read.item(i),
       claim: write("claim"), share: write("share"), unshare: write("unshare"), tell: write("tell"), setGroup: write("setGroup"),
-      purse: { put: write("purse.put"), take: write("purse.take") }, open: o => published.open(o) };
+      purse: { put: write("purse.put"), take: write("purse.take") }, party: { set: write("party.set") }, open: o => published.open(o) };
   };
   return { F, published, viewApi, fakeApi };
 }

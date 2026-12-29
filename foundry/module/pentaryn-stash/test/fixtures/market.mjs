@@ -7,7 +7,7 @@
  * The digests are made up: only that they are texts, and differ, counts.
  */
 import { hashId, itemOf, markRows, byId } from "../../stash-core.mjs";
-import { DAY, IDS, NOW, member, rawItem, shared } from "./party.mjs";
+import { DAY, IDS, LIST, NOW, member, rawItem, shared } from "./party.mjs";
 
 const { bram, dell, mira, sol } = IDS;
 const KEYS = ["bram", "dell", "mira", "sol"];
@@ -100,7 +100,7 @@ const actorFlags = ({ wishes, ddb }) => ({ "pentaryn-stash": { wishes }, ...(ddb
 export function marketCut(over = {}) {
   return { enabled: true, scenes: {}, members: KEYS.map(key => {
     const { coins, items, wishes, ddb = false } = HEROES[key];
-    return member(key, { coins: { ...coins }, items: items.map(i => itemOf(i, { sig: true, unnamed: "Unidentified item" })), ddb, online: false, test: false, met: [], wishes: structuredClone(wishes), ...over[key] });
+    return member(key, { coins: { ...coins }, items: items.map(i => itemOf(i, { sig: true, unnamed: "Unidentified item" })), ddb, online: false, list: LIST, tick: null, met: [], wishes: structuredClone(wishes), ...over[key] });
   }) };
 }
 
@@ -180,7 +180,7 @@ const pay = (left, over = {}) => ({
 
 /** The example as Bram sees it, as buildMarket answers. */
 export const MARKET = {
-  viewer: bram, party: ALL.map(id => ({ id, name: NAME[id], img: "" })),
+  viewer: bram, list: LIST, party: ALL.map(id => ({ id, name: NAME[id], img: "" })),
   power: 2010 * GP, coins: 460 * GP, sellSum: 1550 * GP, cut: 0, left: 960 * GP, own: 30 * GP,
   buy: [wishRow("cloak", 400 * GP), wishRow("bow", 400 * GP), wishRow("potion", 150 * GP), wishRow("gold", 100 * GP)],
   wishes: [wishRow("bag", 400 * GP), wishRow("wand", 4000 * GP, { fits: false }), wishRow("lamp", 0, { state: "out", why: "NOT_IN_SHOP", fits: false })],
@@ -221,7 +221,7 @@ const BOUGHT = ["cloak", "bow", "potion", "gold"];
 
 /** `flags.pentaryn-stash.buy`: Bram pressed Buy all of this. */
 export const RECEIPT = {
-  v: 1, by: bram, at: NOW, party: [...ALL], names,
+  v: 1, by: bram, at: NOW, party: [...ALL], list: LIST, names,
   items: MARKET.buy.filter(r => r.kind === "item").map(r => ({ to: r.wisher, uuid: bought({ [ROW.cloak]: "cloak", [ROW.bow]: "bow", [ROW.potion]: "potion" }[r.id]), name: r.name, img: r.img, quantity: r.pieces, cp: r.cp })),
   gold: [{ to: bram, gp: 100 }],
   fund: -50 * GP,
@@ -243,27 +243,27 @@ function paintingMark() {
 export const DEAL = {
   kind: "buy", receipt: { id: RECEIPT_ID, flag: RECEIPT },
   wishes: BOUGHT.map(w => ({ ...keptWish(w), wish: null })),
-  stock: [{ uuid: uuidOf(CURIO, "Cloak of Protection"), quantity: 0 }, { uuid: uuidOf(SMITH, "Shortbow +1"), quantity: 0 }],
-  sold: [{ uuid: uuidOf("dell", "Silver Ewer"), quantity: 0 }, { uuid: uuidOf("sol", "Oil Painting"), quantity: 0 }],
+  stock: [{ uuid: uuidOf(CURIO, "Cloak of Protection"), quantity: 0, take: 1 }, { uuid: uuidOf(SMITH, "Shortbow +1"), quantity: 0, take: 1 }],
+  sold: [{ uuid: uuidOf("dell", "Silver Ewer"), quantity: 0, take: 1 }, { uuid: uuidOf("sol", "Oil Painting"), quantity: 0, take: 1 }],
   mark: paintingMark(), freeze: [],
-  coins: [{ uuid: DELL_PURSE, set: coins(41) }, { uuid: MIRA_PURSE, set: coins(0) }, { uuid: actorUuid("bram"), set: { gp: 129 } }],
+  coins: [{ uuid: DELL_PURSE, set: coins(41), add: 10 * GP }, { uuid: MIRA_PURSE, set: coins(0), add: -60 * GP }, { uuid: actorUuid("bram"), set: { gp: 129 }, add: 100 * GP }],
   newPurse: null, back: [],
   items: [["cloak", CURIO, "Cloak of Protection", 1], ["bow", SMITH, "Shortbow +1", 1], ["potion", CURIO, "Potion of Healing", 3]]
-    .map(([w, shop, name, quantity]) => ({ to: actorUuid(stored(w).key), id: boughtId(w), from: uuidOf(shop, name), quantity, cp: null, flag: {} })),
+    .map(([w, shop, name, quantity]) => ({ to: actorUuid(stored(w).key), id: boughtId(w), from: SHOPS.find(s => s._id === shop).items.find(i => i.name === name), quantity, cp: null, flag: { tag: boughtId(w) } })),
 };
 
 const backRow = ({ carrier, uuid, take, data }) => {
   const to = `Actor.${carrier}`, id = hashId("back", RECEIPT_ID, uuid), { sell: mark, ...flag } = data.flags["pentaryn-stash"];
-  return { to, id, from: data, quantity: take, cp: null, flag: { ...flag, sell: { ...mark, of: `${to}.Item.${id}` } } };
+  return { to, id, from: data, quantity: take, cp: null, flag: { ...flag, tag: id, sell: { ...mark, of: `${to}.Item.${id}` } } };
 };
 /** planUndo of RECEIPT on the world right after DEAL: the start again, but for two new ids and the purses' coins (Dell's has all 460). */
 export const UNDO = {
   kind: "undo", receipt: { id: hashId("undo", RECEIPT_ID), flag: { v: 1, of: RECEIPT_ID, by: bram, at: NOW, party: [...ALL], names } },
   wishes: BOUGHT.map(keptWish),
-  stock: RECEIPT.stock.map(({ uuid, take }) => ({ uuid, quantity: take })),
-  sold: ["cloak", "bow", "potion"].map(w => ({ uuid: bought(w), quantity: 0 })),
+  stock: RECEIPT.stock.map(({ uuid, take }) => ({ uuid, quantity: take, take: -take })),
+  sold: ["cloak", "bow", "potion"].map(w => ({ uuid: bought(w), quantity: 0, take: RECEIPT.items.find(i => i.uuid === bought(w)).quantity })),
   mark: [], freeze: [],
-  coins: [{ uuid: DELL_PURSE, set: coins(46) }, { uuid: actorUuid("bram"), set: { gp: 29 } }],
+  coins: [{ uuid: DELL_PURSE, set: coins(46), add: 50 * GP }, { uuid: actorUuid("bram"), set: { gp: 29 }, add: -100 * GP }],
   newPurse: null, back: [],
   items: RECEIPT.sold.map(backRow),
 };

@@ -7,23 +7,12 @@ import { hashId } from "./ids.mjs";
 import { byId, coinCount, contentsOf, inUse, isPurse, isShared, isStashable, sellOf } from "./item.mjs";
 import { wishRef } from "./market-types.mjs";
 import { afterCut, cpOf, planPay, worthOf } from "./pay.mjs";
+import { party, pursesOf } from "./party.mjs";
 import { gearCp, pieceCp } from "./worth.mjs";
 
 /** @typedef {import("./claim.mjs").MemberCut} MemberCut  @typedef {import("./market-types.mjs").WishRow} WishRow */
 
 const total = (rows, of) => rows.reduce((sum, row) => sum + of(row), 0);
-
-/**
- * Whose market it is: every pinned hero, but test heroes and real ones never mix. No sight, no distance, nobody has
- * to be online.
- * @param {import("./claim.mjs").PartyCut} cut
- * @param {string|null} viewer  the ones marked like this one; null (a GM without a character): the real ones
- * @returns {MemberCut[]}
- */
-export function party(cut, viewer) {
-  const test = cut.members.find(m => m.id === viewer)?.test === true;
-  return cut.members.filter(m => (m.test === true) === test);
-}
 
 /** By rank; two of the same rank stand the same way round on every client. */
 const inOrder = (rows, key) => rows.sort((a, b) => a.rank - b.rank || (a[key] < b[key] ? -1 : 1));
@@ -70,15 +59,22 @@ const goldRow = (row, { gp }) => ({ ...row, shop: null, type: null, name: "", im
  * @returns {WishRow}
  */
 function itemRow(row, { shop, name, type, img, quantity }, lot, taken) {
-  const few = lot.state === "ok" && lot.stock !== null && taken + quantity > lot.stock;
+  const left = lot.state === "ok" && lot.stock !== null ? lot.stock - taken : Infinity, few = quantity > left;
   const state = few ? "out" : lot.state;
   return { ...row, shop, name, type, img: lot.img || img, quantity, pieces: quantity * lot.lot, cp: state === "ok" ? lot.cp * quantity : 0,
-    state, why: { ok: null, out: "NOT_IN_SHOP", ask: "ASK_GM" }[state], data: few ? { left: lot.stock } : {} };
+    state, why: { ok: null, out: "NOT_IN_SHOP", ask: "ASK_GM" }[state], data: few ? { left: left * lot.lot } : {} };
 }
+
+/** Every wish as it is stored, both lists together, by rank. */
+const storedWishes = members => inOrder(members.flatMap(m => Object.entries(m.wishes ?? {}).map(([id, wish]) => ({ id: wishRef(m.id, id), wisher: m.id, rank: wish.rank, wish }))), "id");
+
+/** One list in its order, no more than rankFor needs. @param {MemberCut[]} members @param {"buy"|"wish"|"sell"} list @returns {{ id: string, rank: number }[]} */
+export const ranksIn = (members, list) => (list === "sell" ? inOrder(thingsOf(members).filter(t => t.mark).map(t => ({ id: t.uuid, rank: t.mark.rank })), "id")
+  : storedWishes(members).filter(s => s.wish.list === list));
 
 /** Both lists in their order, each row with what it costs and whether the money reaches it. */
 function wishRows(members, lots, power) {
-  const stored = inOrder(members.flatMap(m => Object.entries(m.wishes ?? {}).map(([id, wish]) => ({ id: wishRef(m.id, id), wisher: m.id, rank: wish.rank, wish }))), "id");
+  const stored = storedWishes(members);
   const taken = new Map();
   let sum = 0;
   const rowsIn = list => stored.filter(s => s.wish.list === list).map(({ id, wisher, rank, wish }) => {
@@ -138,21 +134,22 @@ function raiseOf(members, things, power) {
  * @param {object} p
  * @param {import("./claim.mjs").PartyCut} p.cut
  * @param {string|null} p.viewer
+ * @param {string|null} p.list  whose market: the list of the Party tab (core/party.mjs)
  * @param {Record<string, import("./market-types.mjs").Lot>} p.lots  by WishRow id, for every item wish of the cut
  * @param {number} p.tradeInCut   percent
  * @param {string[]} p.helpers    names, in small letters: no bar, never next
  * @param {boolean} p.gm          tell `raise`
  * @returns {import("./market-types.mjs").Market}
  */
-export function buildMarket({ cut, viewer, lots, tradeInCut, helpers, gm }) {
-  const members = party(cut, viewer), me = members.find(m => m.id === viewer), things = thingsOf(members);
-  const purses = members.flatMap(m => m.items.filter(isPurse).map(p => ({ uuid: `${m.uuid}.Item.${p.id}`, coins: p.coins })));
+export function buildMarket({ cut, viewer, list, lots, tradeInCut, helpers, gm }) {
+  const members = party(cut, list), me = members.find(m => m.id === viewer), things = thingsOf(members);
+  const purses = pursesOf(members);
   const sell = inOrder(things.filter(t => t.mark).map(sellRow), "uuid");
   const coins = total(purses, p => cpOf(p.coins)), sellSum = worthOf(sell), power = coins + afterCut(sellSum, tradeInCut);
   const { buy, wishes } = wishRows(members, lots, power);
   const pay = planPay({ purses, sell, tradeInCut, cost: total(buy, r => r.cp) });
   return {
-    viewer, party: members.map(({ id, name, img }) => ({ id, name, img })),
+    viewer, list, party: members.map(({ id, name, img }) => ({ id, name, img })),
     power, coins, sellSum, cut: tradeInCut, left: power - pay.cost, own: me ? cpOf(me.coins) : null,
     buy, wishes, sell, share: shareOf(buy, pay.cost),
     ...gearOf(members.filter(m => !helpers.includes(m.name.toLowerCase())), things, buy, lots),

@@ -14,7 +14,11 @@ export function reachText(code, name) {
 export function refusalText(code, data = {}) {
   if (code === "NOT_ENOUGH" && data.left === 1) return _loc("PENTARYN_STASH.NotEnough.one");
   if (code === "NOT_ENOUGH" && !data.left) return _loc("PENTARYN_STASH.NotEnough.none");
-  if (code === "NOT_IN_SHOP" && data.left > 0) return _loc("PENTARYN_STASH.OnlyLeft", data);
+  if (code === "NOT_IN_SHOP" && Number.isFinite(data.left)) return data.left ? _loc("PENTARYN_STASH.OnlyLeft", data) : _loc("PENTARYN_STASH.NoneLeft");
+  if (code === "LIST_CHANGED" && data.list) return _loc("PENTARYN_STASH.ListChanged");
+  if (code === "NOT_TICKED" && data.gm) return _loc("PENTARYN_STASH.NobodyTicked");
+  if (code === "TIMEOUT" && ["buy", "undo"].includes(data.what)) return _loc("PENTARYN_STASH.BuySlow");
+  if (code === "CANNOT_UNDO" && data.away) return _loc("PENTARYN_STASH.CannotUndo.away", { name: data.away });
   if (code === "CANNOT_UNDO" && data.item) return _loc("PENTARYN_STASH.CannotUndo.item", data);
   if (code === "CANNOT_UNDO" && data.name) return _loc("PENTARYN_STASH.CannotUndo.gold", data);
   if (code === "CANNOT_UNDO" && data.fund) return _loc("PENTARYN_STASH.CannotUndo.fund");
@@ -94,5 +98,5 @@ export function receiptLine(receipt) {
 /** An Undo. @param {import("./core/market-types.mjs").UndoNote} note */
 export const undoneLine = note => card(`<p>${_loc("PENTARYN_STASH.Deal.Undone", { by: esc(byOf(note)) })}</p>`);
 
-/** Below a receipt whose batch stopped half-way. */
-export const halfLine = () => card(`<p><strong>${_loc("PENTARYN_STASH.Deal.Half")}</strong></p>`);
+/** To the GM: the hero these were bought for is gone, and `name` has them. */
+export const movedLine = (rows, name) => card(`<p>${_loc("PENTARYN_STASH.Deal.Moved", { items: rows.map(r => amount({ name: r.from.name, quantity: r.quantity })).join(", "), name: esc(name) })}</p>`);

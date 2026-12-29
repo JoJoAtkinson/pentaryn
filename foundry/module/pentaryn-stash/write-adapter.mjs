@@ -149,44 +149,72 @@ export async function takeAway(record, d, pileUpdate = null) {
 
 /** One new row of a Deal: the shop's goods, or what was sold, without what Item Piles keeps on it. */
 function dealRow({ id, from, quantity, cp, flag }) {
-  const data = copyData(typeof from === "string" ? docAt(from).toObject() : from, { id, parent: null, quantity, flag });
+  const data = copyData(from, { id, parent: null, quantity, flag });
   delete data.flags["item-piles"];
   if (cp !== null) data.system.price = { ...data.system.price, value: cp / 100, denomination: "gp" };
   return data;
 }
 
+const create = (documentName, parent, data) => ({ action: "create", documentName, parent, data, keepId: true, keepEmbeddedIds: true });
+const update = (rows, changes) => {
+  const all = new Updates();
+  for (const row of rows) all.add(docAt(row.uuid), changes(row));
+  return all.operations();
+};
+
+/** New coins and a new Party Purse. */
+const coinSteps = ({ coins, newPurse }, id) => [
+  ...update(coins, c => coinChanges(docAt(c.uuid), c, id)),
+  ...(newPurse ? [create("Item", docAt(newPurse.to), [purseData(newPurse, { name: _loc("PENTARYN_STASH.PartyPurse"), img: PURSE_IMG })])] : []),
+];
+
+/** The receipt of a Deal, open: with all of the Deal in it, so that it can be finished from here. */
+const receiptStep = ({ kind, receipt: { id, flag }, ...open }, line) =>
+  create("ChatMessage", null, [{ _id: id, ...line, speaker: { alias: _loc("PENTARYN_STASH.Title") }, flags: { [MODULE]: { [kind]: { ...flag, open } } } }]);
+
 /**
  * A Deal as the steps of its one batch, in the order of its fields: the receipt, then what is taken, then what is given.
  * @param {import("./core/market-types.mjs").Deal} deal
- * @param {{ content: string, whisper: string[] }} line  what the receipt says, and to whom
+ * @param {{ content: string, whisper: string[] }|null} line  what the receipt says, and to whom; null: it is there, and `deal` is what is left (core/deal.mjs leftOf)
  */
 export function dealOperations(deal, line) {
-  const { id, flag } = deal.receipt, itemUuid = r => `${r.actor}.Item.${r.id}`;
-  const create = (documentName, parent, data) => ({ action: "create", documentName, parent, data, keepId: true, keepEmbeddedIds: true });
-  const update = (rows, changes) => {
-    const all = new Updates();
-    for (const row of rows) all.add(docAt(row.uuid), changes(row));
-    return all.operations();
-  };
+  const { id } = deal.receipt, itemUuid = r => `${r.actor}.Item.${r.id}`;
   const left = row => {
     const { _id, ...changes } = stackData(row, id);
     return changes;
   };
-  const gone = Map.groupBy(deal.sold.filter(s => s.quantity <= 0).map(s => docAt(s.uuid)), item => item.parent.uuid);
+  const gone = Map.groupBy([...deal.sold.filter(s => s.quantity <= 0).map(s => s.uuid), ...deal.extra ?? []].map(docAt), item => item.parent.uuid);
   return [
-    create("ChatMessage", null, [{ _id: id, ...line, speaker: { alias: _loc("PENTARYN_STASH.Title") }, flags: { [MODULE]: { [deal.kind]: flag } } }]),
+    ...(line ? [receiptStep(deal, line)] : []),
     ...update(deal.wishes, w => ({ [flagPath(MODULE, `wishes.${w.id}`)]: w.wish === null ? _del : _replace(w.wish) })),
-    ...update(deal.stock, s => ({ "system.quantity": s.quantity })),
+    ...update(deal.stock, s => ({ "system.quantity": s.quantity, [flagPath(MODULE, "stamp")]: id })),
     ...update(deal.sold.filter(s => s.quantity > 0), left),
     ...[...gone.values()].map(items => ({ action: "delete", documentName: "Item", parent: items[0].parent, ids: items.map(i => i.id) })),
     ...update(deal.mark.map(m => ({ ...m, uuid: m.actor })), m => ({ [flagPath(MODULE, `markers.${m.marker.id}`)]: _replace(m.marker) })),
     ...update(deal.freeze.map(f => ({ uuid: itemUuid(f) })), () => ({ [FREEZE]: true })),
-    ...update(deal.coins, c => coinChanges(docAt(c.uuid), c, id)),
-    ...(deal.newPurse ? [create("Item", docAt(deal.newPurse.to), [purseData(deal.newPurse, { name: _loc("PENTARYN_STASH.PartyPurse"), img: PURSE_IMG })])] : []),
+    ...coinSteps(deal, id),
     ...update(deal.back, left),
     ...[...Map.groupBy(deal.items, i => i.to)].map(([to, rows]) => create("Item", docAt(to), rows.map(dealRow))),
   ];
 }
+
+/** The world as core/deal.mjs leftOf asks for it. @param {string[]} ids  whose items may hold what was bought */
+export const seenBy = ids => ({
+  ...seen,
+  item: uuid => { const { parent, id } = docAt(uuid) ?? {}; return id ? seen.item(parent.uuid, id) : null; },
+  wish: (uuid, id) => readFlag(docAt(uuid), MODULE, `wishes.${id}`) !== undefined,
+  tagged: tag => ids.flatMap(id => [...(game.actors.get(id)?.items ?? [])]).filter(i => i.id === tag || readFlag(i, MODULE, "tag") === tag)
+    .map(i => ({ uuid: i.uuid, id: i.id, quantity: source(i).system.quantity })),
+});
+
+/** Its receipt says that a Deal is done: from now on nobody finishes it any more. An Undo marks its buy as well: the line that says so may be deleted. */
+export const closeDeal = ({ kind, receipt: { id, flag } }) =>
+  send([{ action: "update", documentName: "ChatMessage", parent: null, updates: [{ _id: id, [flagPath(MODULE, `${kind}.open`)]: _del },
+    ...(game.messages.has(flag.of) ? [{ _id: flag.of, [flagPath(MODULE, "buy.undone")]: true }] : [])] }], id, { noHook: true });
+
+/** A tick of the Party tab, and with it the party gold that somebody who leaves passes on: one batch. */
+export const writeTick = (actor, tick, gold, id) =>
+  send([{ action: "update", documentName: "Actor", parent: null, updates: [{ _id: actor, [flagPath(MODULE, "party")]: _replace(tick) }] }, ...coinSteps(gold, id)], id);
 
 /** Is this chat message on the server, whatever this page believes? */
 export async function isOnServer(id) {

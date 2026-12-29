@@ -2,10 +2,11 @@
  * pentaryn-stash core — who is in reach (plan 2.1): connected line of sight. PURE.
  *
  * Start from one character's pinned token, add everyone it has a line of sight to, then everyone
- * they do, until nobody new turns up. Distance, light, fog and vision range do not count. The
+ * they do, until nobody new turns up. Only their own party counts (core/party.mjs). Distance, light, fog and vision range do not. The
  * player's window and the GM's re-check both call this, so what is grey and what is refused agree.
  */
 
+import { partyOf } from "./party.mjs";
 import { asSegment, rayPasses, wallSegmentsOf } from "./sight.mjs";
 
 /** Why somebody is out of reach. */
@@ -81,14 +82,14 @@ export function placeProblem(member) {
  * @param {{ members: {id: string, online: boolean, tokens: {sceneId: string, level: string|null,
  *   x: number, y: number, w: number, h: number}[]}[],
  *   scenes: Record<string, { grid?: {size, distance}, dimensions?: object, walls: Iterable<object> }> }} cut
- *   members: every pinned character; scenes: by id, the SceneDocument or its plain data.
+ *   members: every pinned character (without a `list`: whoever they are, core/met.mjs newPairs); scenes: by id, the SceneDocument or its plain data.
  * @returns {{ from: string, code: string|null, inReach: string[], out: Record<string, string>, via: Record<string, string> }}
  *   code: why `from` itself has no reach (then inReach is only `from`, or empty when not in the
  *   party); inReach: ids in member order, `from` included; out: id → REACH code for the rest; via:
  *   id → who passed the line on.
  */
-export function reachOf(from, { members = [], scenes = {} } = {}) {
-  const me = members.find(m => m.id === from);
+export function reachOf(from, { members: all = [], scenes = {} } = {}) {
+  const me = all.find(m => m.id === from), members = me ? partyOf(all, me) : all;
   const code = placeProblem(me);
   const via = {};
   const reached = new Set(me ? [from] : []);

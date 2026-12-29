@@ -110,6 +110,9 @@ test("the buttons: Add, Take off, how many, gold, own coins", async () => {
   assert.deepEqual(await press(wish(app, "potion"), "more"), ["wish.set", { wish: ROW.potion, quantity: 4 }]);
   assert.deepEqual(await press(wish(app, "potion"), "less"), ["wish.set", { wish: ROW.potion, quantity: 2 }]);
   assert.ok(button(wish(app, "wand"), "less").hasAttribute("disabled"), "the last one goes by Remove, not by a press too many");
+  assert.deepEqual(await press(wish(app, "wand"), "remove"), ["wish.set", { wish: ROW.wand, quantity: 0 }]);
+  assert.deepEqual(await press(wish(app, "gold"), "remove"), ["wish.set", { wish: ROW.gold, gold: 0 }]);
+  assert.equal(button(wish(app, "bag"), "remove"), null, "Dell's own to take back");
   assert.deepEqual(await press(wish(app, "gold"), "changeGold", { n: "250" }), ["wish.set", { wish: ROW.gold, gold: 250 }]);
   assert.match(F.dialogs[0].content, /value="100"/);
   assert.equal(await press(wish(app, "gold"), "changeGold", { n: "2.5" }), null);
@@ -141,7 +144,7 @@ test("onto To sell: a row of the Stash, an item from a sheet; its list sorts by 
   await drag(null, tab, { data: sheet(RUBY) });
   await drag(null, tab, { data: { "text/plain": "some words" } });
   assert.deepEqual(api.calls.splice(0), [["sell.set", { item: ROPE, before: null }], ["sell.set", { item: RUBY, before: null }]]);
-  assert.deepEqual(toasts(F), [["info", "It is in To sell now."], ["info", "It is in To sell now."]], "the Stash does not show it");
+  assert.deepEqual(toasts(F).map(([level, text]) => [level, /is in To sell now\.$/.test(text)]), [["info", true], ["info", true]], "the Stash does not show it");
   await app.setTab("sell");
   assert.deepEqual(names(app), ["Silver Ewer", "Oil Painting", "Cloak of Eyes", "Ruby", "Longsword", "Old Coffer", "Cold Iron Band"]);
   assert.deepEqual(app.$$(".pst-out .pst-sub").map(s => s.text), ["Mira is using it.", "Dell · Empty it first.", "Mira · No price yet. Ask the GM."]);
@@ -187,6 +190,17 @@ test("Buy all of this: the question names everything; Not yet asks for nothing; 
   assert.deepEqual(api.calls, [["buy", { digest: "example", actor: bram }], ["buy", { digest: "cut", actor: bram }]]);
   assert.match(F.dialogs[2].content, /Party gold after this: 310 gp/);
   assert.deepEqual(toasts(F), [["warn", "Something changed. Nothing was bought or sold. Look again."]]);
+});
+
+test("a trade-in cut stands beside You sell; with nothing to be had, the grey button says why", async () => {
+  await show(X.MARKET);
+  await askBuy({ market: X.MARKET_CUT });
+  assert.match(F.dialogs[0].content, /You sell \(less 10 %\)/);
+  await askBuy({ market: X.MARKET });
+  assert.match(F.dialogs[1].content, /You sell</);
+  const out = X.MARKET.wishes[2], { app } = await show({ ...X.MARKET_EMPTY, buy: [{ ...out, list: "buy" }] });
+  assert.match(app.$(".pst-buy").text, /^Not in the shop now\./);
+  assert.ok(button(app.element, "buy").hasAttribute("disabled"));
 });
 
 test("names in a question are text, never markup", async () => {

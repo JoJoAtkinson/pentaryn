@@ -12,20 +12,25 @@ export function receiptAt(id) {
 }
 
 /**
- * The newest buy of these characters while it can still be taken back: null when there was none, or when it has been
- * undone (the one before it stays bought).
- * @param {string[]} ids  the party's root actor ids
+ * The newest buy of a party while it can still be taken back: null when there was none, or when it has been undone (the
+ * one before it stays bought).
+ * @param {string} list  the party's list
  */
-export function lastReceipt(ids) {
+export function lastReceipt(list) {
   let last = null;
-  const undone = new Set();
   for (const message of game.messages) {
-    const note = readFlag(message, MODULE, "undo");
-    if (note) undone.add(note.of);
     const receipt = receiptAt(message.id);
-    if (receipt?.flag.party.some(id => ids.includes(id)) && !(last?.flag.at > receipt.flag.at)) last = receipt;
+    if (receipt?.flag.list === list && !(last?.flag.at > receipt.flag.at)) last = receipt;
   }
-  return last && !undone.has(last.id) ? last : null;
+  return last?.flag.undone ? null : last;
+}
+
+/** Every buy and Undo whose receipt is still open, as the Deals they are (core/market-types.mjs). */
+export function openDeals() {
+  return [...game.messages].flatMap(message => ["buy", "undo"].flatMap(kind => {
+    const { open, ...flag } = readFlag(message, MODULE, kind) ?? {};
+    return open ? [{ kind, receipt: { id: message.id, flag }, ...open }] : [];
+  }));
 }
 
 /** One key of our flags, whole; `value` null removes it. No sheet is drawn again for it. */

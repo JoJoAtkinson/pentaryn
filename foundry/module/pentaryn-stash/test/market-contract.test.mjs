@@ -2,10 +2,10 @@
 // alone on the desk, coins that live in Foundry, and the reads of the API. The rules, plans and lists have their own files.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { IDS, NOW, rawItem, shared } from "./fixtures/party.mjs";
+import { IDS, LIST, NOW, rawItem, shared } from "./fixtures/party.mjs";
 import * as X from "./fixtures/market.mjs";
 import { PILE_UUID, REQ, Table, itemUuid, play, sitDown, world } from "./fixtures/table.mjs";
-import { LISTS, LOT_STATES, MODULE, REFUSALS, WISH_ACTS, gpText, sellOf, wishFor, wishParts, wishRef } from "../stash-core.mjs";
+import { LISTS, MODULE, REFUSALS, WISH_ACTS, gpText, sellOf, wishFor, wishParts, wishRef } from "../stash-core.mjs";
 import { makeDesk } from "../desk-adapter.mjs";
 import { coinsHere, give, seen, send, takeAway } from "../write-adapter.mjs";
 import { lastReceipt, receiptAt } from "../market-adapter.mjs";
@@ -60,7 +60,7 @@ test("the example's Deal moves exactly what the Market says, and its Undo gives 
 
 test("the example on the table: the documents give the same cut, and Item Piles the same prices", async () => {
   const tab = new Table(world(X.marketWorld())).open();
-  const plain = m => [m.id, m.uuid, m.ddb, m.test, m.coins, m.wishes, m.items.map(i => [i.id, i.name, i.quantity, i.price, i.rarity, i.flag, i.ddb, i.container])];
+  const plain = m => [m.id, m.uuid, m.ddb, m.list, m.coins, m.wishes, m.items.map(i => [i.id, i.name, i.quantity, i.price, i.rarity, i.flag, i.ddb, i.container])];
   assert.deepEqual(tab.do(() => partyCut()).members.map(plain), X.marketCut().members.map(plain));
   tab.do(() => {
     const { API } = game.itempiles;
@@ -131,30 +131,30 @@ test("small helpers: gold as text, a wish's name taken apart, the same goods fou
   const { wishes } = X.HEROES.bram, shop = `Actor.${X.CURIO}`;
   assert.equal(wishFor(wishes, { shop, name: "Potion of Healing", type: "consumable" }), X.W.potion);
   assert.deepEqual([wishFor(wishes, { shop: `Actor.${X.SMITH}`, name: "Potion of Healing", type: "consumable" }), wishFor(undefined, { shop })], [null, null]);
-  assert.deepEqual([LISTS.length, LOT_STATES.length, WISH_ACTS.length], [2, 3, 5]);
+  assert.deepEqual([LISTS.length, WISH_ACTS.length], [2, 5]);
 });
 
 test("the last buy: the newest receipt of this party, until it is undone; what a line says of it", async () => {
   const message = (_id, flag) => ({ _id, flags: { [MODULE]: flag } });
-  const older = { ...X.RECEIPT, at: NOW - 1000 }, others = { ...X.RECEIPT, at: NOW + 1000, party: ["someoneelse00000"] };
+  const older = { ...X.RECEIPT, at: NOW - 1000 }, others = { ...X.RECEIPT, at: NOW + 1000, list: "someoneelse00000" };
   const table = new Table(world());
   table.world.messages.push(message(X.LAST.id, { buy: X.RECEIPT }), message("older00000000000", { buy: older }), message("others0000000000", { buy: others }), { _id: "chatter000000000", flags: {} });
   const before = table.open();
   before.do(() => {
-    assert.deepEqual([lastReceipt(X.ALL).id, receiptAt("chatter000000000"), receiptAt("nothing000000000")], [X.LAST.id, null, null]);
+    assert.deepEqual([lastReceipt(LIST).id, receiptAt("chatter000000000"), receiptAt("nothing000000000")], [X.LAST.id, null, null]);
     assert.equal(boughtText(X.RECEIPT), X.LAST.text);
     assert.equal(boughtText({ ...X.RECEIPT, by: null, gold: [], items: X.RECEIPT.items.slice(0, 1) }), "The GM bought 1 thing");
     const line = receiptLine({ ...X.RECEIPT, names: { ...X.RECEIPT.names, [bram]: "<Bram>" } });
     assert.match(line, /&lt;Bram&gt;<\/strong>: .*Potion of Healing.*100 gold/);
     assert.match(line, /Silver Ewer \(Dell\), Oil Painting \(Sol\)/);
   });
-  table.world.messages.push(message(X.UNDO.receipt.id, { undo: X.UNDO.receipt.flag }));
-  table.open().do(() => assert.equal(lastReceipt(X.ALL), null, "the one before it stays bought"));
+  table.world.messages.find(m => m._id === X.LAST.id).flags[MODULE].buy.undone = true;
+  table.open().do(() => assert.equal(lastReceipt(LIST), null, "the one before it stays bought"));
 });
 
-test("api.market: for the caller's own hero, with the sentences; a player without a hero sees the real party's", () => {
+test("api.market: for the caller's own hero, with the sentences; a GM without one looks at a list", () => {
   const asked = [], members = X.marketCut().members;
-  const exposed = { partyCut: () => ({ enabled: true, scenes: {}, members }), marketNow: (_cut, viewer, opts) => { asked.push([viewer, opts.gm]); return { market: X.MARKET, lots: X.LOTS }; } };
+  const exposed = { partyCut: () => ({ enabled: true, scenes: {}, members }), marketNow: (_cut, viewer, opts) => { asked.push([viewer, opts.list, opts.gm]); return { market: X.MARKET, lots: X.LOTS }; } };
   const api = buildApiFor({ log: { info() {}, error() {}, traces: () => [] }, reg: { ids: () => [] }, setting: () => 9, contributions: [], exposed, uninstall() {} });
   const table = new Table(world({ items: { bram: [rawItem("Rope")] } }));
   table.world.users.push({ _id: "stranger00000000", name: "Stranger", role: 1, active: true, flags: {} });
@@ -163,9 +163,10 @@ test("api.market: for the caller's own hero, with the sentences; a player withou
   assert.deepEqual(m.sell.filter(r => r.why).map(r => r.reason), ["Mira is using it.", REFUSED.EMPTY_IT, REFUSED.NO_PRICE]);
   assert.deepEqual([m.wishes[2].reason, m.buy[0].reason], [REFUSED.NOT_IN_SHOP, null]);
   as(IDS.gm, () => api.market());
-  as("stranger00000000", () => api.market());
+  assert.throws(() => as("stranger00000000", () => api.market()), { code: "NOT_PINNED" });
+  assert.throws(() => as(IDS.gm, () => api.market({ list: null })), { code: "NOT_TICKED" });
   as(IDS.gm, () => api.market({ actor: sol }));
-  assert.deepEqual(asked, [[dell, false], [null, true], [null, false], [sol, true]]);
+  assert.deepEqual(asked, [[dell, LIST, false], [null, LIST, true], [sol, LIST, true]]);
   assert.deepEqual(as(uDell, () => api.canWish({ item: itemUuid("bram", "Rope") })), { ok: false, code: "NOT_IN_SHOP", reason: REFUSED.NOT_IN_SHOP, wish: null });
 });
 
@@ -174,8 +175,11 @@ const REFUSED = { NO_PRICE: "No price yet. Ask the GM.", EMPTY_IT: "Empty it fir
 test("the market's refusals say what to do next", () => {
   new Table(world()).open().do(() => {
     for (const [code, text] of Object.entries(REFUSED)) assert.equal(refusalText(code), text);
-    assert.equal(refusalText("NOT_IN_SHOP", { left: 1 }), "Only 1 in the shop.");
-    assert.deepEqual([{ purse: true }, { sell: true }].map(d => refusalText("NOT_STASHABLE", d)), ["That is party gold already.", "That is not a thing a shop buys."]);
+    assert.deepEqual([1, 0].map(left => refusalText("NOT_IN_SHOP", { left })), ["Only 1 in the shop.", "The rows above take all the shop has."]);
+    assert.equal(refusalText("CANNOT_UNDO", { away: "Bram" }), "Bram is not in the party now. Tick them on the Party tab first.");
+    assert.equal(refusalText("NOT_TICKED"), "Tick yourself on the Party tab first.");
+    assert.deepEqual([refusalText("LIST_CHANGED", { list: true }), refusalText("TIMEOUT", { what: "buy" })], ["Something changed. Look again.", "It takes a moment longer. The list shows it when it is done."]);
+    assert.deepEqual([{ purse: true }, { sell: true }].map(d => refusalText("NOT_STASHABLE", d)), ["That is party gold already.", "Only things the heroes carry can go in To sell."]);
     assert.equal(refusalText("EMPTY_IT", { item: "Bag of Holding" }), "Empty the Bag of Holding first.");
     assert.equal(refusalText("CANNOT_UNDO", { item: "Potion" }), "Potion is used up or gone. Ask the GM.");
     assert.equal(refusalText("CANNOT_UNDO", { name: "Bram" }), "Bram does not have the gold any more. Ask the GM.");

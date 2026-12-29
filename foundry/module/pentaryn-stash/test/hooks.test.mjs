@@ -33,7 +33,7 @@ test("only lifecycle hooks are registered at module scope", () => {
 });
 
 const WATCHED = ["createItem", "updateItem", "deleteItem", "updateActor", "createActiveEffect", "updateActiveEffect", "deleteActiveEffect", "createToken", "updateToken", "deleteToken",
-  "createWall", "updateWall", "deleteWall", "updateUser", "deleteUser", "userConnected", "deleteActor", "createSetting", "updateSetting", "createCombatant", "deleteCombatant", "updateCombat", "deleteCombat"];
+  "createWall", "updateWall", "deleteWall", "updateUser", "deleteUser", "userConnected", "deleteActor", "controlToken", "createSetting", "updateSetting", "createCombatant", "deleteCombatant", "updateCombat", "deleteCombat"];
 
 test("registry labels (describe().hooks): the watcher's documents, what the active GM notices, then the window's and the sheet's hooks", () => {
   const hooks = api.describe().hooks;
@@ -50,7 +50,6 @@ test("registry labels (describe().hooks): the watcher's documents, what the acti
     ["ready", "met: at login"],
     ["pentaryn-stash.changed", "met: who is in reach"],
     ["getSceneControlButtons", "toolbar: stash button"],
-    ["canvasReady", "window: the GM looks at another scene"],
     ["pentaryn-stash.changed", "window: refresh"],
     ["renderBaseActorSheet", "sheet: stash button and row icons"],
     ["pentaryn-stash.changed", "sheet: pinned or not"],

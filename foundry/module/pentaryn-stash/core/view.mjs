@@ -2,16 +2,16 @@
  * pentaryn-stash core — what the window shows (plan 2.4), as plain data. PURE.
  *
  * One list of rows in the fixed order; the window groups it by `row.group` or by `row.carrier.id`.
- * Reach only changes how a row looks, never where it is. `carriers` leaves out who the viewer has not met.
- * A GM looking at no one character's stash sees all of the party they are given (core/met.mjs gmParty).
+ * Reach only changes how a row looks, never where it is. All of it is about one party (core/party.mjs), whoever of
+ * them is here today; a GM looking at no one character's stash sees all of the one they are given.
  */
 
 import { byId, chainOf, contentsOf, inUse, isPurse, totalWeight } from "./item.mjs";
 import { GROUPS, groupOf } from "./groups.mjs";
 import { checkClaim, mayUsePurse } from "./claim.mjs";
 import { isNew, loadStrip, rowsFor, tellBar } from "./known.mjs";
-import { metWith } from "./met.mjs";
-import { REACH, reachOf } from "./reach.mjs";
+import { party, peopleFor } from "./party.mjs";
+import { reachOf } from "./reach.mjs";
 
 /** One collator for every comparison: `localeCompare` looks its own up each time. */
 const byText = new Intl.Collator("en", { sensitivity: "base", numeric: true }).compare;
@@ -24,17 +24,18 @@ export function compareRows(a, b) {
 
 /**
  * @param {import("./claim.mjs").PartyCut} whole
- * @param {{ viewer: string|null, sender: { id: string, isGM: boolean }, now: number, newDays: number, party?: string[]|null, coinsPerLb?: number }} opts
- *   viewer: the character looking; null: a GM looking at everything
- *   party: with viewer null, the ids it is about (null: everybody)
+ * @param {{ viewer: string|null, sender: { id: string, isGM: boolean }, now: number, newDays: number, list?: string|null, coinsPerLb?: number }} opts
+ *   viewer: the character looking; null: a GM looking at everything of one party
+ *   list: with viewer null, that party's list
  *   coinsPerLb: 0 while coins weigh nothing (totalWeight's default without it)
  * @returns the `view` API row's shape without the localised texts (documented in api-manifest.mjs)
  */
-export function buildView(whole, { viewer, sender, now, newDays, party = null, coinsPerLb }) {
-  const cut = viewer === null && party ? { ...whole, members: whole.members.filter(m => party.includes(m.id)) } : whole;
-  const member = cut.members.find(m => m.id === viewer);
-  const code = !cut.enabled ? "PINNING_OFF" : viewer !== null && !member ? "NOT_PINNED" : null;
-  if (code) return { code, viewer, inCombat: false, party: null, rows: [], carriers: [], load: null, bar: { count: 0, who: [] } };
+export function buildView(whole, { viewer, sender, now, newDays, list: shown, coinsPerLb }) {
+  const member = whole.members.find(m => m.id === viewer), list = viewer === null ? shown : member?.list;
+  const code = !whole.enabled ? "PINNING_OFF" : viewer !== null && !member ? "NOT_PINNED" : list === null ? "NOT_TICKED" : null;
+  const people = whole.enabled && (viewer === null || member) ? peopleFor(whole, viewer, list) : [];
+  if (code) return { code, viewer, list: null, people, inCombat: false, rows: [], carriers: [], load: null, bar: { count: 0, who: [] } };
+  const cut = { ...whole, members: party(whole, list) };
 
   const reach = viewer === null
     ? { from: null, code: null, inReach: cut.members.map(m => m.id), out: {}, via: {} }
@@ -77,20 +78,17 @@ export function buildView(whole, { viewer, sender, now, newDays, party = null, c
     };
   }).sort(compareRows);
 
-  const met = viewer === null ? null : metWith(cut.members, viewer, { inReach: reach.inReach, rows: known });
   const strip = loadStrip(cut.members, reach.inReach);
-  // a GM has nobody out of reach, but whoever is not here today is grey while others are
-  const away = m => viewer === null && !m.online && cut.members.some(x => x.online);
   const named = id => ({ id, name: members.get(id).name });
   return {
     code: null,
     viewer,
-    party: viewer === null && party ? cut.members.map(m => m.id) : null,
+    list, people,
     self: reach.code,
     inCombat: member?.inCombat === true,
     rows,
-    carriers: cut.members.filter(m => met === null || met.has(m.id)).map(m => ({ id: m.id, name: m.name, img: m.img, inReach: reach.inReach.includes(m.id) && !away(m),
-      reach: away(m) ? REACH.OFFLINE : reach.out[m.id] ?? null, load: withoutId(strip.members.find(b => b.id === m.id)), rows: rows.filter(r => r.carrier.id === m.id).length })),
+    carriers: cut.members.map(m => ({ id: m.id, name: m.name, img: m.img, inReach: reach.inReach.includes(m.id),
+      reach: reach.out[m.id] ?? null, load: withoutId(strip.members.find(b => b.id === m.id)), rows: rows.filter(r => r.carrier.id === m.id).length })),
     load: strip.party,
     bar: { count: bar.count, who: bar.who.map(named) },
   };

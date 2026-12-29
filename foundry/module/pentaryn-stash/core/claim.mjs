@@ -20,7 +20,8 @@
  * @property {Record<string, number>} coins  the character's own purse
  * @property {import("./item.mjs").ItemCut[]} items  every physical item, bag contents included
  * @property {string[]} [met]   root actor ids they have met (core/met.mjs)
- * @property {boolean} test     a test hero (`flags.pentaryn-dropbin.noLedger`): the market never mixes them with real ones
+ * @property {string|null} list  whose party they are in (core/party.mjs); null: not ticked
+ * @property {{ by: string|null, at: number|null }|null} tick  who changed that last; null: nobody ever has
  * @property {Record<string, import("./market-types.mjs").Wish>} wishes  by wish id
  * @property {object[]} markers  what of D&D Beyond's is with somebody else (core/markers.mjs markerList)
  *
@@ -36,6 +37,7 @@ import { byId, chainOf, coinsOf, contentsOf, inUse, isPurse, isShared, isStashab
 import { MOVE_GROUPS } from "./groups.mjs";
 import { loadOf, rowsFor, tellBar } from "./known.mjs";
 import { syncCopies } from "./markers.mjs";
+import { partyOf } from "./party.mjs";
 import { reachOf } from "./reach.mjs";
 import { no, yes } from "./refusals.mjs";
 
@@ -167,7 +169,7 @@ export function checkTell(cut, request, { sender, reach = null }) {
   const acting = actingFor(cut, request.actor, sender);
   if (!acting.ok) return acting;
   const near = reach ?? reachOf(request.actor, cut);
-  const rows = rowsFor(cut.members, request.actor);
+  const rows = rowsFor(partyOf(cut.members, acting.actor), request.actor);
   const { unknownTo, who, count } = tellBar(rows, near.inReach);
   const tell = rows.map(r => ({ carrier: r.carrier, item: r.item.id, add: unknownTo[`${r.carrier}.${r.item.id}`] })).filter(t => t.add);
   return yes({ tell, who, count });

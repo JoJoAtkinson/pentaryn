@@ -2,10 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { REACH_KEYS, REFUSALS, buildView, searchRows } from "../stash-core.mjs";
-import { CORRIDOR, IDS, NOW, cut, party, shared, wall } from "./fixtures/party.mjs";
+import { CORRIDOR, IDS, LIST, NOW, cut, party, shared, wall } from "./fixtures/party.mjs";
 
 const { bram, dell, mira, sol } = IDS;
-const see = (key, cutNow = party()) => buildView(cutNow, { viewer: key ? IDS[key] : null, sender: { id: key ? IDS[`u${key[0].toUpperCase()}${key.slice(1)}`] : IDS.gm, isGM: !key }, now: NOW, newDays: 9 });
+const see = (key, cutNow = party()) => buildView(cutNow, { viewer: key ? IDS[key] : null, sender: { id: key ? IDS[`u${key[0].toUpperCase()}${key.slice(1)}`] : IDS.gm, isGM: !key }, now: NOW, newDays: 9, list: LIST });
 const names = v => v.rows.map(r => r.name);
 
 test("rows in the fixed order: group, then name; an unidentified thing first, under its found name", () => {

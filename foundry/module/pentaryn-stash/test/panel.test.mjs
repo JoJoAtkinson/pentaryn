@@ -6,7 +6,7 @@ import { readJSON } from "./kit/harness.mjs";
 import {
   HISTORY_KINDS, buildView, coinText, historyModel, innerState, listModel, loadModel, purseState, rowState, stripOrder, tellText,
 } from "../stash-core.mjs";
-import { CORRIDOR, IDS, NOW, cut, member, party, shared, token, wall } from "./fixtures/party.mjs";
+import { CORRIDOR, IDS, LIST, NOW, cut, member, party, shared, token, wall } from "./fixtures/party.mjs";
 
 const { bram, dell, mira, sol } = IDS;
 const DOOR = [...CORRIDOR, wall(4, 3, 5, 3, { door: 1 })];   // shuts Dell off from Mira (and so Sol)
@@ -14,7 +14,7 @@ const DOOR = [...CORRIDOR, wall(4, 3, 5, 3, { door: 1 })];   // shuts Dell off f
 /** A view as the API gives it: the two sentence fields stubbed, group titles added. */
 function see(key, cutNow = party(), asGM = false) {
   const sender = key && !asGM ? { id: IDS[`u${key[0].toUpperCase()}${key.slice(1)}`], isGM: false } : { id: IDS.gm, isGM: true };
-  const v = buildView(cutNow, { viewer: key ? IDS[key] : null, sender, now: NOW, newDays: 9 });
+  const v = buildView(cutNow, { viewer: key ? IDS[key] : null, sender, now: NOW, newDays: 9, list: LIST });
   return {
     ...v,
     groups: ["unidentified", "potions", "arms", "magic", "gear", "treasure"].map(id => ({ id, title: id.toUpperCase() })),

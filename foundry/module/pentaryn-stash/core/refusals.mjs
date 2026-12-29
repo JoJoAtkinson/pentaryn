@@ -5,7 +5,8 @@
  * kit's `fail(code, reason, { data })`, the reason read from the key here with `data` filled in. It has sentences
  * of its own for NOT_ENOUGH with 1 or none left, for `data.unseen` (ALREADY_LOOTED, EMPTY), for OUT_OF_REACH, for
  * NOT_IN_SHOP with some `data.left`, for NOT_STASHABLE on the way to To sell (`data.purse`, `data.sell`), for EMPTY_IT with the bag's name (`data.item`) and for CANNOT_UNDO by what is
- * missing (`data.item`, `data.name`, `data.fund`).
+ * missing (`data.item`, `data.name`, `data.fund`) or not ticked (`data.away`), for LIST_CHANGED when only a list was being
+ * edited (`data.list`), for NOT_TICKED when a GM looks (`data.gm`), and for the TIMEOUT of a buy or an Undo (`data.what`).
  */
 
 export const REFUSALS = Object.freeze({
@@ -41,8 +42,9 @@ export const REFUSALS = Object.freeze({
   ASK_GM: "PENTARYN_STASH.Refusal.ASK_GM",
   LIST_CHANGED: "PENTARYN_STASH.Refusal.LIST_CHANGED",
   SHORT: "PENTARYN_STASH.Refusal.SHORT",
+  NOT_TICKED: "PENTARYN_STASH.Refusal.NOT_TICKED",
+  MET_TWO: "PENTARYN_STASH.Refusal.MET_TWO",
   CANNOT_UNDO: "PENTARYN_STASH.Refusal.CANNOT_UNDO",
-  HALF_DONE: "PENTARYN_STASH.Refusal.HALF_DONE",
   // kit codes the stash says in its own words
   NO_GM: "PENTARYN_STASH.Refusal.NO_GM",
   TIMEOUT: "PENTARYN_STASH.Refusal.TIMEOUT",

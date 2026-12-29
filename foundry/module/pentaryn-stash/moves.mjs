@@ -10,8 +10,8 @@
  * with plan-parts.mjs; the pile they read: pile-cut.mjs. Here: the desk they go through, its last step,
  * and the feature.
  *
- * The party market needs no record. plan-market.mjs (the lists) and plan-deal.mjs (buy, Undo) write by themselves,
- * alone on the desk; what they read: market-cut.mjs.
+ * The party market and the Party tab need no record. plan-market.mjs (the lists), plan-deal.mjs (buy, Undo) and
+ * plan-party.mjs (the ticks) write by themselves, alone on the desk; what they read: market-cut.mjs.
  */
 
 import { hashId, isEmptied, no, yes } from "./stash-core.mjs";
@@ -26,7 +26,8 @@ import { claim, fund, loot, withoutLost } from "./plan-hands.mjs";
 import { pileCut } from "./pile-cut.mjs";
 import { marketNow } from "./market-cut.mjs";
 import { sellSet, wishAdd, wishSet } from "./plan-market.mjs";
-import { buy, undo } from "./plan-deal.mjs";
+import { buy, settleDeals, undo } from "./plan-deal.mjs";
+import { firstTicks, tickSet } from "./plan-party.mjs";
 
 /**
  * The moves, on one desk.
@@ -69,17 +70,20 @@ export function makeMoves(log, { timing, history = recordHistory } = {}) {
     return shareUpdate(actor, taken, { emptied: record.answer.emptied });
   }
 
-  const desk = makeDesk({ log, seen, give, after, timing, takeAway: (record, d) => takeAway(record, d, pileUpdate(record)) });
+  const desk = makeDesk({ log, seen, give, after, timing, first: () => settleDeals(desk), takeAway: (record, d) => takeAway(record, d, pileUpdate(record)) });
   const at = plan => (request, by) => desk.ask({ id: request.requestId, by: by.sender.id }, () => plan(request, by, desk), { dryRun: request.dryRun === true, asked: by.asked });
   const alone = write => (request, by) => desk.alone({ asked: by.asked, dryRun: request.dryRun === true }, () => write(request, by, desk));
   return {
     share: at(share), unshare: at(unshare), tell: at(tell), claim: at(claim), loot: at(loot), setGroup: at(setGroup),
     "purse.put": at(fund("put")), "purse.take": at(fund("take")),
-    "wish.add": alone(wishAdd), "wish.set": alone(wishSet), "sell.set": alone(sellSet), buy: alone(buy), undo: alone(undo),
-    /** Finish or undo what a reload cut off; the active GM only. Never throws. */
+    "wish.add": alone(wishAdd), "wish.set": alone(wishSet), "sell.set": alone(sellSet), buy: alone(buy), undo: alone(undo), "party.set": alone(tickSet),
+    /** Nothing of its own: the desk settles open buys before whatever it is asked. */
+    settle: alone(async () => yes()),
+    /** Finish or undo what a reload cut off, and the very first ticks of a world; the active GM only. Never throws. */
     async resume({ dryRun = false } = {}) {
       if (!dryRun && !isActiveGM()) return no("NOT_GM", { what: "resume" });
       try {
+        if (!dryRun) await firstTicks();
         return yes(await desk.resume({ dryRun }));
       } catch (err) {
         log.error("resume", err);

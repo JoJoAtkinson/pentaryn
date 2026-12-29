@@ -9,7 +9,7 @@
  * press in progress keeps its button. Every line under the strip and every row has a
  * fixed height, so nothing moves when reach changes.
  *
- * To sell and Market show `api.market()` through market-pane.mjs in the same three parts: the money stands where the
+ * Party shows `view().people`, one tick each. To sell and Market show `api.market()` through market-pane.mjs in the same three parts: the money stands where the
  * load strip is, and `list` has a template of its own. Whatever is dragged is one row of this window (`dragging`) or an
  * item from a sheet; #landing says where it would go.
  *
@@ -28,7 +28,7 @@ const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 export const DRAG_TYPE = "text/x-pentaryn-stash";
 
 /** The tabs, in their order. */
-export const TABS = Object.freeze(["stash", "sell", "market", "history"]);
+export const TABS = Object.freeze(["stash", "sell", "market", "party", "history"]);
 
 /** What `list` is drawn with on To sell and Market. */
 export const MARKET_TEMPLATE = `modules/${MODULE}/templates/market.hbs`;
@@ -60,7 +60,7 @@ const L = () => ({
   takeOut: _loc("PENTARYN_STASH.Window.TakeOut"), inside: _loc("PENTARYN_STASH.Window.Inside"), inUse: _loc("PENTARYN_STASH.Window.InUse"),
   party: _loc("PENTARYN_STASH.Window.PartyName"),
 });
-const tabTitles = () => ({ stash: _loc("PENTARYN_STASH.Window.Stash"), sell: _loc("PENTARYN_STASH.Window.ToSell"), market: _loc("PENTARYN_STASH.Window.Market"), history: _loc("PENTARYN_STASH.Window.History") });
+const tabTitles = () => ({ stash: _loc("PENTARYN_STASH.Window.Stash"), sell: _loc("PENTARYN_STASH.Window.ToSell"), market: _loc("PENTARYN_STASH.Window.Market"), party: _loc("PENTARYN_STASH.Party.Tab"), history: _loc("PENTARYN_STASH.Window.History") });
 
 /** A toast with a sentence that may hold names: always escaped. */
 const toast = (level, message) => deps.log.notify(level, foundry.utils.escapeHTML(String(message)));
@@ -97,6 +97,8 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
       less: function (_event, target) { return this.amount(StashApp.#wishId(target), -1); },
       add: function (_event, target) { return this.wish(StashApp.#wishId(target), { list: "buy" }); },
       takeOff: function (_event, target) { return this.wish(StashApp.#wishId(target), { list: "wish" }); },
+      remove: function (_event, target) { return this.remove(StashApp.#wishId(target)); },
+      tick: function (_event, target) { return this.tick(target.closest("[data-person]").dataset.person); },
       keep: function (_event, target) { return this.sell(target.closest("[data-sell]").dataset.sell, { on: false }); },
       buy: function () { return this.buy(); },
       undo: function () { return this.undo(); },
@@ -123,8 +125,6 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   asking = new Map();
   /** Who stands where in the load strip, from the moment the window opened (core/panel.mjs stripOrder). */
   order = null;
-  /** A GM asked for every pinned character, until the window closes. */
-  everyone = false;
   /** The row a GM has in hand, or null: nothing is redrawn until it is let go. */
   dragging = null;
   /** The last `view()`; null when it could not be read. */
@@ -149,23 +149,16 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /* ── reading ─────────────────────────────────────────────────────────── */
 
-  /** Whose stash to ask for. While a question is open a GM's window stays with the party it has. */
-  #asked() {
-    if (this.actor) return { actor: this.actor };
-    if (this.everyone) return { everyone: true };
-    if (this.asking.size && game.user.isGM && this.view?.viewer === null) return this.#shown();
-    return {};
-  }
-
   /** The very same party the last view was about. */
   #shown() {
     if (this.actor) return { actor: this.actor };
-    return this.view?.party ? { party: this.view.party } : { everyone: true };
+    return this.view?.viewer === null ? { list: this.view.list } : {};
   }
 
   #read() {
-    const opts = this.#asked();
     try {
+      // while a question is open a GM's window stays with the party it has
+      const opts = this.actor || this.asking.size ? this.#shown() : {};
       this.view = deps.api().view(opts);
       this.index = new Map(this.view.rows.flatMap(row => [[row.uuid, { row, inner: null }], ...row.contents.map(inner => [inner.uuid, { row, inner }])]));
       return null;
@@ -178,7 +171,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   #readMarket() {
     try {
-      this.market = deps.api().market(this.actor ? { actor: this.actor } : {});
+      this.market = deps.api().market(this.#shown());
       return null;
     } catch (err) {
       this.market = null;
@@ -217,13 +210,13 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#built = null;
     const error = this.#read();
     const view = this.view;
-    // the market has its own say: it asks neither who is here nor who has a character
-    const message = this.#onMarket ? this.#readMarket() : error ?? view?.message ?? null;
+    const message = error ?? view?.message ?? (this.#onMarket ? this.#readMarket() : null);
     const gm = game.user.isGM === true, titles = tabTitles();
-    const context = { labels: L(), message, tab: this.tab, onHistory: this.tab === "history", query: this.query,
+    const context = { labels: L(), message, tab: this.tab, onHistory: this.tab === "history" || this.tab === "party", query: this.query,
       byKind: this.by === "kind", byCarrier: this.by === "carrier", gm, tabsOnly: this.tab !== "stash",
       tabs: TABS.map(id => ({ id, title: titles[id], pressed: id === this.tab, dropSell: id === "sell" })) };
     if (this.#onMarket) return message ? context : this.#marketContext(context);
+    if (this.tab === "party" && view?.people.length) return { ...context, message: null, people: deps.market.partyPane(view, { now: Date.now(), noGM: noGM(), busy: this.busy }) };
     if (!view || message) return { ...context, strip: null, sections: [], history: [], empty: null };
 
     this.order = stripOrder(view, this.order);
@@ -344,14 +337,13 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     for (const button of this.element?.querySelectorAll?.(".pst-tab") ?? []) {
       button.setAttribute("aria-pressed", String(button.dataset.tab === this.tab));
     }
-    this.element?.querySelector?.(".pst-top")?.classList.toggle("pst-on-history", this.tab === "history");
+    this.element?.querySelector?.(".pst-top")?.classList.toggle("pst-on-history", this.tab === "history" || this.tab === "party");
     this.element?.querySelector?.(".pst-tools")?.classList.toggle("pst-tabs-only", this.tab !== "stash");
   }
 
   _onClose(options) {
     clearTimeout(this.#searchTimer);
     this.order = null;
-    this.everyone = false;
     this.dragging = null;
     this.view = null;
     this.market = null;
@@ -518,6 +510,11 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return this.#send(id, api => api.wish.set({ wish: id, ...change }));
   }
 
+  /** Take a wish off both lists. */
+  remove(id) {
+    return this.wish(id, this.#wishRow(id)?.kind === "gold" ? { gold: 0 } : { quantity: 0 });
+  }
+
   #wishRow(id) {
     return [...this.market?.buy ?? [], ...this.market?.wishes ?? []].find(r => r.id === id) ?? null;
   }
@@ -543,7 +540,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   async sell(uuid, change = {}) {
     const out = await this.#send(uuid, api => api.sell.set({ item: uuid, ...change }));
     // the other tabs do not show it
-    if (out?.ok && out.on !== false && this.tab !== "sell") toast("info", _loc("PENTARYN_STASH.Notify.ToSell"));
+    if (out?.ok && out.on !== false && this.tab !== "sell") toast("info", _loc("PENTARYN_STASH.Notify.Selling", { name: globalThis.fromUuidSync(uuid)?.name ?? "" }));
     return out;
   }
 
@@ -553,7 +550,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
       if (this.busy.has("buy") || this.#readMarket() || !this.market.pay.ok) return null;
       const { market } = this;
       if (!await this.#ask("buy", onOpen => deps.market.askBuy({ market, onOpen }))) return null;
-      const out = await this.#send("buy", api => api.buy({ digest: market.digest, ...(market.viewer ? { actor: market.viewer } : {}) }));
+      const out = await this.#send("buy", api => api.buy({ digest: market.digest, ...(market.viewer ? { actor: market.viewer } : { list: market.list }) }));
       if (out?.code !== "LIST_CHANGED" || !this.rendered) return out;
     }
   }
@@ -562,6 +559,12 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const last = this.market?.last;
     if (!last || this.busy.has("buy") || !await this.#ask("undo", onOpen => deps.market.askUndo({ last, onOpen }))) return null;
     return this.#send("buy", api => api.undo({ receipt: last.id }));
+  }
+
+  /** Tick or untick somebody on the Party tab, in the party this window shows. */
+  tick(id) {
+    const { people = [], list } = this.view ?? {}, person = people.find(p => p.id === id);
+    return person ? this.#send(id, api => api.party.set({ who: id, on: !person.on, ...(list ? { list } : {}) })) : null;
   }
 
   async prices() {
@@ -631,23 +634,8 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
         onClick: (_event, target) => { const { ids, at, send } = this.#place(target); void send(ids[at + 2] ?? null); } },
       { label: "PENTARYN_STASH.Market.Remove", icon: "fa-solid fa-trash",
         visible: target => { const row = this.#wishRow(StashApp.#wishId(target)); return !!row && (game.user.isGM === true || row.wisher === this.market.viewer); },
-        onClick: (_event, target) => { const id = StashApp.#wishId(target); void this.wish(id, this.#wishRow(id).kind === "gold" ? { gold: 0 } : { quantity: 0 }); } },
+        onClick: (_event, target) => void this.remove(StashApp.#wishId(target)) },
     ];
-  }
-
-  /** The three dots: a GM's way out of the party that is playing, and back. */
-  _getHeaderControls() {
-    return [...super._getHeaderControls(), {
-      icon: this.everyone ? "fa-solid fa-user-group" : "fa-solid fa-users", visible: game.user.isGM === true && !this.actor,
-      label: this.everyone ? "PENTARYN_STASH.Menu.party" : "PENTARYN_STASH.Menu.everyone",
-      onClick: () => void this.showEveryone(!this.everyone),
-    }];
-  }
-
-  showEveryone(on) {
-    this.everyone = on === true;
-    this.order = null;
-    return this.refresh();
   }
 
   /* ── dragging ────────────────────────────────────────────────────────── */

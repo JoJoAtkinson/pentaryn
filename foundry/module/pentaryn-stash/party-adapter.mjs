@@ -94,7 +94,7 @@ const metOf = actor => metList(readFlag(actor, MODULE, "met"));
 
 /** An actor as a MemberCut (core/claim.mjs), whoever it is; the party's own fields left empty. */
 export function actorCut(actor) {
-  const { value, max } = actor.system.attributes?.encumbrance ?? {};
+  const { value, max } = actor.system.attributes?.encumbrance ?? {}, tick = readFlag(actor, MODULE, "party");
   return {
     id: actor.id, uuid: actor.uuid, name: actor.name, img: actor.img ?? "",
     users: [], owners: [...game.users].filter(u => actor.testUserPermission(u, "OWNER")).map(u => u.id),
@@ -102,7 +102,7 @@ export function actorCut(actor) {
     load: { carried: Number(value) || 0, limit: Number.isFinite(max) ? max : null },
     coins: coinsOf(actor.system.currency), items: itemCuts(actor),
     markers: markerList(readFlag(actor, MODULE, "markers")), met: metOf(actor),
-    test: readFlag(actor, "pentaryn-dropbin", "noLedger") === true, wishes: { ...readFlag(actor, MODULE, "wishes") },
+    list: tick?.list ?? null, tick: tick ? { by: tick.by ?? null, at: tick.at ?? null } : null, wishes: { ...readFlag(actor, MODULE, "wishes") },
   };
 }
 
@@ -156,7 +156,13 @@ export function partyCut() {
 /** The scene this client looks at; null when it draws none. */
 export const viewedScene = () => globalThis.canvas?.scene?.id ?? null;
 
-/** Only where the party stands and who has met whom: what core/met.mjs needs, without reading a single item. */
+/** The hero whose token a GM has selected, as a root actor id; null: none. */
+export const selectedHero = cut => (globalThis.canvas?.tokens?.controlled ?? []).map(t => rootOfToken(t.document)).find(id => cut.members.some(m => m.id === id)) ?? null;
+
+/** Root ids of who is on dnd5e's own party sheet, the one marked as the world's. */
+export const sheetParty = () => [...(game.actors.party?.system?.members ?? [])].map(m => m.actor?.id).filter(Boolean);
+
+/** Only where every pinned character stands and who has met whom: what core/met.mjs needs, without reading a single item. */
 export function placesCut() {
   const pinned = pinnedMembers() ?? [];
   return { scenes: scenesOf(pinned), members: pinned.map(({ doc, online, tokens }) => ({ id: doc.id, online, met: metOf(doc), tokens: tokens.map(tokenCut) })) };

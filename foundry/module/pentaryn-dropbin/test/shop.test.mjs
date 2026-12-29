@@ -54,6 +54,9 @@ function withStash(api = stash) {
 const asPlayer = async fn => { F.become({ userId: PLAYER }); try { return await fn(); } finally { F.become({ userId: GM }); } };
 const toasts = from => F.calls.slice(from).filter(c => c.op === "notify").map(c => [c.level, c.message]);
 
+/** Item Piles' words, which this stub does not have: _loc answers the key. */
+const BUY = _loc("ITEM-PILES.Merchant.BuyItems"), SERVICES = _loc("ITEM-PILES.Merchant.BuyServices");
+
 /** A shop window as Item Piles builds it: the hook of the constructor, each row three times, then the drawn window. */
 let last = null;
 function openShop(actor = shop) {
@@ -62,14 +65,15 @@ function openShop(actor = shop) {
   F.fire("item-piles-openInterface", app, actor, ann, {}, {});
   const rows = [...actor.items].map(() => el("div", { className: "item-piles-item-row", children: [el("div", { className: "item-piles-flexrow sidebar-buttons" })] }));
   const top = el("div", { className: "item-piles-flexrow merchant-top-bar" });
-  const root = el("div", { className: "item-piles-merchant-sheet", children: [el("div", { children: [top, ...rows] })] });
+  const tabs = [BUY, SERVICES, "Description"].map(data => Object.assign(el("div", { className: "item item-piles-flexrow", dataset: { tab: "rest" } }), { childNodes: [{ nodeType: 1 }, { nodeType: 3, data: ` ${data} ` }] }));
+  const root = el("div", { className: "item-piles-merchant-sheet", children: [el("div", { children: [top, ...tabs, ...rows] })] });
   root.root = true;
   last = root;
   app.elementTarget = root;
   for (let i = 0; i < 3; i++) for (const [n, item] of [...actor.items].entries()) F.fire("item-piles-renderMerchantItem", rows[n], item);
   F.fire("renderMerchantApp", app, [el("div")], {});
   mock.timers.tick(60);
-  return { app, root, rows, wishes: root.querySelectorAll(".pd-shop-wish"), bars: root.querySelectorAll(".pd-shop-bar") };
+  return { app, root, rows, tabs, wishes: root.querySelectorAll(".pd-shop-wish"), bars: root.querySelectorAll(".pd-shop-bar") };
 }
 const looks = b => [b.textContent, b.disabled, b.hidden];
 
@@ -88,6 +92,24 @@ test("a player's shop has no buyer, one Wish on each row at its end, and the buy
   assert.equal(w.root.listeners.drop.length, 1);
   w.root.querySelector(".pd-shop-list").click();
   assert.deepEqual(sent, [["open", { tab: "market" }]]);
+}));
+
+test("the tabs do not say Buy, also after Item Piles has written them again; Joe's do", () => asPlayer(async () => {
+  withStash();
+  const w = openShop(), titles = () => w.tabs.map(t => t.childNodes[1].data.trim());
+  assert.deepEqual(titles(), ["Goods", "Services", "Description"]);
+  w.tabs[0].childNodes[1].data = BUY;
+  F.fire("pentaryn-stash.changed", { kinds: ["market"] });
+  mock.timers.tick(60);
+  assert.equal(titles()[0], "Goods");
+  F.become({ userId: GM });
+  assert.equal(openShop().tabs[0].childNodes[1].data.trim(), BUY);
+}));
+
+test("a hero who is not ticked: goods and prices as ever, no buying power, and Wish says what to do", () => asPlayer(async () => {
+  withStash({ ...stash, market: () => { throw new Error("NOT_TICKED"); }, canWish: () => ({ ok: false, code: "NOT_TICKED", reason: "Tick yourself on the Party tab first.", wish: null }) });
+  const { root, wishes: [btn] } = openShop();
+  assert.deepEqual([root.querySelector(".pd-shop-power").textContent, looks(btn), btn.dataset.tooltip], ["", ["Wish", true, false], "Tick yourself on the Party tab first."]);
 }));
 
 test("Wish puts it on the list, pressing again takes it back; two clicks are one wish", () => asPlayer(async () => {

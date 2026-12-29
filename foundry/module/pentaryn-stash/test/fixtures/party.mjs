@@ -14,6 +14,9 @@ export const IDS = Object.freeze({
   scene: id("cave"), other: id("inn"),
 });
 
+/** The one list everybody in the worlds of the tests is on, unless their flag says something else (core/party.mjs). */
+export const LIST = id("party");
+
 /** One raw item (Foundry source shape). `flag` is flags.pentaryn-stash. */
 export function rawItem(name, { type = "loot", subtype = "", quantity = 1, weight = 0, flag = null, ddb = null, props = [], flags = {}, ...system } = {}) {
   return {
@@ -33,7 +36,7 @@ export const token = (x, y, { scene = IDS.scene, level = null, size = 1 } = {}) 
 export function member(key, over = {}) {
   const uid = IDS[`u${key[0].toUpperCase()}${key.slice(1)}`];
   return { id: IDS[key], uuid: `Actor.${IDS[key]}`, name: key[0].toUpperCase() + key.slice(1), img: "", users: [uid], owners: [uid, IDS.gm],
-    online: true, inCombat: false, ddb: false, tokens: [], load: { carried: 50, limit: 150 }, coins: {}, items: [], markers: [], ...over };
+    online: true, inCombat: false, ddb: false, tokens: [], load: { carried: 50, limit: 150 }, coins: {}, items: [], markers: [], list: LIST, tick: null, met: [], ...over };
 }
 
 export const wall = (x0, y0, x1, y1, over = {}) => ({ c: [x0 * 100, y0 * 100, x1 * 100, y1 * 100], sight: 20, dir: 0, door: 0, ds: 0, levels: [], ...over });

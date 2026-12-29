@@ -80,23 +80,29 @@
       "LIST_CHANGED": "Something changed. Nothing was bought or sold. Look again.",
       "SHORT": "Add gold, put more in To sell, or take something off.",
       "CANNOT_UNDO": "This buy cannot be taken back any more. Ask the GM.",
-      "HALF_DONE": "Only part of it went through. Load the page again (F5) and ask the GM."
+      "NOT_TICKED": "Tick yourself on the Party tab first.",
+      "MET_TWO": "This hero has met two parties. Somebody who is in one of them has to set the tick."
     },
     "Unseen": "The GM's side doesn't see that in the pile. If it is still there, ask the GM to reload.",
     "NotEnough": {
       "one": "There is only 1 left.",
       "none": "There is none left."
     },
+    "ListChanged": "Something changed. Look again.",
+    "NobodyTicked": "Nobody here is in a party. Tick the heroes on the Party tab.",
+    "BuySlow": "It takes a moment longer. The list shows it when it is done.",
     "OnlyLeft": "Only {left} in the shop.",
+    "NoneLeft": "The rows above take all the shop has.",
     "NotForSale": {
       "purse": "That is party gold already.",
-      "thing": "That is not a thing a shop buys."
+      "thing": "Only things the heroes carry can go in To sell."
     },
     "CannotUndo": {
       "item": "{item} is used up or gone. Ask the GM.",
       "gold": "{name} does not have the gold any more. Ask the GM.",
       "fund": "The party gold is spent already. Ask the GM.",
-      "bag": "Empty the {item} first."
+      "bag": "Empty the {item} first.",
+      "away": "{name} is not in the party now. Tick them on the Party tab first."
     },
     "Chat": {
       "amount": "{quantity} × {name}",
@@ -144,6 +150,13 @@
       "ToSell": "To sell",
       "Market": "Market"
     },
+    "Party": {
+      "Tab": "Party",
+      "How": "Who is ticked is in the party: their things, gold and wishes count, wherever they are. Anybody may change a tick.",
+      "Tick": "{name} is in the party",
+      "Last": "{by} changed this {when}",
+      "Other": "In another party"
+    },
     "History": {
       "shared": "{by} shared {items}.",
       "taken": "{to} took {items} from {from}.",
@@ -164,8 +177,6 @@
       "share": "Share with party",
       "private": "Make private",
       "move": "Move to…",
-      "everyone": "Show everyone",
-      "party": "Show only the party",
       "up": "Move up",
       "down": "Move down"
     },
@@ -193,8 +204,7 @@
       "ToldOne": "Told {who} about 1 thing.",
       "ToldNone": "They knew already.",
       "Selling": "{name} is in To sell now.",
-      "Kept": "{name} is not in To sell any more.",
-      "ToSell": "It is in To sell now."
+      "Kept": "{name} is not in To sell any more."
     },
     "Control": {
       "Title": "Party stash"
@@ -260,6 +270,7 @@
       "No": "Not yet",
       "YouBuy": "You buy",
       "YouSell": "You sell",
+      "YouSellCut": "You sell (less {cut} %)",
       "BuyRow": "{thing} → {name}",
       "SellRow": "{thing}, {gold} gp, from {name}",
       "GoldAfter": "Party gold after this: {gold} gp",
@@ -279,7 +290,7 @@
       "Line": "{by} bought for the party:",
       "Sold": "Sold",
       "Undone": "{by} took the last buy back. The wishes are in This buy again.",
-      "Half": "Only part of this went through: something in it was gone at that very moment. Everybody please load the page again (F5). The line above says all that was meant to happen, so the GM can put the rest right by hand."
+      "Moved": "The hero this was bought for is gone, so {name} has it: {items}"
     },
     "Gm": {
       "Raise": "The party could raise {total} gp: buying power {power}, own coins {coins}, shared and not for sale {shared}.",

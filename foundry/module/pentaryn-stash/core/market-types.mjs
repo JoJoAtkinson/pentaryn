@@ -18,9 +18,6 @@ export const LISTS = Object.freeze(["wish", "buy"]);
 /** What `last.what` of a wish may say. */
 export const WISH_ACTS = Object.freeze(["wished", "added", "off", "sorted", "amount"]);
 
-/** What a shop says of one of its goods: to be had; not there, or none left; no price in coins, a service, a full container. */
-export const LOT_STATES = Object.freeze(["ok", "out", "ask"]);
-
 /** Copper to one of each coin. */
 export const COIN_CP = Object.freeze({ pp: 1000, gp: 100, ep: 50, sp: 10, cp: 1 });
 
@@ -85,7 +82,7 @@ export const COIN_CP = Object.freeze({ pp: 1000, gp: 100, ep: 50, sp: 10, cp: 1 
  * @property {number} cp        the whole row; 0 while it cannot be had
  * @property {"ok"|"out"|"ask"} state  out also when This buy holds more of these goods than the shop has: the lower rows of them
  * @property {"NOT_IN_SHOP"|"ASK_GM"|null} why
- * @property {object} data      `left`: lots there are, when it is some but not enough ("Only 1 in the shop")
+ * @property {object} data      `left`: pieces there are for this row, after the rows above it, when they are not enough ("Only 1 in the shop")
  * @property {string|null} [reason]  the sentence; only on what the API answers
  * @property {number} rank
  * @property {Wish["last"]} last
@@ -108,6 +105,7 @@ export const COIN_CP = Object.freeze({ pp: 1000, gp: 100, ep: 50, sp: 10, cp: 1 
 /**
  * @typedef {object} Market  everything the window shows; core/market.mjs buildMarket
  * @property {string|null} viewer  whose eyes; null: a GM without a character
+ * @property {string} list     the list of the Party tab it is about (core/party.mjs)
  * @property {{ id: string, name: string, img: string }[]} party  whose market it is, by name, helpers too. Faces and names for every id here come from this
  * @property {number} power     Buying power: coins + floor(sellSum × (100 − cut) / 100)
  * @property {number} coins     Party gold: copper in all Party Purses
@@ -129,29 +127,29 @@ export const COIN_CP = Object.freeze({ pp: 1000, gp: 100, ep: 50, sp: 10, cp: 1 
 
 /**
  * @typedef {object} Deal  a buy or an Undo as plain data. plan-deal.mjs makes one batch of it, in the order of the fields:
- *   what is taken stands before what is given. Every number is absolute
+ *   what is taken stands before what is given. Every number is absolute; `take` and `add` beside it say by how much it changes, for `leftOf`
  * @property {"buy"|"undo"} kind
  * @property {{ id: string, flag: Receipt|UndoNote }} receipt  the first step: a chat message with that id, which the server
  *   refuses the second time. id: hashId("buy", requestId) or hashId("undo", id of the buy's receipt)
  * @property {{ uuid: string, id: string, wish: Wish|null }[]} wishes  uuid: the wisher's actor; id: the wish's key; null: remove it
- * @property {{ uuid: string, quantity: number }[]} stock  shop rows, pieces; 0 is written, never deleted
- * @property {{ uuid: string, quantity: number }[]} sold   buy: what is sold; undo: the bought things that go. 0: delete
+ * @property {{ uuid: string, quantity: number, take: number }[]} stock  shop rows, pieces; 0 is written, never deleted
+ * @property {{ uuid: string, quantity: number, take: number }[]} sold   buy: what is sold; undo: the bought things that go. 0: delete
  * @property {{ actor: string, marker: object, source: string }[]} mark  D&D Beyond markers, as an Intent has them (core/move.mjs markRows)
  * @property {{ actor: string, id: string, want: null, freeze: true }[]} freeze  what stays of a D&D Beyond row: the `flags` rows of the same markRows
- * @property {{ uuid: string, set: Record<string, number> }[]} coins  Party Purses first, then heroes' own; set: the denominations to
+ * @property {{ uuid: string, set: Record<string, number>, add: number }[]} coins  Party Purses first, then heroes' own; set: the denominations to
  *   write. A D&D Beyond hero's own coins need write-adapter.mjs `coinsHere` beside them
  * @property {{ to: string, id: string, coins: Record<string, number>, flag: object }|null} newPurse  a Party Purse to make (move-data.mjs purseData)
- * @property {{ uuid: string, quantity: number }[]} back  undo: stacks that get sold pieces back; a buy has none
- * @property {{ to: string, id: string, from: string|object, quantity: number, cp: number|null, flag: object }[]} items  last: new rows.
- *   to: actor uuid; id: hashId("bought", requestId, WishRow id) or hashId("back", receipt id, old uuid); from: uuid of the shop's row, or the
- *   item's own data; cp: price of one piece to write, null: as it is; flag: the whole flags.pentaryn-stash. Written by copyData, without Item Piles' flags
+ * @property {{ uuid: string, quantity: number, take: number }[]} back  undo: stacks that get sold pieces back; a buy has none
+ * @property {{ to: string, id: string, from: object, quantity: number, cp: number|null, flag: object }[]} items  last: new rows.
+ *   to: actor uuid; id: hashId("bought", requestId, WishRow id) or hashId("back", receipt id, old uuid); from: the item's
+ *   data; cp: price of one piece to write, null: as it is; flag: the whole flags.pentaryn-stash. Written by copyData, without Item Piles' flags
  */
 
 /**
  * @typedef {object} Receipt  `flags.pentaryn-stash.buy` of the chat message: all that Undo and Joe need
  * @property {1} v
  * @property {string|null} by   null: a GM  @property {number} at
- * @property {string[]} party   ids: whose market it was (test heroes have their own)
+ * @property {string[]} party   ids: whose market it was  @property {string} list  theirs on the Party tab
  * @property {Record<string, string>} names  every id in it → name
  * @property {{ to: string, uuid: string, name: string, img: string, quantity: number, cp: number }[]} items
  *   bought: uuid of the new row, pieces, what the whole row cost
@@ -160,6 +158,8 @@ export const COIN_CP = Object.freeze({ pp: 1000, gp: 100, ep: 50, sp: 10, cp: 1 
  * @property {{ carrier: string, uuid: string, name: string, take: number, data: object }[]} sold  data: item.toObject() before it was sold
  * @property {{ uuid: string, take: number }[]} stock  shop rows and pieces taken from them; endless ones are not listed
  * @property {{ uuid: string, id: string, wish: Wish }[]} wishes  as they stood
+ * @property {true} [undone]  it has been taken back
+ * @property {object} [open]   the Deal without its receipt, while not all of it may be written (an UndoNote has the same)
  */
 
 /** @typedef {{ v: 1, of: string, by: string|null, at: number, party: string[], names: Record<string, string> }} UndoNote  `flags.pentaryn-stash.undo`; of: the receipt's id */

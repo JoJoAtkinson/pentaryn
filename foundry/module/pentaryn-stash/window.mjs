@@ -11,7 +11,8 @@ import { HOOKS, MODULE } from "./stash-core.mjs";
 import { MARKET_TEMPLATE, StashApp, TABS, configureStashApp } from "./stash-app.mjs";
 import { CardApp } from "./card-app.mjs";
 import { askCoins, askConfirm, askGroup, askQuantity } from "./ask-dialog.mjs";
-import { marketPane, sellPane } from "./market-pane.mjs";
+import { openDeals } from "./market-adapter.mjs";
+import { marketPane, partyPane, sellPane } from "./market-pane.mjs";
 import { askBuy, askGold, askUndo } from "./buy-dialog.mjs";
 import { askPrices, gmLine, priceLabels } from "./gm-market.mjs";
 import { ok, toFail } from "./lib/errors.mjs";
@@ -21,10 +22,10 @@ import { resolveRef } from "./lib/resolve.mjs";
 let app = null;
 
 /**
- * @param {{ actor?: string|object, tab?: "stash"|"sell"|"market"|"history", toggle?: boolean }} [opts]
+ * @param {{ actor?: string|object, tab?: "stash"|"sell"|"market"|"party"|"history", toggle?: boolean }} [opts]
  *   actor: whose stash (default the reader's own); toggle: close it when it is open
  */
-async function open({ actor, tab, toggle } = {}) {
+async function open(ctx, { actor, tab, toggle } = {}) {
   let uuid = null;
   if (actor !== undefined && actor !== null) {
     try {
@@ -40,9 +41,9 @@ async function open({ actor, tab, toggle } = {}) {
   }
   if (app.actor !== uuid) app.order = null;
   app.actor = uuid;
-  app.everyone = false;
   if (TABS.includes(tab)) app.tab = tab;
   await app.render({ force: true });
+  if (openDeals().length) void ctx.api.settle();
   return ok({ open: true });
 }
 
@@ -63,9 +64,9 @@ export function install(reg, ctx) {
     log: ctx.log,
     ask: { quantity: askQuantity, coins: askCoins, confirm: askConfirm, group: askGroup },
     card: CardApp,
-    market: { marketPane, sellPane, askBuy, askUndo, askGold, gmLine, priceLabels, askPrices },
+    market: { marketPane, partyPane, sellPane, askBuy, askUndo, askGold, gmLine, priceLabels, askPrices },
   });
-  ctx.expose({ window: { open } });
+  ctx.expose({ window: { open: opts => open(ctx, opts) } });
   // the window's and the card's templates, which the first opening would wait for
   foundry.applications.handlebars?.loadTemplates?.([...[StashApp, CardApp].flatMap(app => Object.values(app.PARTS).map(part => part.template)), MARKET_TEMPLATE])
     ?.catch(err => ctx.log.warn("window: templates", err));
@@ -83,11 +84,10 @@ export function install(reg, ctx) {
     };
   }, { label: "toolbar: stash button" });
 
-  // whose stash a GM is shown can depend on the scene they look at
-  reg.on("canvasReady", () => {
-    if (game.user?.isGM) app?.refresh();
-  }, { label: "window: the GM looks at another scene" });
-  reg.on(HOOKS.changed.name, () => app?.refresh(), { label: "window: refresh" });
+  reg.on(HOOKS.changed.name, ({ kinds }) => {
+    // where anybody stands changes nothing on the other tabs
+    if (app?.tab === "stash" || kinds.some(kind => kind !== "reach")) app?.refresh();
+  }, { label: "window: refresh" });
 }
 
 export function uninstall() {

@@ -9,12 +9,11 @@
  * @typedef {{ sender: { id: string, name: string, isGM: boolean }, now: number, asked: number }} By
  */
 
-import { LISTS, hashId, isStashable, no, rankFor, sellOf, wishFor, wishParts, wishRef, yes } from "./stash-core.mjs";
+import { LISTS, hashId, isStashable, no, party, rankFor, ranksIn, sellOf, wishFor, wishParts, wishRef, yes } from "./stash-core.mjs";
 import { itemAt, partyCut } from "./party-adapter.mjs";
 import { writeSell, writeWish } from "./market-adapter.mjs";
 import { isMerchant, lotOf } from "./shop-adapter.mjs";
 import { docAt } from "./write-adapter.mjs";
-import { marketNow } from "./market-cut.mjs";
 import { acting, memberOf } from "./plan-parts.mjs";
 
 const isAmount = n => Number.isInteger(n) && n > 0;
@@ -22,12 +21,11 @@ const isAmount = n => Number.isInteger(n) && n > 0;
 /** Who the row says did it: the asker's own hero; null for a GM without one. */
 const moverOf = (cut, sender) => cut.members.find(m => m.users.includes(sender.id))?.id ?? null;
 
-/** Where a row goes in one of the lists as this member sees them; `id`: the row itself, `before`: the one it goes in front of. */
-function placeIn(cut, member, list, id, before) {
-  const { market } = marketNow(cut, member.id);
-  const rows = { buy: market.buy, wish: market.wishes, sell: market.sell.map(r => ({ id: r.uuid, rank: r.rank })) }[list];
-  return rankFor(rows.filter(r => r.id !== id), before ?? null);
-}
+/** Where a row goes in one of the lists of this member's party; `id`: the row itself, `before`: the one it goes in front of. */
+const placeIn = (cut, member, list, id, before) => rankFor(ranksIn(party(cut, member.list), list).filter(r => r.id !== id), before ?? null);
+
+/** A list is not as the asker saw it. Nothing was being bought. */
+const changed = () => no("LIST_CHANGED", { list: true });
 
 /** What the wish is for, as it is stored, or a refusal. `had`: the id of the hero's wish for the same goods. */
 function wishedFor({ item, gold, quantity = 1 }, hero) {
@@ -45,6 +43,7 @@ export async function wishAdd(request, { sender, now }) {
   const cut = partyCut(), who = acting(cut, request.actor, sender), hero = memberOf(cut, who);
   if (who === undefined) return no("BAD_ARGS", { what: "actor" });
   if (!hero) return no("NOT_PINNED");
+  if (hero.list === null) return no("NOT_TICKED");
   const id = hashId("wish", request.requestId);
   if (hero.wishes[id]) return yes({ wish: wishRef(hero.id, id) });
   const { bad, had, goods } = wishedFor(request, hero);
@@ -65,8 +64,9 @@ export async function wishSet({ requestId, wish: ref, quantity, gold, list, befo
     return yes({ wish: ref });
   };
   const drop = quantity === 0 || gold === 0;
-  if (!stored) return drop ? yes({ wish: ref }) : no("LIST_CHANGED");
+  if (!stored) return drop ? yes({ wish: ref }) : changed();
   if (drop) return write(null);
+  if (hero.list === null) return changed();
   const [amount, key] = stored.kind === "gold" ? [gold, "gp"] : [quantity, "quantity"];
   if (amount !== undefined && !isAmount(amount)) return no("BAD_ARGS", { what: key });
   if (list !== undefined && !LISTS.includes(list)) return no("BAD_ARGS", { what: "list" });
@@ -80,10 +80,11 @@ export async function wishSet({ requestId, wish: ref, quantity, gold, list, befo
 /** `{ requestId, item, on?, before? }` → `{ ok, item, on }`. @param {object} request @param {By} by */
 export async function sellSet({ requestId, item: ref, on = true, before, dryRun }, { sender, now }) {
   const at = itemAt(ref);
-  if (!at) return no("BAD_ARGS", { what: "item" });
+  if (!at) return no("NOT_STASHABLE", { sell: true });
   const cut = partyCut(), carrier = memberOf(cut, at.actor), item = carrier?.items.find(i => i.id === at.id);
-  if (!carrier) return no("NOT_PINNED");
-  if (!item) return no("LIST_CHANGED");
+  if (!carrier) return no("NOT_STASHABLE", { sell: true });
+  if (carrier.list === null) return no("NOT_TICKED");
+  if (!item) return changed();
   const uuid = `${carrier.uuid}.Item.${item.id}`, answer = yes({ item: uuid, on });
   if (on && (!isStashable(item) || item.flag.purse)) return no("NOT_STASHABLE", item.flag.purse ? { purse: true } : { sell: true });
   const stays = on ? sellOf(item, uuid) && (before === undefined || before === uuid) : !item.flag.sell;

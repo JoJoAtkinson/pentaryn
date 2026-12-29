@@ -18,8 +18,8 @@ import { isMerchant, itemOfRow, itemOfUuid, missingHooks, stampRow } from "./pil
 import { shopApi } from "./stash-adapter.mjs";
 
 const BAR = "pd-shop-bar", POWER = "pd-shop-power", WISH = "pd-shop-wish", WISHED = "pd-shop-wished", ASK = "pd-shop-ask";
-/** Item Piles' own places: the shop's name on top, and the end of a row, where Buy would be. */
-const TOP = ".merchant-top-bar", ROW_END = ".sidebar-buttons";
+/** Item Piles' own places: the shop's name on top, the end of a row, where Buy would be, and the tabs. */
+const TOP = ".merchant-top-bar", ROW_END = ".sidebar-buttons", TABS = ".item[data-tab]";
 /** What a `pentaryn-stash.changed` has to be about; somebody walking changes nothing in a shop. */
 const KINDS = new Set(["items", "load", "party", "market"]);
 
@@ -40,6 +40,7 @@ export const shopLabels = () => ({
   wish: _loc("PENTARYN_DROPBIN.shop.wish"), wishTip: _loc("PENTARYN_DROPBIN.shop.wishTip"),
   wished: _loc("PENTARYN_DROPBIN.shop.wished"), wishedTip: _loc("PENTARYN_DROPBIN.shop.wishedTip"),
   power: gold => _loc("PENTARYN_DROPBIN.shop.power", { gold }), openList: _loc("PENTARYN_DROPBIN.shop.openList"),
+  goods: _loc("PENTARYN_DROPBIN.shop.goods"), services: _loc("PENTARYN_DROPBIN.shop.services"),
   pressWish: _loc("PENTARYN_DROPBIN.shop.pressWish"), failed: _loc("PENTARYN_DROPBIN.shop.failed"),
 });
 
@@ -72,6 +73,12 @@ function button(className, onClick) {
   btn.className = className;
   btn.addEventListener("click", event => { event.preventDefault(); event.stopPropagation(); void onClick(btn); });
   return btn;
+}
+
+/** Item Piles' own words on the tabs, "Buy Items" and "Buy Services": there is no Buy here. The text alone is changed, its node stays Item Piles'. */
+function nameTabs(root, { goods, services }) {
+  const names = { [_loc("ITEM-PILES.Merchant.BuyItems")]: goods, [_loc("ITEM-PILES.Merchant.BuyServices")]: services };
+  for (const tab of root.querySelectorAll(TABS)) for (const node of tab.childNodes) if (node.nodeType === 3 && names[node.data.trim()]) node.data = names[node.data.trim()];
 }
 
 /** renderMerchantApp, also when the window is only brought to the front. */
@@ -109,12 +116,22 @@ function paintSoon() {
   if (!queued) queued = setTimeout(() => { queued = 0; paint(); }, 50);
 }
 
+/** "Buying power 2,010 gp"; nothing for somebody who is in no party. */
+function powerText(api, text) {
+  try {
+    return text.power(GOLD.format(api.market().power / 100));
+  } catch {
+    return "";
+  }
+}
+
 function paint() {
   const api = shopApi(), text = shopLabels();
   for (const root of open) if (!root.isConnected) open.delete(root);
   if (!api || !open.size) return;
-  const power = text.power(GOLD.format(api.market().power / 100));
+  const power = powerText(api, text);
   for (const root of open) {
+    nameTabs(root, text);
     for (const el of root.querySelectorAll(`.${POWER}`)) el.textContent = power;
     for (const btn of root.querySelectorAll(`.${WISH}`)) paintWish(btn, api, text);
   }

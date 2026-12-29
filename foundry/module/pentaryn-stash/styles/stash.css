@@ -675,3 +675,18 @@
   width: 27px;
   height: 24px;
 }
+
+/* ── who is in: the Party tab ── */
+
+.pentaryn-stash .pst-person { cursor: default; }
+.pentaryn-stash .pst-person .pst-face { width: 2rem; height: 2rem; }
+.pentaryn-stash .pst-person.pst-out .pst-face { filter: grayscale(1); opacity: 0.55; }
+.pentaryn-stash .pst-person .pst-tick {
+  flex: 0 0 2rem;
+  height: 2rem;
+  font-size: 1.3rem;
+}
+.pentaryn-stash .pst-how {
+  white-space: normal;
+  color: var(--color-text-secondary);
+}

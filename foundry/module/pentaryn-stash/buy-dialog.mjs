@@ -9,7 +9,7 @@ import { ask, esc, sure } from "./dialog-adapter.mjs";
 /** Every word of the three questions. */
 export const buyLabels = () => ({
   title: _loc("PENTARYN_STASH.Buy.Title"), sure: _loc("PENTARYN_STASH.Buy.Sure"), yes: _loc("PENTARYN_STASH.Buy.Yes"), no: _loc("PENTARYN_STASH.Buy.No"),
-  youBuy: _loc("PENTARYN_STASH.Buy.YouBuy"), youSell: _loc("PENTARYN_STASH.Buy.YouSell"),
+  youBuy: _loc("PENTARYN_STASH.Buy.YouBuy"), youSell: cut => (cut ? _loc("PENTARYN_STASH.Buy.YouSellCut", { cut }) : _loc("PENTARYN_STASH.Buy.YouSell")),
   buyRow: (thing, name) => _loc("PENTARYN_STASH.Buy.BuyRow", { thing, name }), sellRow: (thing, gold, name) => _loc("PENTARYN_STASH.Buy.SellRow", { thing, gold, name }),
   goldAfter: gold => _loc("PENTARYN_STASH.Buy.GoldAfter", { gold }),
   undoTitle: _loc("PENTARYN_STASH.Buy.UndoTitle"), undoSure: text => _loc("PENTARYN_STASH.Buy.UndoSure", { text }), undoYes: _loc("PENTARYN_STASH.Buy.UndoYes"), undoNo: _loc("PENTARYN_STASH.Buy.UndoNo"),
@@ -24,7 +24,7 @@ export async function askBuy({ market, onOpen }) {
   const l = buyLabels(), nameOf = id => market.party.find(m => m.id === id)?.name ?? "";
   const what = r => (r.kind === "gold" ? _loc("PENTARYN_STASH.Market.Gold", { gold: gpText(r.cp) }) : thing(r.name, r.pieces));
   return sure({ title: l.title, yes: l.yes, no: l.no, onOpen, content: `<div class="pst-deal">${list(l.youBuy, market.buy.filter(r => r.state === "ok").map(r => l.buyRow(what(r), nameOf(r.wisher))))}
-    ${list(l.youSell, market.pay.sold.map(s => l.sellRow(thing(s.name, s.take), gpText(s.cp), nameOf(s.carrier))))}</div>
+    ${list(l.youSell(market.cut), market.pay.sold.map(s => l.sellRow(thing(s.name, s.take), gpText(s.cp), nameOf(s.carrier))))}</div>
     <p>${esc(l.goldAfter(gpText(market.pay.goldAfter)))}</p><p class="pst-sure">${esc(l.sure)}</p>` });
 }
 

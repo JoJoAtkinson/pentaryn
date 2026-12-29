@@ -1,0 +1,104 @@
+// Who is in (core/party.mjs, plan-party.mjs): two parties and a loose hero in one world never see, count or pay for each
+// other; the ticks, and the party gold of somebody who leaves. The module's own code on the table.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { IDS, LIST, member } from "./fixtures/party.mjs";
+import * as X from "./fixtures/market.mjs";
+import { apart, census, sit } from "./fixtures/market-table.mjs";
+import { Table, play, sitDown } from "./fixtures/table.mjs";
+import { MODULE, gmList, listOf, listToJoin, peopleFor } from "../stash-core.mjs";
+
+await sitDown();
+const { bram, dell, mira, sol, uBram, uDell, uMira, uSol } = IDS;
+const ONE = "partyone00000000", TWO = "partytwo00000000";
+
+/** Bram and Dell in one party, Mira in the other, Sol in none. */
+function split(w = apart()) {
+  for (const [id, list] of [[bram, ONE], [dell, ONE], [mira, TWO], [sol, null]]) w.actors.find(a => a._id === id).flags[MODULE].party = { list, by: null, at: 1 };
+  return w;
+}
+const names = m => m.party.map(p => p.name);
+
+test("two parties and one loose hero: nobody sees, counts or pays for another party's things", async () => {
+  const s = sit(split()), start = census(s.table), doc = id => JSON.stringify(s.table.actor(id));
+  const before = [doc(mira), doc(sol)], m = s.market(bram);
+  assert.deepEqual([names(m), m.coins, m.sell.map(r => r.name), m.buy.map(r => r.name)], [["Bram", "Dell"], 40000, ["Silver Ewer", "Longsword", "Old Coffer"], ["Potion of Healing", ""]]);
+  assert.deepEqual([names(s.market(mira)), s.market(mira).coins, s.market(mira).buy.map(r => r.name)], [["Mira"], 6000, ["Cloak of Protection"]]);
+  assert.equal((await s.ask("buy", uBram, { requestId: X.BUY_REQUEST, digest: m.digest })).ok, true);
+  assert.equal(census(s.table).fund, start.fund - 25000, "150 for the potions and 100 in gold, out of their own purse");
+  assert.deepEqual([doc(mira), doc(sol)], before, "not a letter of the others has changed");
+  assert.equal(s.market(mira).last, null, "nor is there a buy of theirs to undo");
+});
+
+test("who sees whom on the Party tab, whose party a GM looks at, and where a tick puts somebody", () => {
+  const cut = { members: [["bram", ONE, [dell, sol]], ["dell", ONE, []], ["mira", TWO, []], ["sol", null, []]].map(([key, list, met]) => member(key, { list, met, online: key === "mira", tick: { by: dell, at: 5 } })) };
+  const people = (viewer, list = listOf(cut, viewer)) => peopleFor(cut, viewer, list).map(p => [p.name, p.on, p.other]);
+  assert.deepEqual(people(bram), [["Bram", true, false], ["Dell", true, false], ["Sol", false, false]], "Mira: never met");
+  assert.deepEqual(people(sol), [["Sol", false, false]], "not ticked: only oneself");
+  assert.deepEqual(people(null, TWO), [["Bram", false, true], ["Dell", false, true], ["Mira", true, false], ["Sol", false, false]], "a GM: everybody");
+  assert.equal(peopleFor(cut, bram, ONE)[0].by, "Dell");
+  assert.deepEqual([gmList(cut, dell, TWO), gmList(cut, sol, TWO), gmList(cut, null, ONE), gmList(cut, null, "gone000000000000"), gmList({ members: [] }, null, null)], [ONE, null, ONE, TWO, null]);
+  assert.equal(listToJoin(cut, cut.members[3]), ONE, "Bram has met Sol: on either side counts");
+  const alone = member("sol", { list: null });
+  assert.equal(listToJoin({ members: [alone, member("bram", { list: null, met: [sol] })] }, alone), sol, "nobody met is in a party: a new one");
+});
+
+test("a tick: anybody sets it for anybody; the party gold stays with the party, once; back in, all is as it was", async () => {
+  const s = sit(split()), start = census(s.table), second = s.table.open();
+  const purses = id => s.table.actor(id).items.filter(i => i.flags[MODULE]?.purse).map(i => i.system.currency.pp * 10 + i.system.currency.gp);
+  assert.deepEqual(await s.ask("party.set", uBram, { requestId: "requesttick00000", who: dell, on: false, list: ONE }, [s.tab, second]), { ok: true, who: dell, on: false });
+  assert.deepEqual([census(s.table), purses(dell), purses(bram)], [start, [0], [400]], "a new purse, from two tabs at once: 400 and no more");
+  assert.deepEqual([names(s.market(bram)), s.market(bram).coins], [["Bram"], 40000]);
+  assert.deepEqual([s.table.actor(dell).flags[MODULE].party.by, Object.keys(s.table.actor(dell).flags[MODULE].wishes).length], [bram, 2], "Dell's wishes wait");
+  const writes = s.table.writes.length;
+  await s.ask("party.set", uSol, { who: dell, on: false });
+  assert.equal(s.table.writes.length, writes, "out already");
+  assert.deepEqual([(await s.ask("wish.add", uDell, { gold: 5 })).code, (await s.ask("sell.set", uDell, { item: X.uuidOf("dell", "Longbow") })).code, (await s.ask("wish.set", uBram, { wish: X.ROW.bag, list: "buy" })).code],
+    ["NOT_TICKED", "NOT_TICKED", "LIST_CHANGED"]);
+
+  await s.ask("party.set", uMira, { who: dell, list: TWO });
+  assert.deepEqual([names(s.market(mira)), s.market(mira).coins], [["Dell", "Mira"], 6000], "in the other party");
+  await s.ask("party.set", uBram, { who: dell, list: ONE });
+  assert.deepEqual([names(s.market(bram)), s.market(bram).wishes.some(r => r.name === "Bag of Holding"), census(s.table)], [["Bram", "Dell"], true, start]);
+
+  await s.ask("party.set", uBram, { who: bram, on: false });
+  assert.deepEqual([purses(bram), purses(dell)], [[0], [400]], "into the purse that is there");
+  await s.ask("party.set", uBram, { who: dell, on: false });
+  assert.deepEqual([purses(dell), census(s.table), s.table.shown], [[400], start, ["The _id already exists"]], "the last one out: it stays; the purse was refused to the second tab once");
+});
+
+test("a hero ticks himself: into the party he has met; two of them, and somebody in one has to do it", async () => {
+  const meet = ids => { const w = split(); w.actors.find(a => a._id === sol).flags[MODULE].met = Object.fromEntries(ids.map(id => [id, true])); return sit(w); };
+  const one = meet([mira]);
+  assert.equal((await one.ask("party.set", uSol, { who: sol })).ok, true);
+  assert.equal(one.table.actor(sol).flags[MODULE].party.list, TWO);
+  const both = meet([mira, bram]);
+  assert.equal((await both.ask("party.set", uSol, { who: sol })).code, "MET_TWO");
+  assert.equal((await both.ask("party.set", uBram, { who: sol, list: ONE })).ok, true);
+  assert.equal((await both.ask("party.set", uBram, { who: "nobody" })).code, "NOT_PINNED");
+});
+
+test("somebody who was in the last buy is not ticked now: no Undo, and their name; ticked again, it goes through", async () => {
+  const s = sit(), start = census(s.table), { receipt } = await s.ask("buy", uBram, { digest: s.market().digest });
+  await s.ask("party.set", uBram, { who: sol, on: false });
+  assert.deepEqual(await s.ask("undo", uBram, { receipt }), { ok: false, code: "CANNOT_UNDO", data: { away: "Sol" } });
+  await s.ask("party.set", uBram, { who: sol, list: LIST });
+  assert.equal((await s.ask("undo", uBram, { receipt })).ok, true);
+  assert.deepEqual(census(s.table), start);
+});
+
+test("the first ticks are dnd5e's party sheet, once in the life of a world", async () => {
+  const w = apart();
+  for (const a of w.actors) delete a.flags[MODULE]?.party;
+  const table = new Table(w), tab = table.open(), sheet = { id: "groupactor000000", system: { members: [bram, dell].map(id => ({ actor: { id } })) } };
+  const { get } = Object.getOwnPropertyDescriptor(tab.game, "actors");
+  Object.defineProperty(tab.game, "actors", { configurable: true, get: () => Object.assign(get.call(tab.game), { party: sheet }) });
+  const fill = () => play(table, () => tab.do(() => tab.moves.resume()));
+  const lists = () => [bram, dell, mira, sol].map(id => table.actor(id).flags[MODULE]?.party?.list ?? null);
+  await fill();
+  assert.deepEqual(lists(), [sheet.id, sheet.id, null, null]);
+  for (const who of [bram, dell]) await play(table, () => tab.ask("party.set", uBram, { requestId: `requestout${who}`.slice(0, 16), who, on: false }));
+  const writes = table.writes.length;
+  await fill();
+  assert.deepEqual([lists(), table.writes.length], [[null, null, null, null], writes], "after that only ticks count");
+});

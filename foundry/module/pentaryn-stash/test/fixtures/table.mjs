@@ -17,7 +17,7 @@ import { readJSON } from "../kit/harness.mjs";
 import { MODULE, addHistory } from "../../stash-core.mjs";
 import { serialStore } from "../../lib/settings.mjs";
 import { makeMoves } from "../../moves.mjs";
-import { IDS, rawItem } from "./party.mjs";
+import { IDS, LIST, rawItem } from "./party.mjs";
 
 /** The kit stub's default; FOUNDRY_APP_ROOT wins. */
 const DEFAULT_APP = "/Applications/Foundry Virtual Tabletop.app/Contents/Resources/app";
@@ -266,7 +266,7 @@ class Tab {
   /** One relayed write, as api.mjs hands it over. */
   ask(path, sender, request) {
     const user = this.table.world.users.find(u => u._id === sender);
-    return this.do(() => this.moves[path]({ dryRun: false, ...request }, { sender: { id: sender, name: user.name, isGM: user.role >= 3 }, now: request.at ?? this.table.clock.now }));
+    return this.do(() => this.moves[path]({ dryRun: false, ...request }, { sender: { id: sender, name: user.name, isGM: user.role >= 3 }, now: request.at ?? this.table.clock.now, asked: request.at }));
   }
 
   hear(done) {
@@ -426,10 +426,11 @@ export function world({ items = {}, coins = {}, actors = {}, pile = [], pileCoin
   const raw = list => list.map(i => ({ ...structuredClone(i), flags: { ...structuredClone(i.flags) } }));
   const hero = key => ({ _id: IDS[key], name: key[0].toUpperCase() + key.slice(1), type: "character", ownership: { default: 0, [uidOf(key)]: 3 }, flags: {},
     system: { currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0, ...coins[key] } }, items: raw(items[key] ?? []), ...structuredClone(actors[key] ?? {}) });
+  const ticked = actor => { (actor.flags[MODULE] ??= {}).party ??= { list: LIST, by: null, at: START }; return actor; };
   const token = (key, n) => ({ _id: `t${IDS[key]}`.slice(0, 16), name: key, actorId: IDS[key], actorLink: true, x: n * 100, y: 100, width: 1, height: 1, level: null, flags: {} });
   return {
     pinning, combats, messages: [],
-    actors: [...NAMES.map(hero), { _id: "chestbase0000000", name: "Chest", type: "npc", ownership: { default: 2 }, flags: {}, system: { currency: {} }, items: [] },
+    actors: [...NAMES.map(hero).map(ticked), { _id: "chestbase0000000", name: "Chest", type: "npc", ownership: { default: 2 }, flags: {}, system: { currency: {} }, items: [] },
       ...shops.map(shop => ({ ...structuredClone(shop), items: raw(shop.items) }))],
     users: [{ _id: IDS.gm, name: "Gamemaster", role: 4, active: true, flags: {} }, { _id: "bot0000000000000", name: "Claude", role: 3, active: true, flags: {} },
       ...NAMES.map(key => ({ _id: uidOf(key), name: `Player ${key}`, role: 1, active: true, pin: IDS[key], flags: {} }))],

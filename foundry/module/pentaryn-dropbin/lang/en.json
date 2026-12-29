@@ -61,6 +61,8 @@
       "wishedTip": "It is on the party's list. Press again to take it off.",
       "power": "Buying power {gold} gp",
       "openList": "Open the party list",
+      "goods": "Goods",
+      "services": "Services",
       "pressWish": "Press Wish, and it goes on the party list.",
       "failed": "That did not work. Look at the party list before you try again; the console says more."
     }

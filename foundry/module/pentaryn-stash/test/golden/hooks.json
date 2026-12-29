@@ -81,6 +81,10 @@
   },
   {
     "kind": "on",
+    "name": "controlToken"
+  },
+  {
+    "kind": "on",
     "name": "createSetting"
   },
   {
@@ -146,10 +150,6 @@
   {
     "kind": "on",
     "name": "getSceneControlButtons"
-  },
-  {
-    "kind": "on",
-    "name": "canvasReady"
   },
   {
     "kind": "on",

@@ -39,7 +39,8 @@
         <span class="pst-amount">
           {{#if mayChange}}{{#if isGold}}<button type="button" data-action="changeGold" data-tooltip-text="{{@root.labels.goldHow}}" aria-label="{{@root.labels.goldHow}}"{{#if busy}} disabled{{/if}}><i class="fa-solid fa-pen" inert></i></button>
           {{else}}<button type="button" data-action="less" data-tooltip-text="{{@root.labels.less}}" aria-label="{{@root.labels.less}}"{{#if atOne}} disabled{{else if busy}} disabled{{/if}}><i class="fa-solid fa-minus" inert></i></button>
-          <button type="button" data-action="more" data-tooltip-text="{{@root.labels.more}}" aria-label="{{@root.labels.more}}"{{#if busy}} disabled{{/if}}><i class="fa-solid fa-plus" inert></i></button>{{/if}}{{/if}}
+          <button type="button" data-action="more" data-tooltip-text="{{@root.labels.more}}" aria-label="{{@root.labels.more}}"{{#if busy}} disabled{{/if}}><i class="fa-solid fa-plus" inert></i></button>{{/if}}
+          <button type="button" data-action="remove" data-tooltip-text="{{@root.labels.remove}}" aria-label="{{@root.labels.remove}}"{{#if busy}} disabled{{/if}}><i class="fa-solid fa-xmark" inert></i></button>{{/if}}
         </span>
         <span class="pst-price">{{price}}</span>
         <span class="pst-actions">{{#if inBuy}}<button type="button" data-action="takeOff"{{#if busy}} disabled{{/if}}><i class="fa-solid fa-arrow-down" inert></i> {{@root.labels.takeOff}}</button>

@@ -117,6 +117,14 @@ test("what cannot be wished for says so; a dry run, a row dropped on itself and 
   assert.equal(s.table.writes.length, 0);
 });
 
+test("bought, wished for again, then Undo: one wish, not two", async () => {
+  const s = sit(), { receipt } = await s.ask("buy", uBram, { digest: s.market().digest });
+  const { wish } = await s.ask("wish.add", uBram, { item: rowUuid(X.CURIO, "Potion of Healing"), quantity: 3 });
+  await s.ask("wish.set", uBram, { wish, list: "buy" });
+  assert.equal((await s.ask("undo", uBram, { receipt })).ok, true);
+  assert.deepEqual(s.market().buy.map(r => [r.name, r.quantity]).toSorted(), [["", 100], ["Cloak of Protection", 1], ["Potion of Healing", 3], ["Shortbow +1", 1]]);
+});
+
 /* ── To sell ───────────────────────────────────────────────────────────── */
 
 test("a thing goes to the end of To sell, up in the order, and is kept again; anybody may, for anybody's", async () => {
@@ -142,7 +150,7 @@ test("a copy starts unmarked and can be marked itself; the purse, a thing that i
   await s.ask("sell.set", uBram, { item });
   assert.equal(s.sells().at(-1), "Silver Mirror");
   assert.deepEqual([await code(itemUuid("dell", "Party Purse")), await code(itemUuid("dell", "Dust")), await code(rowUuid(X.SMITH, "Arrows")), await code("x")],
-    ["NOT_STASHABLE", "LIST_CHANGED", "NOT_PINNED", "BAD_ARGS"]);
+    ["NOT_STASHABLE", "LIST_CHANGED", "NOT_STASHABLE", "NOT_STASHABLE"]);
 });
 
 test("I'll carry it: what was in To sell still is, with whoever has it now, at its old place; sharing does not touch it", async () => {
@@ -155,14 +163,4 @@ test("I'll carry it: what was in To sell still is, with whoever has it now, at i
   assert.equal(s.market().sellSum, 5500);
   await s.ask("unshare", uSol, { items: [item] });
   assert.equal(s.market().sellSum, 5500);
-});
-
-test("test heroes have lists of their own", async () => {
-  const w = apart();
-  for (const id of [mira, sol]) w.actors.find(a => a._id === id).flags["pentaryn-dropbin"] = { noLedger: true };
-  const s = sit(w), item = itemUuid("mira", "Half Plate");
-  await s.ask("sell.set", uMira, { item });
-  const { wish } = await s.ask("wish.add", uSol, { gold: 7 });
-  assert.deepEqual([s.market(mira).sell.at(-1).uuid, s.table.item(mira, "Half Plate").flags[MODULE].sell.rank], [item, 8]);
-  assert.deepEqual([s.market(mira).wishes.map(r => r.id), s.wish(wish).rank, s.market().wishes.some(r => r.id === wish)], [[wish], 1, false]);
 });

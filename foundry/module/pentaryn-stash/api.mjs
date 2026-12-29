@@ -9,12 +9,12 @@
  */
 
 import {
-  HOOKS, KIT_REFUSALS, LOOT_MODES, MODULE, NS, REFUSALS, buildView, byId, checkLoot, gmParty, groupOf, historyFor,
-  inventoryIds, isNew, isRequestId, isShared, isStashable, knownTo, markerList, no, planMarkers, reachOf, requestAge, sellOf, shareRefusal, sharedBagOf, wishFor, wishRef, yes,
+  HOOKS, KIT_REFUSALS, LOOT_MODES, MODULE, NS, REFUSALS, buildView, byId, checkLoot, gmList, groupOf, historyFor,
+  inventoryIds, isNew, isRequestId, isShared, isStashable, knownTo, listOf, markerList, no, party, partyOf, planMarkers, reachOf, requestAge, sellOf, shareRefusal, sharedBagOf, wishFor, wishRef, yes,
 } from "./stash-core.mjs";
 import { MANIFEST } from "./api-manifest.mjs";
 import { SETTINGS, coinsPerLb, correctionsOn, setting, settingsSnapshot } from "./settings.mjs";
-import { actorCut, cutOf, dynamicSyncOn, itemCuts, looterOf, pinnedIds, rootIdOf, viewedScene } from "./party-adapter.mjs";
+import { actorCut, cutOf, dynamicSyncOn, itemCuts, looterOf, pinnedIds, rootIdOf, selectedHero } from "./party-adapter.mjs";
 import { isMerchant, lotOf } from "./shop-adapter.mjs";
 import { groupTitles, reachText, refusalText, say, sayMarket } from "./text-adapter.mjs";
 import { buildApi, toPlain } from "./lib/api.mjs";
@@ -42,24 +42,28 @@ function viewerIn(cut, actor) {
 const withReason = c => (c.ok || !c.code ? c : { ...c, reason: refusalText(c.code, c.data) });
 const answerOf = r => (r.ok ? { ok: true, code: null } : { ok: false, code: r.code, reason: refusalText(r.code, r.data) });
 
+/** The list a GM without a character looked at last. */
+let lastList = null;
+
 /**
- * Whose things a GM looking at no one character is shown: null everybody, else ids. `party`: these, and no
- * working out (an open window holds on to its own while a row is dragged or a question is open).
+ * Whose eyes, and on which party: a hero's own; for a GM without one `list` when it is given (an open window holds on to
+ * its own while a row is dragged or a question is open), else core/party.mjs gmList.
  */
-function partyFor(cut, viewer, { party, everyone }) {
-  if (viewer !== null || everyone === true) return null;
-  return Array.isArray(party) ? party : gmParty(cut, viewedScene());
+function eyes(ctx, { actor, list } = {}) {
+  const cut = ctx.exposed.partyCut(), viewer = viewerIn(cut, actor);
+  if (viewer !== null) return { cut, viewer, list: listOf(cut, viewer) };
+  const shown = list === undefined ? gmList(cut, selectedHero(cut), lastList) : list;
+  lastList = shown ?? lastList;
+  return { cut, viewer, list: shown };
 }
 
-function view(ctx, { actor, party, everyone } = {}) {
-  const cut = ctx.exposed.partyCut();
-  const viewer = viewerIn(cut, actor);
-  const v = buildView(cut, { viewer, sender: me(), now: Date.now(), newDays: setting("newDays"),
-    coinsPerLb: coinsPerLb(), party: partyFor(cut, viewer, { party, everyone }) });
+function view(ctx, opts) {
+  const { cut, viewer, list } = eyes(ctx, opts);
+  const v = buildView(cut, { viewer, list, sender: me(), now: Date.now(), newDays: setting("newDays"), coinsPerLb: coinsPerLb() });
   const titles = groupTitles();
   return {
     ...v,
-    message: v.code ? refusalText(v.code) : null,
+    message: v.code ? refusalText(v.code, { gm: viewer === null }) : null,
     groups: Object.entries(titles).map(([id, title]) => ({ id, title, count: v.rows.filter(r => r.group === id).length })),
     rows: v.rows.map(r => ({ ...r, reachText: reachText(r.reach, r.carrier.name), claim: withReason(r.claim),
       contents: r.contents.map(c => ({ ...c, claim: withReason(c.claim) })) })),
@@ -71,7 +75,7 @@ function reach(ctx, { actor } = {}) {
   const cut = ctx.exposed.partyCut();
   const id = viewerIn(cut, actor);
   if (!cut.members.some(m => m.id === id)) throw codedError("NOT_PINNED", refusalText("NOT_PINNED"));
-  return { ...reachOf(id, cut), names: Object.fromEntries(cut.members.map(m => [m.id, m.name])) };
+  return { ...reachOf(id, cut), names: Object.fromEntries(partyOf(cut.members, cut.members.find(m => m.id === id)).map(m => [m.id, m.name])) };
 }
 
 function item(doc) {
@@ -107,24 +111,27 @@ function canLoot(ctx, { pile, actor, items = null } = {}) {
   return { ...Object.fromEntries(LOOT_MODES.map(mode => [mode, button(mode)])), inReach: near.inReach };
 }
 
-function history(ctx, { actor, limit, party, everyone } = {}) {
-  const cut = ctx.exposed.partyCut();
-  const viewer = viewerIn(cut, actor);
-  return historyFor(setting("history"), viewer, limit, partyFor(cut, viewer, { party, everyone }));
+function history(ctx, opts) {
+  const { cut, viewer, list } = eyes(ctx, opts);
+  return historyFor(setting("history"), viewer, opts?.limit, viewer === null ? party(cut, list).map(m => m.id) : null);
 }
 
-/** A player without a character looks at the real heroes' market, as a GM without one does. */
-function market(ctx, { actor } = {}) {
-  const cut = ctx.exposed.partyCut();
-  return sayMarket(ctx.exposed.marketNow(cut, viewerIn(cut, actor) || null, { gm: game.user.isGM === true }).market);
+/** Why there is no market to see for these eyes, or null. */
+const noMarket = ({ cut, viewer, list }) => (!cut.enabled ? no("PINNING_OFF") : viewer !== null && !cut.members.some(m => m.id === viewer) ? no("NOT_PINNED")
+  : list === null ? no("NOT_TICKED", { gm: viewer === null }) : null);
+
+function market(ctx, opts) {
+  const { cut, viewer, list } = eyes(ctx, opts), none = noMarket({ cut, viewer, list });
+  if (none) throw codedError(none.code, refusalText(none.code, none.data));
+  return sayMarket(ctx.exposed.marketNow(cut, viewer, { list, gm: game.user.isGM === true }).market);
 }
 
 function canWish(ctx, { item: ref, actor } = {}) {
   const doc = resolveRef(ref, "item"), shop = doc.parent;
   if (!isMerchant(shop)) return { ...answerOf(no("NOT_IN_SHOP")), wish: null };
-  const cut = ctx.exposed.partyCut();
-  const hero = cut.members.find(m => m.id === viewerIn(cut, actor));
-  if (!hero) return { ...answerOf(no("NOT_PINNED")), wish: null };
+  const { cut, viewer, list } = eyes(ctx, { actor }), hero = cut.members.find(m => m.id === viewer);
+  const none = noMarket({ cut, viewer: viewer ?? "", list });
+  if (none) return { ...answerOf(none), wish: null };
   const id = wishFor(hero.wishes, { shop: shop.uuid, name: doc.name, type: doc.type });
   return { ...answerOf(lotOf(shop.uuid, doc.name, doc.type).state === "ask" ? no("ASK_GM") : yes()), wish: id && wishRef(hero.id, id) };
 }

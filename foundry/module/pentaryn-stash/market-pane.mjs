@@ -1,6 +1,6 @@
 /**
- * Pentaryn Stash — the To sell and Market tabs: a Market (core/market-types.mjs) as what their templates draw. It
- * reads no document. window.mjs hands it to the window.
+ * Pentaryn Stash — the To sell, Market and Party tabs: a Market (core/market-types.mjs) and the people of a view as what
+ * their templates draw. It reads no document. window.mjs hands it to the window.
  */
 
 import { gpText } from "./stash-core.mjs";
@@ -8,7 +8,7 @@ import { refusalText } from "./text-adapter.mjs";
 
 /** Every fixed word of the two tabs. Sentences with something in them are functions. */
 export const marketLabels = () => ({
-  toSell: _loc("PENTARYN_STASH.Window.ToSell"), market: _loc("PENTARYN_STASH.Window.Market"),
+  toSell: _loc("PENTARYN_STASH.Window.ToSell"),
   power: _loc("PENTARYN_STASH.Market.Power"), thisBuy: _loc("PENTARYN_STASH.Market.ThisBuy"), left: _loc("PENTARYN_STASH.Market.Left"), short: _loc("PENTARYN_STASH.Market.Short"),
   gp: gold => _loc("PENTARYN_STASH.Market.Gp", { gold }),
   sum: (gold, sell, cut) => (cut ? _loc("PENTARYN_STASH.Market.SumCut", { gold, sell, cut }) : _loc("PENTARYN_STASH.Market.Sum", { gold, sell })),
@@ -21,7 +21,7 @@ export const marketLabels = () => ({
   more: _loc("PENTARYN_STASH.Market.More"), less: _loc("PENTARYN_STASH.Market.Less"), takeOffForNow: _loc("PENTARYN_STASH.Market.TakeOffForNow"),
   buy: _loc("PENTARYN_STASH.Market.Buy"), undo: _loc("PENTARYN_STASH.Market.Undo"), last: (text, when) => _loc("PENTARYN_STASH.Market.Last", { text, when }),
   emptyBuy: _loc("PENTARYN_STASH.Market.EmptyBuy"), emptyWishes: _loc("PENTARYN_STASH.Market.EmptyWishes"), emptySell: _loc("PENTARYN_STASH.Market.EmptySell"),
-  sellOrder: _loc("PENTARYN_STASH.Market.SellOrder"), sell: _loc("PENTARYN_STASH.Market.Sell"), keep: _loc("PENTARYN_STASH.Market.Keep"), gm: _loc("PENTARYN_STASH.Market.GM"),
+  sellOrder: _loc("PENTARYN_STASH.Market.SellOrder"), keep: _loc("PENTARYN_STASH.Market.Keep"), gm: _loc("PENTARYN_STASH.Market.GM"),
   goldHow: _loc("PENTARYN_STASH.Buy.GoldHow"), someone: _loc("PENTARYN_STASH.History.Someone"),
 });
 
@@ -87,10 +87,17 @@ export function marketPane(m, { now, gm, noGM, busy }) {
     last: m.last && { text: l.last(m.last.text, whenText(m.last.at, now)), busy: busy.has("buy") },
     lists: [
       { id: "buy", title: l.thisBuy, rows: m.buy.map(row), empty: l.emptyBuy,
-        buy: m.buy.length > 0 && { off: !m.pay.ok || noGM || busy.has("buy"), hint: noGM ? refusalText("NO_GM") : m.pay.short ? refusalText("SHORT") : "" } },
+        buy: m.buy.length > 0 && { off: !m.pay.ok || noGM || busy.has("buy"), hint: noGM ? refusalText("NO_GM") : m.pay.short ? refusalText("SHORT") : m.pay.cost ? "" : refusalText("NOT_IN_SHOP") } },
       { id: "wish", title: l.wishes, rows: m.wishes.map(row), empty: l.emptyWishes, wishGold: m.viewer !== null },
     ],
   };
+}
+
+/** What the Party tab draws: a tick for everybody in `view.people`; `ui` as in marketPane. */
+export function partyPane(view, { now, noGM, busy }) {
+  const last = p => (p.at ? _loc("PENTARYN_STASH.Party.Last", { by: p.by ?? _loc("PENTARYN_STASH.Market.GM"), when: whenText(p.at, now) }) : "");
+  return { how: _loc("PENTARYN_STASH.Party.How"), rows: view.people.map(p => ({ id: p.id, name: p.name, img: p.img, on: p.on, off: noGM || busy.has(p.id),
+    label: _loc("PENTARYN_STASH.Party.Tick", { name: p.name }), sub: [p.other ? _loc("PENTARYN_STASH.Party.Other") : "", last(p)].filter(Boolean).join(" · ") })) };
 }
 
 /** What the To sell tab draws; `ui` as in marketPane. */

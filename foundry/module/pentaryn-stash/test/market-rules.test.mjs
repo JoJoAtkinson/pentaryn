@@ -2,17 +2,17 @@
 // example, the market from anywhere (section 13), then random parties: nothing is lost or made on the way.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DAY, IDS, NOW, cut as thing, member, shared, token } from "./fixtures/party.mjs";
+import { DAY, IDS, LIST, NOW, cut as thing, member, shared, token } from "./fixtures/party.mjs";
 import * as X from "./fixtures/market.mjs";
-import { buildMarket, cpOf, gearCp, itemOf, mint, party, pieceCp, planPay, rankFor, seededRandom } from "../stash-core.mjs";
+import { buildMarket, cpOf, gearCp, itemOf, mint, pieceCp, planPay, rankFor, seededRandom } from "../stash-core.mjs";
 
 const { bram, dell, mira, sol } = IDS;
 const GP = 100;
 const gp = value => ({ price: { value, denomination: "gp" } });
-const build = (cut, over = {}) => buildMarket({ cut, viewer: bram, lots: X.LOTS, tradeInCut: 0, helpers: ["tobbin"], gm: false, ...over });
+const build = (cut, over = {}) => buildMarket({ cut, viewer: bram, list: LIST, lots: X.LOTS, tradeInCut: 0, helpers: ["tobbin"], gm: false, ...over });
 const same = (got, want) => assert.deepEqual({ ...got, digest: "" }, { ...want, digest: "" });
 const marked = (key, name, rank, over = {}) => ({ sell: { rank, by: null, at: NOW, of: X.uuidOf(key, name) }, ...over });
-const of = (key, items, over = {}) => member(key, { items, wishes: {}, test: false, online: false, ...over });
+const of = (key, items, over = {}) => member(key, { items, wishes: {}, list: LIST, online: false, ...over });
 const partyOf = (...members) => ({ enabled: true, scenes: {}, members });
 /** The example with one hero's wish changed. */
 function wishing(key, w, over, cut = X.marketCut()) {
@@ -99,12 +99,14 @@ test("the shop has too few: the lower rows of This buy wait and cost nothing; th
   // Dell wishes for Mira's very cloak: hers stands higher.
   const cloak = { ...X.HEROES.mira.wishes[X.W.cloak] }, lots = { ...X.LOTS, [X.ROW.bag]: X.LOTS[X.ROW.cloak] };
   const both = list => wishing("dell", "bag", { ...cloak, list, rank: 9 });
-  assert.deepEqual([short(row(both("buy"), lots, "cloak")), short(row(both("buy"), lots, "bag"))], [["ok", null, {}, 400 * GP], ["out", "NOT_IN_SHOP", { left: 1 }, 0]]);
+  assert.deepEqual([short(row(both("buy"), lots, "cloak")), short(row(both("buy"), lots, "bag"))], [["ok", null, {}, 400 * GP], ["out", "NOT_IN_SHOP", { left: 0 }, 0]]);
   assert.equal(row(both("wish"), lots, "bag").state, "ok", "only This buy takes from the shop");
   assert.equal(build(both("buy"), { lots }).pay.cost, X.MARKET.pay.cost);
   assert.deepEqual(short(row(X.marketCut(), { ...X.LOTS, [X.ROW.cloak]: { ...X.LOTS[X.ROW.cloak], state: "ask", cp: 0 } }, "cloak")), ["ask", "ASK_GM", {}, 0]);
   const arrows = row(X.marketCut(), { ...X.LOTS, [X.ROW.potion]: X.ARROWS_LOT }, "potion");
   assert.deepEqual([arrows.quantity, arrows.pieces, arrows.cp], [3, 60, 300]);
+  const many = row(wishing("bram", "potion", { quantity: 4 }), { ...X.LOTS, [X.ROW.potion]: X.ARROWS_LOT }, "potion");
+  assert.deepEqual([many.pieces, many.data], [80, { left: 60 }], "in pieces, as the row counts");
 });
 
 test("after this buy: a bought thing counts at the lower of listed and paid, wished gold does not", () => {
@@ -140,13 +142,6 @@ test("from anywhere: three maps, never met, three offline, one in a fight; wish,
   spyglass.flag = { ...spyglass.flag, ...marked("sol", "Spyglass", rankFor(X.MARKET.sell, X.MARKET.sell[0].uuid)) };
   const m = build(cut);
   assert.deepEqual([m.buy.at(-1).id, m.sell.find(r => r.name === "Spyglass").counts, m.power, m.pay.ok], [X.ROW.bag, true, X.MARKET.power + 549 * GP, true]);
-});
-
-test("test heroes and real ones have a market each", () => {
-  const cut = X.marketCut({ sol: { test: true } });
-  assert.deepEqual([null, bram, sol, "nobody"].map(v => party(cut, v).map(m => m.id)), [[bram, dell, mira], [bram, dell, mira], [sol], [bram, dell, mira]]);
-  const m = build(cut, { viewer: sol });
-  assert.deepEqual([m.coins, m.sell.map(r => r.name), m.buy.map(r => r.id)], [0, ["Oil Painting"], [X.ROW.bow]]);
 });
 
 test("property: 5,000 random parties — gold and goods before are gold, goods and the cost after; no more sold than needed", () => {

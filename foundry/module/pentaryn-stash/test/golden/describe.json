@@ -9,12 +9,12 @@
       "params": [
         {
           "name": "opts",
-          "type": "{ actor?: Actor|uuid|id|exact name (default: the caller's own pinned character), everyone?: boolean, party?: ids }",
+          "type": "{ actor?: Actor|uuid|id|exact name (default: the caller's own pinned character), list?: string }",
           "optional": true,
-          "doc": "a GM without an actor sees all of the party that is playing (core/met.mjs gmParty: who is logged in and whom they have met, else who stands on the viewed scene, else everybody). For such a GM: everyone: every pinned character; party: these ids, nothing worked out"
+          "doc": "list: only for a GM without an actor, whose party to look at (a list of the Party tab). Left out: that of the selected token's hero, else the one looked at last, else the first with somebody logged in (core/party.mjs gmList)"
         }
       ],
-      "returns": "{ code, message, viewer, party: ids | null, self, inCombat, groups: [{ id, title, count }], rows: Row[], carriers: [{ id, name, img, inReach, reach, reachText, load: Load, rows: number }], load: Load, bar: { count, who: [{ id, name }] } }",
+      "returns": "{ code, message, viewer, list: string | null, people: [{ id, name, img, on, other, by, at }], self, inCombat, groups: [{ id, title, count }], rows: Row[], carriers: [{ id, name, img, inReach, reach, reachText, load: Load, rows: number }], load: Load, bar: { count, who: [{ id, name }] } }",
       "gm": false,
       "writes": false,
       "query": false,
@@ -25,7 +25,7 @@
         "BAD_ARGS"
       ],
       "since": "0.1.0",
-      "doc": "Everything the window shows, in its fixed order: group, then name; reach never moves a row. code/message: PINNING_OFF or NOT_PINNED (rows empty), else null. viewer: root actor id, null for a GM looking at all; self: why the viewer itself has no reach (a REACH code) or null. Row = { uuid, id, name, img, code (two characters of an unidentified find), group, guessed (Move to… would help), quantity, weight (lb, whole stack with contents), carrier: { id, name, img }, mine, inReach, reach, reachText, inUse, claim: { ok, code, reason?, over? } (over: lb past the limit if taken whole), isNew, since, knownTo: ids, unknownTo: ids in reach who do not know it (the crossed-out eye), purse: { coins, ok (the viewer may put in and take out) } | null, container, contents: [{ uuid, id, name, img, code, group, quantity, weight, parent, inUse, isNew, claim: as the row's }] }. carriers: the viewer, everybody in reach and everybody else they have met (been in reach of once, or both know a shared item). party: whose stash it is about when a GM looks at no one character's, else null (also: everybody). Load = { carried, limit, pct, state: ok|warn|over|none, over } in pounds; the top-level load is the party's, people in reach only. bar: how many of these somebody in reach does not know, and who."
+      "doc": "Everything the window shows, in its fixed order: group, then name; reach never moves a row. code/message: PINNING_OFF, NOT_PINNED or NOT_TICKED (rows empty), else null. viewer: root actor id, null for a GM without a character; self: why the viewer itself has no reach (a REACH code) or null. Row = { uuid, id, name, img, code (two characters of an unidentified find), group, guessed (Move to… would help), quantity, weight (lb, whole stack with contents), carrier: { id, name, img }, mine, inReach, reach, reachText, inUse, claim: { ok, code, reason?, over? } (over: lb past the limit if taken whole), isNew, since, knownTo: ids, unknownTo: ids in reach who do not know it (the crossed-out eye), purse: { coins, ok (the viewer may put in and take out) } | null, container, contents: [{ uuid, id, name, img, code, group, quantity, weight, parent, inUse, isNew, claim: as the row's }] }. carriers: everybody in the party. list: the party it is about, null: none. people: the Party tab: whom the viewer has met and everybody in the party (not ticked oneself: only oneself; a GM without a character: everybody pinned); on: ticked; other: in another party; by, at: the name of who changed the tick last (null: a GM) and when. Load = { carried, limit, pct, state: ok|warn|over|none, over } in pounds; the top-level load is the party's, people in reach only. bar: how many of these somebody in reach does not know, and who."
     },
     {
       "path": "reach",
@@ -100,9 +100,9 @@
       "params": [
         {
           "name": "opts",
-          "type": "{ actor?: Actor|uuid|id|exact name (default: the caller's own pinned character), limit?: number, everyone?: boolean, party?: ids }",
+          "type": "{ actor?: Actor|uuid|id|exact name (default: the caller's own pinned character), limit?: number, list?: string }",
           "optional": true,
-          "doc": "limit: at most this many, default 200. a GM without an actor sees all of the party that is playing (core/met.mjs gmParty: who is logged in and whom they have met, else who stands on the viewed scene, else everybody). For such a GM: everyone: every pinned character; party: these ids, nothing worked out"
+          "doc": "limit: at most this many, default 200. list: only for a GM without an actor, whose party to look at (a list of the Party tab). Left out: that of the selected token's hero, else the one looked at last, else the first with somebody logged in (core/party.mjs gmList)"
         }
       ],
       "returns": "[{ id, at, kind: shared|taken|looted|private|used|gone|told|fund, by, from, to: ids, items: [{ name, quantity }], coins, knownBy: ids }]",
@@ -123,8 +123,9 @@
       "params": [
         {
           "name": "opts",
-          "type": "{ actor?: Actor|uuid|id|exact name (default: the caller's own pinned character) }",
-          "optional": true
+          "type": "{ actor?: Actor|uuid|id|exact name (default: the caller's own pinned character), list?: string }",
+          "optional": true,
+          "doc": "list: only for a GM without an actor, whose party to look at (a list of the Party tab). Left out: that of the selected token's hero, else the one looked at last, else the first with somebody logged in (core/party.mjs gmList)"
         }
       ],
       "returns": "Market (core/market-types.mjs), each row that says why with its reason",
@@ -135,10 +136,13 @@
       "throws": [
         "NOT_FOUND",
         "AMBIGUOUS",
-        "BAD_ARGS"
+        "BAD_ARGS",
+        "PINNING_OFF",
+        "NOT_PINNED",
+        "NOT_TICKED"
       ],
       "since": "0.4.0",
-      "doc": "The party market as the window shows it: buying power, This buy, Wishes, To sell, the bars and how the buy would be paid. Money in copper. The same for everybody but `viewer` and `own`; `raise` for a GM only. A caller without a character sees the market of the real heroes."
+      "doc": "The party market as the window shows it: buying power, This buy, Wishes, To sell, the bars and how the buy would be paid. Money in copper. The same for everybody in the party but `viewer` and `own`; `raise` for a GM only."
     },
     {
       "path": "canWish",
@@ -160,7 +164,7 @@
         "BAD_ARGS"
       ],
       "since": "0.4.0",
-      "doc": "For the Wish button on a shop's row. wish: the actor's own wish for these goods, on either list; pressing again removes it (wish.set, quantity 0). Codes: NOT_IN_SHOP (not a shop's item), ASK_GM (no button, the reason instead), NOT_PINNED. Sold out is ok: a wish waits."
+      "doc": "For the Wish button on a shop's row. wish: the actor's own wish for these goods, on either list; pressing again removes it (wish.set, quantity 0). Codes: NOT_IN_SHOP (not a shop's item), ASK_GM (no button, the reason instead), PINNING_OFF, NOT_PINNED, NOT_TICKED. Sold out is ok: a wish waits."
     },
     {
       "path": "inspect",
@@ -234,7 +238,7 @@
       "params": [
         {
           "name": "opts",
-          "type": "{ actor?: Actor|uuid|id|exact name (default: the caller's own pinned character), tab?: stash|sell|market|history, toggle?: boolean }",
+          "type": "{ actor?: Actor|uuid|id|exact name (default: the caller's own pinned character), tab?: stash|sell|market|party|history, toggle?: boolean }",
           "optional": true,
           "doc": "toggle: close it when it is open (the key does)"
         }
@@ -449,7 +453,7 @@
         "flags.pentaryn-stash.wishes (Actor)"
       ],
       "since": "0.4.0",
-      "doc": "Wish for a shop's goods, or for gold; it goes to the end of Wishes. Goods wished for already: that wish, unchanged. Refusals: NOT_IN_SHOP, ASK_GM, NOT_PINNED, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
+      "doc": "Wish for a shop's goods, or for gold; it goes to the end of Wishes. Goods wished for already: that wish, unchanged. Refusals: NOT_TICKED, NOT_IN_SHOP, ASK_GM, NOT_PINNED, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
     },
     {
       "path": "wish.set",
@@ -489,14 +493,14 @@
         "flags.pentaryn-stash.sell (Item)"
       ],
       "since": "0.4.0",
-      "doc": "Put a carried thing in To sell, move it there, or keep it (on: false). It stays with its carrier. Refusals: LIST_CHANGED (it is gone), NOT_STASHABLE, NOT_PINNED, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
+      "doc": "Put a carried thing in To sell, move it there, or keep it (on: false). It stays with its carrier. Refusals: LIST_CHANGED (it is gone), NOT_STASHABLE, NOT_TICKED, NOT_PINNED, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
     },
     {
       "path": "buy",
       "params": [
         {
           "name": "opts",
-          "type": "{ digest: string (Market.digest the player agreed to), actor?: Actor|uuid|id|exact name (default: the caller's own pinned character), requestId?: string, at?: number, dryRun?: boolean }"
+          "type": "{ digest: string (Market.digest the player agreed to), actor?: Actor|uuid|id|exact name (default: the caller's own pinned character), list?: string (a GM without a character: Market.list), requestId?: string, at?: number, dryRun?: boolean }"
         }
       ],
       "returns": "Promise<{ ok: true, receipt: ChatMessage id } | { ok: false, code, reason, data }>",
@@ -515,7 +519,7 @@
         "a whispered ChatMessage"
       ],
       "since": "0.4.0",
-      "doc": "Buy all of this: party gold first, then To sell from the top, everything to whoever wished for it. One batch: all of it or nothing, but for HALF_DONE: somebody deleted one of its things while the server wrote; the chat says so. Refusals: LIST_CHANGED (look again), SHORT, NOT_PINNED, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
+      "doc": "Buy all of this: party gold first, then To sell from the top, everything to whoever wished for it. The receipt comes first and stays open until all of it is there; what is missing after a cut is done later by itself (settle). Refusals: LIST_CHANGED (look again), SHORT, NOT_PINNED, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
     },
     {
       "path": "undo",
@@ -540,7 +544,49 @@
         "a whispered ChatMessage"
       ],
       "since": "0.4.0",
-      "doc": "Take the newest buy back, whole or not at all; its wishes stand in This buy again. Refusals: CANNOT_UNDO (data.item, data.name or data.fund: what is missing), EMPTY_IT (data.item: the bought bag with things in it), LIST_CHANGED, HALF_DONE (as buy), NOT_PINNED, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
+      "doc": "Take the newest buy back, whole or not at all; its wishes stand in This buy again. Refusals: CANNOT_UNDO (data.item, data.name or data.fund: what is missing; data.away: who is not ticked now), EMPTY_IT (data.item: the bought bag with things in it), LIST_CHANGED, NOT_PINNED, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
+    },
+    {
+      "path": "settle",
+      "params": [
+        {
+          "name": "opts",
+          "type": "{ requestId?: string, at?: number, dryRun?: boolean }"
+        }
+      ],
+      "returns": "Promise<{ ok: true } | { ok: false, code, reason, data }>",
+      "gm": false,
+      "writes": true,
+      "query": true,
+      "relay": true,
+      "dryRun": true,
+      "sideEffects": [
+        "whatever an open buy or Undo still needs"
+      ],
+      "since": "0.4.0",
+      "doc": "Finish every buy and Undo that was cut off half-way. The GM's client does it before every write and at its start; the window asks for it when it opens on an open receipt. Refusals: BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
+    },
+    {
+      "path": "party.set",
+      "params": [
+        {
+          "name": "opts",
+          "type": "{ who: Actor|uuid|id|exact name, on?: boolean (default: true), list?: string (whose party: View.list; left out: that of the people who has met), requestId?: string, at?: number, dryRun?: boolean }"
+        }
+      ],
+      "returns": "Promise<{ ok: true, who: id, on: boolean } | { ok: false, code, reason, data }>",
+      "gm": false,
+      "writes": true,
+      "query": true,
+      "relay": true,
+      "dryRun": true,
+      "sideEffects": [
+        "flags.pentaryn-stash.party (Actor)",
+        "system.currency (Party Purse)",
+        "Item created (a Party Purse, when nobody else in the party has one)"
+      ],
+      "since": "0.4.0",
+      "doc": "Tick or untick somebody on the Party tab; anybody may, for anybody. Ticked into another party they leave the old one. Party gold on somebody who leaves goes to the fullest other purse. Refusals: MET_TWO (has met two parties, and no list was given), NOT_PINNED, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
     },
     {
       "path": "resume",
@@ -577,7 +623,9 @@
     "pentaryn-stash.wish.set",
     "pentaryn-stash.sell.set",
     "pentaryn-stash.buy",
-    "pentaryn-stash.undo"
+    "pentaryn-stash.undo",
+    "pentaryn-stash.settle",
+    "pentaryn-stash.party.set"
   ],
   "settings": [
     {
@@ -696,6 +744,10 @@
       "label": "watch: deleteActor"
     },
     {
+      "name": "controlToken",
+      "label": "watch: controlToken"
+    },
+    {
       "name": "createSetting",
       "label": "watch: createSetting"
     },
@@ -764,10 +816,6 @@
       "label": "toolbar: stash button"
     },
     {
-      "name": "canvasReady",
-      "label": "window: the GM looks at another scene"
-    },
-    {
       "name": "pentaryn-stash.changed",
       "label": "window: refresh"
     },
@@ -793,6 +841,8 @@
       "flags.pentaryn-stash.group",
       "flags.pentaryn-stash.purse",
       "flags.pentaryn-stash.stamp",
+      "flags.pentaryn-stash.tag",
+      "flags.pentaryn-stash.party",
       "flags.pentaryn-stash.markers",
       "flags.pentaryn-stash.met",
       "flags.pentaryn-stash.intents",
@@ -818,7 +868,6 @@
       "flags.item-piles.item",
       "flags.item-piles.system.quantityForPrice",
       "flags.pentaryn-dropbin.noLoot",
-      "flags.pentaryn-dropbin.noLedger",
       "flags.pentaryn-senses",
       "flags.pentaryn-attunement.bond",
       "flags.pentaryn-ties.mark",
@@ -870,7 +919,8 @@
     "ASK_GM",
     "LIST_CHANGED",
     "SHORT",
-    "CANNOT_UNDO",
-    "HALF_DONE"
+    "NOT_TICKED",
+    "MET_TWO",
+    "CANNOT_UNDO"
   ]
 }

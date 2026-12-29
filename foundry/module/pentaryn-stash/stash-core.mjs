@@ -20,7 +20,8 @@ export const HOOKS = Object.freeze({
 });
 
 export { REACH, connected, placeProblem, reachOf, sightPoints } from "./core/reach.mjs";
-export { gmParty, metList, metToWrite, metWith, newPairs } from "./core/met.mjs";
+export { metList, metToWrite, newPairs } from "./core/met.mjs";
+export { gmList, listOf, listToJoin, metWith, party, partyOf, peopleFor } from "./core/party.mjs";
 export { rayPasses, wallSegment, wallSegmentsOf } from "./core/sight.mjs";
 export { hashId, isRequestId, newItemId, requestAge, seededRandom } from "./core/ids.mjs";
 export {
@@ -37,11 +38,11 @@ export {
   LOOT_MODES, checkClaim, checkGroup, checkLoot, checkPurse, checkShare, checkTell, checkUnshare, mayUsePurse, shareRefusal,
 } from "./core/claim.mjs";
 export { canMerge, flagFor, markRows, planMove } from "./core/move.mjs";
-export { COIN_CP, LISTS, LOT_STATES, WISH_ACTS, gpText, wishFor, wishParts, wishRef } from "./core/market-types.mjs";
+export { COIN_CP, LISTS, WISH_ACTS, gpText, wishFor, wishParts, wishRef } from "./core/market-types.mjs";
 export { gearCp, pieceCp } from "./core/worth.mjs";
 export { cpOf, mint, planPay } from "./core/pay.mjs";
-export { buildMarket, party, rankFor } from "./core/market.mjs";
-export { planBuy, planUndo } from "./core/deal.mjs";
+export { buildMarket, rankFor, ranksIn } from "./core/market.mjs";
+export { leftOf, passOn, planBuy, planUndo } from "./core/deal.mjs";
 export { decideIntent } from "./core/decide.mjs";
 export { FREEZE, MOVE_OPTION, coinData, copyData, purseData, stackData } from "./core/move-data.mjs";
 export { goesWhenEmpty, isEmptied, isNear, sharesAfter, squaresApart } from "./core/pile.mjs";

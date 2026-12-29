@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildMarket, copyData, hashId, itemOf, planBuy, planUndo, purseData, seededRandom } from "../stash-core.mjs";
-import { IDS, NOW, member, rawItem } from "./fixtures/party.mjs";
+import { IDS, LIST, NOW, member, rawItem } from "./fixtures/party.mjs";
 import * as X from "./fixtures/market.mjs";
 
 const { bram, dell, mira, sol } = IDS;
@@ -21,7 +21,7 @@ class World {
   raw(uuid) { const id = uuid.split(".").at(-1); return (this.hero(uuid)?.items ?? this.shops).find(i => i._id === id); }
   cut() {
     return { enabled: true, scenes: {}, members: this.heroes.map(({ key, id, items, coins, wishes, markers, ddb }) =>
-      member(key, { id, coins: { ...coins }, items: items.map(i => itemOf(i)), wishes, markers: Object.values(markers), ddb, test: false, online: false })) };
+      member(key, { id, coins: { ...coins }, items: items.map(i => itemOf(i)), wishes, markers: Object.values(markers), ddb, list: LIST, online: false })) };
   }
   add(to, raw) {
     assert.ok(!this.hero(to).items.some(i => i._id === raw._id), "an id twice");
@@ -57,7 +57,7 @@ function deal(seed) {
   const coins = max => ({ pp: int(0, max / 10), gp: int(0, max), ep: int(0, 3), sp: int(0, 30), cp: int(0, 30) });
   const shops = Array.from({ length: 5 }, (_, n) => ({ ...rawItem(`Goods ${n}`, { type: "consumable", quantity: int(0, 60) }), lot: pick([1, 1, 20]), cp: int(1, 40000), endless: some(0.3) }));
   const heroes = KEYS.map(key => {
-    const ddb = some(0.5), uuid = X.actorUuid(key), items = [];
+    const ddb = some(0.5), first = int(0, 4), uuid = X.actorUuid(key), items = [];
     if (some(0.5)) items.push(rawItem(`${key} purse`, { type: "container", currency: coins(400), flag: { shared: true, purse: true, knownBy: { [bram]: true } } }));
     for (let n = int(0, 4); n > 0; n--) {
       const i = rawItem(`Loot ${n} ${key}`, { quantity: int(1, 30), price: { value: int(1, 20000), denomination: "cp" }, ...(ddb && some(0.7) ? { ddb: { id: 70 + int(0, 2), definitionId: 7 } } : {}) });
@@ -65,7 +65,7 @@ function deal(seed) {
       items.push(i);
     }
     const wishes = Object.fromEntries(Array.from({ length: int(0, 3) }, (_, n) => [hashId(key, n), some(0.3) ? { kind: "gold", list: "buy", rank: n, gp: int(1, 300) }
-      : { kind: "item", list: "buy", rank: n, shop: `Actor.${X.CURIO}`, type: "consumable", img: "", name: pick(shops).name, quantity: int(1, 3) }]));
+      : { kind: "item", list: "buy", rank: n, shop: `Actor.${X.CURIO}`, type: "consumable", img: "", name: shops[(first + n) % shops.length].name, quantity: int(1, 3) }]));
     return { key, id: IDS[key], ddb, coins: coins(50), markers: {}, items, wishes };
   });
   const world = new World({ heroes, shops }), cut = world.cut(), tradeInCut = pick([0, 0, 10, 33]), lots = {};
@@ -73,7 +73,7 @@ function deal(seed) {
     const s = shops.find(i => i.name === w.name), stock = s && Math.floor(s.system.quantity / s.lot);
     if (s) lots[`${h.id}.${id}`] = { state: s.endless || stock ? "ok" : "out", item: `Actor.${X.CURIO}.Item.${s._id}`, img: "", cp: s.cp, lot: s.lot, stock: s.endless ? null : stock, have: s.endless ? null : s.system.quantity, pieceCp: s.cp };
   }
-  return { world, lots, tradeInCut, market: buildMarket({ cut, viewer: bram, lots, tradeInCut, helpers: [], gm: false }) };
+  return { world, lots, tradeInCut, market: buildMarket({ cut, viewer: bram, list: LIST, lots, tradeInCut, helpers: [], gm: false }) };
 }
 
 /** What a table does between a buy and its Undo, with what the start would then be. */
@@ -154,7 +154,7 @@ function bought() {
 test("the example: planBuy and planUndo answer the contract's Deals", () => {
   assert.deepEqual(buyOf(), X.DEAL);
   const cut = X.marketCut();
-  assert.deepEqual(buyOf({ market: buildMarket({ cut, viewer: bram, lots: X.LOTS, tradeInCut: 0, helpers: [], gm: false }) }), X.DEAL, "on the real Market");
+  assert.deepEqual(buyOf({ market: buildMarket({ cut, viewer: bram, list: LIST, lots: X.LOTS, tradeInCut: 0, helpers: [], gm: false }) }), X.DEAL, "on the real Market");
   assert.deepEqual(planUndo({ receipt: X.DEAL.receipt, cut: bought().cut(), shops: Object.fromEntries(X.DEAL.stock.map(s => [s.uuid, s.quantity])), by: bram, now: NOW }), X.UNDO);
 });
 
@@ -168,7 +168,7 @@ test("part of a D&D Beyond stack sold: the rest of the row is frozen, and a mark
   cut.members.find(m => m.id === sol).items.push(second);
   const pay = { ...X.MARKET.pay, sold: [{ uuid: arrows, carrier: sol, name: "Arrows", take: 6, cp: 30 }] };
   const d = buyOf({ cut, market: { ...X.MARKET, pay } });
-  assert.deepEqual([d.sold, d.freeze], [[{ uuid: arrows, quantity: 14 }], [{ actor: `Actor.${sol}`, id: second.id, want: null, freeze: true }]]);
+  assert.deepEqual([d.sold, d.freeze], [[{ uuid: arrows, quantity: 14, take: 6 }], [{ actor: `Actor.${sol}`, id: second.id, want: null, freeze: true }]]);
   assert.deepEqual([d.mark.length, d.mark[0].marker.away, d.mark[0].marker.part], [1, 6, true]);
 });
 

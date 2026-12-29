@@ -1,5 +1,16 @@
 <div class="pst-list">
   {{#if message}}
+  {{else if people}}
+  <p class="pst-line pst-how">{{people.how}}</p>
+  <ul class="pst-rows">
+    {{#each people.rows}}
+    <li class="pst-row pst-person{{#unless on}} pst-out{{/unless}}" data-person="{{id}}">
+      <button type="button" class="pst-plain pst-tick" data-action="tick" role="checkbox" aria-checked="{{on}}" aria-label="{{label}}"{{#if off}} disabled{{/if}}><i class="{{#if on}}fa-solid fa-square-check{{else}}fa-regular fa-square{{/if}}" inert></i></button>
+      <img class="pst-face" src="{{img}}" alt="" draggable="false">
+      <span class="pst-text"><span class="pst-title"><span class="pst-name">{{name}}</span></span><span class="pst-sub">{{sub}}</span></span>
+    </li>
+    {{/each}}
+  </ul>
   {{else if onHistory}}
   <ol class="pst-history">
     {{#each history}}<li><time>{{when}}</time><span>{{text}}</span></li>{{/each}}
