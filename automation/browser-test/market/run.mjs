@@ -119,7 +119,7 @@ async function run(cases) {
       if (ours.length) k.check(false, "no console error of our three modules", ours.slice(0, 5));
       if (record.status === "pass" && record.checks.some(x => !x.ok)) record.status = "FAIL";
       // R: also after a failed case, and it stops the run
-      const settings = await bot.onBot(`const now = {}; for (const [key, value] of Object.entries(P.settings)) { if (!game.settings.settings.has("pentaryn-stash." + key)) continue; now[key] = game.settings.get("pentaryn-stash", key); if (now[key] !== value) await game.settings.set("pentaryn-stash", key, value); } return now;`, { settings: L.SETTINGS }, { purpose: "party market tests: the two market settings as the tests want them" }).catch(e => ({ error: e.message }));
+      const settings = await bot.onBot(`const now = {}; for (const [key, value] of Object.entries(P.settings)) { if (!game.settings.settings.has("pentaryn-stash." + key)) continue; now[key] = game.settings.get("pentaryn-stash", key); if (now[key] !== value) await game.settings.set("pentaryn-stash", key, value); } return now;`, { settings: L.SETTINGS }, { purpose: "party market tests: the market settings as the tests want them" }).catch(e => ({ error: e.message }));
       if (settings.error) k.check(false, "the headless GM answers after the case", settings.error);
       const diff = await bot.fingerprint().then(now => compared(was, now, `after ${c.id}`), err => [`the fingerprint could not be read: ${err.message}`]);
       if (diff.length) { k.check(false, "R: nothing real has changed", diff); record.status = "FAIL"; stopped = `after ${c.id} something real is different: ${diff.join("; ")}`; }
@@ -134,7 +134,7 @@ async function run(cases) {
     await sleep(1000);
     const left = await bot.closeLogins().catch(err => [err.message]);
     if (left.length) console.log(`still there: ${left.join(", ")}`);
-    const end = await bot.onBot(`const s = game.scenes.get(P.fire), was = s?.getFlag("world", "zzMarketWas") ?? {}; for (const [k, v] of Object.entries(was)) if (game.settings.settings.has("pentaryn-stash." + k) && game.settings.get("pentaryn-stash", k) !== v) await game.settings.set("pentaryn-stash", k, v); return was;`, { fire: L.MAPS.fire.id }, { purpose: "party market tests: the two market settings as they were before the run" }).catch(err => err.message);
+    const end = await bot.onBot(`const s = game.scenes.get(P.fire), was = s?.getFlag("world", "zzMarketWas") ?? {}; for (const [k, v] of Object.entries(was)) if (game.settings.settings.has("pentaryn-stash." + k) && game.settings.get("pentaryn-stash", k) !== v) await game.settings.set("pentaryn-stash", k, v); return was;`, { fire: L.MAPS.fire.id }, { purpose: "party market tests: the market settings as they were before the run" }).catch(err => err.message);
     console.log(`market settings as before the run: ${JSON.stringify(end)}`);
     save();
   }

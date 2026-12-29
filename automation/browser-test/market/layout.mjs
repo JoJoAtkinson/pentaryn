@@ -40,7 +40,7 @@ export const PEOPLE = {
 export const ONE = ["B", "I", "O", "W"];
 export const LISTS = { 1: idOf("ListOne"), 2: idOf("ListTwo") };
 
-/** gm sorts after the headless GM's id, so it never writes for the players while that one is there; gm0 sorts before it: the page that is cut. */
+/** gm never writes for the players while the headless GM is there. gm0 sorts before that one, so it is core's active GM: the page that sleeps in F9, and, named in the setting `writer`, the page that is cut. */
 export const GMS = { gm: { user: idOf("GMaster"), login: "ZZ GM" }, gm0: { user: idOf("GMaster", "00zzMkt"), login: "ZZ GM0" } };
 
 export const MAPS = {
@@ -74,7 +74,7 @@ export const SHOPS = {
 export const RESTOCK = { shop: "Arms", key: "zz-market-arms", items: SHOPS.Arms.items.map((g, n) => ({ ...g, id: idOf(`R${n}`), price: g.name === "Shortbow +1" ? 450 : g.price })) };
 
 export const FOLDERS = { Scene: idOf("FolderS"), Actor: idOf("FolderA"), Item: idOf("FolderI") };
-export const SETTINGS = { helpers: "Tobbin, ZZ Tobbin", tradeInCut: 0 };
+export const SETTINGS = { helpers: "Tobbin, ZZ Tobbin", tradeInCut: 0, writer: "Claude" };
 
 /** What the bodies need of it all. */
 export const L = { PEOPLE, ONE, LISTS, GMS, MAPS, GRID, SPOTS, SHOPS, RESTOCK, FOLDERS, SETTINGS };

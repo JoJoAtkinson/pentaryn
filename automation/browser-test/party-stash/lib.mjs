@@ -20,6 +20,9 @@ export const CELLAR = LAYOUT.scenes.cellar.id;
 export const LOFT = LAYOUT.scenes.loft.id;
 export const G = LAYOUT.grid;
 
+/** In a page: the GM login that writes for the stash, by pentaryn-stash's rule (setting `writer`, else core's active GM), spelled out here on purpose. */
+export const WRITER = `(game.users.find(u => u.isGM && u.active && u.name === game.settings.get("pentaryn-stash", "writer")) ?? game.users.activeGM)`;
+
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /** Poll `fn` until it returns a truthy value; throws with `what` and the last value on timeout. */
@@ -258,6 +261,15 @@ export class Client {
       for (const w of Object.values(ui.windows ?? {})) await w.close().catch(() => {});
       document.querySelector("#context-menu")?.remove();
       return true;`);
+  }
+
+  /** This page believes that no GM is connected (or sees them again). The server is not touched. */
+  noGM(on = true) {
+    return this.ev(`
+      if (A) { window.zzGMs = game.users.filter(u => u.isGM && u.active); for (const u of window.zzGMs) u.active = false; }
+      else for (const u of window.zzGMs ?? []) u.active = true;
+      Hooks.callAll("pentaryn-stash.changed", { kinds: ["party"] });
+      return true;`, on);
   }
 
   view(sceneId) {

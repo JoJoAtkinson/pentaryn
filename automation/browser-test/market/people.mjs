@@ -1,10 +1,10 @@
 // Party market tests: a logged-in person (a player or ZZ GM) and what they see and press: the party window's tabs, a shop, a question, a sheet, the map. The mouse, the keys and the
 // sheet come from the party-stash suite (../party-stash/lib.mjs); here is what the market adds, and the ZZ maps instead of its corridor.
-import { Player, BASE, sleep, waitFor } from "../party-stash/lib.mjs";
+import { Player, BASE, WRITER, sleep, waitFor } from "../party-stash/lib.mjs";
 import { GRID, MAPS, PEOPLE, GMS, SHOPS } from "./layout.mjs";
 import { openLogins, passwordOf } from "./bot.mjs";
 
-export { BASE, sleep, waitFor };
+export { BASE, WRITER, sleep, waitFor };
 export const WINDOW = "#pentaryn-stash-window";
 const GOLD = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
 export const gp = n => `${GOLD.format(n)} gp`;
@@ -126,6 +126,16 @@ export class Person extends Player {
     super(browser, "A");                                // the other suite's players all work the same way; who this is follows
     const who = PEOPLE[key], gm = GMS[key];
     Object.assign(this, { k: key, userId: (who ?? gm).user, label: (who ?? gm).login, gm: Boolean(gm), def: { id: (who ?? gm).user, name: (who ?? gm).login, hero: who?.hero ?? null, heroName: who?.name ?? null } });
+  }
+
+  /** The page stands still like a sleeping laptop's: no script runs, and the server goes on taking it for connected (for ten minutes). `false`: it wakes. */
+  async freeze(on = true) {
+    if (!on) { await this.cdp.send("Debugger.resume"); return this.cdp.detach(); }
+    this.cdp = await this.page.createCDPSession();
+    const still = new Promise(r => this.cdp.once("Debugger.paused", r));
+    await this.cdp.send("Debugger.enable");
+    await this.cdp.send("Debugger.pause");
+    await still;
   }
 
   /** As party-stash's, with this run's password. */

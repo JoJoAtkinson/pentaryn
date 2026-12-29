@@ -1,6 +1,6 @@
 # Party market: browser tests
 
-The 40 use cases of `context/plans/party-market-2026-12/use-cases.md`, played by real clicks in headless Chrome: one browser context per player, a ZZ copy of the market, and every item and coin counted on the server. Needs pentaryn-stash 0.4.0, pentaryn-dropbin 0.7.0 and pentaryn-importer 1.6.0 installed.
+The 41 use cases of `context/plans/party-market-2026-12/use-cases.md`, played by real clicks in headless Chrome: one browser context per player, a ZZ copy of the market, and every item and coin counted on the server. Needs pentaryn-stash 0.4.0, pentaryn-dropbin 0.7.0 and pentaryn-importer 1.6.0 installed.
 
 ```bash
 automation/browser-test/wingpu-start.sh          # Chrome with the GPU; prints its URL
@@ -28,11 +28,16 @@ Exit code: 0 all passed; 1 one failed, broke off or did not run; 2 the run could
 
 **R, the fingerprint.** Before the run against the baseline, after every case (failed ones too) against the start: real heroes, purses, piles, stock, the lost-item log, world counts. Any difference stops the run. It also stops when somebody really plays meanwhile, so test when the table is empty.
 
-**Cut cases.** E3, F2 and the third part of I7 kill the page of the GM who does the work. That has to be the login ZZ GM0, and Foundry picks the active GM by role, so the real Gamemaster's page must be closed; otherwise they are "not run".
+**Who writes.** pentaryn-stash asks the GM login named in its setting `writer`, "Claude", whenever it is connected, else core's active GM; `WRITER` in `../party-stash/lib.mjs` says so once more, independent of the module. Every reset puts the setting at "Claude".
+
+**Cut cases.** E3, F2 and the third part of I7 kill the page of the GM who does the work. That has to be the login ZZ GM0: `k.cut` names it in the setting `writer` (F2 does from its start) and waits until every page agrees. It must be core's active GM too, so that nobody but the headless GM is left to go on: the real Gamemaster's page must be closed; otherwise they are "not run".
+
+**F9** puts ZZ GM0 to sleep with the debugger (`freeze`): no script runs, and the server takes it for connected. It has role 3 and not 4, because the headless GM may not make a login of role 4. Its id sorts before the headless GM's, so `game.users.activeGM` is ZZ GM0 on every page, as it would be Joe's; the case checks that.
 
 **What is played differently from the document**
 
 - F6: a made-up D&D Beyond sync (the same item writes), not the real importer against D&D Beyond.
+- F9: the sleeping page is an Assistant GM's that core takes for the active GM (above).
 - F7: "no GM" is only so on the player's page; the real GMs stay logged in.
 - G1: *Shop prices…* lists the shops of the viewed map, so the three floors take one round each.
 - H1, H2: vaults, bodies, *Move to…*, *Tell them* and the eye signs are in `../party-stash`.

@@ -1,5 +1,5 @@
 // Party market tests, body `reset` (async function of P = { L, S, nonce }), GM only: S0, and on top of it what the case's start S says (kit.mjs `start`).
-// Touches ONLY the tests' own actors, users, maps, chat lines, History events and move records, and the two market settings.
+// Touches ONLY the tests' own actors, users, maps, chat lines, History events and move records, and the market settings.
 const { L, S = {}, nonce = foundry.utils.randomID() } = P;
 if (!game.user.isGM) return { ok: false, error: "GM only" };
 const t0 = Date.now(), people = Object.entries(L.PEOPLE), fire = game.scenes.get(L.MAPS.fire.id), G = L.GRID;

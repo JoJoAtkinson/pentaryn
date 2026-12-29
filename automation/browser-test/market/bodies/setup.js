@@ -68,7 +68,7 @@ for (const s of Object.values(L.SHOPS)) {
     prototypeToken: { name: s.name, actorLink: true, lockRotation: true, disposition: 0, displayName: 30, texture: { src: "icons/svg/item-bag.svg" } }, flags: mark }, { keepId: true });
   made.push(`shop ${s.name}`);
 }
-// what the two world settings are when they are not the tests' own: put back at the end of a run and by teardown
+// what the world settings are when they are not the tests' own: put back at the end of a run and by teardown
 const fire = game.scenes.get(L.MAPS.fire.id), was = { ...fire.getFlag("world", "zzMarketWas") };
 for (const [key, value] of Object.entries(L.SETTINGS)) if (game.settings.settings.has(`pentaryn-stash.${key}`)) {
   const now = game.settings.get("pentaryn-stash", key);

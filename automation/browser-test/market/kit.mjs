@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { BODIES, onBot } from "./bot.mjs";
 import { L, LONG, MAPS, PEOPLE, SHOPS } from "./layout.mjs";
 import { misasked, miscounted, misread, label } from "./count.mjs";
-import { sleep, waitFor } from "./people.mjs";
+import { WRITER, sleep, waitFor } from "./people.mjs";
 
 export const CASES = [];
 /** `def`: { must, title, start (reset.js S), online: who is logged in at the beginning, before: what the Market tab shows then, needs: "cut" when a GM page has to be stopped mid-write, minutes } */
@@ -163,7 +163,7 @@ export class Kit {
 
   /* ── the GM's page dies ── */
   /**
-   * ZZ GM0 is the active GM, and only the first `steps` steps of the next write of this kind ("buy", "undo", "tick") leave the page; then it never goes on.
+   * ZZ GM0 writes (the setting `writer`; the next reset puts it back), and only the first `steps` steps of the next write of this kind ("buy", "undo", "tick") leave the page; then it never goes on.
    * @returns {Promise<() => Promise<number>>}  waits until they are written, closes the page, answers how many steps there were
    */
   async cut(kind, steps) {
@@ -172,6 +172,8 @@ export class Kit {
     await gm0.open();
     const active = await waitFor(() => gm0.ev("return game.users.activeGM?.id === game.user.id"), "ZZ GM0 to be the active GM", { timeout: 5000 }).catch(() => false);
     if (!active) this.skip(`a cut needs ZZ GM0 as the active GM; it is ${await gm0.ev("return game.users.activeGM?.name")}. Close that GM's page and run this case again`);
+    await this.setting("writer", gm0.label);
+    for (const p of [gm0, ...this.here().map(k => this.p[k])]) await waitFor(() => p.ev(`return ${WRITER}?.name === A`, gm0.label), `${p.label} to take ZZ GM0 for the one that writes`);
     await gm0.ev(`
       const back = CONFIG.DatabaseBackend, real = back.modifyDocumentBatch;
       const about = { buy: o => o.documentName === "ChatMessage" && /"buy":/.test(JSON.stringify(o.data ?? "")), undo: o => o.documentName === "ChatMessage" && /"undo":/.test(JSON.stringify(o.data ?? "")),

@@ -57,6 +57,7 @@ add("L27", "The writing GM's connection is cut in the middle of Share the load: 
     const gm0 = t.client("gm0");
     await gm0.open();
     await sleep(1500);
+    await t.writer(LAYOUT.gm0.name);
     const active = await t.p("A").ev("return game.users.activeGM?.name ?? null");
     if (active !== LAYOUT.gm0.name) { t.skip(`the active GM is ${active}`); return; }
     await gm0.ev(`

@@ -1,7 +1,7 @@
 // Party market tests, groups E and F of use-cases.md: Undo, and when things go wrong.
 import { A1_BUY, A1_MONEY, A1_QUESTION, AFTER_A1, AFTER_E1, GONE, LONG, LOOK_AGAIN, add, goldFor, inBuy, sleep, wished } from "./kit.mjs";
-import { onAnswer, onRow, together, waitFor } from "./people.mjs";
-import { PEOPLE, SHOPS } from "./layout.mjs";
+import { WRITER, onAnswer, onRow, together, waitFor } from "./people.mjs";
+import { GMS, PEOPLE, SHOPS } from "./layout.mjs";
 import { ALL, S0, S0_BARS } from "./cases-lists.mjs";
 
 const NOBODY = "No GM connected.", FOUR = ["Silver Ewer", "Oil Painting", "Garnet ×10", "Spare Longsword"];
@@ -209,7 +209,7 @@ const TRIGGERS = {
   "the GM's page starts": k => k.p.gm0.open(),
   "somebody opens the party window": async k => { await k.come("W"); await k.p.W.closeStash(); await k.p.W.openStash(); },
 };
-add("F2", { must: true, needs: "cut", title: "The GM's page dies in the middle, and the buy finishes by itself", online: ["I"], minutes: 60, start: { wishes: A1_BUY }, before: A1_MONEY }, async k => {
+add("F2", { must: true, needs: "cut", title: "The GM's page dies in the middle, and the buy finishes by itself", online: ["I"], minutes: 60, start: { wishes: A1_BUY, settings: { writer: GMS.gm0.login } }, before: A1_MONEY }, async k => {
   const { I, W } = k.p, done = { ...AFTER_A1, buys: 1 };
   /** Ilse presses Yes and only the first steps are written. Answers how many there are. */
   const cutBuy = async steps => {
@@ -317,9 +317,9 @@ add("F3", { must: true, title: "Two say yes at once", online: ALL, minutes: 45, 
   await k.restart();
   const twice = await O.ev(`
     const digest = game.pentaryn.stash.market().digest, req = { requestId: foundry.utils.randomID(), digest, actor: "Actor." + A, at: Date.now() }, gms = game.users.filter(u => u.active && u.isGM);
-    const say = u => u.query("pentaryn-stash.buy", req, { timeout: 15000 }).catch(e => ({ ok: false, error: String(e.message ?? e) }));
-    const first = await Promise.all([say(game.users.activeGM), say(game.users.activeGM), ...gms.filter(u => u !== game.users.activeGM).map(say)]);
-    return [...first, await say(game.users.activeGM)];`, PEOPLE.O.hero);
+    const writer = ${WRITER}, say = u => u.query("pentaryn-stash.buy", req, { timeout: 15000 }).catch(e => ({ ok: false, error: String(e.message ?? e) }));
+    const first = await Promise.all([say(writer), say(writer), ...gms.filter(u => u !== writer).map(say)]);
+    return [...first, await say(writer)];`, PEOPLE.O.hero);
   k.check(new Set(twice.filter(r => r.ok).map(r => r.receipt)).size === 1 && twice[0].ok && twice.at(-1).ok, "the same answer each time, one receipt", twice);
   await k.counted({ ...AFTER_A1, buys: 1 }, "sent four times: one buy");
   await Promise.all([W.askUndo(), I.askUndo()]);
@@ -470,7 +470,7 @@ add("F6", { must: true, title: "D&D Beyond syncs over it", online: ["I"], minute
 add("F7", { title: "Nobody home at the GM's", online: ["W"], start: { at: { W: "f1" }, wishes: [inBuy("O", "Wonders", "Cloak of Protection"), inBuy("W", "Potions", "Scroll of Web")] }, before: { power: 2050, buy: 600, left: 1450 } }, async k => {
   const { W } = k.p;
   // her page believes that no GM is connected; the real thing needs every GM's page closed, the headless one too
-  await W.ev(`Object.defineProperty(game.users, "activeGM", { configurable: true, get: () => null }); Hooks.callAll("pentaryn-stash.changed", { kinds: ["party"] }); return true`);
+  await W.noGM();
   const no = async (what, act) => { await W.clearMarks(); await act(); await k.says("W", NOBODY, `${what}: "${NOBODY}"`); await sleep(300); };
   await W.openShop("Potions");
   await no("Wish", () => W.wish("Potion of Greater Healing"));
@@ -482,7 +482,7 @@ add("F7", { title: "Nobody home at the GM's", online: ["W"], start: { at: { W: "
   if ((await W.ask()).open) await W.key("Escape");
   await no("Keep", async () => { await W.tab("sell"); await W.row("Garnet", "keep", { sell: true }); });
   await k.counted({ gold: 500, sell: FOUR, T: 6750, buys: 0 }, "nothing moved");
-  await W.ev(`delete game.users.activeGM; Hooks.callAll("pentaryn-stash.changed", { kinds: ["party"] }); return true`);
+  await W.noGM(false);
   await W.tab("market");
   await W.row("Scroll of Web", "takeOff");
   await k.everywhere(["W"], { buy: 400, rows: ["Cloak of Protection"], can: true }, "with a GM again, without a reload");
@@ -581,4 +581,61 @@ add("F8", { must: true, title: "One bow too many, and what must be left alone", 
   await W.openStash();
   await k.counted({ ...AFTER_A1, rows: { B: { "Potion of Healing": [1, 2, 9] } }, buys: 1 }, "part 4: a split is no double");
   for (const p of [W, B, O]) k.check(!(await p.toasts()).length && (await p.ask()).open === 0, `${p.label} is asked and warned of nothing`, await p.toasts());
+});
+
+/** No press may take longer than this while a GM's page sleeps; the ten seconds of an unanswered one are far off. */
+const QUICK = 1500;
+add("F9", { must: true, title: "Joe's laptop sleeps", online: ["W"], minutes: 10, start: { at: { W: "f1" }, wishes: A1_BUY }, before: A1_MONEY }, async k => {
+  const { W, gm0 } = k.p, tonic = "Potion of Greater Healing", worst = {}, chosen = "return game.users.activeGM?.id === A";
+  /** Press, and wait until she sees it: how long that took. */
+  const quick = async (what, press, seen) => {
+    const at = Date.now();
+    await press();
+    await waitFor(seen, `${what} to be seen`, { timeout: 15_000, every: 20 });
+    const ms = Date.now() - at;
+    worst[what] = Math.max(worst[what] ?? 0, ms);
+    k.check(ms < QUICK, `${what} at normal speed`, `${ms} ms`);
+  };
+  const shows = pred => async () => pred(await W.market());
+  await k.times(5, async run => {
+    await gm0.close();
+    await gm0.open();
+    await W.openShop("Potions");
+    k.check(await waitFor(() => W.ev(chosen, gm0.userId), "ZZ GM0 to be core's active GM").catch(() => false), "core's active GM is the page that will sleep", await W.ev("return game.users.activeGM?.name"));
+    await gm0.freeze();
+    // the premise, and a request in its hand for when it wakes: it really does not answer
+    const asked = await W.ev(`return game.users.get(A.gm).query("pentaryn-stash.wish.add", { requestId: foundry.utils.randomID(), at: game.time.serverTime, item: A.item }, { timeout: 2000 }).then(r => r, e => String(e.message ?? e))`,
+      { gm: gm0.userId, item: `Actor.${SHOPS.Potions.id}.Item.${SHOPS.Potions.items.find(i => i.name === "Scroll of Web").id}` });
+    k.check(/timed out/i.test(String(asked)), "the sleeping page does not answer", asked);
+    await quick("a wish", () => W.wish(tonic), async () => (await W.shop()).rows.find(r => r.name === tonic)?.wish === "Wished ✓");
+    await W.closeWindows();
+    await W.tab("market");
+    await W.sees(m => m.wishes.some(r => r.name === tonic));
+    await quick("a move into This buy", () => W.row(tonic, "add"), shows(m => m.buy.some(r => r.name === tonic && !r.busy)));
+    await quick("a move out again", () => W.row(tonic, "takeOff"), shows(m => m.wishes.some(r => r.name === tonic && !r.busy)));
+    k.asked(A1_QUESTION, await W.askBuy());
+    await quick("the buy", () => W.answer("yes"), shows(m => m.last === BOUGHT("Wren")));
+    await k.counted({ ...AFTER_A1, buys: 1 }, "bought while it sleeps");
+    await W.askUndo();
+    await quick("the Undo", () => W.answer("yes"), shows(m => !m.last && m.buy.length === 4));
+    await undone(k, "taken back while it sleeps");
+    k.check(await W.ev(chosen, gm0.userId), "to the end it was connected and core's active GM");
+    if (!run) await k.shot("asleep", "W");
+    // it wakes, with everything it missed and the old request
+    const then = await k.books();
+    await gm0.freeze(false);
+    k.check(await waitFor(() => gm0.ev("return game.ready"), "ZZ GM0 to wake", { timeout: 20_000 }).catch(() => false), "it wakes");
+    await sleep(4000);
+    await k.unmoved(then, "it wakes, and nothing is even touched");
+    await undone(k, "awake again: nothing twice");
+    const m = await W.market();
+    k.check(!m.wishes.concat(m.buy).some(r => r.name === "Scroll of Web") && m.wishes.filter(r => r.name === tonic).length === 1, "the old request is not done after all, and her wish is there once", m.wishes.map(r => r.name));
+    k.check((await W.chat()).length === 2, "one chat line for the buy and one for the Undo", await W.chat());
+    // both pages awake side by side
+    await W.buy();
+    await k.counted({ ...AFTER_A1, fund: undefined, gold: 450, buys: 2, undos: 1 }, "bought again with both GM pages awake: once");
+    k.none((await W.toasts()).filter(t => /GM|moment|changed/i.test(t)), "she reads nothing about a GM");
+    if (!run) await k.look("W", "awake");
+  });
+  k.note("slowest, ms", worst);
 });
