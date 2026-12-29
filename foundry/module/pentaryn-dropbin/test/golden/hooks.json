@@ -200,6 +200,26 @@
     "name": "item-piles-preDeleteItemPile"
   },
   {
+    "kind": "on",
+    "name": "item-piles-openInterface"
+  },
+  {
+    "kind": "on",
+    "name": "item-piles-renderMerchantItem"
+  },
+  {
+    "kind": "on",
+    "name": "renderMerchantApp"
+  },
+  {
+    "kind": "on",
+    "name": "item-piles-preGiveItem"
+  },
+  {
+    "kind": "on",
+    "name": "pentaryn-stash.changed"
+  },
+  {
     "kind": "once",
     "name": "i18nInit"
   },

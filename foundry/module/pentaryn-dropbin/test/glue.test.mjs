@@ -59,9 +59,9 @@ test("foundry.utils is Foundry's own common/ code", () => {
   if (process.env.PENTARYN_TEST_SHIMS !== "1") assert.equal(F.utilsSource, "foundry");
 });
 
-test("load-time registrations: 58, in today's order (golden/hooks.json)", () => {
+test("load-time registrations: 63, in today's order (golden/hooks.json)", () => {
   pinJSON("hooks", hooksAtLoad, import.meta.url);
-  assert.equal(hooksAtLoad.length, 58);   // 33 + the 0.3.0 filter check (corpses) and the three noLoot surfaces + the twelve 0.4.0 fade hooks + the three 0.4.1 deadmark hooks + the 0.5.0 stash change and the two drag vetoes + the marked item arriving and the pile it keeps + the corpses settled at item-piles-ready
+  assert.equal(hooksAtLoad.length, 63);   // 33 + the 0.3.0 filter check (corpses) and the three noLoot surfaces + the twelve 0.4.0 fade hooks + the three 0.4.1 deadmark hooks + the 0.5.0 stash change and the two drag vetoes + the marked item arriving and the pile it keeps + the corpses settled at item-piles-ready + the five 0.7.0 shop hooks
 });
 
 test("i18nInit: the Item Piles i18n shim fills the legacy DND5E keys; one console line", async () => {

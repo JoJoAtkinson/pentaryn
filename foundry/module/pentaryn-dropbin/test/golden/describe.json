@@ -681,6 +681,26 @@
       "label": "noLoot: keep the pile"
     },
     {
+      "name": "item-piles-openInterface",
+      "label": "shop: no buyer"
+    },
+    {
+      "name": "item-piles-renderMerchantItem",
+      "label": "shop: Wish"
+    },
+    {
+      "name": "renderMerchantApp",
+      "label": "shop: window"
+    },
+    {
+      "name": "item-piles-preGiveItem",
+      "label": "shop: a gift is not for sale"
+    },
+    {
+      "name": "pentaryn-stash.changed",
+      "label": "shop: stash changed"
+    },
+    {
       "name": "i18nInit",
       "label": "i18n shim"
     },
@@ -766,7 +786,14 @@
       "flags.dnd5e.summon",
       "flags.dnd5e.autoDowned (ActiveEffect)",
       "api:pentaryn-stash.canLoot",
-      "api:pentaryn-stash.loot"
+      "api:pentaryn-stash.loot",
+      "api:pentaryn-stash.market",
+      "api:pentaryn-stash.canWish",
+      "api:pentaryn-stash.wish.add",
+      "api:pentaryn-stash.wish.set",
+      "api:pentaryn-stash.sell.set",
+      "api:pentaryn-stash.item",
+      "api:pentaryn-stash.open"
     ]
   },
   "errors": [

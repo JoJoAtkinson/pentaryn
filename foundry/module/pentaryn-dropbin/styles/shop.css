@@ -1,1 +1,30 @@
-/* Pentaryn Drop Bin: what shop.mjs puts in an Item Piles shop window. Only our own .pd-* elements. (Slice D.) */
+/* Pentaryn Drop Bin: what shop.mjs puts in an Item Piles shop window. Only our own .pd-* elements. */
+
+.pd-shop-bar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0;
+}
+
+.pd-shop-list,
+.pd-shop-wish {
+  flex: 0 0 auto;
+  width: auto;
+  height: 24px;
+  margin: 2px 4px;
+  padding: 1px 8px;
+  white-space: nowrap;
+}
+
+.pd-shop-power,
+.pd-shop-wished {
+  font-weight: bold;
+}
+
+/* no button, only the word */
+.pd-shop-ask {
+  border: none;
+  background: none;
+}

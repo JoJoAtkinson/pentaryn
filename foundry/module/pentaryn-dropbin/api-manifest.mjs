@@ -131,6 +131,7 @@ export const MANIFEST = Object.freeze({
     writes: ["flags.pentaryn-dropbin.corpse", "flags.pentaryn-dropbin.sight", "flags.pentaryn-dropbin.ownership",
       "flags.pentaryn-dropbin.dead", "flags.pentaryn-dropbin.noLoot", "flags.pentaryn-dropbin.restored (Item)", "flags.item-piles.data.lockedSound", "flags.item-piles.data.enabled",
       "flags.item-piles.data.overrideItemFilters", "flags.dnd5e.autoDowned (ActiveEffect)", "flags.core.overlay (ActiveEffect)"],
-    reads: ["flags.pentaryn-dropbin.noLedger (Actor)", "flags.item-piles.data", "flags.dnd5e.summon", "flags.dnd5e.autoDowned (ActiveEffect)", "api:pentaryn-stash.canLoot", "api:pentaryn-stash.loot"],
+    reads: ["flags.pentaryn-dropbin.noLedger (Actor)", "flags.item-piles.data", "flags.dnd5e.summon", "flags.dnd5e.autoDowned (ActiveEffect)", "api:pentaryn-stash.canLoot", "api:pentaryn-stash.loot",
+      ...["market", "canWish", "wish.add", "wish.set", "sell.set", "item", "open"].map(path => `api:pentaryn-stash.${path}`)],
   },
 });

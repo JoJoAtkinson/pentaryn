@@ -52,8 +52,9 @@ test("every pre-migration row is legacy; restore/export/clear are GM write rows;
   for (const [path, m] of Object.entries(rows)) assert.equal(!!m.legacy, !["inspect", "restoreResult", "selftest", "noLoot"].includes(path), path);
   assert.deepEqual([rows.noLoot.gm, rows.noLoot.writes, rows.noLoot.params[0].kind], [true, true, "item"], "noLoot: a GM write row on an item ref");
   for (const p of ["restore", "export", "clear"]) assert.deepEqual([rows[p].gm, rows[p].writes], [true, true], p);
-  assert.deepEqual(api.describe().flags.reads, ["flags.pentaryn-dropbin.noLedger (Actor)", "flags.item-piles.data", "flags.dnd5e.summon", "flags.dnd5e.autoDowned (ActiveEffect)", "api:pentaryn-stash.canLoot", "api:pentaryn-stash.loot"],
-    "E3: dnd5e's summon stamp is read, and whether a Dead is dnd5e's own; 0.5.0: the party stash is asked");
+  assert.deepEqual(api.describe().flags.reads, ["flags.pentaryn-dropbin.noLedger (Actor)", "flags.item-piles.data", "flags.dnd5e.summon", "flags.dnd5e.autoDowned (ActiveEffect)", "api:pentaryn-stash.canLoot", "api:pentaryn-stash.loot",
+    ...["market", "canWish", "wish.add", "wish.set", "sell.set", "item", "open"].map(p => `api:pentaryn-stash.${p}`)],
+    "E3: dnd5e's summon stamp is read, and whether a Dead is dnd5e's own; 0.5.0: the party stash is asked; 0.7.0: its party market");
   assert.ok(api.describe().flags.writes.includes("flags.pentaryn-dropbin.noLoot"), "A2: the item flag is declared");
   assert.ok(api.describe().flags.writes.includes("flags.pentaryn-dropbin.ownership"), "PT3-1's saved pre-death map");
 });
