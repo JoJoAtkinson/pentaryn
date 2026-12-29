@@ -26,7 +26,9 @@ async function write(deal, cut, desk) {
   let done = [];
   try {
     done = await send(steps, id, { noHook: true });
-  } catch { /* something of it is gone on this page already: core sent nothing */ }
+  } catch (err) {
+    desk.log.warn(`${deal.kind} ${id}: not sent, or no answer`, err);     // something of it is gone on this page already
+  }
   if (done.length === steps.length) return wrote(id);
   if (!await isOnServer(id)) {
     if (done.length) desk.stop(`${deal.kind} ${id}: the server refused it and nothing was written`);

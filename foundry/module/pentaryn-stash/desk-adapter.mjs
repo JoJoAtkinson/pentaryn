@@ -234,6 +234,7 @@ export function makeDesk({ log, seen, give, takeAway, after, timing = TIMING }) 
   }
 
   return {
+    log,
     /**
      * Serve one request (`{ id, by }`: the sender's user id) in its turn; `dryRun` only plans, and waits for nobody.
      * `asked`: when it was sent. What waited on the way here (a page still loading) counts toward `patience` too.
