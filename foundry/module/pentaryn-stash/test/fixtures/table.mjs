@@ -141,10 +141,17 @@ function refusal(world, op) {
 
 function apply(world, op) {
   const list = listOf(world, op);
-  if (op.action === "create") list.push(...structuredClone(op.data));
-  else if (op.action === "delete") for (const id of op.ids) list.splice(list.findIndex(d => d._id === id), 1);
+  // dnd5e 6.1.1: a container's quantity is always 1
+  const cleaned = d => { if (op.documentName === "Item" && d.type === "container") d.system.quantity = 1; };
+  if (op.action === "create") {
+    const made = structuredClone(op.data);
+    made.forEach(cleaned);
+    list.push(...made);
+  } else if (op.action === "delete") for (const id of op.ids) list.splice(list.findIndex(d => d._id === id), 1);
   else for (const { _id, ...changes } of op.updates) {
-    foundry.utils.mergeObject(list.find(d => d._id === _id), foundry.utils.expandObject(changes), { applyOperators: true, inplace: true });
+    const doc = list.find(d => d._id === _id);
+    foundry.utils.mergeObject(doc, foundry.utils.expandObject(changes), { applyOperators: true, inplace: true });
+    cleaned(doc);
   }
 }
 

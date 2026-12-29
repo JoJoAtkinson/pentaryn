@@ -61,6 +61,15 @@ test("sold out, then restocked under a new id: the wish finds its goods again", 
   sit(w).tab.do(() => assert.equal(lotOf(CURIO, "Cloak of Protection", "equipment").item, `${CURIO}.Item.newcloak00000000`));
 });
 
+test("a hidden row is not there: alone it is out, and a visible one of the same goods is taken instead", () => {
+  const w = apart(), curio = w.actors.at(-2), cloak = curio.items.find(i => i.name === "Cloak of Protection");
+  const lot = () => sit(w).tab.do(() => lotOf(CURIO, "Cloak of Protection", "equipment"));
+  cloak.flags["item-piles"] = { item: { hidden: true } };
+  assert.equal(lot().state, "out");
+  curio.items.push({ ...structuredClone(cloak), _id: "showncloak000000", system: { ...cloak.system, price: { value: 500, denomination: "gp" } }, flags: {} });
+  assert.deepEqual([lot().state, lot().item, lot().cp], ["ok", `${CURIO}.Item.showncloak000000`, 50000]);
+});
+
 /* ── wishes ────────────────────────────────────────────────────────────── */
 
 test("a wish for goods: at the end of Wishes, for a hero whose player is away too; the same goods again are the same wish", async () => {

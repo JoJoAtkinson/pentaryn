@@ -13,9 +13,9 @@ tags: [foundry, module, pentaryn-stash, pentaryn-dropbin, shop, market, party]
 
 The party buys together. Everybody wishes, everybody may sort, and **one press buys all of it** out of one sum of money. It works at any time, from any map, alone, with the others offline.
 
-1. **Say who is in.** Alt+S → **Party** tab: a tick for every hero in the party. Anybody may change any tick. Who is ticked counts, wherever they are; who is not is as if not there, and nothing of theirs is touched.
+1. **Say who is in.** Alt+S → **Party** tab: a tick for every hero in the party. Anybody may change any tick. Who is ticked counts, wherever they are; who is not is as if not there, and nothing of theirs is touched. Ticked again, they are back in the same party.
 2. **Wish.** Open a shop and press **Wish** on a row. The thing stands on the **Market** tab under *Wishes*, with your face. − and + change how many, × removes it. **Wish for gold** is a wish like any other: so much out of the party gold for you alone.
-3. **Put something in To sell.** Right-click a thing on your sheet or in the Stash → *Put in To sell*, or drag it onto the **To sell** tab. It stays on its carrier until a buy needs it. The order matters: the top one is sold first. *Keep* takes it out again. A thing may be shared and in To sell at once.
+3. **Put something in To sell.** Right-click a thing on your sheet or in the Stash, also inside a shared bag → *Put in To sell*, or drag it onto the **To sell** tab. It stays on its carrier until a buy needs it. The order matters: the top one is sold first. *Keep* takes it out again. A thing may be shared and in To sell at once.
 4. **Put some in.** Your own gold is yours. The button puts as much of it as you like into the party gold (a Party Purse).
 5. **Sort together.** Drag a wish up into **This buy** (or press *Add*), and drag rows into the order you want. A line shows how far the money reaches. Under each row stands who moved it last.
 6. **Buy all of this.** It asks "Are you sure all party members agree?" and lists what is bought for whom, what is sold and the gold afterwards. Then everything is on the right sheets at once, also of those who are offline.
@@ -30,9 +30,10 @@ The party buys together. Everybody wishes, everybody may sort, and **one press b
 ## For the GM
 
 - **First thing after the install: open the Party tab.** The ticks are filled once, from the world's primary party sheet (dnd5e). After that they are only changed by hand. Two groups in one world are two lists; they never see or pay for each other. A hero ticked into another party leaves the old one, and party gold they carry goes to the fullest other purse.
-- **Whose market you see:** that of the hero whose token you select, else the one you looked at last, else the first with somebody logged in. Opened from a sheet, the window is that hero's.
+- **Whose market you see:** that of the hero whose token you select, else the one you looked at last (also when you just unticked its last hero), else the first with somebody logged in. Opened from a sheet, the window is that hero's.
 - **What the party could raise** stands above the lists, for you only: buying power, own coins, and what is shared and not for sale.
-- **Shop prices…** beside it sets one % for the ticked shops on the map you are looking at (Item Piles' own price level). Untick a shop you priced by hand.
+- **Shop prices…** beside it sets one % for the ticked shops on the map you are looking at (Item Piles' own price level). Untick a shop you priced by hand. The box is empty when the shops differ.
+- **A sold-out bag stays in the shop, marked *not for sale*:** dnd5e cannot count a container down to 0. Undo takes the mark off; to restock by hand, take it off in Item Piles' item settings.
 - **Trade-in cut:** Configure Settings → Pentaryn Stash. 0 is the full listed price. It takes its % off the sum of what is sold, never off a price on an item.
 - **Helpers in the party** (same place): names with commas between them. A helper carries, wishes and sells like anybody, but has no bar and is never *Next big item*.
 - **Your own shop window is unchanged.** Buy and Sell are still there for you: that is how you do a private deal. A service, a thing with no price, one that wants something else than coins: the player reads "Ask the GM for this one." or "No price yet."
@@ -46,12 +47,12 @@ The party buys together. Everybody wishes, everybody may sort, and **one press b
 | What you see | Why, and what to do |
 |---|---|
 | The Market shows nobody, or "Tick yourself on the Party tab first." | That hero has no tick. Alt+S → Party. |
-| "This hero has met two parties. …" | Nobody can tell which one is meant. Somebody already in the right party sets the tick, or you do with a hero of that party selected. |
-| Somebody is not on the Party tab at all | Not pinned to a player ([`pins.md`](pins.md)), or the hero looking has never met them. You see everybody. |
+| "This hero has met two parties. …" | Only for a hero who was never in a party: nobody can tell which one is meant. Somebody already in the right party sets the tick, or you do with a hero of that party selected. |
+| Somebody is not on the Party tab at all | Not pinned to a player ([`pins.md`](pins.md)), or the hero looking has never met them and they were never unticked from this party. You see everybody. |
 | "Pinning is switched off …" | Configure Settings → Pentaryn Pins. Without it there is no party. |
 | A shop still has Buy and Sell for a player | `pentaryn-stash` is not active, or dropbin is older than 0.7.0. For you they are always there. |
 | **Buy all of this** is grey | The words beside it say why: short of money, nothing of it in a shop now, no GM. |
-| "Not in the shop now." on a wish | Sold out, or the shop is gone. The wish waits and finds the goods again after a restock, by name. Take it off for now. |
+| "Not in the shop now." on a wish | Sold out, hidden or not for sale in Item Piles, or the shop is gone. The wish waits and finds the goods again after a restock, by name. Take it off for now. |
 | "The rows above take all the shop has." | Other wishes in *This buy* have the last ones. Change the order, or take one off. |
 | "Something changed. Nothing was bought or sold. Look again." | Somebody changed a list, a price or a purse while the question was open. Press again. |
 | "It takes a moment longer. …" | The GM's page is slow or was cut off. Wait; **do not** correct by hand. The buy is finished by itself: at the next buy, at the GM page's next start, or when anybody opens the window. |

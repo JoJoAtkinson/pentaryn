@@ -58,7 +58,7 @@ export const MANIFEST = Object.freeze({
       + "carrier: { id, name, img }, mine, inReach, reach, reachText, inUse, claim: { ok, code, reason?, over? } (over: lb past the limit if taken whole), "
       + "isNew, since, knownTo: ids, unknownTo: ids in reach who do not know it (the crossed-out eye), purse: { coins, ok (the viewer may put in and take out) } | null, container, "
       + "contents: [{ uuid, id, name, img, code, group, quantity, weight, parent, inUse, isNew, claim: as the row's }] }. "
-      + "carriers: everybody in the party. list: the party it is about, null: none. people: the Party tab: whom the viewer has met and everybody in the party (not ticked oneself: only oneself; a GM without a character: everybody pinned); "
+      + "carriers: everybody in the party. list: the party it is about, null: none. people: the Party tab: whom the viewer has met, everybody in the party and who was unticked from it (not ticked oneself: only oneself; a GM without a character: everybody pinned); "
       + "on: ticked; other: in another party; by, at: the name of who changed the tick last (null: a GM) and when. "
       + "Load = { carried, limit, pct, state: ok|warn|over|none, over } in pounds; the top-level load is the party's, people in reach only. "
       + "bar: how many of these somebody in reach does not know, and who."),
@@ -160,7 +160,7 @@ export const MANIFEST = Object.freeze({
 
     market(write("settle", `{ ${RELAY} }`, "{ ok: true }",
       ["whatever an open buy or Undo still needs"], `Finish every buy and Undo that was cut off half-way. The GM's client does it before every write and at its start; the window asks for it when it opens on an open receipt. Refusals: BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL.`)),
-    market(write("party.set", `{ who: Actor|uuid|id|exact name, on?: boolean (default: true), ${LIST} (whose party: View.list; left out: that of the people who has met), ${RELAY} }`, "{ ok: true, who: id, on: boolean }",
+    market(write("party.set", `{ who: Actor|uuid|id|exact name, on?: boolean (default: true), ${LIST} (whose party: View.list; left out: the one they were unticked from, else that of the people they have met), ${RELAY} }`, "{ ok: true, who: id, on: boolean }",
       ["flags.pentaryn-stash.party (Actor)", "system.currency (Party Purse)", "Item created (a Party Purse, when nobody else in the party has one)"],
       `Tick or untick somebody on the Party tab; anybody may, for anybody. Ticked into another party they leave the old one. Party gold on somebody who leaves goes to the fullest other purse. Refusals: MET_TWO (has met two parties, and no list was given), ${MARKET_COMMON}.`)),
 
@@ -189,6 +189,7 @@ export const MANIFEST = Object.freeze({
    *     stamp: "<request id>",            // the last move that wrote this actor's coins; on a pile, its share records too
    *     met: { "<root actorId>": true },  // who has been in reach once: whom the Party tab lists. On both; written by the active GM
    *     party: { list: "<id>"|null, by: "<root actorId>"|null, at: ms },   // the tick of the Party tab: on whose list, null: on none; who changed it last, null: a GM
+   *                                       // was: "<id>", the list they were on when they were unticked
    *     markers: { "<ddbId>": { id: "<ddbId>", definitionId: "<id>"|null, name, type, item: "<item id>", at: ms,
    *                             away: how many are with somebody else, part: true (only while, or after, the rest stayed here) } },
    *                                       // item: what stayed of the row, else the one that left, or the one its pieces came back as
@@ -214,6 +215,7 @@ export const MANIFEST = Object.freeze({
       "flags.pentaryn-stash.purse", "flags.pentaryn-stash.stamp", "flags.pentaryn-stash.tag", "flags.pentaryn-stash.party", "flags.pentaryn-stash.markers", "flags.pentaryn-stash.met", "flags.pentaryn-stash.intents",
       "flags.pentaryn-stash.layout", "flags.pentaryn-stash.sell", "flags.pentaryn-stash.wishes", "flags.pentaryn-stash.coinsHere",
       "flags.pentaryn-stash.buy", "flags.pentaryn-stash.undo", "flags.ddbimporter.ignoreItemImport", "flags.item-piles.sharing",
+      "flags.item-piles.item.notForSale",
     ],
     reads: [
       "flags.ddbimporter.id", "flags.ddbimporter.definitionId", "flags.ddbimporter.action", "flags.ddbimporter.ignoreItemImport",

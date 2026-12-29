@@ -187,7 +187,9 @@ export function dealOperations(deal, line) {
   return [
     ...(line ? [receiptStep(deal, line)] : []),
     ...update(deal.wishes, w => ({ [flagPath(MODULE, `wishes.${w.id}`)]: w.wish === null ? _del : _replace(w.wish) })),
-    ...update(deal.stock, s => ({ "system.quantity": s.quantity, [flagPath(MODULE, "stamp")]: id })),
+    // a container is always 1 in dnd5e: sold out is Item Piles' own mark, and the row stays for Undo
+    ...update(deal.stock, s => ({ ...(docAt(s.uuid).type === "container" ? { "flags.item-piles.item.notForSale": s.quantity < 1 } : { "system.quantity": s.quantity }),
+      [flagPath(MODULE, "stamp")]: id })),
     ...update(deal.sold.filter(s => s.quantity > 0), left),
     ...[...gone.values()].map(items => ({ action: "delete", documentName: "Item", parent: items[0].parent, ids: items.map(i => i.id) })),
     ...update(deal.mark.map(m => ({ ...m, uuid: m.actor })), m => ({ [flagPath(MODULE, `markers.${m.marker.id}`)]: _replace(m.marker) })),

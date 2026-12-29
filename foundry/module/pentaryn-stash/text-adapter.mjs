@@ -88,7 +88,10 @@ export function leftLine({ name, items }) {
 export function receiptLine(receipt) {
   const row = (who, what) => `<li><strong>${esc(who)}</strong>: ${what.join(", ")}</li>`;
   const got = new Map();
-  for (const i of receipt.items) got.set(i.to, [...(got.get(i.to) ?? []), amount(i)]);
+  // three bags are three rows of the receipt, and one entry here
+  for (const [to, rows] of Map.groupBy(receipt.items, i => i.to)) {
+    got.set(to, [...Map.groupBy(rows, i => i.name)].map(([name, same]) => amount({ name, quantity: same.reduce((n, i) => n + i.quantity, 0) })));
+  }
   for (const g of receipt.gold) got.set(g.to, [...(got.get(g.to) ?? []), _loc("PENTARYN_STASH.Deal.Gold", { gold: gpText(g.gp * 100) })]);
   const sold = receipt.sold.map(s => `${amount({ name: s.name, quantity: s.take })} (${esc(receipt.names[s.carrier] ?? "")})`);
   return card(`<p>${_loc("PENTARYN_STASH.Deal.Line", { by: esc(byOf(receipt)) })}</p><ul>${[...got].map(([id, what]) => row(receipt.names[id] ?? "", what)).join("")}`

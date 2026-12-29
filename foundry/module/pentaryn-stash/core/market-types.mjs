@@ -132,7 +132,7 @@ export const COIN_CP = Object.freeze({ pp: 1000, gp: 100, ep: 50, sp: 10, cp: 1 
  * @property {{ id: string, flag: Receipt|UndoNote }} receipt  the first step: a chat message with that id, which the server
  *   refuses the second time. id: hashId("buy", requestId) or hashId("undo", id of the buy's receipt)
  * @property {{ uuid: string, id: string, wish: Wish|null }[]} wishes  uuid: the wisher's actor; id: the wish's key; null: remove it
- * @property {{ uuid: string, quantity: number, take: number }[]} stock  shop rows, pieces; 0 is written, never deleted
+ * @property {{ uuid: string, quantity: number, take: number }[]} stock  shop rows, pieces; 0 is written, never deleted; a container is marked not for sale
  * @property {{ uuid: string, quantity: number, take: number }[]} sold   buy: what is sold; undo: the bought things that go. 0: delete
  * @property {{ actor: string, marker: object, source: string }[]} mark  D&D Beyond markers, as an Intent has them (core/move.mjs markRows)
  * @property {{ actor: string, id: string, want: null, freeze: true }[]} freeze  what stays of a D&D Beyond row: the `flags` rows of the same markRows
@@ -141,8 +141,9 @@ export const COIN_CP = Object.freeze({ pp: 1000, gp: 100, ep: 50, sp: 10, cp: 1 
  * @property {{ to: string, id: string, coins: Record<string, number>, flag: object }|null} newPurse  a Party Purse to make (move-data.mjs purseData)
  * @property {{ uuid: string, quantity: number, take: number }[]} back  undo: stacks that get sold pieces back; a buy has none
  * @property {{ to: string, id: string, from: object, quantity: number, cp: number|null, flag: object }[]} items  last: new rows.
- *   to: actor uuid; id: hashId("bought", requestId, WishRow id) or hashId("back", receipt id, old uuid); from: the item's
- *   data; cp: price of one piece to write, null: as it is; flag: the whole flags.pentaryn-stash. Written by copyData, without Item Piles' flags
+ *   to: actor uuid; id: hashId("bought", requestId, WishRow id, piece number) or hashId("back", receipt id, old uuid); from: the item's
+ *   data; a bought container is one row of 1 for each piece; cp: the price to write on it, in copper, as pieceCp reads it, null: as
+ *   it is; flag: the whole flags.pentaryn-stash. Written by copyData, without Item Piles' flags
  */
 
 /**

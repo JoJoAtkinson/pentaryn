@@ -11,13 +11,14 @@
  */
 
 import { hashId } from "./ids.mjs";
-import { byId, coinCount, contentsOf, rawFlag, stashFlag } from "./item.mjs";
+import { byId, coinCount, contentsOf, itemOf, rawFlag, stashFlag } from "./item.mjs";
 import { withKnowers } from "./known.mjs";
 import { flagFor, markRows } from "./move.mjs";
 import { listOf, party, pursesOf } from "./party.mjs";
 import { cpOf, mint, planPay } from "./pay.mjs";
 import { wishFor, wishParts } from "./market-types.mjs";
 import { no } from "./refusals.mjs";
+import { priceFor } from "./worth.mjs";
 
 const memberOf = (cut, id) => cut.members.find(m => m.id === id);
 
@@ -35,8 +36,8 @@ function totals(rows, key, amount) {
 }
 
 /** The price to write on a piece that cost less than it is listed at, or nobody buys low and sells at list; null: as it is. */
-function paidPrice({ cp, lot, pieceCp }) {
-  return cp / lot < pieceCp ? Math.floor(cp / lot) : null;
+function paidPrice({ cp, lot, pieceCp }, raw) {
+  return cp / lot < pieceCp ? priceFor(itemOf(raw), Math.floor(cp / lot)) : null;
 }
 
 /** The purse with the most in it. */
@@ -64,9 +65,12 @@ export function planBuy({ market, lots, cut, rawOf, requestId, by, now }) {
   const ids = market.party.map(m => m.id);
   const rows = market.buy.filter(r => r.state === "ok");
   const things = rows.filter(r => r.kind === "item");
-  const items = things.map(r => {
-    const id = hashId("bought", requestId, r.id);
-    return { to: memberOf(cut, r.wisher).uuid, id, from: rawOf(lots[r.id].item), quantity: r.pieces, cp: paidPrice(lots[r.id]), flag: { tag: id } };
+  // one new row for what was wished for; a container is always one piece, so one row for each
+  const got = things.flatMap(r => Array.from({ length: r.type === "container" ? r.pieces : 1 },
+    (_, n) => ({ r, id: hashId("bought", requestId, r.id, n), quantity: r.type === "container" ? 1 : r.pieces })));
+  const items = got.map(({ r, id, quantity }) => {
+    const from = rawOf(lots[r.id].item);
+    return { to: memberOf(cut, r.wisher).uuid, id, from, quantity, cp: paidPrice(lots[r.id], from), flag: { tag: id } };
   });
   const gold = totals(rows.filter(r => r.kind === "gold"), r => r.wisher, r => r.quantity);
   const have = new Map(things.map(r => [lots[r.id].item, lots[r.id].have]));
@@ -89,7 +93,7 @@ export function planBuy({ market, lots, cut, rawOf, requestId, by, now }) {
     kind: "buy",
     receipt: { id: hashId("buy", requestId), flag: {
       v: 1, by, at: now, party: ids, list: market.list, names: Object.fromEntries(market.party.map(m => [m.id, m.name])),
-      items: things.map((r, n) => ({ to: r.wisher, uuid: `${items[n].to}.Item.${items[n].id}`, name: r.name, img: r.img, quantity: r.pieces, cp: r.cp })),
+      items: got.map(({ r, id, quantity }) => ({ to: r.wisher, uuid: `${memberOf(cut, r.wisher).uuid}.Item.${id}`, name: r.name, img: r.img, quantity, cp: r.cp * quantity / r.pieces })),
       gold: gold.map(([to, gp]) => ({ to, gp })), fund,
       sold: pay.sold.map(({ carrier, uuid, name, take }) => ({ carrier, uuid, name, take, data: rawOf(uuid) })),
       stock: stock.map(([uuid, take]) => ({ uuid, take })), wishes,

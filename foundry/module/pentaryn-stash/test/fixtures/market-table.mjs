@@ -38,7 +38,8 @@ const copper = coins => Object.entries(coins ?? {}).reduce((n, [d, v]) => n + v 
 
 /**
  * Every item and every copper, as the SERVER has them: by actor (shops too) `{ things: { name: pieces }, own: copper }`, and
- * `fund`, what is in all Party Purses. What stands at 0 in a shop is not listed.
+ * `fund`, what is in all Party Purses. What stands at 0 in a shop is not listed, nor a row marked not for sale (a sold
+ * out container).
  */
 export function census(table) {
   const out = { fund: 0 };
@@ -46,7 +47,7 @@ export function census(table) {
     const things = {};
     for (const i of a.items) {
       if (i.flags?.[MODULE]?.purse) out.fund += copper(i.system.currency);
-      else if (i.system.quantity) things[i.name] = (things[i.name] ?? 0) + i.system.quantity;
+      else if (i.system.quantity && !i.flags?.["item-piles"]?.item?.notForSale) things[i.name] = (things[i.name] ?? 0) + i.system.quantity;
     }
     out[a._id] = { things, own: copper(a.system.currency) };
   }
