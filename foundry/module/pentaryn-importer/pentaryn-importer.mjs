@@ -21,9 +21,9 @@
  * Three features, one setting, no UI. Module-scope hooks: `init` (the setting, and the relay query
  * every client registers — the sender needs the name too) and `ready`, which installs the features
  * (the create watch registers nothing until an import creates an actor; the DDB corrections listen on
- * ddb-importer's `characterProcessDataComplete`), publishes (module.api, the `game.pentaryn.importer`
- * alias, and the legacy root keys merged into `game.pentaryn`), then starts the DDB sweep on the
- * active GM. There is no hot-patch branch — a re-import registers fresh once:init/once:ready hooks
+ * ddb-importer's `characterProcessDataComplete`, the coins guard on `preUpdateActor`), publishes
+ * (module.api, the `game.pentaryn.importer` alias, and the legacy root keys merged into
+ * `game.pentaryn`), then starts the DDB sweep on the active GM. There is no hot-patch branch — a re-import registers fresh once:init/once:ready hooks
  * and publishes on the next ready, as it always did.
  */
 

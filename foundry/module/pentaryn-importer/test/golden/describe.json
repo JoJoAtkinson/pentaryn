@@ -156,6 +156,10 @@
     {
       "name": "ddb-importer.characterProcessDataComplete",
       "label": "ddb corrections"
+    },
+    {
+      "name": "preUpdateActor",
+      "label": "coins guard"
     }
   ],
   "patches": [],

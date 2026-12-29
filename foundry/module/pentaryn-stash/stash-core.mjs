@@ -28,7 +28,7 @@ export {
   knownByMap, knownTo, rawFlag, sellOf, sharedBagOf, stashFlag, totalWeight,
 } from "./core/item.mjs";
 export { GROUPS, MOVE_GROUPS, groupFromName, groupOf, kindCounts, kindOf } from "./core/groups.mjs";
-export { KIND_CAP, LIGHT_WEIGHT, draw, drawWeight, shareCoins, shareTheLoad } from "./core/split.mjs";
+export { KIND_CAP, LIGHT_WEIGHT, draw, drawWeight, shareTheLoad } from "./core/split.mjs";
 export {
   LOAD_WARN, isNew, loadOf, loadStrip, rowsFor, sinceOf, tellBar, withKnowers,
 } from "./core/known.mjs";

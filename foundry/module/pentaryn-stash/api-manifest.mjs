@@ -128,7 +128,7 @@ export const MANIFEST = Object.freeze({
     write("loot", `{ pile: Token|Actor|uuid, mode: share|carry|keep, ${ACTOR}, items?: ids|null (null: everything, coins too), ${RELAY} }`,
       "{ ok: true, mode, got: [{ id, name, items: [{ name, quantity }], coins, over }], left: [{ name, quantity }], emptied: boolean }",
       [ITEM_FLAG, FREEZE, "Item created on the receivers, reduced or deleted on the pile", "system.currency (Actor, Party Purse)", "Item Piles share data; an emptied pile that deletes itself", INTENT, HISTORY, CHAT],
-      "A loot button. share: Share the load (coins evenly, heavy to the most room, light leaning to its kind; left names what fits nobody). carry: all to the actor, shared, coins in "
+      "A loot button. share: Share the load (coins in the actor's Party Purse, heavy to the most room, light leaning to its kind; left names what fits nobody). carry: all to the actor, shared, coins in "
       + "their Party Purse. keep: all to the actor, private, coins in their own purse; tells only the GM; works for any character of the caller's. "
       + `Refusals: NOT_A_PILE, PILE_LOCKED, PILE_FAR, NOT_LOOTABLE, ALREADY_LOOTED (one named item is not in the pile any more), EMPTY, both with data.unseen when the GM's client knows of nobody who took it (it may be behind), IN_COMBAT (share only: the looter or anybody it would go to), SYNC_COPY (on somebody it would go to lies a copy of it that D&D Beyond put back; for a GM too), ${COMMON}.`),
     write("setGroup", `{ item: Item|uuid, group: potions|arms|magic|gear|treasure|null (null: back to the guess), ${ACTOR}, ${RELAY} }`,

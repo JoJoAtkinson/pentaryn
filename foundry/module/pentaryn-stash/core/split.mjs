@@ -1,7 +1,7 @@
 /**
  * pentaryn-stash core — "Share the load" (plan 2.3). PURE; the random source is injected.
  *
- *  - Coins first, evenly; the odd ones go to the looter.
+ *  - Coins first, all of them into the looter's Party Purse; they weigh on the looter.
  *  - Heavy (over `lightWeight` pounds): heaviest first, each to whoever has the most pounds free.
  *    A stack that fits nobody whole is divided.
  *  - Light: drawn at random, a player's chance being 1 + min(5, pieces of that kind they already
@@ -19,19 +19,6 @@ export const KIND_CAP = 5;
 /** Kinds as kindOf (core/groups.mjs) names them: rename one there and it has to change here. */
 const SINGLY = ["potion", "scroll"];
 const EPS = 1e-6;
-
-/** `n` coins of each denomination over `ids`: even shares, the odd coins to `looter`. */
-export function shareCoins(coins, ids, looter) {
-  const out = Object.fromEntries(ids.map(id => [id, {}]));
-  for (const [denom, n] of Object.entries(coins ?? {})) {
-    const each = Math.floor(n / ids.length);
-    for (const id of ids) {
-      const got = each + (id === looter ? n - each * ids.length : 0);
-      if (got > 0) out[id][denom] = got;
-    }
-  }
-  return out;
-}
 
 /** A member's odds for one kind. */
 export const drawWeight = carried => 1 + Math.min(KIND_CAP, Math.max(0, carried ?? 0));
@@ -66,8 +53,7 @@ export function draw(weights, random) {
  *   gives: at most one row per item and member; carried: pounds afterwards
  */
 export function shareTheLoad({ items, coins = {}, members, looter, random, lightWeight = LIGHT_WEIGHT, coinsPerLb = COINS_PER_LB }) {
-  const purse = shareCoins(coins, members.map(m => m.id), looter);
-  const carried = Object.fromEntries(members.map(m => [m.id, m.carried + (coinsPerLb ? coinCount(purse[m.id]) / coinsPerLb : 0)]));
+  const carried = Object.fromEntries(members.map(m => [m.id, m.carried + (coinsPerLb && m.id === looter ? coinCount(coins) / coinsPerLb : 0)]));
   const room = m => (m.limit === null || m.limit === undefined ? Infinity : m.limit - carried[m.id]);
   const fits = (m, weight) => weight <= 0 || weight <= room(m) + EPS;
 
@@ -117,7 +103,7 @@ export function shareTheLoad({ items, coins = {}, members, looter, random, light
   }
 
   return {
-    coins: Object.fromEntries(Object.entries(purse).filter(([, c]) => coinCount(c) > 0)),
+    coins: coinCount(coins) ? { [looter]: coins } : {},
     gives: [...given].map(([key, quantity]) => {
       const [id, to] = key.split("|");
       return { id, to, quantity };
