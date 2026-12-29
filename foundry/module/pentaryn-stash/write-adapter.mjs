@@ -71,6 +71,8 @@ function flagChanges(item, want) {
  * @param {object[]} operations  `{ action, documentName, parent, … }`
  * @param {string} id        the request id, for the option every stash write carries
  * @param {object} [options]  for every operation (`{ noHook: true }`)
+ * @returns {Promise<object[][]>|null}  the documents of every step the server answered without an error. Fewer than were
+ *   sent: something was refused, and this page may have taken steps for written that were not (plan-deal.mjs)
  */
 export function send(operations, id, options = {}) {
   return operations.length ? foundry.documents.modifyBatch(operations.map(o => ({ ...options, [MOVE_OPTION]: id, ...o }))) : null;
@@ -143,6 +145,52 @@ export async function takeAway(record, d, pileUpdate = null) {
   const gone = d.reduce.filter(r => r.quantity <= 0 && from?.items.has(r.id)).map(r => r.id);
   const deletes = gone.length ? [{ action: "delete", documentName: "Item", parent: from, ids: gone }] : [];
   await send([...updates.operations(), ...deletes], record.id, { noHook: true });
+}
+
+/** One new row of a Deal: the shop's goods, or what was sold, without what Item Piles keeps on it. */
+function dealRow({ id, from, quantity, cp, flag }) {
+  const data = copyData(typeof from === "string" ? docAt(from).toObject() : from, { id, parent: null, quantity, flag });
+  delete data.flags["item-piles"];
+  if (cp !== null) data.system.price = { ...data.system.price, value: cp / 100, denomination: "gp" };
+  return data;
+}
+
+/**
+ * A Deal as the steps of its one batch, in the order of its fields: the receipt, then what is taken, then what is given.
+ * @param {import("./core/market-types.mjs").Deal} deal
+ * @param {{ content: string, whisper: string[] }} line  what the receipt says, and to whom
+ */
+export function dealOperations(deal, line) {
+  const { id, flag } = deal.receipt, itemUuid = r => `${r.actor}.Item.${r.id}`;
+  const create = (documentName, parent, data) => ({ action: "create", documentName, parent, data, keepId: true, keepEmbeddedIds: true });
+  const update = (rows, changes) => {
+    const all = new Updates();
+    for (const row of rows) all.add(docAt(row.uuid), changes(row));
+    return all.operations();
+  };
+  const left = row => {
+    const { _id, ...changes } = stackData(row, id);
+    return changes;
+  };
+  const gone = Map.groupBy(deal.sold.filter(s => s.quantity <= 0).map(s => docAt(s.uuid)), item => item.parent.uuid);
+  return [
+    create("ChatMessage", null, [{ _id: id, ...line, speaker: { alias: _loc("PENTARYN_STASH.Title") }, flags: { [MODULE]: { [deal.kind]: flag } } }]),
+    ...update(deal.wishes, w => ({ [flagPath(MODULE, `wishes.${w.id}`)]: w.wish === null ? _del : _replace(w.wish) })),
+    ...update(deal.stock, s => ({ "system.quantity": s.quantity })),
+    ...update(deal.sold.filter(s => s.quantity > 0), left),
+    ...[...gone.values()].map(items => ({ action: "delete", documentName: "Item", parent: items[0].parent, ids: items.map(i => i.id) })),
+    ...update(deal.mark.map(m => ({ ...m, uuid: m.actor })), m => ({ [flagPath(MODULE, `markers.${m.marker.id}`)]: _replace(m.marker) })),
+    ...update(deal.freeze.map(f => ({ uuid: itemUuid(f) })), () => ({ [FREEZE]: true })),
+    ...update(deal.coins, c => coinChanges(docAt(c.uuid), c, id)),
+    ...(deal.newPurse ? [create("Item", docAt(deal.newPurse.to), [purseData(deal.newPurse, { name: _loc("PENTARYN_STASH.PartyPurse"), img: PURSE_IMG })])] : []),
+    ...update(deal.back, left),
+    ...[...Map.groupBy(deal.items, i => i.to)].map(([to, rows]) => create("Item", docAt(to), rows.map(dealRow))),
+  ];
+}
+
+/** Is this chat message on the server, whatever this page believes? */
+export async function isOnServer(id) {
+  return (await CONFIG.DatabaseBackend.get(ChatMessage.implementation, { query: { _id: id } })).length > 0;
 }
 
 /** Keep a D&D Beyond sync off these items. */

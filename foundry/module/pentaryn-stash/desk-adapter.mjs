@@ -45,13 +45,13 @@ const find = id => records().find(r => r.record.id === id) ?? null;
  *   must be safe to repeat; returns the answer
  */
 export function makeDesk({ log, seen, give, takeAway, after, timing = TIMING }) {
-  let queue = null, inLine = 0;
+  let queue = null, inLine = 0, stopped = false;
   /** Ids of open records this page could not finish: they hold up their own characters only, and are tried again by resume(). */
   const aside = new Set();
   async function line(fn) {
     inLine++;
     try {
-      return await (queue ??= new foundry.utils.Semaphore(1)).add(fn);
+      return await (queue ??= new foundry.utils.Semaphore(1)).add(() => (stopped ? new Promise(() => {}) : fn()));
     } finally {
       inLine--;
     }
@@ -270,6 +270,16 @@ export function makeDesk({ log, seen, give, takeAway, after, timing = TIMING }) 
         }
         return no("CONFLICT");
       });
+    },
+
+    /**
+     * This page takes something for written that the server has not: nothing more is planned on it, and it loads again.
+     * Who waits in the queue hears nothing, and is told to look before asking again (TIMEOUT).
+     */
+    stop(why) {
+      stopped = true;
+      log.warn(`${why}. This page loads again`);
+      foundry.utils.debouncedReload();
     },
 
     /** Finish or drop every open record. */

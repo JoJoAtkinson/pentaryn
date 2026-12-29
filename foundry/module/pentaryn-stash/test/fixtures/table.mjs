@@ -4,7 +4,9 @@
  * Every tab has its own copy of the world and hears of a write only after `latency`. The server does
  * what Foundry 14's does (dist/database/backend/server-backend.mjs): a batch is tried whole before
  * any of it is written; a create whose id exists, an update or a delete of what is gone is refused;
- * the refusal is shown on the tab, not thrown. `game`, `fromUuidSync`, `foundry.documents` and
+ * the refusal is shown on the tab, not thrown. Of a batch refused in the trial the sending tab takes the steps that
+ * passed for written, though nothing was (seen in 14.371: client-backend #handleModifyDocumentBatch); one refused
+ * in the writing (`table.between`) stays half written, and nobody else hears of it. `game`, `fromUuidSync`, `foundry.documents` and
  * `ChatMessage` are those of the tab whose code is running (AsyncLocalStorage), so two tabs run the
  * module's own code against two worlds. `table.cut(n)` ends the writing tab at the n-th single write.
  */
@@ -153,6 +155,8 @@ export class Table {
   made = 0;
   /** How many batches the server got; each of `writes` says which one it came in. */
   batches = 0;
+  /** Called once, with the server's world, between the trial of the next batch and its writing: what somebody else does then. */
+  between = null;
   #cutAt = Infinity;
 
   constructor(world) {
@@ -168,11 +172,13 @@ export class Table {
   receive(tab, operations) {
     const batch = ++this.batches;
     const errors = operations.map(op => refusal(this.world, op)).filter(Boolean);
-    if (errors.length) return { errors, done: [] };
-    const done = [];
+    if (errors.length) return { errors, done: [], ghosts: operations.filter(op => !refusal(this.world, op)) };
+    const [between, done] = [this.between, []];
+    this.between = null;
+    between?.(this.world);
     for (const op of operations) {
       const error = refusal(this.world, op);
-      if (error) return { errors: [error], done };
+      if (error) return { errors: [error], done, half: true };
       apply(this.world, op);
       done.push(op);
       this.writes.push({ tab: tab.socketId, batch, op });
@@ -285,12 +291,12 @@ class Tab {
     });
   }
 
-  /** Read a list on the server. */
-  server(op) {
+  /** Read a list on the server; `query`: only what has these keys. */
+  server(op, query = {}) {
     const { clock, world } = this.table;
     return new Promise((resolve, reject) => {
       clock.set(() => {
-        const list = listOf(world, op)?.map(d => ({ id: d._id }));
+        const list = listOf(world, op)?.filter(d => Object.entries(query).every(([k, v]) => d[k] === v)).map(d => ({ id: d._id }));
         clock.set(() => { if (!this.dead) (list ? resolve(list) : reject(new Error("the parent is gone"))); }, this.latency, this);
       }, this.latency);
     });
@@ -308,26 +314,27 @@ class Tab {
       ops.push(o);
     }
     if (!ops.length) return [];
-    const answer = await new Promise(resolve => {
+    const { errors: answer, handled } = await new Promise(resolve => {
       const { clock } = this.table;
       if (this.dead) return;
       clock.set(() => {
         if (this.dead) return;
-        const { errors, done } = this.table.receive(this, ops), hold = this.hold?.write === ++this.sent ? this.hold : null;
+        const { errors, done, ghosts = [], half = false } = this.table.receive(this, ops), hold = this.hold?.write === ++this.sent ? this.hold : null;
         const standStill = () => { this.heldUntil = clock.now + hold.ms; };
         if (hold && !hold.replied) standStill();
         if (this.blip === this.sent) this.deafUntil = clock.now + 1000;
-        for (const t of this.table.tabs) if (t !== this) t.hear(done);
+        for (const t of this.table.tabs) if (t !== this && !half) t.hear(done);
         if (this.holdAfterGiving && done.some(op => op.action === "create" && op.documentName === "Item")) {
           this.heldUntil = clock.now + this.holdAfterGiving;
           this.holdAfterGiving = 0;
         }
         if (this.deafUntil <= clock.now) clock.set(() => {
           if (this.dead) return;
-          for (const op of done) apply(this.world, op);
+          const took = [...done, ...ghosts.filter(op => !refusal(this.world, op))];
+          for (const op of took) apply(this.world, op);
           this.changed();
           if (hold?.replied) standStill();
-          resolve(errors);
+          resolve({ errors, handled: took.map(op => (op.data ?? op.updates ?? op.ids).map(d => ({ id: d._id ?? d }))) });
         }, this.latency, this);
       }, this.latency);
     });
@@ -335,7 +342,7 @@ class Tab {
       this.table.shown.push(...answer);
       if (alone) throw new Error(answer[0]);
     }
-    return [];
+    return handled;
   }
 
   #game() {
@@ -450,10 +457,10 @@ export async function sitDown() {
     const { ForcedDeletion, ForcedReplacement } = await import(pathToFileURL(`${process.env.FOUNDRY_APP_ROOT ?? DEFAULT_APP}/common/data/operators.mjs`).href);
     define("_del", () => new ForcedDeletion());
     define("_replace", () => ForcedReplacement.create);
-    define("Item", () => ({ implementation: null }));
-    define("ChatMessage", () => ({ implementation: { create: (data, options) => tabNow().modify([{ ...options, action: "create", documentName: "ChatMessage", data: [data] }], { alone: true }) } }));
+    define("Item", () => ({ implementation: { documentName: "Item" } }));
+    define("ChatMessage", () => ({ implementation: { documentName: "ChatMessage", create: (data, options) => tabNow().modify([{ ...options, action: "create", documentName: "ChatMessage", data: [data] }], { alone: true }) } }));
     // what the server has, whatever this tab heard of
-    CONFIG.DatabaseBackend = { get: (_class, { parent }) => tabNow().server({ documentName: "Item", parentUuid: parent.uuid }) };
+    CONFIG.DatabaseBackend = { get: ({ documentName }, { parent, query }) => tabNow().server({ documentName, parentUuid: parent?.uuid }, query) };
     foundry.documents.modifyBatch = operations => tabNow().modify(operations);
     const define2 = (key, fn) => define(key, () => (tabNow() ? fn : real[key]));
     define2("setTimeout", (fn, ms) => tabNow().table.clock.set(fn, ms, tabNow()));

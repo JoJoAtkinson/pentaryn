@@ -18,6 +18,7 @@ export function refusalText(code, data = {}) {
   if (code === "CANNOT_UNDO" && data.item) return _loc("PENTARYN_STASH.CannotUndo.item", data);
   if (code === "CANNOT_UNDO" && data.name) return _loc("PENTARYN_STASH.CannotUndo.gold", data);
   if (code === "CANNOT_UNDO" && data.fund) return _loc("PENTARYN_STASH.CannotUndo.fund");
+  if (code === "EMPTY_IT" && data.item) return _loc("PENTARYN_STASH.CannotUndo.bag", data);
   if (data.unseen) return _loc("PENTARYN_STASH.Unseen");
   if (code === "OUT_OF_REACH") return reachText(data.reach, data.name) ?? _loc(REFUSALS.OUT_OF_REACH, data);
   return REFUSALS[code] ? _loc(REFUSALS[code], data) : [code, data.what].filter(Boolean).join(": ");
@@ -90,3 +91,6 @@ export function receiptLine(receipt) {
 
 /** An Undo. @param {import("./core/market-types.mjs").UndoNote} note */
 export const undoneLine = note => card(`<p>${_loc("PENTARYN_STASH.Deal.Undone", { by: esc(byOf(note)) })}</p>`);
+
+/** Below a receipt whose batch stopped half-way. */
+export const halfLine = () => card(`<p><strong>${_loc("PENTARYN_STASH.Deal.Half")}</strong></p>`);

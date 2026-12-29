@@ -79,7 +79,8 @@
       "ASK_GM": "Ask the GM for this one.",
       "LIST_CHANGED": "Something changed. Nothing was bought or sold. Look again.",
       "SHORT": "Add gold, put more in To sell, or take something off.",
-      "CANNOT_UNDO": "This buy cannot be taken back any more. Ask the GM."
+      "CANNOT_UNDO": "This buy cannot be taken back any more. Ask the GM.",
+      "HALF_DONE": "Only part of it went through. Load the page again (F5) and ask the GM."
     },
     "Unseen": "The GM's side doesn't see that in the pile. If it is still there, ask the GM to reload.",
     "NotEnough": {
@@ -90,7 +91,8 @@
     "CannotUndo": {
       "item": "{item} is used up or gone. Ask the GM.",
       "gold": "{name} does not have the gold any more. Ask the GM.",
-      "fund": "The party gold is spent already. Ask the GM."
+      "fund": "The party gold is spent already. Ask the GM.",
+      "bag": "Empty the {item} first."
     },
     "Chat": {
       "amount": "{quantity} × {name}",
@@ -269,7 +271,8 @@
       "Both": "{things} and {gold}",
       "Line": "{by} bought for the party:",
       "Sold": "Sold",
-      "Undone": "{by} took the last buy back. The wishes are in This buy again."
+      "Undone": "{by} took the last buy back. The wishes are in This buy again.",
+      "Half": "Only part of this went through: something in it was gone at that very moment. Everybody please load the page again (F5). The line above says all that was meant to happen, so the GM can put the rest right by hand."
     },
     "Gm": {
       "Raise": "The party could raise {total} gp: buying power {power}, own coins {coins}, shared and not for sale {shared}.",

@@ -4,7 +4,8 @@
  * Validators return `{ ok: false, code, data }`; text-adapter.mjs (`say`, `refusalText`) turns that into the
  * kit's `fail(code, reason, { data })`, the reason read from the key here with `data` filled in. It has sentences
  * of its own for NOT_ENOUGH with 1 or none left, for `data.unseen` (ALREADY_LOOTED, EMPTY), for OUT_OF_REACH, for
- * NOT_IN_SHOP with some `data.left` and for CANNOT_UNDO by what is missing (`data.item`, `data.name`, `data.fund`).
+ * NOT_IN_SHOP with some `data.left`, for EMPTY_IT with the bag's name (`data.item`) and for CANNOT_UNDO by what is
+ * missing (`data.item`, `data.name`, `data.fund`).
  */
 
 export const REFUSALS = Object.freeze({
@@ -41,6 +42,7 @@ export const REFUSALS = Object.freeze({
   LIST_CHANGED: "PENTARYN_STASH.Refusal.LIST_CHANGED",
   SHORT: "PENTARYN_STASH.Refusal.SHORT",
   CANNOT_UNDO: "PENTARYN_STASH.Refusal.CANNOT_UNDO",
+  HALF_DONE: "PENTARYN_STASH.Refusal.HALF_DONE",
   // kit codes the stash says in its own words
   NO_GM: "PENTARYN_STASH.Refusal.NO_GM",
   TIMEOUT: "PENTARYN_STASH.Refusal.TIMEOUT",

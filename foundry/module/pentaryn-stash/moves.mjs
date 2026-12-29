@@ -71,7 +71,7 @@ export function makeMoves(log, { timing, history = recordHistory } = {}) {
 
   const desk = makeDesk({ log, seen, give, after, timing, takeAway: (record, d) => takeAway(record, d, pileUpdate(record)) });
   const at = plan => (request, by) => desk.ask({ id: request.requestId, by: by.sender.id }, () => plan(request, by, desk), { dryRun: request.dryRun === true, asked: by.asked });
-  const alone = write => (request, by) => desk.alone({ asked: by.asked, dryRun: request.dryRun === true }, () => write(request, by));
+  const alone = write => (request, by) => desk.alone({ asked: by.asked, dryRun: request.dryRun === true }, () => write(request, by, desk));
   return {
     share: at(share), unshare: at(unshare), tell: at(tell), claim: at(claim), loot: at(loot), setGroup: at(setGroup),
     "purse.put": at(fund("put")), "purse.take": at(fund("take")),

@@ -153,10 +153,10 @@ export const MANIFEST = Object.freeze({
       `Put a carried thing in To sell, move it there, or keep it (on: false). It stays with its carrier. Refusals: LIST_CHANGED (it is gone), NOT_STASHABLE, ${MARKET_COMMON}.`)),
     market(write("buy", `{ digest: string (Market.digest the player agreed to), ${ACTOR}, ${RELAY} }`, "{ ok: true, receipt: ChatMessage id }",
       [WISHES, "a shop's stock (Item)", "Item created on the wishers, reduced or deleted on who carried what is sold", "flags.pentaryn-stash.markers (Actor)", "system.currency (Actor, Party Purse)", "flags.pentaryn-stash.coinsHere (Actor)", CHAT],
-      `Buy all of this: party gold first, then To sell from the top, everything to whoever wished for it. One batch: all of it or nothing. Refusals: LIST_CHANGED (look again), SHORT, ${MARKET_COMMON}.`)),
+      `Buy all of this: party gold first, then To sell from the top, everything to whoever wished for it. One batch: all of it or nothing, but for HALF_DONE: somebody deleted one of its things while the server wrote; the chat says so. Refusals: LIST_CHANGED (look again), SHORT, ${MARKET_COMMON}.`)),
     market(write("undo", `{ receipt: ChatMessage id (Market.last.id), ${RELAY} }`, "{ ok: true, receipt: ChatMessage id }",
       [WISHES, "a shop's stock (Item)", "Item deleted on the wishers, created or added to on who sold it", "system.currency (Actor, Party Purse)", "flags.pentaryn-stash.coinsHere (Actor)", CHAT],
-      `Take the newest buy back, whole or not at all; its wishes stand in This buy again. Refusals: CANNOT_UNDO (data.item, data.name or data.fund: what is missing), LIST_CHANGED, ${MARKET_COMMON}.`)),
+      `Take the newest buy back, whole or not at all; its wishes stand in This buy again. Refusals: CANNOT_UNDO (data.item, data.name or data.fund: what is missing), EMPTY_IT (data.item: the bought bag with things in it), LIST_CHANGED, HALF_DONE (as buy), ${MARKET_COMMON}.`)),
 
     /* ── GM ────────────────────────────────────────────────────────────── */
     { path: "resume", params: OPTS("{ dryRun?: boolean }"), gm: true, writes: true, dryRun: true, since: "0.1.0",

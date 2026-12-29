@@ -4,7 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { IDS, NOW, rawItem, shared } from "./fixtures/party.mjs";
 import * as X from "./fixtures/market.mjs";
-import { Table, itemUuid, play, sitDown, world } from "./fixtures/table.mjs";
+import { apart, sit } from "./fixtures/market-table.mjs";
+import { itemUuid, play, sitDown, world } from "./fixtures/table.mjs";
 import { MODULE, wishParts } from "../stash-core.mjs";
 import { marketNow } from "../market-cut.mjs";
 import { partyCut } from "../party-adapter.mjs";
@@ -14,28 +15,6 @@ await sitDown();
 const { bram, dell, mira, sol, uBram, uDell, uMira, uSol, gm } = IDS;
 const CURIO = `Actor.${X.CURIO}`, SMITH = `Actor.${X.SMITH}`;
 const rowUuid = (shop, name) => X.uuidOf(shop, name);
-
-/** The example, the heroes on three maps, everybody but Bram logged off, nobody has met anybody. */
-function apart(over) {
-  const w = world(X.marketWorld(over)), [cave] = w.scenes, away = (id, tokens) => ({ ...structuredClone(cave), _id: id.padEnd(16, "0"), name: id, tokens });
-  const [first, second, third, fourth, chest] = cave.tokens;
-  cave.tokens = [first, chest];
-  w.scenes.push(away("ruins", [second, third]), away("tower", [fourth]));
-  for (const u of w.users) if (u.pin && u._id !== uBram) u.active = false;
-  return w;
-}
-
-function sit(w = apart()) {
-  const table = new Table(w), tab = table.open();
-  let n = 0;
-  const ask = async (path, sender, request, tabs = [tab]) => {
-    const requestId = request.requestId ?? `request${++n}`.padEnd(16, "0");
-    return (await play(table, ...tabs.map(t => () => t.ask(path, sender, { requestId, ...request }))))[0];
-  };
-  const wish = ref => { const { wisher, id } = wishParts(ref); return table.actor(wisher).flags[MODULE].wishes[id]; };
-  const market = (viewer = bram) => tab.do(() => marketNow(partyCut(), viewer).market);
-  return { table, tab, ask, wish, market, ids: list => market()[list].map(r => r.id), sells: () => market().sell.map(r => r.name) };
-}
 
 /* ── the shops ─────────────────────────────────────────────────────────── */
 

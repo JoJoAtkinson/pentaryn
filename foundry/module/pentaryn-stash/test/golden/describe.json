@@ -515,7 +515,7 @@
         "a whispered ChatMessage"
       ],
       "since": "0.4.0",
-      "doc": "Buy all of this: party gold first, then To sell from the top, everything to whoever wished for it. One batch: all of it or nothing. Refusals: LIST_CHANGED (look again), SHORT, NOT_PINNED, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
+      "doc": "Buy all of this: party gold first, then To sell from the top, everything to whoever wished for it. One batch: all of it or nothing, but for HALF_DONE: somebody deleted one of its things while the server wrote; the chat says so. Refusals: LIST_CHANGED (look again), SHORT, NOT_PINNED, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
     },
     {
       "path": "undo",
@@ -540,7 +540,7 @@
         "a whispered ChatMessage"
       ],
       "since": "0.4.0",
-      "doc": "Take the newest buy back, whole or not at all; its wishes stand in This buy again. Refusals: CANNOT_UNDO (data.item, data.name or data.fund: what is missing), LIST_CHANGED, NOT_PINNED, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
+      "doc": "Take the newest buy back, whole or not at all; its wishes stand in This buy again. Refusals: CANNOT_UNDO (data.item, data.name or data.fund: what is missing), EMPTY_IT (data.item: the bought bag with things in it), LIST_CHANGED, HALF_DONE (as buy), NOT_PINNED, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL."
     },
     {
       "path": "resume",
@@ -870,6 +870,7 @@
     "ASK_GM",
     "LIST_CHANGED",
     "SHORT",
-    "CANNOT_UNDO"
+    "CANNOT_UNDO",
+    "HALF_DONE"
   ]
 }
