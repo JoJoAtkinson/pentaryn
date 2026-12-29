@@ -144,7 +144,7 @@ add("E4", { title: "Clumsy hands", online: ["B"], start: { at: { B: "f1" }, wish
   await k.everywhere(["B"], { rows: [cloak], wishes: ["Potion of Healing"] }, "a double click on Add");
   await B.dragRow(cloak, { name: cloak });
   const [from, arg] = B.at(cloak), tokens = await B.ev("return canvas.scene.tokens.size");
-  await B.dragTo(from, arg, () => document.querySelector("#board"), null, 0.7, "the row onto the map");
+  await B.dragTo(from, arg, null, null, 0.7, "the row onto the map");
   await sleep(800);
   await k.everywhere(["B"], { rows: [cloak], wishes: ["Potion of Healing"] }, "dropped where it was, and on the map");
   k.check(await B.ev("return canvas.scene.tokens.size") === tokens, "nothing lies on the map");

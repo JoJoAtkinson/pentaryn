@@ -206,7 +206,7 @@ add("H3", { title: "Every other way out of a shop", online: ["B"], start: { at: 
   k.note("what he reads after the drag onto his sheet", await B.toasts());
   await B.closeSheet();
   await B.clearMarks();
-  await B.dragTo(cloak, "Cloak of Protection", () => document.querySelector("#board"), null, 0.9, "the Cloak onto the map");
+  await B.dragTo(cloak, "Cloak of Protection", null, null, 0.9, "the Cloak onto the map");
   await sleep(1000);
   const said = await B.toasts();
   k.check(said.every(t => !/error|undefined/i.test(t)), "no odd words after the drag onto the map", said);
@@ -214,6 +214,8 @@ add("H3", { title: "Every other way out of a shop", online: ["B"], start: { at: 
   // his hero from the sidebar onto the shop
   await B.ev(`ui.sidebar.changeTab?.("actors", "primary"); ui.sidebar.expand?.(); return true`);
   await sleep(500);
+  await B.ev('for (let f = document.querySelector(`#actors [data-entry-id="${A}"]`)?.closest(".folder"); f; f = f.parentElement.closest(".folder")) f.classList.add("expanded"); return true', PEOPLE.B.hero);      // the folder starts closed
+  await B.ev(`for (const w of Object.values(ui.windows ?? {})) w.setPosition?.({ left: 100, top: 60 }); return true`);      // the shop lies over the sidebar
   await B.dragTo(id => document.querySelector(`#actors [data-entry-id="${id}"]`), PEOPLE.B.hero, () => document.querySelector(".merchant-top-bar"), null, 0.5, "his hero onto the shop");
   await sleep(1000);
   await plain("his hero dropped on it");
@@ -244,7 +246,7 @@ add("H3", { title: "Every other way out of a shop", online: ["B"], start: { at: 
   await B.closeStash();
   await sleep(500);
   await B.canvasClick(stall.x, stall.y, { times: 2 });
-  await waitFor(async () => (await B.shop()).rows.some(r => r.buttons), "the new shop");
+  await waitFor(async () => { const { rows } = await B.shop(); return rows.some(r => r.buttons) && rows.every(r => r.wish || !r.buttons); }, "the new shop, painted");
   await plain("a new shop nobody has set up");
   await k.shot("new-shop", "B");
 });

@@ -178,17 +178,25 @@ export class Person extends Player {
     return offers;
   }
   /** Drag a row: `to` is { list } (its empty place or title), { name, below } (another row) or { sell: true, ... }. */
-  async dragRow(name, to, more = {}) {
+  async dragRow(name, to, { hold = null, ...more } = {}) {
     const [from, arg] = this.at(name, null, more);
     const onto = to.name ? this.at(to.name, null, to) : [({ list }) => document.querySelector(`#pentaryn-stash-window [data-drop-list="${list}"] .pst-head-title`), to];
-    return this.dragTo(from, arg, onto[0], onto[1], to.name ? (to.below ? 0.85 : 0.15) : 0.5, `${name} onto ${to.name ?? to.list}`);
+    return this.dragTo(from, arg, onto[0], onto[1], to.name ? (to.below ? 0.85 : 0.15) : 0.5, `${name} onto ${to.name ?? to.list}`, { hold });
   }
   /** lib.mjs `drag`, onto a chosen height of the target: the upper half of a row is "before", the lower "after". */
   async dragTo(from, fromArg, to, toArg, part, what, { hold = null } = {}) {
-    await this.hover(to, toArg, `${what}: where it goes`);
+    if (to) await this.hover(to, toArg, `${what}: where it goes`);
     const start = await this.hover(from, fromArg, `${what}: what is dragged`);
-    const handle = await this.page.evaluateHandle(to, toArg), end = await handle.evaluate((e, y) => { const r = (e.closest("[data-wish], [data-sell]") ?? e).getBoundingClientRect(), own = e.getBoundingClientRect(); return { x: own.x + Math.min(own.width / 2, 60), y: r.y + r.height * y }; }, part);
-    await handle.dispose();
+    let end;
+    if (to) {
+      const handle = await this.page.evaluateHandle(to, toArg);
+      end = await handle.evaluate((e, y) => { const r = (e.closest("[data-wish], [data-sell]") ?? e).getBoundingClientRect(), own = e.getBoundingClientRect(); return { x: own.x + Math.min(own.width / 2, 60), y: r.y + r.height * y }; }, part);
+      await handle.dispose();
+    } else {
+      // `to` null: the map, wherever no window lies on it (its middle is often under one)
+      end = await this.ev(`for (const y of [0.7, 0.5, 0.85, 0.3]) for (const x of [0.5, 0.3, 0.7, 0.15, 0.85]) { const p = { x: innerWidth * x, y: innerHeight * y }; if (document.elementFromPoint(p.x, p.y)?.id === "board") return p; } return null`);
+      if (!end) throw new Error(`${this.label}: ${what}: no free spot on the map`);
+    }
     await this.page.mouse.down();
     await this.page.mouse.move(start.x + 6, start.y - 6, { steps: 3 });
     await this.page.mouse.move(end.x, end.y, { steps: 12 });
@@ -205,7 +213,9 @@ export class Person extends Player {
 
   /** The one question that is open now (an answered one takes a moment to fold away); waits for it. `is(q)`: which one. */
   question(title = null, is = () => true) {
-    return waitFor(async () => { const q = await this.ask(); return q.open === 1 && (!title || q.title === title) && is(q) ? q : null; }, `${this.label}: the question ${title ?? ""}`);
+    let last = null;
+    return waitFor(async () => { const q = last = await this.ask(); return q.open === 1 && (!title || q.title === title) && is(q) ? q : null; }, `${this.label}: the question ${title ?? ""}`)
+      .catch(e => { throw new Error(`${e.message}; seen: ${JSON.stringify(last)?.slice(0, 200)}`); });
   }
   async answer(action) {
     await this.click(inAsk, action, `the answer ${action}`);

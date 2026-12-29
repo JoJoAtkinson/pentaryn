@@ -41,7 +41,11 @@ add("A2", { title: "Four hands in one list", online: ALL, minutes: 25,
   before: { power: 2050, buy: 1200, left: 850, rows: ["Bag of Holding", "Shortbow +1", "Cloak of Protection"] } }, async k => {
   await k.times(20, async run => {
     for (const key of ALL) await k.p[key].tab("market");
-    await Promise.all([k.p.B.dragRow("Cloak of Protection", { name: "Shortbow +1" }), k.p.I.row(LONG, "add"), k.p.O.row("Bag of Holding", "takeOff"), k.p.W.dragRow("Wand of the War Mage", { name: "Scroll of Web" })]);
+    // Both drags are held (a held window is not drawn again), then the two presses fall at the same instant: a row that another's change moved under a resting mouse would be pressed in its place.
+    let holding = 0, pressed;
+    const presses = new Promise(r => { pressed = r; });
+    const hold = async () => { if (++holding === 2) pressed(together([[k.p.I, ...k.p.I.at(LONG, "add")], [k.p.O, ...k.p.O.at("Bag of Holding", "takeOff")]])); await presses; };
+    await Promise.all([k.p.B.dragRow("Cloak of Protection", { name: "Shortbow +1" }, { hold }), k.p.W.dragRow("Wand of the War Mage", { name: "Scroll of Web" }, { hold })]);
     await k.everywhere(ALL, { power: 2050, buy: 1400, left: 650, rows: ["Cloak of Protection", "Shortbow +1", LONG], wishes: ["Wand of the War Mage", "Scroll of Web", "Bag of Holding"], share: { I: 43, O: 29, W: 29 }, after: "O",
       line: "Wand of the War Mage", subs: { "Cloak of Protection": "ZZ Brannoc moved it, today", [LONG]: "ZZ Ilse added it, today", "Wand of the War Mage": "ZZ Wren moved it, today", "Bag of Holding": "ZZ Odo took it off, today" } }, `run ${run + 1}`);
     if (run) return;
@@ -84,7 +88,7 @@ add("A3", { title: "All over the market, and a very long list", online: ALL, min
   ask(shops.I, "Strange Idol");
   ask(shops.W, "Traveller's Chest");
   await I.click(() => [...document.querySelectorAll(".item[data-tab]")].find(t => t.textContent.trim() === "Services"), null, "the tab Services");
-  ask(await waitFor(async () => { const s = await I.shop(); return s.rows.some(r => r.name.startsWith("Identify")) ? s : null; }, "the services"), "Identify an Item");
+  ask(await waitFor(async () => { const s = await I.shop(); return s.rows.some(r => r.name.startsWith("Identify")) && s.rows.every(r => r.wish || !r.buttons) ? s : null; }, "the services"), "Identify an Item");
   await I.click(() => [...document.querySelectorAll(".item[data-tab]")].find(t => t.textContent.trim() === "Goods"), null, "the tab Goods");
   await I.wish("Gauntlets");
   k.check(await waitFor(async () => (await I.shop()).rows.find(r => r.name.startsWith("Gauntlets")).wish === "Wished ✓", "Wished").catch(() => false), "Wish becomes Wished ✓");
