@@ -583,16 +583,15 @@ add("F8", { must: true, title: "One bow too many, and what must be left alone", 
   for (const p of [W, B, O]) k.check(!(await p.toasts()).length && (await p.ask()).open === 0, `${p.label} is asked and warned of nothing`, await p.toasts());
 });
 
-/** No press may take longer than this while a GM's page sleeps; the ten seconds of an unanswered one are far off. */
-const QUICK = 1500;
+/** ms from a click to its result on the screen while a GM's page sleeps; an unanswered one takes 10,000. */
+const QUICK = 1000;
 add("F9", { must: true, title: "Joe's laptop sleeps", online: ["W"], minutes: 10, start: { at: { W: "f1" }, wishes: A1_BUY }, before: A1_MONEY }, async k => {
   const { W, gm0 } = k.p, tonic = "Potion of Greater Healing", worst = {}, chosen = "return game.users.activeGM?.id === A";
   /** Press, and wait until she sees it: how long that took. */
   const quick = async (what, press, seen) => {
-    const at = Date.now();
     await press();
     await waitFor(seen, `${what} to be seen`, { timeout: 15_000, every: 20 });
-    const ms = Date.now() - at;
+    const ms = Math.round(await W.ev("return performance.timeOrigin + performance.now() - window.__zz.clicks.at(-1).at"));      // from the click itself, by her page's clock
     worst[what] = Math.max(worst[what] ?? 0, ms);
     k.check(ms < QUICK, `${what} at normal speed`, `${ms} ms`);
   };
