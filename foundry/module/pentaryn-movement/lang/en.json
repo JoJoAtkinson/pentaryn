@@ -111,7 +111,7 @@
       "off": "The GM has switched sending the party off.",
       "route": "No route there.",
       "door": "A shut door is in the way: they go up to it.",
-      "dark": "You only know the way part of the way.",
+      "dark": "You haven't seen the rest of the way. Go on from here.",
       "changed": "That way is no longer open: nobody moved.",
       "why": {
         "wolf": "{names}: a lone wolf right now, stays.",

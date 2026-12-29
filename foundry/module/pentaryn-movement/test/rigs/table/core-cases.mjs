@@ -179,7 +179,7 @@ export const CORE_CASES = Object.fromEntries(Object.entries({
     check: r => { const said = r.toasts.helper; return said.length === 1 && names(4).every(n => said[0].includes(n)) ? [] : [`the helper was told ${JSON.stringify(said)}`]; } },
   KNOWN: { kind: "doors", title: "a click where he has never been: as far as the ground he knows; the GM's converge goes all the way",
     runs: [[here("a", [8, 2])], [{ who: "helper", do: "select", tokens: ["Hero 1"] }, go("helper", "converge", [8, 2])]].map((steps, i) => ({ explored: true, map: "\n##########\n#........#\n########.#\n########.#\n########.#\n########.#\n########.#\n########.#\n#........#\n##########", seats: ["helper", "a"], world: { add: [hero(1, [1, 1])] }, steps,
-      expect: i ? { exact: { "Hero 1": [8, 2] } } : { told: { a: "only know the way" } } })),
+      expect: i ? { exact: { "Hero 1": [8, 2] } } : { told: { a: "seen the rest of the way" } } })),
     check: (r, i) => { const [row, col] = sq(r, "Hero 1"); return i || row < 1.6 && col > 6.5 ? [] : [`he is at (${row}, ${col}), not where what he has seen ends`]; } },
 
   LEVELS: { kind: "party", title: "a hero on the floor above is not of the party here", runs: [{ map: FIELD, seats: ALL, world: { add: [...FOUR.slice(0, 3), hero(4, [2, 3], { owner: "d", up: true })] }, steps: [follow([3, 26])], expect: { arrive: names(3), stay: ["Hero 4"], named: ["Hero 4"] } }] },
@@ -362,7 +362,7 @@ export const CORE_CASES = Object.fromEntries(Object.entries({
     runs: [{ explored: "all", map: "\n####################\n#..................#\n#################..#\n#..................#\n####################", seats: ["a", "c"], world: { add: [hero(1, [1, 1]), hero(3, [3, 1], { owner: "c" })] }, steps: [here("c", [3, 17], { api: true }), here("a", [3, 17], { api: true, at: 400 })], expect: { exact: { "Hero 3": [3, 17] } } }],
     check: r => (writes(r, "Hero 1") === 1 && writes(r, "Hero 3") === 1 ? [] : ["one of them set out again"]) },
   UNSEENDOOR: { kind: "doors", title: "a click where he has never been, or a drag there, past a door he has never seen: he walks as far as the ground he knows, and not a word of a door",
-    runs: [here("a", [5, 2]), drag("a", "Hero 1", [5, 2])].map(step => ({ explored: true, map: "\n##########\n#........#\n########.#\n########.#\n########.#\n#....+...#\n##########", seats: ["a"], world: { add: [hero(1, [1, 1])] }, steps: [step], expect: { told: { a: "only know the way" }, untold: { a: "[Dd]oor" } } })),
+    runs: [here("a", [5, 2]), drag("a", "Hero 1", [5, 2])].map(step => ({ explored: true, map: "\n##########\n#........#\n########.#\n########.#\n########.#\n#....+...#\n##########", seats: ["a"], world: { add: [hero(1, [1, 1])] }, steps: [step], expect: { told: { a: "seen the rest of the way" }, untold: { a: "[Dd]oor" } } })),
     check: r => { const [row, col] = sq(r, "Hero 1"); return row < 1.6 && col > 6.5 ? [] : [`he is at (${row}, ${col}), not where what he has seen ends`]; } },
   DARKDOOR: { kind: "doors", title: "beyond a shut door he sees, into ground he has never seen: up to the door, and he is told so; sent there, dragged there, and only just behind it",
     runs: [here("a", [3, 12]), drag("a", "Hero 1", [3, 12]), here("a", [3, 8])].map(step => ({ explored: true, map: TWOROOMS, seats: ["a"], world: { add: [hero(1, [3, 3])] }, steps: [step], expect: { told: { a: "A shut door is in the way" }, untold: { a: "No route" } } })),

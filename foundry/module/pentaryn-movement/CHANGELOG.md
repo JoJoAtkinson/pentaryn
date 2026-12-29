@@ -1,5 +1,10 @@
 # Changelog — pentaryn-movement
 
+## 0.14.1 — no long way round to a far door
+
+- A walk that ends at the edge of what he knows says "You haven't seen the rest of the way. Go on from here."
+- **[declared] A few steps no longer become a walk through half the dungeon** (2026-12-28: a drag past a monster in the gap, over floor that player had not seen, went to a locked door far away). Where the way to a shut door is more than twice the straight line and 5 squares, a shorter one towards ground he does not know comes first. Let go on a foe, he does not go such a long way to a shut door on the way to its far side either: he stops beside it on this one. Where the long way is the only one there is, or is open to its end, it is still walked.
+
 ## 0.14.0 — drop it on him and it follows
 
 - **[declared] Dropped on a hero, a hero or a pet follows him** from now on (*"… now follows …"*), by whoever drags it, outside a fight; dragged off again it stops, as before. A hero: a character with a player, whoever is pinned, or a party member nobody plays. A pet: a token a player owns, a summon, or one that was told to follow before. A monster or a guide only the GM owns does not. No new setting; the flag is the paw's own (`leader`).

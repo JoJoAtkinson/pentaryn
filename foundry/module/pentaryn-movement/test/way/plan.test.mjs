@@ -128,6 +128,37 @@ test("a shut door on the ground he knows comes before a shorter way over ground 
   assert.ok(Math.hypot(rest(w).x - 10, rest(w).y - 1.5) < 1, JSON.stringify(rest(w)));
 });
 
+test("a few steps past a foe in the gap are no walk through half the house to a shut door", () => {
+  // Rooms side by side; the short way is over a strip he has not seen, the long one through a corridor he knows to a door he sees shut.
+  const walls = [[10, 0, 10, 8], [10, 9, 10, 10], [1, 10, 18, 10], [20, 0, 20, 10], [0, 38, 20, 38], [20, 10, 20, 38], [0, 30, 1, 30, "door"], [1, 30, 18, 30], [18, 10, 18, 30]];
+  const known = knowing(40, 40, [0, 0, 40, 7], [10, 0, 40, 40], [0, 0, 8, 40], [0, 10, 40, 40]), map = page(40, 40, walls), a = map.add("a", 13.5, 5.5);
+  const { walkers: [w] } = plan([a], { x: 650, y: 550 }, { known });
+  assert.equal(w.why, "dark");
+  assert.ok(Math.hypot(rest(w).x - 13.5, rest(w).y - 5.5) < 8, JSON.stringify(rest(w)));
+});
+
+test("let go on a foe in the gap he stops on his side of it, not at a shut door on the long way round to the other", () => {
+  const walls = [[10, 0, 10, 4], [10, 5, 10, 10], [1, 10, 18, 10], [20, 0, 20, 10], [0, 38, 20, 38], [20, 10, 20, 38], [0, 30, 1, 30, "door"], [1, 30, 18, 30], [18, 10, 18, 30]];
+  const map = page(40, 40, walls), a = map.add("a", 13.5, 4.5), foe = map.add("foe", 10, 4.5);
+  foe._source.disposition = foe.disposition = -1;
+  // (On the foe's far half: the nearest spot beside it is behind it.)
+  const { walkers: [w] } = plan([a], { x: 970, y: 450 }, { known: knowing(40, 40, [0, 0, 40, 40]) });
+  assert.ok(rest(w).x > 10 && rest(w).y < 10, JSON.stringify([w.why, rest(w)]));
+});
+
+test("let go on a foe in the next room, he goes up to the shut door near by, and does not stop at the wall between them", () => {
+  const map = page(20, 12, [[10, 0, 10, 8], [10, 8, 10, 9, "door"], [10, 9, 10, 12]]), a = map.add("a", 8.5, 3.5), foe = map.add("foe", 11, 3.5);
+  foe._source.disposition = foe.disposition = -1;
+  const { walkers: [w] } = plan([a], { x: 1100, y: 350 });
+  assert.equal(w?.why, "door");
+});
+
+test("where a long way to a shut door is the only one there is, he goes up to it", () => {
+  const walls = [[10, 0, 10, 10], [1, 10, 18, 10], [20, 0, 20, 10], [0, 38, 20, 38], [20, 10, 20, 38], [0, 30, 1, 30, "door"], [1, 30, 18, 30], [18, 10, 18, 30]];
+  const map = page(40, 40, walls), a = map.add("a", 13.5, 5.5), { walkers: [w] } = plan([a], { x: 650, y: 550 }, { known: knowing(40, 40, [0, 0, 40, 40]) });
+  assert.deepEqual([w.why, Math.hypot(rest(w).x - 0.5, rest(w).y - 30) < 1], ["door", true]);
+});
+
 test("a hoped-for map is laid out only when it is reached: beyond a shut door on the ground he knows never the one with the unknown open too", () => {
   const known = knowing(20, 12, [0, 0, 20, 7]), asked = goal => {
     const map = page(20, 12, [[10, 0, 10, 1], [10, 1, 10, 2, "door"], [10, 2, 10, 12]]), a = map.add("a", 2.5, 4.5), ground = readMap([a], { known }), names = [];

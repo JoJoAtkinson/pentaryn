@@ -19,6 +19,8 @@ const BESIDE = 2.51;
 const SHUFFLE = 2.51;
 /** The maps he would hope for (read.mjs readMap), in this order. */
 const HOPES = ["opened", "ajar"];
+/** A way as far as a shut door or the edge of what he knows is a long one from so many times the straight line to the goal on, and so many squares more. */
+const TIMES = 2, MORE = 5;
 
 export const pause = () => new Promise(ok => { const { port1, port2 } = new MessageChannel(); port1.onmessage = () => { port1.close(); ok(); }; port2.postMessage(0); });
 const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -146,12 +148,24 @@ export function* planning(list, goal, { speed, whole = false, around = null, but
         if (!t && !one.body.throughWalls) tried.push(t = { hoped, is, spot, flood: yield* floodTo(hoped, one.body, spot, left.filter(m => m.on === one.on && kind(m.body) === is).map(m => m.from)) });
         return yield* wayToDoor(one.on.sheet, hoped, one.on.doors, one.body, one.from, spot, { along: t?.flood });
       };
+      const length = way => way.slice(1).reduce((sum, p, k) => sum + far(way[k], p), 0), long = way => length(way) > TIMES * far(one.from, click) + MORE;
       let to = null;
       if (lost(one)) { const open = yield* lay("ajar"); to = yield* upTo(open, rests.length && leave(open, one.body, rests[0])?.at(-1)); }
       else {
-        // (A shut door on the ground he knows comes before any way over ground he does not. Each map is laid out only when it is reached; null: there is none.)
-        if (!ground.foe) for (const which of HOPES) { const h = to ? null : yield* lay(which); if (h) to = yield* upTo(h, leave(h, one.body, click)?.at(-1)); }
-        if (ground.foe || ground.dark) for (const which of ground.foe ? HOPES : ["ajar"]) { const h = to ? null : yield* lay(which); if (h) to = yield* upTo(h, yield* beside(h, one, aim(one.body))); }
+        // The first of these maps that leads there, but where that is a long way: then the shortest of them. (Each is laid out only when it is reached; null: there is none.)
+        const first = function* (maps, spotOn) {
+          for (const which of maps) {
+            const h = to && !long(to.points) ? null : yield* lay(which), other = h && (yield* upTo(h, yield* spotOn(h)));
+            if (other && (!to || length(other.points) < length(to.points))) to = other;
+          }
+        };
+        const byIt = h => beside(h, one, aim(one.body));
+        // (A shut door on the ground he knows comes before any way over ground he does not. Beside a foe: last of all where he gets to as things are, which may be only the other side of a wall from it.)
+        if (ground.foe) yield* first([...HOPES, "sheet"], byIt);
+        else {
+          yield* first(HOPES, function* (h) { return leave(h, one.body, click)?.at(-1); });
+          if (ground.dark && !to) yield* first(["ajar"], byIt);
+        }
       }
       if (to) left = yield* gather(() => to.points.at(-1), left, to);
       // Whoever stands at that shut door already asks a second time: he goes the long way there is by the doors that are open.
@@ -160,10 +174,10 @@ export function* planning(list, goal, { speed, whole = false, around = null, but
       const goes = w => far(toSquares(w.way[0]), toSquares(w.way.at(-1))), barred = to?.why === "door" && !lost(one) ? walkers.filter(w => w.why === "door" && people.some(m => m.doc === w.doc)) : [], asks = w => w.round.includes(w.door) || goes(w) < THERE;
       const at = barred.filter(w => asks(w) || goes(w) < SHUFFLE && barred.some(o => o.door === w.door && asks(o)));
       const [again] = people.filter(m => at.some(w => w.doc === m.doc));
-      const openSheet = again ? yield* again.on.lay("around", [again.body]) : null, spot = openSheet && leave(openSheet, again.body, click)?.at(-1), long = spot && (yield* wayToDoor(again.on.sheet, openSheet, [], again.body, again.from, spot));
-      if (long && (far(long.points.at(-1), again.from) > THERE || goes(at[0]) >= THERE)) {
+      const openSheet = again ? yield* again.on.lay("around", [again.body]) : null, spot = openSheet && leave(openSheet, again.body, click)?.at(-1), detour = spot && (yield* wayToDoor(again.on.sheet, openSheet, [], again.body, again.from, spot));
+      if (detour && (far(detour.points.at(-1), again.from) > THERE || goes(at[0]) >= THERE)) {
         for (const w of at) { walkers.splice(walkers.indexOf(w), 1); rests.splice(rests.indexOf(w.rest), 1); }
-        const not = yield* gather(() => long.points.at(-1), people.filter(m => at.some(w => w.doc === m.doc)), { why: long.why, round: to.door });
+        const not = yield* gather(() => detour.points.at(-1), people.filter(m => at.some(w => w.doc === m.doc)), { why: detour.why, round: to.door });
         for (const w of at) if (not.some(m => m.doc === w.doc)) { walkers.push(w); rests.push(w.rest); }
       }
       if (left.includes(one)) { stays.push({ doc: one.doc, why: "route" }); left = left.filter(m => m !== one); }
