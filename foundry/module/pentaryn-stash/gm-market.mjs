@@ -4,7 +4,7 @@
  */
 
 import { gpText } from "./stash-core.mjs";
-import { ask, esc } from "./ask-dialog.mjs";
+import { ask, esc } from "./dialog-adapter.mjs";
 import { viewedScene } from "./party-adapter.mjs";
 import { setShopPrices, shopsHere } from "./shop-prices-adapter.mjs";
 

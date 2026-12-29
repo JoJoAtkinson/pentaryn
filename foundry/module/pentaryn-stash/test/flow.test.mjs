@@ -131,11 +131,13 @@ test("the party fund: put in and take out, the coins on both screens and in Hist
   F.answers.push({ gp: "5" });
   await play(table, s.press("Party Purse", "purseIn"));
   assert.match(m.row("Party Purse").querySelector(".pst-sub").text, /15 gp/);
+  assert.equal(s.row("Party Purse").querySelector('[data-action="purseOut"]'), null, "gold comes out by a wish; the way itself stays for the GM");
+  const take = () => s.do(() => s.app.purse(itemUuid("mira", "Party Purse"), "take"));
   F.answers.push({ gp: "12" });
-  await play(table, s.press("Party Purse", "purseOut"));
+  await play(table, take);
   assert.match(m.row("Party Purse").querySelector(".pst-sub").text, /3 gp/);
   F.answers.push({ gp: "4" });
-  await play(table, s.press("Party Purse", "purseOut"));
+  await play(table, take);
   assert.deepEqual(s.tab.toasts, ["There are not enough coins."]);
   assert.equal(table.count().coins, 17);
   await play(table, () => m.do(() => m.app.setTab("history")));

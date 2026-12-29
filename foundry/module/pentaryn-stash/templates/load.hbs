@@ -1,6 +1,12 @@
 <section class="pst-top{{#if onHistory}} pst-on-history{{/if}}">
   {{#if message}}
   <p class="pst-message">{{message}}</p>
+  {{else if money}}
+  <div class="pst-strip pst-money">
+    {{#each money.figures}}<div class="pst-figure{{#if short}} pst-short{{/if}}"><span class="pst-sub">{{#if short}}<i class="fa-solid fa-triangle-exclamation" inert></i> {{/if}}{{label}}</span><strong>{{value}}</strong></div>{{/each}}
+  </div>
+  <p class="pst-line pst-sum">{{money.sum}}</p>
+  <div class="pst-line pst-tell">{{#if money.own}}<span>{{money.own}}</span> <button type="button" data-action="putOwn"{{#if ownBusy}} disabled{{/if}}>{{labels.putIn}}</button>{{/if}}</div>
   {{else}}
   {{#with strip}}
   <div class="pst-strip">

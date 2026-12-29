@@ -161,7 +161,9 @@
       "private": "Make private",
       "move": "Move to…",
       "everyone": "Show everyone",
-      "party": "Show only the party"
+      "party": "Show only the party",
+      "up": "Move up",
+      "down": "Move down"
     },
     "Ask": {
       "Ok": "OK",
@@ -187,7 +189,8 @@
       "ToldOne": "Told {who} about 1 thing.",
       "ToldNone": "They knew already.",
       "Selling": "{name} is in To sell now.",
-      "Kept": "{name} is not in To sell any more."
+      "Kept": "{name} is not in To sell any more.",
+      "ToSell": "It is in To sell now."
     },
     "Control": {
       "Title": "Party stash"

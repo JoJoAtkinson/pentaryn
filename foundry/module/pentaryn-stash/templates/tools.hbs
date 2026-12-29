@@ -1,6 +1,7 @@
-<div class="pst-tools{{#if onHistory}} pst-on-history{{/if}}">
-  <button type="button" class="pst-tab" data-action="pane" data-tab="stash" aria-pressed="{{#if onHistory}}false{{else}}true{{/if}}">{{labels.stash}}</button>
-  <button type="button" class="pst-tab" data-action="pane" data-tab="history" aria-pressed="{{#if onHistory}}true{{else}}false{{/if}}">{{labels.history}}</button>
+<div class="pst-tools{{#if tabsOnly}} pst-tabs-only{{/if}}">
+  {{#each tabs}}
+  <button type="button" class="pst-tab" data-action="pane" data-tab="{{id}}"{{#if dropSell}} data-drop-sell{{/if}} aria-pressed="{{pressed}}">{{title}}</button>
+  {{/each}}
   <input type="search" name="q" class="pst-search" value="{{query}}" placeholder="{{labels.search}}" aria-label="{{labels.search}}" autocomplete="off" spellcheck="false">
   <span class="pst-switch" role="radiogroup" aria-label="{{labels.sort}}">
     <label><input type="radio" name="by" value="kind"{{#if byKind}} checked{{/if}}><span>{{labels.byKind}}</span></label>

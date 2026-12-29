@@ -18,8 +18,8 @@ const { bram, dell, mira, sol, uBram } = IDS;
 const DOOR = [...CORRIDOR, wall(4, 3, 5, 3, { door: 1 })];
 const uuid = (hero, name) => `Actor.${IDS[hero]}.Item.${name.replace(/[^A-Za-z0-9]/g, "").slice(0, 16).padEnd(16, "0")}`;
 
-/** A fresh window over this api, seen by Bram's player (or the GM). */
-async function show(api = fakeApi(), { as = uBram } = {}) {
+/** A fresh window over this api, seen by Bram's player (or the GM), who may look as somebody (`actor`). */
+async function show(api = fakeApi(), { as = uBram, actor = null } = {}) {
   await CardApp.closeCard();
   configureStashApp({ api: () => api, log, ask, card: CardApp });
   F.become({ userId: as });
@@ -27,9 +27,12 @@ async function show(api = fakeApi(), { as = uBram } = {}) {
   F.dialogs.length = 0;
   F.answers.length = 0;
   const app = new StashApp();
+  app.actor = actor;
   await app.render({ force: true });
   return { app, api };
 }
+const GM_AS_BRAM = { as: IDS.gm, actor: `Actor.${bram}` };
+const tabOf = (app, tab) => app.$$(".pst-tab").find(b => b.dataset.tab === tab);
 const rows = app => app.$$(".pst-row").map(r => r.querySelector(".pst-title").text);
 const rowEl = (app, name) => app.$$(".pst-row").find(r => r.querySelector(".pst-name").text.startsWith(name));
 const takeOf = (app, name) => rowEl(app, name).querySelector(".pst-take");
@@ -246,7 +249,7 @@ test("a double press asks once: the second one brings the open question to the f
     ["Tell them", app => app.$('[data-action="tell"]'), true, ["tell", { actor: bram }], false],
   ];
   for (const [label, button, answer, want, dismiss] of flows) {
-    const { app, api } = await show(stack());
+    const { app, api } = await show(stack(), label === "Take out" ? GM_AS_BRAM : {});
     let reply;
     F.answers.push(new Promise(resolve => { reply = resolve; }));
     const first = app.click(button(app));
@@ -309,12 +312,12 @@ test("one line for what is wrong, none of the lines on History", async () => {
   const { app } = await show();
   assert.deepEqual(app.$$(".pst-line").map(l => l.className), ["pst-line pst-note", "pst-line pst-tell"]);
   assert.ok(app.$(".pst-note .pst-status") && app.$(".pst-note .pst-overs i"), "status and red words share it");
-  await app.click(app.$$(".pst-tab")[1]);
+  await app.click(tabOf(app, "history"));
   await settle(5);
   assert.ok(app.$(".pst-top").classList.contains("pst-on-history"));
   await app.render({ parts: ["load", "list"] });
   assert.ok(app.$(".pst-top").classList.contains("pst-on-history"), "a redraw keeps it");
-  await app.click(app.$$(".pst-tab")[0]);
+  await app.click(tabOf(app, "stash"));
   await settle(5);
   assert.ok(!app.$(".pst-top").classList.contains("pst-on-history"));
 });
@@ -356,12 +359,14 @@ test("what is only an icon or a bar has a name", async () => {
   named(bars[0], "Bram: 141 of 270 lb");
   named(bars.at(-1), "Party: 491 of 720 lb");
   assert.equal(app.$(".pst-switch").getAttribute("aria-label"), "Sort the list");
-  assert.deepEqual(app.$$(".pst-tab").map(b => b.getAttribute("aria-pressed")), ["true", "false"]);
+  assert.deepEqual(app.$$(".pst-tab").map(b => [b.text, b.getAttribute("aria-pressed")]), [["Stash", "true"], ["To sell", "false"], ["Market", "false"], ["History", "false"]]);
 });
 
-test("the party purse: put in and take out ask for coins and send them", async () => {
+test("the party purse: put in and take out ask for coins and send them; a player has only Put in", async () => {
+  const player = await show();
+  assert.deepEqual(rowEl(player.app, "Party Purse").querySelectorAll(".pst-purse button").map(b => b.text), ["Put in"]);
   const api = fakeApi();
-  const { app } = await show(api);
+  const { app } = await show(api, GM_AS_BRAM);
   const button = action => rowEl(app, "Party Purse").querySelector(`[data-action="${action}"]`);
   F.answers.push({ gp: "5", sp: "0" });
   await app.click(button("purseIn"));
@@ -380,7 +385,7 @@ test("the party purse: put in and take out ask for coins and send them", async (
 test("the menu: Move to… and, for the carrier only, Make private", async () => {
   const api = fakeApi();
   const { app } = await show(api);
-  assert.equal(app.menu.selector, ".pst-row[data-uuid]");
+  assert.equal(app.menu.selector, ".pst-row");
   const [move, priv] = app.menu.entries;
   assert.deepEqual([move.visible(rowEl(app, "Rope")), priv.visible(rowEl(app, "Rope")), priv.visible(rowEl(app, "Party Purse"))], [true, true, false]);
   assert.equal(move.visible(rowEl(app, "Cold Iron Band")), false, "an unidentified thing stays in Unidentified");
@@ -636,12 +641,13 @@ test("a change is read once for its redraw, and what is drawn is never older tha
   assert.equal(face(), "Clara");
 });
 
-test("a player cannot drag, and a forged drop does nothing", async () => {
+test("a player's drag gives nothing to anybody: a drop on a carrier does nothing", async () => {
   const api = fakeApi();
   const { app } = await show(api);
-  assert.ok(app.$$(".pst-row").every(r => !r.hasAttribute("draggable")));
   const data = { [DRAG_TYPE]: uuid("mira", "Party Purse") };
   const dataTransfer = { getData: k => data[k], types: [DRAG_TYPE], setData() {} };
+  rowEl(app, "Party Purse").fire("dragstart", { dataTransfer });
+  assert.equal(app.$$(".pst-member")[0].fire("dragover", { dataTransfer }).prevented, false);
   app.$$(".pst-member")[0].fire("drop", { dataTransfer });
   await settle(5);
   assert.equal(api.calls.length, 0);
@@ -744,13 +750,13 @@ test("History: the events the reader may see, in words", async () => {
     { id: "2", at, kind: "looted", by: dell, from: "Old chest", to: [dell, sol], items: [{ name: "Rope", quantity: 2 }], coins: { gp: 4 }, knownBy: [] },
   ] });
   const { app } = await show(api);
-  await app.click(app.$$(".pst-tab")[1]);
+  await app.click(tabOf(app, "history"));
   await settle(5);
   assert.deepEqual(app.$$(".pst-history li span").map(s => s.text), ["Bram took Cold Iron Band (Q7) from Mira.", "Dell and Sol looted Rope ×2, 4 gp from Old chest."]);
   assert.equal(app.$$(".pst-row").length, 0);
-  assert.ok(app.$(".pst-tools").classList.contains("pst-on-history"));
-  assert.deepEqual(app.$$(".pst-tab").map(b => b.getAttribute("aria-pressed")), ["false", "true"]);
-  await app.click(app.$$(".pst-tab")[0]);
+  assert.ok(app.$(".pst-tools").classList.contains("pst-tabs-only"));
+  assert.deepEqual(app.$$(".pst-tab").map(b => b.getAttribute("aria-pressed")), ["false", "false", "false", "true"]);
+  await app.click(tabOf(app, "stash"));
   await settle(5);
   assert.ok(app.$$(".pst-row").length > 0);
 });
