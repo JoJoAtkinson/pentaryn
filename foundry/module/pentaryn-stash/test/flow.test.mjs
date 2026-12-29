@@ -157,7 +157,7 @@ test("the GM drags a row onto somebody, in a fight and through a wall: it moves,
 
 test("the three loot buttons, from the player's own tab: the pile, the windows and the chest itself", async () => {
   const pile = () => [rawItem("Plate", { type: "equipment", subtype: "heavy", weight: 65 }), potions(4)];
-  for (const [mode, listed] of [["share", 5], ["carry", 3], ["keep", 0]]) {
+  for (const [mode, listed] of [["share", 6], ["carry", 3], ["keep", 0]]) {
     const { table, seats: [b, s] } = await sit({ pile: pile(), pileCoins: { gp: 9 } }, uBram, uSol);
     const may = s.do(() => s.tab.api.canLoot({ pile: PILE_UUID, actor: `Actor.${sol}` }));
     assert.deepEqual([may[mode].ok, may.inReach.length], [true, 4]);
@@ -166,7 +166,8 @@ test("the three loot buttons, from the player's own tab: the pile, the windows a
     assert.deepEqual([table.count().things, table.count().coins], [{ Plate: 1, Potion: 4 }, 9]);
     const count = seat => seat.app.$$(".pst-row").length;
     assert.equal(count(b), count(s));
-    if (mode === "share") assert.ok(count(b) >= 2 && count(b) <= listed);
+    // at most a potion each, the plate, and the one Party Purse all the coins are in
+    if (mode === "share") assert.ok(count(b) >= 3 && count(b) <= listed && s.rows.filter(r => r === "Party Purse: Sol").length === 1, s.rows.join());
     else assert.equal(count(b), listed, mode);
   }
 });
