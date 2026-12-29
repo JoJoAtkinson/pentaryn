@@ -100,6 +100,7 @@ export function faults() {
     for (const e of root.querySelectorAll(".pst-name, .pst-sub, .pst-price, .pst-qty, .pst-last span, .pst-sum, .pst-head-title, .pst-head-more, .pst-reach, .pst-empty, button.pst-tab")) {
       if (seen(e) && getComputedStyle(e).display !== "inline" && e.scrollWidth > e.clientWidth + 1 && !dots(e)) out.push(`cut off without dots: ${text(e).slice(0, 40)}`);
     }
+    for (const e of root.querySelectorAll(".pst-line, .pst-how, .pst-message")) if (seen(e) && e.scrollHeight > e.clientHeight + 3) out.push(`its end is hidden: ${text(e).slice(0, 40)}`);
     for (const list of root.querySelectorAll(".pst-rows")) {
       const rows = [...list.querySelectorAll(":scope > [data-wish], :scope > [data-sell], :scope > [data-person]")].filter(seen);
       rows.forEach((row, n) => {
@@ -202,9 +203,9 @@ export class Person extends Player {
     await this.dragTo(a => game.actors.get(a.actor).sheet.element.querySelector(`li.item[data-item-id="${a.id}"] .item-name`), { actor: this.def.hero, id }, () => document.querySelector('#pentaryn-stash-window .pst-tab[data-tab="sell"]'), null, 0.5, `${name} onto To sell`);
   }
 
-  /** The question that is open now; waits for it. */
-  question(title = null) {
-    return waitFor(async () => { const q = await this.ask(); return q.open && (!title || q.title === title) ? q : null; }, `${this.label}: the question ${title ?? ""}`);
+  /** The one question that is open now (an answered one takes a moment to fold away); waits for it. `is(q)`: which one. */
+  question(title = null, is = () => true) {
+    return waitFor(async () => { const q = await this.ask(); return q.open === 1 && (!title || q.title === title) && is(q) ? q : null; }, `${this.label}: the question ${title ?? ""}`);
   }
   async answer(action) {
     await this.click(inAsk, action, `the answer ${action}`);
@@ -245,7 +246,7 @@ export class Person extends Player {
     const s = SHOPS[key], at = await this.ev(`const t = game.scenes.get(A.map).tokens.get(A.id); return t ? { x: t.x + (t.width * canvas.grid.size) / 2, y: t.y + (t.height * canvas.grid.size) / 2 } : null`, { map: MAPS[s.map].id, id: s.token });
     if (!at) throw new Error(`${this.label}: no token of ${s.name}`);
     await this.canvasClick(at.x, at.y, { times: 2 });
-    return waitFor(async () => { const w = await this.shop(); return w.open && w.rows.length ? w : null; }, `${this.label}: the shop ${s.name}`);
+    return waitFor(async () => { const w = await this.shop(); return w.open && w.rows.length && w.rows.every(r => r.wish || !r.buttons) ? w : null; }, `${this.label}: the shop ${s.name}`);
   }
   async openChest(id) {
     const t = await this.ev(`const t = game.scenes.get(A.map).tokens.get(A.id); return { x: t.x + A.g / 2, y: t.y + A.g / 2 }`, { map: MAPS.fire.id, id, g: GRID });
@@ -278,6 +279,12 @@ export class Person extends Player {
     await this.click(send, null, "Send");
   }
   acceptGift() { return this.click(() => [...document.querySelector(".item-piles-dialog-root")?.closest(".window-app")?.querySelectorAll("button") ?? []].find(b => b.textContent.trim() === "Yes"), null, "Accept the gift", { timeout: 15_000 }); }
+
+  /** Also the settings, which a stopped case may leave open over the map. */
+  async closeWindows() { await this.ev(`await foundry.applications.instances.get("settings-config")?.close({ animate: false }); return true`); return super.closeWindows(); }
+
+  /** Not Foundry's own "Loading zz_market". */
+  async toasts() { return (await super.toasts()).filter(t => !t.startsWith("SCENE.")); }
 
   /** The visible chat lines of the market and the stash about our heroes. */
   chat() {

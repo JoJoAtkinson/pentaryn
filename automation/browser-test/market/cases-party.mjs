@@ -335,7 +335,7 @@ add("I2", { must: true, title: "ZZ Ilse keeps her savings to herself", online: [
   await sleep(500);
   await O.answer("yes");
   await k.says("O", LOOK_AGAIN);
-  const q = await waitFor(async () => { const x = await O.ask(); return x.lists?.[0]?.[1].length === 3 ? x : null; }, "the new question").catch(() => O.ask());
+  const q = await O.question(null, x => x.lists?.[0]?.[1].length === 3).catch(() => O.ask());
   k.asked({ buy: A1_QUESTION.buy.slice(0, 3), sell: ["Silver Ewer, 250 gp, from ZZ Odo", "Garnet ×4, 200 gp, from ZZ Wren"], gold: 0 }, q, "it comes back with the new numbers");
   await O.answer("no");
   await k.counted({ sell: FOUR, T: 6750, buys: 0 }, "Not yet");
@@ -389,10 +389,10 @@ add("I4", { must: true, title: "Split over two maps", online: ["O", "B", "I"], s
   await k.look("W", "logged-in");
 });
 
-/** The real party, only read: who is on Bazgar's list, their own coins, and nothing of ours in it. */
+/** The real party, only read, by Bazgar's id: who is on his list, their own coins, and nothing of ours in it. */
 async function realSide(k, when) {
   const r = await k.hands(`
-    const api = game.pentaryn.stash, m = api.market({ actor: "Bazgar" }), five = m.party.map(p => game.actors.get(p.id));
+    const api = game.pentaryn.stash, m = api.market({ actor: "Actor.ep1NnwjAhSB74iP8" }), five = m.party.map(p => game.actors.get(p.id));
     return { names: five.map(a => a.name).sort(), coins: five.map(a => a.system.currency).reduce((n, c) => n + c.pp * 1000 + c.gp * 100 + c.ep * 50 + c.sp * 10 + c.cp, 0), ours: /ZZ |zzMkt/.test(JSON.stringify(m)) };`);
   k.check(r.names.length === 5 && !r.names.some(n => n.startsWith("ZZ")) && !r.ours, `${when}: the real side has the real five and nothing of ours`, r);
   k.realCoins ??= r.coins;
@@ -466,7 +466,7 @@ add("I6", { must: true, title: "The last cloak, and the GM's eyes", online: ["O"
   // the real party, to read only: nothing is pressed in these two windows
   const real = await realSide(k, "read");
   await gm.closeStash();
-  await gm.ev(`game.pentaryn.stash.open({ actor: "Bazgar", tab: "market" }); return true`);
+  await gm.ev(`game.pentaryn.stash.open({ actor: "Actor.ep1NnwjAhSB74iP8", tab: "market" }); return true`);
   const baz = await gm.sees(m => m.gmLine);
   k.check(!/ZZ /.test(baz.text) && baz.gmLine.includes(`own coins ${new Intl.NumberFormat("en", { maximumFractionDigits: 2 }).format(real.coins / 100)}`), "opened for Bazgar: the real five, their own coins, no ZZ name", baz.gmLine);
   await k.shot("bazgar", "gm");

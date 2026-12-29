@@ -109,7 +109,7 @@ async function run(cases) {
       } catch (err) {
         Object.assign(record, err.skip ? { status: "not run", why: err.message } : { status: "error", why: err.message });
         console.log(`    ${record.status}: ${err.message}`);
-        await k.shot("stopped").catch(() => {});
+        await k.shot("stopped", [...k.here(), "gm"]).catch(() => {});
         if (/^longer than/.test(err.message)) for (const p of Object.values(people)) await p.close();      // its hands must not reach into the next case
       } finally {
         clearTimeout(timer);

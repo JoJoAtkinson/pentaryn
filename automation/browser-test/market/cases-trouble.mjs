@@ -336,7 +336,7 @@ add("F4", { must: true, title: "The painting walks away", online: ["B", "I", "W"
   await waitFor(async () => (await k.books()).heroes.W.items.some(i => i.name === "Oil Painting"), "Wren to have it");
   await B.answer("yes");
   await k.says("B", LOOK_AGAIN);
-  const q = await waitFor(async () => { const x = await B.ask(); return x.lists?.[1]?.[1].some(l => l.startsWith("Garnet")) ? x : null; }, "the new question").catch(() => B.ask());
+  const q = await B.question(null, x => x.lists?.[1]?.[1].some(l => l.startsWith("Garnet"))).catch(() => B.ask());
   k.asked({ buy: A1_QUESTION.buy, sell: ["Silver Ewer, 250 gp, from ZZ Odo", "Garnet ×6, 300 gp, from ZZ Wren"], gold: 0 }, q, "the second question");
   await k.shot("second-question", "B");
   await B.answer("yes");

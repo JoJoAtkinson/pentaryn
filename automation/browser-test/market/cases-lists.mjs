@@ -285,7 +285,7 @@ add("C3", { must: true, title: "\"Wait, one more\" while the question is open", 
   await B.answer("yes");
   await k.says("B", LOOK_AGAIN);
   const second = { buy: ["Cloak of Protection → ZZ Odo", `${LONG} → ZZ Ilse`], sell: A1_QUESTION.sell, gold: 500 };
-  const q = await waitFor(async () => { const x = await B.ask(); return x.lists?.[0]?.[1].length === 2 ? x : null; }, "the new question").catch(() => B.ask());
+  const q = await B.question(null, x => x.lists?.[0]?.[1].length === 2).catch(() => B.ask());
   k.asked(second, q, "the question comes back by itself");
   await k.unmoved(then, "nothing has moved yet");
   await k.shot("again", "B");
@@ -386,7 +386,7 @@ add("D3", { must: true, title: "Eyes bigger than the purse", online: ALL,
   await I.key("Escape");
   k.check(await waitFor(async () => (await I.ask()).open === 0, "closed").catch(() => false), "Put some in closes again");
   await O.tab("stash");
-  await O.click(n => [...document.querySelectorAll("#pentaryn-stash-window .pst-row")].find(r => r.querySelector(".pst-name")?.childNodes[0].textContent.trim() === n)?.querySelector(".pst-name"), "Bronze Statuette", "the Statuette", { button: "right" });
+  await O.click(n => [...document.querySelectorAll("#pentaryn-stash-window .pst-row")].find(r => r.querySelector(".pst-name")?.childNodes[0].textContent.trim() === n)?.querySelector(".pst-text"), "Bronze Statuette", "the Statuette", { button: "right" });
   await O.menuClick("Put in To sell");
   await k.says("O", "Bronze Statuette is in To sell now.");
   await k.everywhere(ALL, { power: 2550, buy: 2400, left: 150, share: { B: 42, I: 25, W: 17, O: 17 }, bars: S0_BARS, can: true }, "with the Statuette");
@@ -422,6 +422,7 @@ add("D5", { must: true, title: "Joe's trade-in cut", online: ["O", "I"], start: 
   const { O, gm } = k.p;
   await k.everywhere(["O", "I"], k.before);
   await gm.ev(`await game.settings.sheet.render({ force: true }); return true`);
+  await gm.click(() => document.querySelector('#settings-config [data-action="tab"][data-tab="pentaryn-stash"]'), null, "Pentaryn Stash in the settings");
   await gm.type(() => document.querySelector('[name="pentaryn-stash.tradeInCut"] input[type="number"]'), null, "Trade-in cut (%)", 10);
   await gm.click(() => document.querySelector('#settings-config button[type="submit"]'), null, "Save");
   const at = Date.now();

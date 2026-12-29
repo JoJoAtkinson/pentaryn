@@ -117,6 +117,7 @@ export class Kit {
   /** W: the window in both themes, at 620 × 680 and at its smallest; `faults` of people.mjs, and a picture of each. */
   async look(k, name, { themes = ["dark", "light"], sizes = [[620, 680], [480, 400]] } = {}) {
     const p = this.p[k];
+    await p.ev("ui.notifications.clear(); return true");       // "Loading zz_campfire" would lie over the figures
     for (const theme of themes) {
       await p.theme(theme);
       for (const [width, height] of sizes) {
