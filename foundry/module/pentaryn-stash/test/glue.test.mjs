@@ -101,6 +101,16 @@ test("what happens to anybody outside the party is no news: a goblin hit, a guar
   assert.deepEqual(changes(t, () => { F.fire("updateActor", goblin, {}); F.fire("updateToken", bear, { x: 1 }); }), [["reach"]], "a wild-shaped hero is one of them");
 });
 
+test("a shop's goods and prices are a change of the market; a chest's are not", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const shop = { documentName: "Actor", id: "shop000000000000", flags: {} }, chest = { ...shop, id: "chest00000000000" };
+  game.itempiles = { API: { isItemPileMerchant: actor => actor === shop } };
+  assert.deepEqual(changes(t, () => { F.fire("createItem", { parent: shop }, {}); F.fire("deleteItem", { parent: shop }, {}); }), [["market"]], "a restock is one event");
+  assert.deepEqual(changes(t, () => F.fire("updateActor", shop, {})), [["market"]]);
+  assert.deepEqual(changes(t, () => F.fire("updateItem", { parent: chest }, {})), []);
+  delete game.itempiles;
+});
+
 test("the module writes nothing by itself", () => {
   assert.deepEqual(F.calls.filter(c => ["update", "delete", "settings.set", "query", "socket.emit"].includes(c.op)), []);
 });

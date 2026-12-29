@@ -20,7 +20,7 @@
  */
 
 import { hashId, newItemId } from "./ids.mjs";
-import { byId, coinsOf, contentsOf, inUse, rawFlag } from "./item.mjs";
+import { byId, coinsOf, contentsOf, inUse, rawFlag, sellOf } from "./item.mjs";
 import { sinceOf, withKnowers } from "./known.mjs";
 import { markerBack, markerFor, matchesMarker } from "./markers.mjs";
 
@@ -64,17 +64,24 @@ const sameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]
 
 /**
  * May `moved` be added to the stack `target`? Only the same item, the same sharing and the same
- * list (plan 3.1), and the same D&D Beyond row (or none); the target loose and not in use. `flag`: what the
- * moved one's flag will be, in the shape it is stored in (flagFor).
+ * list (plan 3.1), and the same D&D Beyond row (or none); the target loose and not in use; both in To sell or
+ * neither. `flag`: what the moved one's flag will be, in the shape it is stored in (flagFor); `uuid`: the target's.
  */
-export function canMerge(target, moved, flag) {
+export function canMerge(target, moved, flag, uuid) {
   if (!target.sig || target.sig !== moved.sig) return false;
   if (target.type === "container" || target.container || inUse(target)) return false;
   if ((target.ddb?.id ?? null) !== (moved.ddb?.id ?? null)) return false;
   return target.flag.shared === (flag.shared === true)
+    && (sellOf(target, uuid) !== null) === (flag.sell !== undefined)
     && (target.flag.group ?? null) === (flag.group ?? null)
     && sameList(target.flag.knownBy, Object.keys(flag.knownBy ?? {}).sort());
 }
+
+/** `flag` for the copy `uuid`, in To sell when `item` was: at its old place in the order. */
+const stillForSale = (flag, item, was, uuid) => {
+  const sell = sellOf(item, was);
+  return sell ? { ...flag, sell: { ...sell, of: uuid } } : flag;
+};
 
 /** `coins` added to (`sign` 1) or taken from (-1) a purse: `{ was, set }` for the denominations touched. */
 function coinChange(have, coins, sign) {
@@ -117,9 +124,10 @@ export function planMove({ requestId, kind, by, now, from, to, gives, how, known
     const contents = contentsOf(item, from.items);
     taken.set(item.id, (taken.get(item.id) ?? 0) + g.quantity);
     const list = withKnowers(found ? [] : listOf(item, map), learns);
-    const flag = flagFor(how, { existing: item.flag, now, knownBy: list });
     const newId = i => newItemId(requestId, i.id, receiver.uuid);
-    const stack = item.type === "container" ? null : receiver.items.find(t => canMerge(t, item, flag));
+    const marked = (i, plain) => stillForSale(plain, i, `${from.uuid}.Item.${i.id}`, `${receiver.uuid}.Item.${newId(i)}`);
+    const flag = marked(item, flagFor(how, { existing: item.flag, now, knownBy: list }));
+    const stack = item.type === "container" ? null : receiver.items.find(t => canMerge(t, item, flag, `${receiver.uuid}.Item.${t.id}`));
     if (stack) {
       const earlier = intent.raise.find(r => r.to === receiver.uuid && r.id === stack.id);
       if (earlier) {
@@ -137,7 +145,7 @@ export function planMove({ requestId, kind, by, now, from, to, gives, how, known
         const inner = i.flag.shared && how === "shared" && !found
           ? flagFor("shared", { existing: i.flag, now, knownBy: withKnowers(i.flag.knownBy, learns) })
           : flagFor("private", { existing: i.flag, now });
-        intent.create.push({ to: receiver.uuid, id: newId(i), source: i.id, parent: newId(map.get(i.container)), quantity: i.quantity, flag: inner });
+        intent.create.push({ to: receiver.uuid, id: newId(i), source: i.id, parent: newId(map.get(i.container)), quantity: i.quantity, flag: marked(i, inner) });
         taken.set(i.id, i.quantity);
       }
     }

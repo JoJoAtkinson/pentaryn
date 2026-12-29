@@ -2,7 +2,7 @@
  * Pentaryn Stash — feature: the character sheet (plan 2.2, 2.4).
  *
  *  - a button in the sheet's window header that opens the stash as that character;
- *  - "Share with party" / "Make private" in an item's right-click menu;
+ *  - "Share with party" / "Make private" and "Put in To sell" / "Keep" in an item's right-click menu;
  *  - a small icon on each inventory row, and on each bag (dnd5e draws a bag as a picture above the
  *    rows): faint while private, lit while shared, pressed to change.
  *
@@ -136,12 +136,23 @@ function rowIcons(ctx, actor, root) {
   }
 }
 
+/** Put a thing in To sell, or keep it. The sheet does not show which: the toast says it. */
+async function setSelling(ctx, item, on) {
+  const out = await ctx.api.sell.set({ item, on });
+  if (!out.ok) return toast(ctx, "warn", out.reason ?? out.code);
+  toast(ctx, "info", _loc(on ? "PENTARYN_STASH.Notify.Selling" : "PENTARYN_STASH.Notify.Kept", { name: item.name }));
+}
+
 function addMenu(ctx, item, entries) {
   const info = stateOf(ctx, item);
   if (!info || !isMember(item.parent)) return;
   entries.push(info.shared
     ? { label: "PENTARYN_STASH.Menu.private", icon: "fa-solid fa-user-lock", group: "state", onClick: () => void toggleShare(ctx, item) }
     : { label: "PENTARYN_STASH.Menu.share", icon: "fa-solid fa-users", group: "state", onClick: () => void toggleShare(ctx, item) });
+  if (info.purse) return;                              // it is the party gold itself
+  entries.push(info.selling
+    ? { label: "PENTARYN_STASH.Market.Keep", icon: "fa-solid fa-hand-holding", group: "state", onClick: () => void setSelling(ctx, item, false) }
+    : { label: "PENTARYN_STASH.Market.Sell", icon: "fa-solid fa-coins", group: "state", onClick: () => void setSelling(ctx, item, true) });
 }
 
 export function install(reg, ctx) {

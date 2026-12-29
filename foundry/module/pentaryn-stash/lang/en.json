@@ -183,7 +183,9 @@
       "SharedAlone": "Shared. Nobody else is in reach to hear of it.",
       "Told": "Told {who} about {count} things.",
       "ToldOne": "Told {who} about 1 thing.",
-      "ToldNone": "They knew already."
+      "ToldNone": "They knew already.",
+      "Selling": "{name} is in To sell now.",
+      "Kept": "{name} is not in To sell any more."
     },
     "Control": {
       "Title": "Party stash"
