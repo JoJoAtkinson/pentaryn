@@ -131,6 +131,10 @@ test("an open shop follows the party's list and money, not everybody's steps; a 
   mock.timers.tick(60);
   assert.equal(btn.textContent, "Wished ✓");
   assert.equal(root.querySelector(".pd-shop-power").textContent, "Buying power 0.05 gp");
+  power = 7;
+  F.fire("pentaryn-stash.changed", { kinds: ["market"] });              // the shop's own goods or prices
+  mock.timers.tick(60);
+  assert.equal(root.querySelector(".pd-shop-power").textContent, "Buying power 0.07 gp");
   root.root = false;
   asked = [];
   F.fire("pentaryn-stash.changed", { kinds: ["load"] });

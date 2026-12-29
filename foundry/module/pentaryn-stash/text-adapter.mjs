@@ -18,6 +18,8 @@ export function refusalText(code, data = {}) {
   if (code === "CANNOT_UNDO" && data.item) return _loc("PENTARYN_STASH.CannotUndo.item", data);
   if (code === "CANNOT_UNDO" && data.name) return _loc("PENTARYN_STASH.CannotUndo.gold", data);
   if (code === "CANNOT_UNDO" && data.fund) return _loc("PENTARYN_STASH.CannotUndo.fund");
+  if (code === "NOT_STASHABLE" && data.purse) return _loc("PENTARYN_STASH.NotForSale.purse");
+  if (code === "NOT_STASHABLE" && data.sell) return _loc("PENTARYN_STASH.NotForSale.thing");
   if (code === "EMPTY_IT" && data.item) return _loc("PENTARYN_STASH.CannotUndo.bag", data);
   if (data.unseen) return _loc("PENTARYN_STASH.Unseen");
   if (code === "OUT_OF_REACH") return reachText(data.reach, data.name) ?? _loc(REFUSALS.OUT_OF_REACH, data);

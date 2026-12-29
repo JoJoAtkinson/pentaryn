@@ -88,6 +88,10 @@
       "none": "There is none left."
     },
     "OnlyLeft": "Only {left} in the shop.",
+    "NotForSale": {
+      "purse": "That is party gold already.",
+      "thing": "That is not a thing a shop buys."
+    },
     "CannotUndo": {
       "item": "{item} is used up or gone. Ask the GM.",
       "gold": "{name} does not have the gold any more. Ask the GM.",

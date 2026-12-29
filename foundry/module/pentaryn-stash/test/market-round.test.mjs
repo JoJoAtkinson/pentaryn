@@ -3,6 +3,7 @@
 // every copper is counted on the server: what a step does not name has not changed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { IDS, rawItem, shared } from "./fixtures/party.mjs";
 import * as X from "./fixtures/market.mjs";
 import { apart, census, changed, sit } from "./fixtures/market-table.mjs";
@@ -72,4 +73,14 @@ test("a round of the market: every item and every copper, at every step", async 
   now = full;
   await step("undo", uBram, { receipt: second.receipt }, { ...back(bought), [X.SMITH]: {} });
   assert.deepEqual(s.table.shown, [], "the server refused nothing");
+});
+
+/** Every file of the market that says yes or no, or shows it. "Shop prices…" alone looks at a map: the GM's own, for its shops. */
+const FILES = ["core/market.mjs", "core/pay.mjs", "core/worth.mjs", "core/deal.mjs", "plan-market.mjs", "plan-deal.mjs", "market-cut.mjs", "market-adapter.mjs", "shop-adapter.mjs", "market-pane.mjs", "buy-dialog.mjs", "../pentaryn-dropbin/shop.mjs"];
+
+test("nothing in the market asks for sight, reach, a map, having met, a fight or who is online", () => {
+  for (const file of FILES) {
+    const code = readFileSync(new URL(`../${file}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+    assert.doesNotMatch(code, /reach|sight|\bmet\b|metOf|online|inCombat|\.tokens|\.scenes|canvas|checkClaim|checkLoot/i, file);
+  }
 });

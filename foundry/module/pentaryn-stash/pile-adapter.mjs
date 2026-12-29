@@ -1,5 +1,6 @@
 /**
- * Pentaryn Stash — Item Piles 3.3.4. ADAPTER: the only file that touches `game.itempiles` and its flags.
+ * Pentaryn Stash — Item Piles 3.3.4. ADAPTER: the only file that touches a pile's side of `game.itempiles`
+ * and its flags (shops: shop-adapter.mjs, shop-prices-adapter.mjs).
  *
  * Item Piles' reads take a document and work without a canvas; they are used as they are, with its
  * filters and dropbin's "Never loot this". Its transfers are not used, nor its "delete when empty",

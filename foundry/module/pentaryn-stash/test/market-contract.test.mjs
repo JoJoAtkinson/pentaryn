@@ -175,6 +175,8 @@ test("the market's refusals say what to do next", () => {
   new Table(world()).open().do(() => {
     for (const [code, text] of Object.entries(REFUSED)) assert.equal(refusalText(code), text);
     assert.equal(refusalText("NOT_IN_SHOP", { left: 1 }), "Only 1 in the shop.");
+    assert.deepEqual([{ purse: true }, { sell: true }].map(d => refusalText("NOT_STASHABLE", d)), ["That is party gold already.", "That is not a thing a shop buys."]);
+    assert.equal(refusalText("EMPTY_IT", { item: "Bag of Holding" }), "Empty the Bag of Holding first.");
     assert.equal(refusalText("CANNOT_UNDO", { item: "Potion" }), "Potion is used up or gone. Ask the GM.");
     assert.equal(refusalText("CANNOT_UNDO", { name: "Bram" }), "Bram does not have the gold any more. Ask the GM.");
     assert.equal(refusalText("CANNOT_UNDO", { fund: true }), "The party gold is spent already. Ask the GM.");

@@ -21,7 +21,7 @@ const BAR = "pd-shop-bar", POWER = "pd-shop-power", WISH = "pd-shop-wish", WISHE
 /** Item Piles' own places: the shop's name on top, and the end of a row, where Buy would be. */
 const TOP = ".merchant-top-bar", ROW_END = ".sidebar-buttons";
 /** What a `pentaryn-stash.changed` has to be about; somebody walking changes nothing in a shop. */
-const KINDS = new Set(["items", "load", "party"]);
+const KINDS = new Set(["items", "load", "party", "market"]);
 
 /** Item Piles 3.3.4's hooks this file stands on; `selftest()` names a missing one. */
 export const SHOP_HOOKS = Object.freeze({

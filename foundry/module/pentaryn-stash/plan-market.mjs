@@ -85,7 +85,7 @@ export async function sellSet({ requestId, item: ref, on = true, before, dryRun 
   if (!carrier) return no("NOT_PINNED");
   if (!item) return no("LIST_CHANGED");
   const uuid = `${carrier.uuid}.Item.${item.id}`, answer = yes({ item: uuid, on });
-  if (on && (!isStashable(item) || item.flag.purse)) return no("NOT_STASHABLE");
+  if (on && (!isStashable(item) || item.flag.purse)) return no("NOT_STASHABLE", item.flag.purse ? { purse: true } : { sell: true });
   const stays = on ? sellOf(item, uuid) && (before === undefined || before === uuid) : !item.flag.sell;
   if (stays || dryRun) return answer;
   await writeSell(uuid, on ? { rank: placeIn(cut, carrier, "sell", uuid, before), by: moverOf(cut, sender), at: now, of: uuid } : null, requestId);
