@@ -9,6 +9,7 @@ Together with pentaryn-dropbin 0.7.0 and pentaryn-importer 1.6.0. Play-tested in
 - **The party buys together.** New tabs *To sell*, *Market* and *Party*. Wish for a shop's goods or for gold, sort the lists by dragging, put things in To sell, put own gold in, and **Buy all of this** in one press. Gold is spent first, then To sell from the top. Works alone, from any map, with everybody else offline.
 - **Undo** takes the newest buy back, whole or not at all.
 - **Gear value** bars, *Next big item*, and how much of this buy goes to whom.
+- A double click no longer presses a second, different button: the first press moves the rows, and a double click on *Add* opened *Wish for gold*.
 - **The Party tab says who is in:** a tick for each hero, for anybody to change, filled once from the world's party sheet. Two groups in one world no longer see or pay for each other. It takes the place of "whom you have met" at the top of the window, of the GM's window guessing which party is playing, and of *Show everyone*. Ticked again, a hero is back in the party they were unticked from.
 - **Bags are bought one by one:** three of them are three things on the sheet. A shop's last one is marked *not for sale* there until Undo or a restock. Rows a shop hides cannot be wished for.
 - ***Share the load* puts coins into the looter's Party Purse** instead of splitting them. *Take out* is for the GM; players wish for gold.

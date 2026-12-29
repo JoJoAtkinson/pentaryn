@@ -269,3 +269,15 @@ test("the window opens on a market tab, and a market that cannot be read says so
   const { app } = await show(() => { throw Object.assign(new Error("x"), { code: "NO_GM" }); });
   assert.deepEqual([app.$(".pst-message").text, app.$$(".pst-row").length], ["No GM connected.", 0]);
 });
+
+test("the second half of a double click that lands on another button, because the rows moved, does not reach the actions", async () => {
+  const { app } = await show(X.MARKET);
+  const heard = [];
+  app.element.addEventListener("click", event => heard.push(event.target.dataset.action));      // where the actions listen
+  const add = button(app.element, "add"), other = button(app.element, "wishGold");
+  add.fire("click", { detail: 1 });
+  other.fire("click", { detail: 2 });
+  add.fire("click", { detail: 2 });                       // the same button twice, as − and + pressed fast
+  other.fire("click", { detail: 0 });                     // the keyboard
+  assert.deepEqual(heard, ["add", "add", "wishGold"]);
+});

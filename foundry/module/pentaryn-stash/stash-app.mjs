@@ -118,6 +118,8 @@ export class StashApp extends rowGestures(marketActions(HandlebarsApplicationMix
   order = null;
   /** The row a GM has in hand, or null: nothing is redrawn until it is let go. */
   dragging = null;
+  /** The button last pressed, as action and row. */
+  #pressed = "";
   /** The last `view()`; null when it could not be read. */
   view = null;
   /** The last `market()`; null until To sell or Market is open, or when it could not be read. */
@@ -298,12 +300,24 @@ export class StashApp extends rowGestures(marketActions(HandlebarsApplicationMix
 
   async _onFirstRender(context, options) {
     await super._onFirstRender?.(context, options);
+    // ahead of the actions, which hear the same click on its way back up
+    this.element.addEventListener("click", event => this.#secondPress(event), { capture: true });
     this.element.addEventListener("dragstart", event => this.dragStart(event));
     this.element.addEventListener("dragend", () => this.dragEnd());
     this.element.addEventListener("dragover", event => this.dragOver(event));
     this.element.addEventListener("dragleave", event => { if (!this.element.contains(event.relatedTarget)) this.markLanding(null); });
     this.element.addEventListener("drop", event => void this.drop(event));
     this._createContextMenu(this.menuEntries, ".pst-row, .pst-inner", { hookName: "get{}ContextOptions", fixed: true });
+  }
+
+  /** A press redraws the rows: the second half of a double click may land on another button, and does not count. */
+  #secondPress(event) {
+    const button = event.target.closest?.("[data-action]");
+    if (!button) return;
+    const row = button.closest("[data-wish], [data-sell], [data-uuid], [data-person]")?.dataset;
+    const key = [button.dataset.action, row?.wish ?? row?.sell ?? row?.uuid ?? row?.person ?? ""].join();
+    if (event.detail > 1 && key !== this.#pressed) event.stopPropagation();
+    else this.#pressed = key;
   }
 
   async _onRender(context, options) {
