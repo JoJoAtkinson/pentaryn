@@ -83,4 +83,5 @@ All sums in the API are in copper. The whole contract: `stash.describe()`.
 - Undo is all or nothing: one potion drunk, and the rest is corrected by hand.
 - A wish for gold does not move the Gear value bars.
 - A thing deleted by hand in the very moment a buy is being written can come back as if it had been missing.
-- Not yet tried in a browser, on a real server or with a real D&D Beyond sync: `automation/browser-test/party-stash`, cases L40 to L45, wait for the install.
+- Not all of the 40 browser cases (`automation/browser-test/market`) have been run yet, and none with a real D&D Beyond sync (F6 uses a made-up one).
+- On the light theme Foundry's own white default pictures are hard to see.

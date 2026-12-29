@@ -2,7 +2,7 @@
 
 ## 0.4.0 — 2026-12-29 — the party market
 
-Together with pentaryn-dropbin 0.7.0 and pentaryn-importer 1.6.0. Nothing here was tried in a browser or on a real server yet. `module.json` changed: restart Foundry once. How to use it: `context/foundry/market.md`.
+Together with pentaryn-dropbin 0.7.0 and pentaryn-importer 1.6.0. Play-tested in part in headless Chrome on the live server; the 40 cases have not all been run yet. `module.json` changed: restart Foundry once. How to use it: `context/foundry/market.md`.
 
 **At the table**
 

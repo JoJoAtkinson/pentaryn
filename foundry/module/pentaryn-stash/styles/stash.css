@@ -251,8 +251,6 @@
   border: 0;
   object-fit: contain;
 }
-/* Foundry's default pictures are white drawings: dark on the light theme, or nobody sees them */
-.pentaryn-stash.theme-light img:is(.pst-icon, .pst-face)[src$=".svg"] { filter: brightness(0) opacity(0.7); }
 .pentaryn-stash .pst-row.pst-out .pst-icon,
 .pentaryn-stash .pst-row.pst-out .pst-carrier,
 .pentaryn-stash .pst-inner.pst-out .pst-icon {
