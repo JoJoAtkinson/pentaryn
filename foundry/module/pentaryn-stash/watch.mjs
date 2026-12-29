@@ -9,6 +9,7 @@
  */
 
 import { MODULE } from "./stash-core.mjs";
+import { readFlag } from "./lib/flags.mjs";
 import { partyFilter } from "./party-adapter.mjs";
 import { isMerchant } from "./shop-adapter.mjs";
 
@@ -26,6 +27,7 @@ const WATCHED = Object.freeze({
   deleteActor: { kind: "party" },
   controlToken: { kind: () => (game.user.isGM ? "party" : null) },     // whose party a GM without a character looks at
   createSetting: { kind: settingKind }, updateSetting: { kind: settingKind },
+  updateChatMessage: { kind: receiptKind }, deleteChatMessage: { kind: receiptKind },     // an Undo marks its buy after everything else is written
   createCombatant: { kind: "combat" }, deleteCombatant: { kind: "combat" }, updateCombat: { kind: "combat" }, deleteCombat: { kind: "combat" },
 });
 
@@ -38,6 +40,11 @@ function settingKind({ key = "" }) {
 /** Of a User only the pin and the role: other modules write their own flags there all the time (pentaryn-resume after every pan). */
 function userKind(_user, changes) {
   return changes?.flags?.["pentaryn-pins"] !== undefined || changes?.role !== undefined ? "party" : null;
+}
+
+/** Of the chat only the receipts of a party buy: the Undo line is read from them. */
+function receiptKind(message) {
+  return readFlag(message, MODULE, "buy") ? "market" : null;
 }
 
 /** Whose an Item or an Actor is; null for anything else. */

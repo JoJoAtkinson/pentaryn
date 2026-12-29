@@ -12,6 +12,8 @@ Together with pentaryn-dropbin 0.7.0 and pentaryn-importer 1.6.0. Nothing here w
 - **The Party tab says who is in:** a tick for each hero, for anybody to change, filled once from the world's party sheet. Two groups in one world no longer see or pay for each other. It takes the place of "whom you have met" at the top of the window, of the GM's window guessing which party is playing, and of *Show everyone*. Ticked again, a hero is back in the party they were unticked from.
 - **Bags are bought one by one:** three of them are three things on the sheet. A shop's last one is marked *not for sale* there until Undo or a restock. Rows a shop hides cannot be wished for.
 - ***Share the load* puts coins into the looter's Party Purse** instead of splitting them. *Take out* is for the GM; players wish for gold.
+- After an Undo every open window drops the Undo line at once; on a slow page it could stay.
+- *Put in To sell* refuses a copy D&D Beyond put back of a thing sold already, and says of a class feature that only things can go there.
 - A second GM tab that was behind no longer writes coins or lists as they were before.
 
 **For the GM and for code**

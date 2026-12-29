@@ -162,6 +162,15 @@ test("a copy starts unmarked and can be marked itself; the purse, a thing that i
     ["NOT_STASHABLE", "LIST_CHANGED", "NOT_STASHABLE", "NOT_STASHABLE"]);
 });
 
+test("a class feature is nothing to sell, and neither is a copy D&D Beyond put back of a thing sold already: it would be paid out twice", async () => {
+  const w = world({ items: { bram: [rawItem("Second Wind", { type: "feat" }), rawItem("Old Vase", { price: { value: 90, denomination: "gp" }, ddb: { id: 555, definitionId: 5 } })] } });
+  const { flags } = w.actors.find(a => a._id === bram || a.id === bram);
+  flags[MODULE] = { ...flags[MODULE], markers: { 555: { id: "555", definitionId: "5", name: "Old Vase", type: "loot", item: "x", at: NOW, away: 1 } } };
+  const s = sit(w), code = async name => (await s.ask("sell.set", uBram, { item: itemUuid("bram", name) })).code;
+  assert.deepEqual([await code("Second Wind"), await code("Old Vase")], ["NOT_STASHABLE", "SYNC_COPY"]);
+  assert.ok(!s.sells().includes("Old Vase"));
+});
+
 test("I'll carry it: what was in To sell still is, with whoever has it now, at its old place; sharing does not touch it", async () => {
   const w = world({ items: { bram: [rawItem("Gem", { quantity: 5, price: { value: 10, denomination: "gp" }, flag: { ...shared(X.ALL), sell: { rank: 2, by: bram, at: NOW, of: itemUuid("bram", "Gem") } } })],
     dell: [rawItem("Ring", { price: { value: 5, denomination: "gp" } })] } });

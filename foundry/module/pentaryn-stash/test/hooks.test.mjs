@@ -33,7 +33,7 @@ test("only lifecycle hooks are registered at module scope", () => {
 });
 
 const WATCHED = ["createItem", "updateItem", "deleteItem", "updateActor", "createActiveEffect", "updateActiveEffect", "deleteActiveEffect", "createToken", "updateToken", "deleteToken",
-  "createWall", "updateWall", "deleteWall", "updateUser", "deleteUser", "userConnected", "deleteActor", "controlToken", "createSetting", "updateSetting", "createCombatant", "deleteCombatant", "updateCombat", "deleteCombat"];
+  "createWall", "updateWall", "deleteWall", "updateUser", "deleteUser", "userConnected", "deleteActor", "controlToken", "createSetting", "updateSetting", "updateChatMessage", "deleteChatMessage", "createCombatant", "deleteCombatant", "updateCombat", "deleteCombat"];
 
 test("registry labels (describe().hooks): the watcher's documents, what the active GM notices, then the window's and the sheet's hooks", () => {
   const hooks = api.describe().hooks;

@@ -9,7 +9,7 @@
  * @typedef {{ sender: { id: string, name: string, isGM: boolean }, now: number, asked: number }} By
  */
 
-import { LISTS, hashId, isStashable, no, party, rankFor, ranksIn, sellOf, wishFor, wishParts, wishRef, yes } from "./stash-core.mjs";
+import { LISTS, hashId, isStashable, no, party, rankFor, ranksIn, sellOf, syncCopies, wishFor, wishParts, wishRef, yes } from "./stash-core.mjs";
 import { itemAt, partyCut } from "./party-adapter.mjs";
 import { writeSell, writeWish } from "./market-adapter.mjs";
 import { isMerchant, lotOf } from "./shop-adapter.mjs";
@@ -84,8 +84,9 @@ export async function sellSet({ requestId, item: ref, on = true, before, dryRun 
   const cut = partyCut(), carrier = memberOf(cut, at.actor), item = carrier?.items.find(i => i.id === at.id);
   if (!carrier) return no("NOT_STASHABLE", { sell: true });
   if (carrier.list === null) return no("NOT_TICKED");
-  if (!item) return changed();
-  const uuid = `${carrier.uuid}.Item.${item.id}`, answer = yes({ item: uuid, on });
+  const uuid = `${carrier.uuid}.Item.${at.id}`, answer = yes({ item: uuid, on });
+  if (!item) return docAt(uuid) ? no("NOT_STASHABLE", { sell: true }) : changed();     // a spell or a class feature is no thing to carry
+  if (on && syncCopies(carrier.markers, carrier.items).has(item.id)) return no("SYNC_COPY");
   if (on && (!isStashable(item) || item.flag.purse)) return no("NOT_STASHABLE", item.flag.purse ? { purse: true } : { sell: true });
   const stays = on ? sellOf(item, uuid) && (before === undefined || before === uuid) : !item.flag.sell;
   if (stays || dryRun) return answer;

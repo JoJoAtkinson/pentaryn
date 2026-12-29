@@ -150,7 +150,7 @@ export const MANIFEST = Object.freeze({
       [WISHES], `Change a wish: how many, which list, its place. quantity or gold 0 removes it. A list without before: its end. Anybody may, for anybody's. A wish that is gone: ok when it was to go, else LIST_CHANGED. Refusals: LIST_CHANGED, ${MARKET_COMMON}.`)),
     market(write("sell.set", `{ item: Item|uuid, on?: boolean (default: true), before?: Item uuid|null (null: the end), ${RELAY} }`, "{ ok: true, item: uuid, on: boolean }",
       ["flags.pentaryn-stash.sell (Item)"],
-      `Put a carried thing in To sell, move it there, or keep it (on: false). It stays with its carrier. Refusals: LIST_CHANGED (it is gone), NOT_STASHABLE, NOT_TICKED, ${MARKET_COMMON}.`)),
+      `Put a carried thing in To sell, move it there, or keep it (on: false). It stays with its carrier. Refusals: LIST_CHANGED (it is gone), NOT_STASHABLE, SYNC_COPY (as share), NOT_TICKED, ${MARKET_COMMON}.`)),
     market(write("buy", `{ digest: string (Market.digest the player agreed to), ${ACTOR}, list?: string (a GM without a character: Market.list), ${RELAY} }`, "{ ok: true, receipt: ChatMessage id }",
       [WISHES, "a shop's stock (Item)", "Item created on the wishers, reduced or deleted on who carried what is sold", "flags.pentaryn-stash.markers (Actor)", "system.currency (Actor, Party Purse)", "flags.pentaryn-stash.coinsHere (Actor)", CHAT],
       `Buy all of this: party gold first, then To sell from the top, everything to whoever wished for it. The receipt comes first and stays open until all of it is there; what is missing after a cut is done later by itself (settle). Refusals: LIST_CHANGED (look again), SHORT, ${MARKET_COMMON}.`)),

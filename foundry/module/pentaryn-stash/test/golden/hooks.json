@@ -93,6 +93,14 @@
   },
   {
     "kind": "on",
+    "name": "updateChatMessage"
+  },
+  {
+    "kind": "on",
+    "name": "deleteChatMessage"
+  },
+  {
+    "kind": "on",
     "name": "createCombatant"
   },
   {

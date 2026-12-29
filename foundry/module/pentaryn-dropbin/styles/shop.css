@@ -10,13 +10,19 @@
 
 .pd-shop-list,
 .pd-shop-wish {
+  display: inline-flex;
   flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
   width: auto;
   height: 24px;
   margin: 2px 4px;
-  padding: 1px 8px;
+  padding: 0 8px;
+  line-height: 1;
   white-space: nowrap;
 }
+
+.pd-shop-wish[hidden] { display: none; }
 
 .pd-shop-power,
 .pd-shop-wished {

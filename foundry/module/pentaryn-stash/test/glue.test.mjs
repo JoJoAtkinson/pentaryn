@@ -111,6 +111,14 @@ test("a shop's goods and prices are a change of the market; a chest's are not", 
   delete game.itempiles;
 });
 
+test("a buy marked as taken back, or its chat line deleted, is a change of the market; any other chat line is not", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const receipt = { flags: { [MODULE]: { buy: { v: 1, undone: true } } } };
+  assert.deepEqual(changes(t, () => F.fire("updateChatMessage", receipt, {})), [["market"]]);
+  assert.deepEqual(changes(t, () => F.fire("deleteChatMessage", receipt, {})), [["market"]]);
+  assert.deepEqual(changes(t, () => { F.fire("updateChatMessage", { flags: {} }, {}); F.fire("deleteChatMessage", { flags: {} }, {}); }), []);
+});
+
 test("the module writes nothing by itself", () => {
   assert.deepEqual(F.calls.filter(c => ["update", "delete", "settings.set", "query", "socket.emit"].includes(c.op)), []);
 });
