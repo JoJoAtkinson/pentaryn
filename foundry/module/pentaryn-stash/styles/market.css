@@ -172,6 +172,7 @@
   font-size: 1.3rem;
 }
 .pentaryn-stash .pst-how {
+  text-wrap: pretty;               /* no last word alone on line 2 */
   height: auto;
   line-height: 1.35;
   white-space: normal;
