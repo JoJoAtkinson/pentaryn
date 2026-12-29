@@ -2,8 +2,8 @@
  * Pentaryn Stash — what the party market keeps in documents: receipts read, wishes and marks written. ADAPTER.
  */
 
-import { MODULE } from "./stash-core.mjs";
-import { readFlag } from "./lib/flags.mjs";
+import { MODULE, MOVE_OPTION } from "./stash-core.mjs";
+import { flagPath, readFlag } from "./lib/flags.mjs";
 
 /** A receipt of a party buy by its message id: `{ id, flag }` (core/market-types.mjs Receipt), or null. */
 export function receiptAt(id) {
@@ -28,12 +28,15 @@ export function lastReceipt(ids) {
   return last && !undone.has(last.id) ? last : null;
 }
 
-/** Write one wish whole, or remove it (`wish` null). One key, no sheet is drawn again. (Party market, slice B.) */
-export async function writeWish(_actorUuid, _id, _wish, _requestId) {
-  throw new Error("UNSUPPORTED: writeWish is not built yet");
+/** One key of our flags, whole; `value` null removes it. No sheet is drawn again for it. */
+async function writeKey(uuid, key, value, requestId) {
+  const { documentName, id, parent } = fromUuidSync(uuid);
+  await foundry.documents.modifyBatch([{ action: "update", documentName, parent: parent ?? null, render: false, [MOVE_OPTION]: requestId,
+    updates: [{ _id: id, [flagPath(MODULE, key)]: value === null ? _del : _replace(value) }] }]);
 }
 
-/** Mark an item for To sell, or take the mark off (`sell` null). (Party market, slice B.) */
-export async function writeSell(_itemUuid, _sell, _requestId) {
-  throw new Error("UNSUPPORTED: writeSell is not built yet");
-}
+/** Write one wish, or remove it (`wish` null). */
+export const writeWish = (actorUuid, id, wish, requestId) => writeKey(actorUuid, `wishes.${id}`, wish, requestId);
+
+/** Mark an item for To sell, or take the mark off (`sell` null). */
+export const writeSell = (itemUuid, sell, requestId) => writeKey(itemUuid, "sell", sell, requestId);

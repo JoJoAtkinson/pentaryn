@@ -4,12 +4,13 @@
  * Every client listens to the documents reach, load and rows are read from, and fires ONE
  * `pentaryn-stash.changed` a moment after the first change of a burst (never pushed back by the
  * next one, so a walking party cannot hold it off). It writes nothing. The window re-reads
- * `view()` on it; nothing is computed here. A change to somebody outside the party is no news: whose it
- * is, is asked once at the end of the burst.
+ * `view()` on it; nothing is computed here. A change to somebody outside the party is no news, unless it is a
+ * shop (`market`: its goods and prices): whose it is, is asked once at the end of the burst.
  */
 
 import { MODULE } from "./stash-core.mjs";
 import { partyFilter } from "./party-adapter.mjs";
+import { isMerchant } from "./shop-adapter.mjs";
 
 /** Short enough that the far side greys well within a second. */
 export const SETTLE_MS = 80;
@@ -38,6 +39,9 @@ function userKind(_user, changes) {
   return changes?.flags?.["pentaryn-pins"] !== undefined || changes?.role !== undefined ? "party" : null;
 }
 
+/** Whose an Item or an Actor is; null for anything else. */
+const holderOf = (type, doc) => ({ Item: doc.parent, Actor: doc })[type] ?? null;
+
 const kinds = new Set();
 /** Changes whose document still has to be asked about: `[kind, type, doc]`. */
 const asked = [];
@@ -47,7 +51,10 @@ export function install(reg, ctx) {
   const flush = () => {
     timer = null;
     const concerns = asked.length ? partyFilter() : null;
-    for (const [kind, type, doc] of asked.splice(0)) if (!kinds.has(kind) && concerns(type, doc)) kinds.add(kind);
+    for (const [kind, type, doc] of asked.splice(0)) {
+      if (!kinds.has(kind) && concerns(type, doc)) kinds.add(kind);
+      if (!kinds.has("market") && isMerchant(holderOf(type, doc))) kinds.add("market");
+    }
     const changed = [...kinds].sort();
     kinds.clear();
     if (!changed.length) return;

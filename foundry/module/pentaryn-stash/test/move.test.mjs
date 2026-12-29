@@ -69,6 +69,19 @@ test("merging: only the same thing, shared the same way with the same list", () 
   assert.deepEqual([p.raise[0].was, p.raise[0].quantity, p.raise[0].take], [3, 4, 1]);
 });
 
+test("To sell goes with a claimed thing, whole or in part and out of a bag; a copy's old mark does not; marked and unmarked never join", () => {
+  const list = shared([bram, sol]), marked = (n, of = `${uuid(bram)}.Item.Potion0000000000`, rank = 4) => potions(n, { ...list, sell: { rank, by: bram, at: NOW, of } });
+  const claim = (item, there, items = [item]) => plan({ uuid: uuid(bram), items }, { [sol]: there }, [{ id: items[0].id, to: sol, quantity: 1 }], { knownBy: [sol] });
+  const { create: [row] } = claim(marked(5), []);
+  assert.deepEqual(row.flag.sell, { rank: 4, by: bram, at: NOW, of: `${uuid(sol)}.Item.${row.id}` });
+  assert.equal(claim(marked(5, "Actor.other.Item.x"), []).create[0].flag.sell, undefined);
+  const bag = cut("Bag", { type: "container", flag: list }), inside = { ...marked(2), container: bag.id };
+  assert.deepEqual(claim(null, [], [bag, inside]).create.map(c => c.flag.sell?.of ?? null), [null, `${uuid(sol)}.Item.${claim(null, [], [bag, inside]).create[1].id}`]);
+  const his = `${uuid(sol)}.Item.Potion0000000000`, joins = (item, target) => claim(item, [target]).raise.length === 1;
+  assert.deepEqual([joins(marked(5), marked(3, his)), joins(marked(5), potions(3, list)), joins(potions(5, list), marked(3, his)), joins(potions(5, list), marked(3, "Actor.other.Item.x"))],
+    [true, false, false, true]);
+});
+
 test("L13e: looted shared potions do not mix with private ones", () => {
   const p = plan({ uuid: "Pile", items: [potions(2, null)] }, { [sol]: [potions(4, null)] }, [{ id: "Potion0000000000", to: sol, quantity: 2 }], { kind: "loot", knownBy: [sol, mira] });
   assert.equal(p.raise.length, 0);

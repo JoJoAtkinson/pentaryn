@@ -1,6 +1,6 @@
 /**
  * Pentaryn Stash — the lists of the party market, on the active GM: a wish made, moved, changed or dropped, a thing put
- * in To sell or kept. (Party market, slice B; until then each answers UNSUPPORTED.)
+ * in To sell or kept.
  *
  * moves.mjs calls each alone on the desk. One edit writes one key with an absolute value; `request.dryRun`: the same
  * answer and nothing written. A request may come twice (two tabs of the GM): a wish whose id is there already is not
@@ -9,19 +9,85 @@
  * @typedef {{ sender: { id: string, name: string, isGM: boolean }, now: number, asked: number }} By
  */
 
-import { no } from "./stash-core.mjs";
+import { LISTS, hashId, isStashable, no, rankFor, sellOf, wishFor, wishParts, wishRef, yes } from "./stash-core.mjs";
+import { itemAt, partyCut } from "./party-adapter.mjs";
+import { writeSell, writeWish } from "./market-adapter.mjs";
+import { isMerchant, lotOf } from "./shop-adapter.mjs";
+import { docAt } from "./write-adapter.mjs";
+import { marketNow } from "./market-cut.mjs";
+import { acting, memberOf } from "./plan-parts.mjs";
 
-/** `{ requestId, item | gold, quantity?, actor? }` → `{ ok, wish: WishRow id }`. @param {object} _request @param {By} _by */
-export async function wishAdd(_request, _by) {
-  return no("UNSUPPORTED", { what: "wish.add" });
+const isAmount = n => Number.isInteger(n) && n > 0;
+
+/** Who the row says did it: the asker's own hero; null for a GM without one. */
+const moverOf = (cut, sender) => cut.members.find(m => m.users.includes(sender.id))?.id ?? null;
+
+/** Where a row goes in one of the lists as this member sees them; `id`: the row itself, `before`: the one it goes in front of. */
+function placeIn(cut, member, list, id, before) {
+  const { market } = marketNow(cut, member.id);
+  const rows = { buy: market.buy, wish: market.wishes, sell: market.sell.map(r => ({ id: r.uuid, rank: r.rank })) }[list];
+  return rankFor(rows.filter(r => r.id !== id), before ?? null);
 }
 
-/** `{ requestId, wish, quantity?, gold?, list?, before? }` → `{ ok, wish }`; quantity or gold 0 removes it. @param {object} _request @param {By} _by */
-export async function wishSet(_request, _by) {
-  return no("UNSUPPORTED", { what: "wish.set" });
+/** What the wish is for, as it is stored, or a refusal. `had`: the id of the hero's wish for the same goods. */
+function wishedFor({ item, gold, quantity = 1 }, hero) {
+  if (gold !== undefined) return isAmount(gold) ? { goods: { kind: "gold", gp: gold } } : { bad: no("BAD_ARGS", { what: "gold" }) };
+  if (typeof item !== "string" || !isAmount(quantity)) return { bad: no("BAD_ARGS", { what: item ? "quantity" : "item" }) };
+  const doc = docAt(item), shop = doc?.parent;
+  if (!isMerchant(shop)) return { bad: no("NOT_IN_SHOP") };
+  const goods = { shop: shop.uuid, name: doc.name, type: doc.type };
+  if (lotOf(goods.shop, goods.name, goods.type).state === "ask") return { bad: no("ASK_GM") };
+  return { had: wishFor(hero.wishes, goods), goods: { kind: "item", ...goods, img: doc.img, quantity } };
 }
 
-/** `{ requestId, item, on?, before? }` → `{ ok, item, on }`. @param {object} _request @param {By} _by */
-export async function sellSet(_request, _by) {
-  return no("UNSUPPORTED", { what: "sell.set" });
+/** `{ requestId, item | gold, quantity?, actor? }` → `{ ok, wish: WishRow id }`. @param {object} request @param {By} by */
+export async function wishAdd(request, { sender, now }) {
+  const cut = partyCut(), who = acting(cut, request.actor, sender), hero = memberOf(cut, who);
+  if (who === undefined) return no("BAD_ARGS", { what: "actor" });
+  if (!hero) return no("NOT_PINNED");
+  const id = hashId("wish", request.requestId);
+  if (hero.wishes[id]) return yes({ wish: wishRef(hero.id, id) });
+  const { bad, had, goods } = wishedFor(request, hero);
+  if (bad) return bad;
+  if (had) return yes({ wish: wishRef(hero.id, had) });
+  const wish = { ...goods, list: "wish", rank: placeIn(cut, hero, "wish", null), last: { by: moverOf(cut, sender), what: "wished", at: now } };
+  if (!request.dryRun) await writeWish(hero.uuid, id, wish, request.requestId);
+  return yes({ wish: wishRef(hero.id, id) });
+}
+
+/** `{ requestId, wish, quantity?, gold?, list?, before? }` → `{ ok, wish }`; quantity or gold 0 removes it. @param {object} request @param {By} by */
+export async function wishSet({ requestId, wish: ref, quantity, gold, list, before, dryRun }, { sender, now }) {
+  const at = wishParts(ref);
+  if (!at) return no("BAD_ARGS", { what: "wish" });
+  const cut = partyCut(), hero = memberOf(cut, at.wisher), stored = hero?.wishes[at.id];
+  const write = async wish => {
+    if (!dryRun) await writeWish(hero.uuid, at.id, wish, requestId);
+    return yes({ wish: ref });
+  };
+  const drop = quantity === 0 || gold === 0;
+  if (!stored) return drop ? yes({ wish: ref }) : no("LIST_CHANGED");
+  if (drop) return write(null);
+  const [amount, key] = stored.kind === "gold" ? [gold, "gp"] : [quantity, "quantity"];
+  if (amount !== undefined && !isAmount(amount)) return no("BAD_ARGS", { what: key });
+  if (list !== undefined && !LISTS.includes(list)) return no("BAD_ARGS", { what: "list" });
+  const to = list ?? stored.list, moves = before !== ref && (list !== undefined || before !== undefined);
+  if (!moves && amount === undefined) return yes({ wish: ref });
+  const what = to !== stored.list ? { buy: "added", wish: "off" }[to] : moves ? "sorted" : "amount";
+  return write({ ...stored, [key]: amount ?? stored[key], list: to, rank: moves ? placeIn(cut, hero, to, ref, before) : stored.rank,
+    last: { by: moverOf(cut, sender), what, at: now } });
+}
+
+/** `{ requestId, item, on?, before? }` → `{ ok, item, on }`. @param {object} request @param {By} by */
+export async function sellSet({ requestId, item: ref, on = true, before, dryRun }, { sender, now }) {
+  const at = itemAt(ref);
+  if (!at) return no("BAD_ARGS", { what: "item" });
+  const cut = partyCut(), carrier = memberOf(cut, at.actor), item = carrier?.items.find(i => i.id === at.id);
+  if (!carrier) return no("NOT_PINNED");
+  if (!item) return no("LIST_CHANGED");
+  const uuid = `${carrier.uuid}.Item.${item.id}`, answer = yes({ item: uuid, on });
+  if (on && (!isStashable(item) || item.flag.purse)) return no("NOT_STASHABLE");
+  const stays = on ? sellOf(item, uuid) && (before === undefined || before === uuid) : !item.flag.sell;
+  if (stays || dryRun) return answer;
+  await writeSell(uuid, on ? { rank: placeIn(cut, carrier, "sell", uuid, before), by: moverOf(cut, sender), at: now, of: uuid } : null, requestId);
+  return answer;
 }

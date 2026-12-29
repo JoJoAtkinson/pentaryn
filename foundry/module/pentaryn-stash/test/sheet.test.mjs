@@ -25,6 +25,11 @@ for (const path of ["share", "unshare"]) {
   };
 }
 
+CONFIG.queries[`${MODULE}.sell.set`] = async data => {
+  sent.push(["sell.set", data.item, data.on]);
+  return { ok: true };
+};
+
 /** A hero's actor with the collection and ownership a sheet relies on. */
 function actorOf(id, type = "character") {
   const actor = game.actors.get(id);
@@ -198,7 +203,7 @@ test("the item menu offers the one that applies, for physical things on a charac
     F.fire("dnd5e.getItemContextOptions", doc, list);
     return list;
   };
-  assert.deepEqual(entries(item(bram, "Rope")).map(e => e.label), ["PENTARYN_STASH.Menu.private"]);
+  assert.deepEqual(entries(item(bram, "Rope")).map(e => e.label), ["PENTARYN_STASH.Menu.private", "PENTARYN_STASH.Market.Sell"]);
   const [share] = entries(item(bram, "Love Letter"));
   assert.equal(share.label, "PENTARYN_STASH.Menu.share");
   F.calls.length = 0;
@@ -210,6 +215,28 @@ test("the item menu offers the one that applies, for physical things on a charac
   assert.deepEqual(entries(item(dell, "Backpack")), [], "not yours");
   assert.deepEqual(entries({ ...item(bram, "Rope"), type: "spell", parent: actorOf(bram), isOwner: true }), []);
   assert.deepEqual(entries({ type: "loot", parent: null, isOwner: true }), [], "a world item");
+});
+
+test("the item menu puts a thing in To sell, or keeps it; the Party Purse has no such entry", async () => {
+  F.become({ userId: uBram });
+  const rope = item(bram, "Rope"), flag = rope.flags[MODULE];
+  const entry = () => { const list = []; F.fire("dnd5e.getItemContextOptions", rope, list); return list[1]; };
+  sent.length = 0;
+  F.calls.length = 0;
+  entry().onClick();
+  await settle(5);
+  flag.sell = { rank: 1, by: bram, at: 1, of: rope.uuid };
+  assert.equal(entry().label, "PENTARYN_STASH.Market.Keep");
+  entry().onClick();
+  await settle(5);
+  assert.deepEqual(sent, [["sell.set", rope.uuid, true], ["sell.set", rope.uuid, false]]);
+  assert.deepEqual(toasts(F), [["info", "Rope is in To sell now."], ["info", "Rope is not in To sell any more."]]);
+  flag.sell = { ...flag.sell, of: "Actor.other.Item.x" };
+  assert.equal(entry().label, "PENTARYN_STASH.Market.Sell", "a copy is not marked");
+  delete flag.sell;
+  flag.purse = true;
+  assert.equal(entry(), undefined);
+  delete flag.purse;
 });
 
 test("a double press on the icon is one change, whether the answer is there already or not", async () => {
