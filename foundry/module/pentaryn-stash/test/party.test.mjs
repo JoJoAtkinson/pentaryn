@@ -40,6 +40,11 @@ test("two players on one character are one member; pinning off is nobody", () =>
   assert.deepEqual(party({ pinning: false }), { enabled: false, members: [], scenes: {} });
 });
 
+test("a helper pinned to a login nobody uses is there while a player who owns him too is; a GM does not count", () => {
+  const away = own => party({}, data => { data.users.find(u => u._id === uBram).active = false; if (own) data.actors.find(a => a._id === bram).ownership[uSol] = 3; }).members.find(m => m.id === bram);
+  assert.deepEqual([away(false).online, away(true).online, away(true).users], [false, true, [uBram]]);
+});
+
 test("a player who pins themself to somebody else's character makes nobody present: only an owner's pin counts", async () => {
   const change = data => {
     data.users.find(u => u._id === uBram).active = false;

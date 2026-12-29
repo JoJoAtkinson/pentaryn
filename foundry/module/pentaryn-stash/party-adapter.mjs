@@ -130,7 +130,8 @@ function pinnedMembers() {
     if (!isOwningPlayer(player, doc)) continue;
     const m = members.get(doc.id) ?? { doc, users: [], online: false, tokens: tokens.map(t => game.scenes.get(t.scene)?.tokens.get(t.id)).filter(Boolean) };
     m.users.push(player.id);
-    m.online ||= player.active === true;
+    // (A helper pinned to a login nobody uses is there with whichever player has him in hand.)
+    m.online ||= player.active === true || [...game.users].some(u => u.active && isOwningPlayer(u, doc));
     members.set(doc.id, m);
   }
   return [...members.values()];

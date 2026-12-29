@@ -110,7 +110,7 @@ Every write takes `dryRun`, and answers `{ ok: false, code, reason }` with a sen
 
 ## Known gaps
 
-- Only pinned characters carry shared things. No hired NPCs, mules or wagons yet.
+- Only pinned characters carry shared things. A hired NPC: a login of his own that nobody uses, pinned to him, and a player who owns him too; he is there while that player is. No mules or wagons yet.
 - Somebody whose player is absent is out of reach, their share of the loot too. You can drag it to somebody else.
 - No button makes an empty Party Purse: it comes with the first looted coins, or from `stash.purse.put({ coins: { gp: 1 }, actor: "Marwen" })`.
 - Taking a thing out of a shared bag on the sheet makes it private.

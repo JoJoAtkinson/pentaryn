@@ -1,5 +1,9 @@
 # Changelog — Pentaryn Stash (`pentaryn-stash`)
 
+## 0.2.1 — 2026-12-28
+
+- **A helper pinned to a login nobody uses** (an NPC who travels along) is in reach while a player who also owns him is logged in; before, he was always "not here today". A GM does not count.
+
 ## 0.2.0 — 2026-12-26
 
 From the loot review, together with pentaryn-dropbin. Nothing here was tried in a browser yet. `module.json` changed: restart Foundry once.
