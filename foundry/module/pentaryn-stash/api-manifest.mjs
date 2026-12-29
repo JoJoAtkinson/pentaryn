@@ -7,7 +7,7 @@
  * whose options carry `pentarynStash`; pentaryn-importer uses markers.plan, and deletes the copies it
  * names and, in a sync's own run, the marker keys. It also reads `flags.pentaryn-stash.coinsHere`.
  *
- * Every relayed write runs on the active GM, takes `dryRun` (the same answer with `dryRun: true`), and carries `requestId` and `at` (game.time.serverTime),
+ * Every relayed write runs on the writer, takes `dryRun` (the same answer with `dryRun: true`), and carries `requestId` and `at` (game.time.serverTime),
  * filled in on the asking client: the same requestId gives the same answer and moves nothing twice.
  * Refusals: `{ ok: false, code, reason, data }`, reason ready to show (core/refusals.mjs lists the codes).
  */
@@ -25,7 +25,7 @@ const CHAT = "a whispered ChatMessage";
 const WISHES = "flags.pentaryn-stash.wishes (Actor)";
 const COMMON = "PINNING_OFF, NOT_PINNED, NOT_OWNER, BAD_ARGS, NO_GM, TIMEOUT, CONFLICT, INTERNAL";
 
-/** A write any player may ask for: relayed to the active GM, who checks everything again. */
+/** A write any player may ask for: relayed to the writer, who checks everything again. */
 const write = (path, type, returns, sideEffects, doc) => ({
   path, params: [{ name: "opts", type }], returns: `Promise<${returns} | ${FAIL}>`,
   gm: false, writes: true, query: true, relay: true, dryRun: true, since: "0.1.0", sideEffects, doc,
@@ -107,7 +107,7 @@ export const MANIFEST = Object.freeze({
       returns: `Promise<{ ok: true, open: boolean } | ${FAIL}>`, gm: false, writes: false, since: "0.1.0",
       doc: "Open the party stash on this client." },
 
-    /* ── writes, relayed to the active GM ──────────────────────────────── */
+    /* ── writes, relayed to the writer ──────────────────────────────── */
     write("share", `{ items: Item|uuid | (Item|uuid)[], ${RELAY} }`,
       "{ ok: true, shared: uuids, unchanged: uuids, refused: [{ item: uuid, code, reason }], knownBy: [{ id, name }] }",
       [ITEM_FLAG, FREEZE, HISTORY],
@@ -143,7 +143,7 @@ export const MANIFEST = Object.freeze({
       ["system.currency (Actor, Party Purse)", INTENT, HISTORY],
       `Take coins out of the party fund into the actor's purse. Refusals: NO_COINS, NO_PURSE, IN_COMBAT, OUT_OF_REACH, ${COMMON}.`),
 
-    /* ── the party market, relayed to the active GM ────────────────────── */
+    /* ── the party market, relayed to the writer ────────────────────── */
     market(write("wish.add", `{ item: Item|uuid (a shop's) | gold: number (whole gp), quantity?: number (lots, default 1), ${ACTOR}, ${RELAY} }`, "{ ok: true, wish: WishRow id }",
       [WISHES], `Wish for a shop's goods, or for gold; it goes to the end of Wishes. Goods wished for already: that wish, unchanged. Refusals: NOT_TICKED, NOT_IN_SHOP, ASK_GM, ${MARKET_COMMON}.`)),
     market(write("wish.set", `{ wish: WishRow id, quantity?: number, gold?: number, list?: wish|buy, before?: WishRow id|null (null: the end), ${RELAY} }`, "{ ok: true, wish: WishRow id }",
@@ -168,7 +168,7 @@ export const MANIFEST = Object.freeze({
     { path: "resume", params: OPTS("{ dryRun?: boolean }"), gm: true, writes: true, dryRun: true, since: "0.1.0",
       returns: `Promise<{ ok: true, finished: ids, undone: ids } | ${FAIL}>`,
       sideEffects: ["whatever an unfinished move still needs", INTENT],
-      doc: "Finish or undo moves a reload left half done. The active GM (nobody else may) runs it by itself at login, and when another GM's tab goes." },
+      doc: "Finish or undo moves a reload left half done. The writer (nobody else may) runs it by itself at login, and when another GM's tab goes." },
   ],
   /**
    * Flag shapes, exactly:
@@ -187,7 +187,7 @@ export const MANIFEST = Object.freeze({
    *
    *   Actor.flags.pentaryn-stash = {
    *     stamp: "<request id>",            // the last move that wrote this actor's coins; on a pile, its share records too
-   *     met: { "<root actorId>": true },  // who has been in reach once: whom the Party tab lists. On both; written by the active GM
+   *     met: { "<root actorId>": true },  // who has been in reach once: whom the Party tab lists. On both; written by the GM login that writes
    *     party: { list: "<id>"|null, by: "<root actorId>"|null, at: ms },   // the tick of the Party tab: on whose list, null: on none; who changed it last, null: a GM
    *                                       // was: "<id>", the list they were on when they were unticked; open: { id, coins, newPurse } while the party gold they pass on is on its way
    *     markers: { "<ddbId>": { id: "<ddbId>", definitionId: "<id>"|null, name, type, item: "<item id>", at: ms,
@@ -203,7 +203,7 @@ export const MANIFEST = Object.freeze({
    *
    *   User.flags.pentaryn-stash = {
    *     intents: { "<request id>": Intent },   // each GM user their own, core/move.mjs Intent; done ones kept ten minutes for repeats.
-   *                                       // Read those of EVERY GM user: the active GM can change half-way
+   *                                       // Read those of EVERY GM user: the writer can change half-way
    *     layout: { by: "kind"|"carrier" },      // the window's switch, each user's own
    *   }
    *

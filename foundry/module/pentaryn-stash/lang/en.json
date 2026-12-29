@@ -19,6 +19,10 @@
       "helpers": {
         "Name": "Helpers in the party",
         "Hint": "Names or first names, with commas between them. A helper can carry things and has wishes like anybody, but no bar in the Gear value picture and never the next big item."
+      },
+      "writer": {
+        "Name": "Always-on GM login",
+        "Hint": "The GM login whose page does the work of the stash and the party market whenever it is connected, whoever else is logged in. While it is away, or when this is empty, the GM with the highest role does it."
       }
     },
     "Keybind": {

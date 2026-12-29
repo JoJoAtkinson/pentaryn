@@ -13,7 +13,7 @@ import {
   inventoryIds, isNew, isRequestId, isShared, isStashable, knownTo, listOf, markerList, no, party, partyOf, planMarkers, reachOf, requestAge, sellOf, shareRefusal, sharedBagOf, wishFor, wishRef, yes,
 } from "./stash-core.mjs";
 import { MANIFEST } from "./api-manifest.mjs";
-import { SETTINGS, coinsPerLb, correctionsOn, setting, settingsSnapshot } from "./settings.mjs";
+import { SETTINGS, WRITER_G, coinsPerLb, correctionsOn, setting, settingsSnapshot } from "./settings.mjs";
 import { actorCut, cutOf, dynamicSyncOn, itemCuts, looterOf, pinnedIds, rootIdOf, selectedHero } from "./party-adapter.mjs";
 import { isMerchant, lotOf } from "./shop-adapter.mjs";
 import { groupTitles, reachText, refusalText, say, sayMarket } from "./text-adapter.mjs";
@@ -163,7 +163,7 @@ function wired(value) {
   return value?.documentName || value?.document ? (value.document ?? value).uuid : value;
 }
 
-/** On the active GM: a well-formed request goes to its move, with who asked and when. */
+/** On the writer's page: a well-formed request goes to its move, with who asked and when. */
 async function answer(ctx, path, opts, user) {
   if (!isRequestId(opts.requestId)) return no("BAD_ARGS", { what: "requestId" });
   const asked = Date.now() - requestAge(opts.at, game.time?.serverTime);
@@ -172,7 +172,7 @@ async function answer(ctx, path, opts, user) {
 }
 
 /**
- * One relayed write. On the asking client: stamp the request and send it to the active GM (the GM's
+ * One relayed write. On the asking client: stamp the request and send it to the GM login that writes (its
  * own client answers itself). As the query on the GM (`qctx` given): hand it to the move, with the
  * sender core vouches for. Never throws.
  */
@@ -183,7 +183,7 @@ function relayed(ctx, path) {
         const request = Object.fromEntries(Object.entries(opts ?? {}).map(([k, v]) => [k, wired(v)]));
         request.requestId ??= foundry.utils.randomID();
         request.at ??= game.time?.serverTime;                 // no clock of this computer: it may be wrong
-        return await queryGM(`${MODULE}.${path}`, request);
+        return await queryGM(`${MODULE}.${path}`, request, { g: WRITER_G });
       }
       const user = qctx.user ?? game.user;
       const out = say(await answer(ctx, path, opts, user));

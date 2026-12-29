@@ -2,10 +2,10 @@
  * Pentaryn Stash — the desk every relayed write passes, one at a time (README "Two sessions / who
  * writes"). ADAPTER: the only file that touches the records on the GM users.
  *
- * A request reaches every tab of the active GM. Each tab puts it in its own queue, looks for a record
- * of it, and stakes one with its socket id; the tab still named there a moment later does the writing,
+ * A request reaches every tab of the GM login that writes (settings.mjs `writer`). Each tab puts it in its own
+ * queue, looks for a record of it, and stakes one with its socket id; the tab still named there a moment later does the writing,
  * the others wait for its answer. A record left open belongs to a tab that is gone: the next one here,
- * or the active GM at login, finishes it, or drops it when nothing of it had arrived.
+ * or the writer at login, finishes it, or drops it when nothing of it had arrived.
  */
 
 import { MODULE, MOVE_OPTION, goesBefore, isGiving, isMove, no, receiversOf, stillToDo, withoutReceivers } from "./stash-core.mjs";
@@ -26,7 +26,7 @@ const gives = d => d.create.length + d.raise.length + d.coins.filter(c => c.side
 const actorsOf = r => new Set([r.from, r.pile?.actor, ...r.create.map(c => c.to), ...r.raise.map(x => x.to), ...r.coins.map(c => c.doc), ...(r.flags ?? []).map(f => f.actor)]
   .filter(Boolean).map(uuid => uuid.split(".Item.")[0]));
 
-/** Every record on every GM user (the active GM can change half-way), oldest first. */
+/** Every record on every GM user (the writer can change half-way), oldest first. */
 function records() {
   return [...game.users].filter(u => u.isGM)
     .flatMap(user => Object.values(readFlag(user, MODULE, "intents") ?? {}).filter(r => r?.v === 1).map(record => ({ user, record })))
@@ -38,6 +38,7 @@ const find = id => records().find(r => r.record.id === id) ?? null;
 /**
  * @param {object} deps
  * @param {object} deps.log
+ * @param {() => boolean} [deps.isWriter]  does this page's login write now?
  * @param {() => Promise} [deps.first]  before everything that is written here: finishes the buys left open (plan-deal.mjs)
  * @param {object} deps.seen  the world, as core/settle.mjs stillToDo asks for it
  * @param {(record, d, note: object|null) => Promise} deps.give  @param {(record, d) => Promise} deps.takeAway
@@ -45,7 +46,7 @@ const find = id => records().find(r => r.record.id === id) ?? null;
  * @param {(record, lost: string[]) => Promise<object>} deps.after  History, chat, the emptied pile;
  *   must be safe to repeat; returns the answer
  */
-export function makeDesk({ log, seen, give, takeAway, after, first: before = async () => {}, timing = TIMING }) {
+export function makeDesk({ log, isWriter = () => true, seen, give, takeAway, after, first: before = async () => {}, timing = TIMING }) {
   let queue = null, inLine = 0, stopped = false;
   /** Ids of open records this page could not finish: they hold up their own characters only, and are tried again by resume(). */
   const aside = new Set();
@@ -59,6 +60,7 @@ export function makeDesk({ log, seen, give, takeAway, after, first: before = asy
     try {
       return await (queue ??= new foundry.utils.Semaphore(1)).add(async () => {
         if (late) await sleep(timing.poll);
+        if (!stopped && !isWriter()) return no("CONFLICT");             // while this waited, another login became the writer
         if (!stopped) await before();
         return stopped ? new Promise(() => {}) : fn();
       });
@@ -266,7 +268,7 @@ export function makeDesk({ log, seen, give, takeAway, after, first: before = asy
      * @template T
      * @param {{ asked?: number, dryRun?: boolean }} request
      * @param {() => T|Promise<T>} fn
-     * @returns {Promise<T|{ ok: false, code: "CONFLICT" }>}  CONFLICT: a record stays open, or it waited too long
+     * @returns {Promise<T|{ ok: false, code: "CONFLICT" }>}  CONFLICT: a record stays open, it waited too long, or another login writes now
      */
     async alone({ asked = Date.now(), dryRun = false }, fn) {
       if (dryRun) {

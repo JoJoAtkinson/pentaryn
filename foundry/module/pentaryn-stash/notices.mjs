@@ -1,5 +1,5 @@
 /**
- * Pentaryn Stash — feature: what the active GM notices by itself.
+ * Pentaryn Stash — feature: what the writer (settings.mjs `writer`) notices by itself.
  *  - unpin   a character leaves the party with shared things on them: a whisper to the GMs (plan 3)
  *  - gone    a shared thing is off its carrier's sheet, and not by a move: a History line (2.4), "used up"
  *            only when that is what happened, else "no longer has"
@@ -8,11 +8,10 @@
  */
 
 import { MODULE, MOVE_OPTION, byId, hashId, isShared, isStashable, knownTo, markerList, seededRandom, syncCopies, withKnowers } from "./stash-core.mjs";
-import { recordHistory } from "./settings.mjs";
+import { isWriter, recordHistory } from "./settings.mjs";
 import { cutOf, isDdb, itemCuts, partyCut, pinnedIds, rootIdOf } from "./party-adapter.mjs";
 import { leftLine } from "./text-adapter.mjs";
 import { freeze, whisper } from "./write-adapter.mjs";
-import { isActiveGM } from "./lib/election.mjs";
 import { readFlag } from "./lib/flags.mjs";
 
 /** Long enough for a pin that moves to another player (off one user, on another) to be no unpinning. */
@@ -32,7 +31,7 @@ const stagger = () => seededRandom(game.socket?.id ?? "")() * 600;
 async function whoLeft(log) {
   const before = pinned, now = pinnedIds();
   pinned = now;
-  if (!before || !isActiveGM()) return;
+  if (!before || !isWriter()) return;
   for (const id of before) {
     const actor = now.has(id) ? null : game.actors.get(id);
     const items = actor ? itemCuts(actor).filter(i => i.flag.shared && isStashable(i)) : [];
@@ -100,7 +99,7 @@ export function install(reg, ctx) {
   reg.on("deleteUser", look, { label: "notices: a pinned user deleted" });
   const intoBag = (item, options) => {
     const actor = item.parent;
-    if (!isActiveGM() || byMove(options) || !item.system?.container || actor?.documentName !== "Actor" || actor.isToken || !isDdb(actor)) return;
+    if (!isWriter() || byMove(options) || !item.system?.container || actor?.documentName !== "Actor" || actor.isToken || !isDdb(actor)) return;
     bagged.add(actor.id);
     clearTimeout(bagTimer);
     bagTimer = setTimeout(() => void freezeBags(ctx.log), SETTLE_MS);
@@ -110,12 +109,12 @@ export function install(reg, ctx) {
     if (changes?.system?.container) intoBag(item, options);
   }, { label: "notices: put into a bag" });
   reg.on("deleteItem", (item, options) => {
-    if (!isActiveGM() || byMove(options) || item.parent?.documentName !== "Actor" || !(item.system?.quantity > 0)) return;
+    if (!isWriter() || byMove(options) || item.parent?.documentName !== "Actor" || !(item.system?.quantity > 0)) return;
     // The time it was created: the same in two tabs, another one when a restored item is lost again.
     goneFrom(item, { id: `used.${item.id}.${item._stats?.createdTime ?? 0}.gone`, kind: lastOneUsed(item) ? "used" : "gone", quantity: item.system.quantity }, ctx.log);
   }, { label: "notices: used up, deleted" });
   reg.on("updateItem", (item, changes, options) => {
-    if (!isActiveGM() || byMove(options) || item.parent?.documentName !== "Actor" || changes?.system?.quantity !== 0) return;
+    if (!isWriter() || byMove(options) || item.parent?.documentName !== "Actor" || changes?.system?.quantity !== 0) return;
     goneFrom(item, { id: `used.${item.id}.${item._stats?.modifiedTime ?? 0}`, kind: "used", quantity: 1 }, ctx.log);
   }, { label: "notices: used up, none left" });
 }

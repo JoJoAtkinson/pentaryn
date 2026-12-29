@@ -2,11 +2,12 @@
 
 ## 0.4.0 — 2026-12-29 — the party market
 
-Together with pentaryn-dropbin 0.7.0 and pentaryn-importer 1.6.0. Play-tested in part in headless Chrome on the live server; the 40 cases have not all been run yet. `module.json` changed: restart Foundry once. How to use it: `context/foundry/market.md`.
+Together with pentaryn-dropbin 0.7.0 and pentaryn-importer 1.6.0. Play-tested in headless Chrome on the live server: all cases have passed there, but not yet all in one run on the last code. `module.json` changed: restart Foundry once. How to use it: `context/foundry/market.md`.
 
 **At the table**
 
 - **The party buys together.** New tabs *To sell*, *Market* and *Party*. Wish for a shop's goods or for gold, sort the lists by dragging, put things in To sell, put own gold in, and **Buy all of this** in one press. Gold is spent first, then To sell from the top. Works alone, from any map, with everybody else offline.
+- **It works the same whoever is logged in.** The always-on GM login ("Claude") does the work of the stash and the market whenever it is connected. Before, the Gamemaster's own page took over as soon as it was open, and while that laptop slept every press ended in "The GM's client did not answer".
 - **Undo** takes the newest buy back, whole or not at all.
 - **Gear value** bars, *Next big item*, and how much of this buy goes to whom.
 - A double click no longer presses a second, different button: the first press moves the rows, and a double click on *Add* opened *Wish for gold*.
@@ -16,12 +17,14 @@ Together with pentaryn-dropbin 0.7.0 and pentaryn-importer 1.6.0. Play-tested in
 - After an Undo every open window drops the Undo line at once; on a slow page it could stay.
 - *Put in To sell* refuses a copy D&D Beyond put back of a thing sold already, and says of a class feature that only things can go there.
 - The party gold of somebody who is unticked is not lost when the GM's page or the server stops in that moment: the tick says what is on its way, and it is finished as a buy is.
+- Foundry's white default faces and bags can be seen in the light theme.
 - A helper is known by the first name: *Tobbin* in the setting is Tobbin Quick-Step.
 - A second GM tab that was behind no longer writes coins or lists as they were before.
 
 **For the GM and for code**
 
 - Settings *Trade-in cut (%)* and *Helpers in the party*; *Shop prices…* for all shops on the map; a line with what the party could raise.
+- Setting *Always-on GM login* (`writer`, "Claude"): one small function says who writes (`writer()`, README *Two sessions / who writes*). `resume()` answers `NOT_GM` on any other GM's page.
 - A buy that is cut off is finished by itself from its receipt in the chat (README *The party buy*).
 - API: `market`, `canWish`, `wish.add`, `wish.set`, `sell.set`, `buy`, `undo`, `party.set`, `settle`; `view()` answers `list` and `people` and takes `list`; `everyone` is gone from `view` and `history`. `changed` has the kind `market`. New refusals: `NOT_TICKED`, `MET_TWO` and those of the market.
 - There is no 0.3.0.

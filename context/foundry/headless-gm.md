@@ -114,6 +114,10 @@ restore it in Configure Permissions or raise the bot to role 4. `status` shows b
 (`foundry/lib/election.mjs`) run in **Joe's** browser. When no full GM is connected, the bot
 *is* the active GM, and pentaryn's active-GM automation runs headless on BOSS.
 
+**Except the party stash and the party market** (pentaryn-stash 0.4.0): they ask the login named in their
+setting *Always-on GM login* ("Claude") whenever it is connected, also beside Joe's open or sleeping tab.
+Rename the bot's user and change that setting with it.
+
 ## No canvas, by default
 
 With SwiftShader drawing a scene, the bot used about 1280% CPU and hit the 1.5 GB `MemoryMax`

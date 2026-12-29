@@ -1,5 +1,5 @@
 /**
- * Pentaryn Stash — the ticks of the Party tab, on the active GM: who is in which party (core/party.mjs).
+ * Pentaryn Stash — the ticks of the Party tab, on the writer: who is in which party (core/party.mjs).
  *
  * moves.mjs calls it alone on the desk. Anybody ticks and unticks anybody; who did it last stands beside it.
  */

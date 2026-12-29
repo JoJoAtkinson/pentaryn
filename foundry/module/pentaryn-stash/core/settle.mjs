@@ -6,7 +6,7 @@
  *            Party Purse that gets looted coins; the freeze of what stays of a D&D Beyond row)
  *   pile     { actor, token }: the pile it was taken from
  *   events   the History lines · chat  { whisper, content } | null · answer  what the caller is told
- * so any tab of the active GM can finish it, also after a reload. Names in it are those players see.
+ * so any tab of the writer can finish it, also after a reload. Names in it are those players see.
  */
 
 import { decideIntent } from "./decide.mjs";

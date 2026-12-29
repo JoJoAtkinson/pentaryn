@@ -3,7 +3,7 @@
  * off by size: it uses the window's ask(), send(), readMarket() and `market`, and gets the same `deps`.
  */
 
-import { noGM } from "./card-adapter.mjs";
+import { writer } from "./settings.mjs";
 
 /**
  * @param {Function} Base  the application class under StashApp
@@ -12,7 +12,7 @@ import { noGM } from "./card-adapter.mjs";
 export const marketActions = (Base, { deps, toast }) => class extends Base {
   marketContext(context) {
     const { marketPane, sellPane, gmLine, priceLabels } = deps.market;
-    const pane = (this.tab === "sell" ? sellPane : marketPane)(this.market, { now: Date.now(), gm: context.gm, noGM: noGM(), busy: this.busy });
+    const pane = (this.tab === "sell" ? sellPane : marketPane)(this.market, { now: Date.now(), gm: context.gm, noGM: !writer(), busy: this.busy });
     const raise = this.tab === "market" ? gmLine(this.market) : null;
     return { ...context, ...pane, labels: { ...context.labels, ...pane.labels }, ownBusy: this.busy.has("own"), gmLine: raise, prices: raise && priceLabels().button };
   }

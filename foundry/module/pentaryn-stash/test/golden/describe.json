@@ -607,7 +607,7 @@
         "flags.pentaryn-stash.intents (the GM's User)"
       ],
       "since": "0.1.0",
-      "doc": "Finish or undo moves a reload left half done. The active GM (nobody else may) runs it by itself at login, and when another GM's tab goes."
+      "doc": "Finish or undo moves a reload left half done. The writer (nobody else may) runs it by itself at login, and when another GM's tab goes."
     }
   ],
   "queries": [
@@ -657,12 +657,19 @@
       "doc": "Party market: names of pinned helpers, with commas between them. No Gear value bar, never the next big item."
     },
     {
+      "key": "writer",
+      "scope": "world",
+      "type": "String",
+      "default": "Claude",
+      "doc": "Name of the always-on GM login: it does every write while it is connected, whoever else is on (`writer()` below). Empty, or not connected: the GM with the highest role."
+    },
+    {
       "key": "history",
       "scope": "world",
       "type": "Array",
       "default": [],
       "store": true,
-      "doc": "The last 200 stash events, oldest first (core/history.mjs HistoryEvent). Written by the active GM, or by the GM's page that finishes a move it began as that."
+      "doc": "The last 200 stash events, oldest first (core/history.mjs HistoryEvent). Kept by the GM login that writes, or by the GM's page that finishes a move it began as that."
     }
   ],
   "events": [

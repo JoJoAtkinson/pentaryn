@@ -37,7 +37,8 @@ The party buys together. Everybody wishes, everybody may sort, and **one press b
 - **Trade-in cut:** Configure Settings → Pentaryn Stash. 0 is the full listed price. It takes its % off the sum of what is sold, never off a price on an item.
 - **Helpers in the party** (same place): names or first names, with commas between them. A helper carries, wishes and sells like anybody, but has no bar and is never *Next big item*.
 - **Your own shop window is unchanged.** Buy and Sell are still there for you: that is how you do a private deal. A service, a thing with no price, one that wants something else than coins: the player reads "Ask the GM for this one." or "No price yet."
-- **A GM must be connected** for anything to be written; the headless GM is enough.
+- **You need not be logged in.** The always-on GM login "Claude" does all the work whenever it is connected, also while your own page is open or your laptop sleeps. Only while Claude is away does your page do it. Setting *Always-on GM login* names it.
+- With no GM at all connected nothing can be written; the window still reads.
 - **Take out of a Party Purse is yours alone.** Players get gold out by wishing for it. In your own window without a hero, *Put in* and *Take out* are grey: open the stash from a hero's sheet, or change the coins on the sheet.
 - **Undo lives in the chat.** The whispered receipt is what Undo reads, and what a buy that was cut off is finished from. Before you clear the chat log, open the stash window once; clearing it ends the Undo.
 - **Tell the players once:** as soon as the stash has written the coins of a D&D Beyond character, their coins live in Foundry. A sync no longer changes them, so gold is changed on the Foundry sheet. (pentaryn-importer 1.6.0 does this.)
@@ -83,5 +84,4 @@ All sums in the API are in copper. The whole contract: `stash.describe()`.
 - Undo is all or nothing: one potion drunk, and the rest is corrected by hand.
 - A wish for gold does not move the Gear value bars.
 - A thing deleted by hand in the very moment a buy is being written can come back as if it had been missing.
-- Not all of the 40 browser cases (`automation/browser-test/market`) have been run yet, and none with a real D&D Beyond sync (F6 uses a made-up one).
-- On the light theme Foundry's own white default pictures are hard to see.
+- All browser cases (`automation/browser-test/market`) have passed, but not yet all in one run on the last code, and none with a real D&D Beyond sync (F6 uses a made-up one).

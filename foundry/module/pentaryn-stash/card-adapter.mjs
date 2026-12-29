@@ -44,8 +44,3 @@ export function actorName(actorId) {
 export function isPhysical(item) {
   return PHYSICAL.includes(item?.type);
 }
-
-/** No GM to carry a write out: the window still reads. */
-export function noGM() {
-  return !game.users.activeGM;
-}

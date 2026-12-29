@@ -35,7 +35,8 @@ The stash is a view, not a container: a shared item stays on whoever carries it,
 | `newDays` | world | `9` | Real days the New pill shows; 0 turns it off. Read live. |
 | `tradeInCut` | world | `0` | Percent off what the things in To sell bring together (0 to 90). No price on an item is ever written. |
 | `helpers` | world | `Tobbin` | Names, with commas between them: no Gear value bar, never the next big item. |
-| `history` | world, hidden | `[]` | The last 200 events (`core/history.mjs`), written by the active GM; a move's line by the GM's tab that finishes it, also when another GM has become the active one. |
+| `writer` | world | `Claude` | Name of the always-on GM login: its page does every write while it is connected. Empty or away: the GM with the highest role. |
+| `history` | world, hidden | `[]` | The last 200 events (`core/history.mjs`), kept by the writer; a move's line by the GM's tab that finishes it, also when another login has become the writer. |
 
 Key: **Alt+S** opens the stash (`open`, rebindable).
 
@@ -55,9 +56,9 @@ Canonical: `game.modules.get("pentaryn-stash").api`. The full contract, row by r
 | `inspect(ref, { as })` | one actor's shared items and markers |
 | `markers.plan(ref, { ddbCharacter })` | which copies a D&D Beyond sync put back, which markers to drop |
 | `open({ actor, tab, toggle })` | the window; Alt+S passes `toggle` |
-| `share` `unshare` `tell` `claim` `loot` `setGroup` `purse.put` `purse.take` | the writes, relayed to the active GM |
+| `share` `unshare` `tell` `claim` `loot` `setGroup` `purse.put` `purse.take` | the writes, relayed to the writer |
 | `wish.add` `wish.set` `sell.set` `buy` `undo` `party.set` `settle` | the party market's writes, relayed too; not recorded as an Intent (*The party buy*) |
-| `resume({ dryRun })` | GM: finish or undo what a reload cut off |
+| `resume({ dryRun })` | on the writer's page: finish or undo what a reload cut off |
 | `selftest()` | live checks |
 
 Every write returns `{ ok: true, … }` or `{ ok: false, code, reason, data }` and never throws; `reason` is the sentence to show. Every write takes `dryRun`: the answer the move would give, with `dryRun: true`, and nothing written. `requestId` and `at` are filled in on the asking client; the same `requestId` gives the same answer and moves nothing twice. In `inspect`, `markers` is only there for an owner of the actor, and `shared` leaves out what the `as` user's characters do not know.
@@ -106,7 +107,7 @@ The marker rows both sides test against: `test/fixtures/markers.json`.
 | `pentaryn-stash.changed` | `({ kinds })`, any of `items` `load` `reach` `party` `combat` `history` `market` | on every client, 80 ms after the first change of a burst that concerns the party (`partyFilter`: a pinned character's token, sheet or item, an effect on it or on one of its items, a wall on a map one of them stands on). Of a User only the pin (`flags.pentaryn-pins`), the role, coming, going and being deleted count; re-read `view()` |
 | `pentaryn-stash.ready` | `(api)` | the API is published |
 
-Listens to the item, active effect, token, wall, user, combat, actor, setting and (receipts only) chat message hooks in `watch.mjs`; on the active GM to `userConnected` (a GM's tab that goes may leave a move open), `updateUser`/`deleteUser` (unpinned) and `deleteItem`/`updateItem` (used up or gone; put into a shared bag, with `createItem`) in `moves.mjs` and `notices.mjs`; to `disconnect` and `connect` of the socket itself (`moves.mjs`); `getSceneControlButtons`, a GM's `controlToken` (`watch.mjs`) and its own `changed` (`window.mjs`; `met.mjs`, on the active GM); `renderBaseActorSheet` and `dnd5e.getItemContextOptions` (`sheet.mjs`). Order pinned in `test/golden/hooks.json`.
+Listens to the item, active effect, token, wall, user, combat, actor, setting and (receipts only) chat message hooks in `watch.mjs`; on the writer's page to `userConnected` (a GM's tab that goes may leave a move open), `updateUser`/`deleteUser` (unpinned) and `deleteItem`/`updateItem` (used up or gone; put into a shared bag, with `createItem`) in `moves.mjs` and `notices.mjs`; to `disconnect` and `connect` of the socket itself (`moves.mjs`); `getSceneControlButtons`, a GM's `controlToken` (`watch.mjs`) and its own `changed` (`window.mjs`; `met.mjs`, on the writer's page); `renderBaseActorSheet` and `dnd5e.getItemContextOptions` (`sheet.mjs`). Order pinned in `test/golden/hooks.json`.
 
 ## Patches and adjustments
 
@@ -114,7 +115,9 @@ Patches nothing. In `foundry/adjustments.yml`: `ddb-importer-stash-freeze` cover
 
 ## Two sessions / who writes
 
-Only the active GM writes. A query reaches every tab of that user, so nothing relies on one tab remembering: a move is an `Intent`, stored before its first write; `stillToDo` (`core/settle.mjs`: `decideIntent` for things and coins, plus the flag and marker rows) reads off the world what is still missing; new ids come from the request id; numbers are absolute and stamped.
+One GM login writes: `writer()` in `settings.mjs`, the only place that decides it. It is the always-on login (setting `writer`, "Claude") while that is connected, whoever else is on; else core's active GM. Not simply the active GM: that is the Gamemaster's page as soon as it is open, also on a laptop that sleeps, and the server takes ten minutes to notice. Both ends of a request, `resume`, `notices.mjs`, `met.mjs` and "No GM connected." ask it; `lib/queries.mjs` gets it through its `g` (`WRITER_G`). When a GM comes or goes the role changes at once: the new writer takes the next request, and what still waits in the old one's queue, or in the hand of a page that slept, is refused (`CONFLICT`) at its turn. A move in the middle of being written is finished by its own page.
+
+A query reaches every tab of that login, so nothing relies on one tab remembering: a move is an `Intent`, stored before its first write; `stillToDo` (`core/settle.mjs`: `decideIntent` for things and coins, plus the flag and marker rows) reads off the world what is still missing; new ids come from the request id; numbers are absolute and stamped.
 
 That makes ONE move safe to repeat. It does not make two different moves safe to write at once: an absolute number sent late by a slow tab undoes what the next move wrote, and a stamp remembers only the last move. So every relayed write (the flag-only ones too: their answer and their History line need it) goes through these steps, all in `desk-adapter.mjs`:
 
@@ -132,7 +135,7 @@ That makes ONE move safe to repeat. It does not make two different moves safe to
 
 `create` rows are written with `copyData` (`purseData` when `source` is null) and `keepId`, `raise` rows and `reduce` rows with something left with `stackData`, coins with `coinData`. The property tests run two tabs over 5,000 random piles, cut off anywhere, and a third party meddling between the writes of 3,000 more.
 
-`changed` is local to each client and writes nothing. The two notices (`notices.mjs`) run on the active GM; their ids are made from what happened, so a second tab adds nothing.
+`changed` is local to each client and writes nothing. The two notices (`notices.mjs`) run on the writer's page; their ids are made from what happened, so a second tab adds nothing.
 
 `met.mjs` writes without the desk: single keys that are only ever set to `true`, so writes that cross merge and a repeat changes nothing. It looks on `changed` (`reach`, `party`) and once at ready, reads a wall only where two who have not met stand on one map, keeps the pairs it saw, and writes them up to 300 ms later (another moment in each tab) without those on record by then.
 
@@ -168,7 +171,7 @@ A request that comes in more than 100 ms after it was sent waits 100 ms before i
 - Templates get finished sentences from `stash-app.mjs`: keys built or read in a `.hbs` are invisible to the i18n gate. The only `{{{ }}}` is the card's cleaned, enriched description.
 - Never pass `inventory` to `markers.plan` outside the sync's own hook: it would drop markers still needed.
 - `core/sight.mjs` is a copy of pentaryn-prompts' ray test, without its door pass. Fix both.
-- The active GM is usually the headless bot, on another scene or none: no `canvas`, no `token.object`, and never `token.actor` for a party member's token (it builds a synthetic actor); positions come from the token's source.
+- The writer is usually the headless bot, on another scene or none: no `canvas`, no `token.object`, and never `token.actor` for a party member's token (it builds a synthetic actor); positions come from the token's source.
 - Item Piles reads take the pile's own actor (`Scene.…Token.…Actor.…`), not the world actor behind it.
 - A request on the GM is whatever the sender typed into their console: take a character, pile or item only as a string and look it up here. An object that says it is a Token brings its own items, place and uuid.
 - A request id becomes a flag key and the seed of new item ids. `isRequestId` refuses names every object has, and the desk refuses an id nobody has a record of but whose copy or stamp is there already.
@@ -207,7 +210,7 @@ A request that comes in more than 100 ms after it was sent waits 100 ms before i
 | `core/markers.mjs`, `core/pile.mjs` | D&D Beyond markers; range, emptiness and share records of a pile |
 | `core/settle.mjs` | the whole record of a request, and what of it is still to be written |
 | `api-manifest.mjs`, `api.mjs` | the contract; the routing |
-| `settings.mjs`, `watch.mjs` | settings, key and the History store; the `changed` event |
+| `settings.mjs`, `watch.mjs` | settings, key, who writes (`writer()`) and the History store; the `changed` event |
 | `moves.mjs`, `notices.mjs` | every write, on the desk; unpinned, used up or gone, put into a shared bag |
 | `plan-flags.mjs`, `plan-hands.mjs`, `plan-parts.mjs` | the plans: share, private, tell, Move to…; claim, loot, party fund; what both are made with |
 | `pile-cut.mjs` | a pile as plain data for the one who looks at it |

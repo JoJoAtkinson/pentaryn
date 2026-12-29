@@ -1,7 +1,7 @@
 /**
  * pentaryn-stash core — moving things exactly once (plan 5). PURE: it plans, a glue file writes.
  *
- * A query reaches every tab of the active GM, and a tab can reload half-way. So a move is written
+ * A query reaches every tab of the writer, and a tab can reload half-way. So a move is written
  * down first (an Intent), every write in it can be repeated without harm, and what is left to do is
  * read off the world, never remembered:
  *   - a new item's id comes from the request id (core/ids.mjs) and is created with `keepId`;

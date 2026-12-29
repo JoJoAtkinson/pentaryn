@@ -11,6 +11,7 @@ import { MANIFEST } from "../api-manifest.mjs";
 import { buildApiFor } from "../api.mjs";
 import { partyCut } from "../party-adapter.mjs";
 import { pileCut } from "../pile-cut.mjs";
+import { WRITER_G } from "../settings.mjs";
 import { registerQueries } from "../lib/queries.mjs";
 
 const F = await sitDown();
@@ -19,7 +20,7 @@ const { StashApp, DRAG_TYPE, configureStashApp } = await import("../stash-app.mj
 const { CardApp } = await import("../card-app.mjs");
 const { askCoins, askConfirm, askGroup, askQuantity } = await import("../ask-dialog.mjs");
 const { toggleShare } = await import("../sheet.mjs");
-registerQueries(MANIFEST, () => tabNow().api);
+registerQueries(MANIFEST, () => tabNow().api, { g: WRITER_G });
 configureStashApp({ api: () => tabNow().api, log: { notify: (_level, text) => tabNow().toasts.push(text), warn: (...a) => assert.fail(a.join(" ")) },
   ask: { quantity: askQuantity, coins: askCoins, confirm: askConfirm, group: askGroup }, card: CardApp });
 

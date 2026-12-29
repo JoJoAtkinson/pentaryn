@@ -2,7 +2,7 @@
  * pentaryn-stash core — who has met whom: whom a character's Party tab lists. PURE.
  *
  * Two characters have met once they have been in reach of each other (core/reach.mjs, a chain counts). The
- * active GM's client records it on both (`flags.pentaryn-stash.met`, a map by root actor id, so writes that
+ * writer's client records it on both (`flags.pentaryn-stash.met`, a map by root actor id, so writes that
  * cross merge). It decides only who is LISTED there to be ticked (core/party.mjs): what a character knows, may
  * claim and is told does not depend on it.
  */

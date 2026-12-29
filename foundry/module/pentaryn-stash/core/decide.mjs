@@ -7,7 +7,7 @@
 
 /**
  * What an intent still needs, read off the world: the ONE path every tab writes through — the tab
- * that made it, a second tab that takes over, and the active GM at login for whatever a reload left
+ * that made it, a second tab that takes over, and the writer at login for whatever a reload left
  * open. Write its create, raise and "in" coin rows, ask again, then write the rest.
  *
  * Quantities come back recomputed from what is there now (somebody may have drunk a potion since),

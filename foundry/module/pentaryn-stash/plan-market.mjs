@@ -1,5 +1,5 @@
 /**
- * Pentaryn Stash — the lists of the party market, on the active GM: a wish made, moved, changed or dropped, a thing put
+ * Pentaryn Stash — the lists of the party market, on the writer: a wish made, moved, changed or dropped, a thing put
  * in To sell or kept.
  *
  * moves.mjs calls each alone on the desk. One edit writes one key with an absolute value; `request.dryRun`: the same

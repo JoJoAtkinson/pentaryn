@@ -1,10 +1,10 @@
 /**
- * Pentaryn Stash — feature: everything that writes, on the active GM (plan 2.2, 2.3, 2.6, 4, 5).
+ * Pentaryn Stash — feature: everything that writes, on the page of the GM login that writes (settings.mjs `writer`; plan 2.2, 2.3, 2.6, 4, 5).
  *
  * Each move is a `plan`: it reads the party and the pile as plain data, asks the same check the
  * window greys its buttons with (core/claim.mjs), and says what to write as a record. The desk
  * (desk-adapter.mjs) stakes, writes and closes it, exactly once whoever is looking. Nothing here needs
- * a canvas: the active GM is usually the headless bot, on another scene.
+ * a canvas: that is usually the headless bot, on another scene.
  *
  * The plans: plan-flags.mjs (flags only) and plan-hands.mjs (things and coins that change hands), made
  * with plan-parts.mjs; the pile they read: pile-cut.mjs. Here: the desk they go through, its last step,
@@ -15,12 +15,11 @@
  */
 
 import { hashId, isEmptied, no, yes } from "./stash-core.mjs";
-import { recordHistory, writing } from "./settings.mjs";
+import { isWriter, recordHistory, writing } from "./settings.mjs";
 import { makeDesk } from "./desk-adapter.mjs";
 import { partyCut } from "./party-adapter.mjs";
 import { pilesReady, shareUpdate } from "./pile-adapter.mjs";
 import { deleteToken, docAt, give, seen, takeAway, whisper } from "./write-adapter.mjs";
-import { isActiveGM } from "./lib/election.mjs";
 import { setGroup, share, tell, unshare } from "./plan-flags.mjs";
 import { claim, fund, loot, withoutLost } from "./plan-hands.mjs";
 import { pileCut } from "./pile-cut.mjs";
@@ -70,7 +69,7 @@ export function makeMoves(log, { timing, history = recordHistory } = {}) {
     return shareUpdate(actor, taken, { emptied: record.answer.emptied });
   }
 
-  const desk = makeDesk({ log, seen, give, after, timing, first: () => settleDeals(desk), takeAway: (record, d) => takeAway(record, d, pileUpdate(record)) });
+  const desk = makeDesk({ log, isWriter, seen, give, after, timing, first: () => settleDeals(desk), takeAway: (record, d) => takeAway(record, d, pileUpdate(record)) });
   const at = plan => (request, by) => desk.ask({ id: request.requestId, by: by.sender.id }, () => plan(request, by, desk), { dryRun: request.dryRun === true, asked: by.asked });
   const alone = write => (request, by) => desk.alone({ asked: by.asked, dryRun: request.dryRun === true }, () => write(request, by, desk));
   return {
@@ -79,9 +78,9 @@ export function makeMoves(log, { timing, history = recordHistory } = {}) {
     "wish.add": alone(wishAdd), "wish.set": alone(wishSet), "sell.set": alone(sellSet), buy: alone(buy), undo: alone(undo), "party.set": alone(tickSet),
     /** Nothing of its own: the desk settles open buys before whatever it is asked. */
     settle: alone(async () => yes()),
-    /** Finish or undo what a reload cut off, and the very first ticks of a world; the active GM only. Never throws. */
+    /** Finish or undo what a reload cut off, and the very first ticks of a world; the writer only. Never throws. */
     async resume({ dryRun = false } = {}) {
-      if (!dryRun && !isActiveGM()) return no("NOT_GM", { what: "resume" });
+      if (!dryRun && !isWriter()) return no("NOT_GM", { what: "resume" });
       try {
         if (!dryRun) await firstTicks();
         return yes(await desk.resume({ dryRun }));
@@ -124,9 +123,9 @@ export function install(reg, ctx) {
       return [{ label: "item-piles can be read", ok: pilesReady() }, { label: "no move was left half done", ok: !waiting.length, detail: waiting.join(", ") || null }];
     },
   });
-  // a GM's tab that goes in the middle of a move leaves it open: whoever is the active GM now closes it
+  // a GM's tab that goes in the middle of a move leaves it open: whoever writes now closes it
   reg.on("userConnected", (user, connected) => {
-    if (!connected && user.isGM && isActiveGM()) void moves.resume();
+    if (!connected && user.isGM && isWriter()) void moves.resume();
   }, { label: "moves: a GM left" });
   reloadWhenCut(() => busy() || writing());
 }

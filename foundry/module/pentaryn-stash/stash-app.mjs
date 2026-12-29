@@ -18,7 +18,8 @@
  */
 
 import { MODULE, coinText, historyModel, listModel, listNames, loadModel, stripOrder, tellText } from "./stash-core.mjs";
-import { actorName, heldCoins, noGM } from "./card-adapter.mjs";
+import { actorName, heldCoins } from "./card-adapter.mjs";
+import { writer } from "./settings.mjs";
 import { groupTitles, reachText, refusalText } from "./text-adapter.mjs";
 import { flagPath, readFlag } from "./lib/flags.mjs";
 import { marketActions } from "./stash-market-ui.mjs";
@@ -207,7 +208,7 @@ export class StashApp extends rowGestures(marketActions(HandlebarsApplicationMix
       byKind: this.by === "kind", byCarrier: this.by === "carrier", gm, tabsOnly: this.tab !== "stash",
       tabs: TABS.map(id => ({ id, title: titles[id], pressed: id === this.tab, dropSell: id === "sell" })) };
     if (this.#onMarket) return message ? context : this.marketContext(context);
-    if (this.tab === "party" && view?.people.length) return { ...context, message: null, people: deps.market.partyPane(view, { now: Date.now(), noGM: noGM(), busy: this.busy }) };
+    if (this.tab === "party" && view?.people.length) return { ...context, message: null, people: deps.market.partyPane(view, { now: Date.now(), noGM: !writer(), busy: this.busy }) };
     if (!view || message) return { ...context, strip: null, sections: [], history: [], empty: null };
 
     this.order = stripOrder(view, this.order);
@@ -225,7 +226,7 @@ export class StashApp extends rowGestures(marketActions(HandlebarsApplicationMix
         overs: load.overs.map(t).join(" · "),
       },
       tell: t(tell),
-      status: [noGM() ? refusalText("NO_GM") : null, self, view.inCombat ? refusalText("IN_COMBAT") : null].filter(Boolean).join(" "),
+      status: [!writer() ? refusalText("NO_GM") : null, self, view.inCombat ? refusalText("IN_COMBAT") : null].filter(Boolean).join(" "),
       sections: list.sections.map(s => ({
         ...s,
         load: t(s.load),

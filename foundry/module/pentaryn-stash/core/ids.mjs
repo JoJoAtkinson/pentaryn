@@ -1,7 +1,7 @@
 /**
  * pentaryn-stash core — deterministic ids and the seeded random source. PURE.
  *
- * A relay query reaches every tab of the active GM, so both tabs must ask for the SAME new item id
+ * A relay query reaches every tab of the writer, so both tabs must ask for the SAME new item id
  * and draw the SAME split: both come from the request id, never from a clock or Math.random.
  */
 

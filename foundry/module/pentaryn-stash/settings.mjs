@@ -35,8 +35,14 @@ export const SETTINGS = Object.freeze([
     doc: "Party market: names of pinned helpers, with commas between them. No Gear value bar, never the next big item.",
   },
   {
+    key: "writer", scope: "world", config: true, type: String, default: "Claude",
+    name: "PENTARYN_STASH.Setting.writer.Name",
+    hint: "PENTARYN_STASH.Setting.writer.Hint",
+    doc: "Name of the always-on GM login: it does every write while it is connected, whoever else is on (`writer()` below). Empty, or not connected: the GM with the highest role.",
+  },
+  {
     key: "history", store: true, type: Array, default: [],
-    doc: "The last 200 stash events, oldest first (core/history.mjs HistoryEvent). Written by the active GM, or by the GM's page that finishes a move it began as that.",
+    doc: "The last 200 stash events, oldest first (core/history.mjs HistoryEvent). Kept by the GM login that writes, or by the GM's page that finishes a move it began as that.",
   },
 ]);
 
@@ -72,6 +78,24 @@ export function settingsSnapshot() {
   return snapshot(MODULE, SETTINGS);
 }
 
+/**
+ * Who writes: the one GM login that does the work of the stash and the market. The always-on one (setting `writer`) while
+ * it is connected, else core's active GM; null without any. Not simply the active GM: that is the highest role, so the
+ * Gamemaster's own page even while its laptop sleeps, and the server takes ten minutes to notice. Everything asks here:
+ * where a request goes and who takes it, `resume`, the notices, the meetings, and "No GM connected."
+ */
+export function writer() {
+  return [...game.users].find(u => u.isGM && u.active && u.name === setting("writer")) ?? game.users.activeGM ?? null;
+}
+
+export const isWriter = () => writer()?.isSelf === true;
+
+/** The `g` of lib/queries.mjs, with the writer in the active GM's place: so both ends of a request ask `writer()`. */
+export const WRITER_G = Object.freeze({
+  get CONFIG() { return globalThis.CONFIG; },
+  get game() { return { user: game.user, users: { get activeGM() { return writer(); } } }; },
+});
+
 let underWay = 0;
 
 /** A write outside the desk that others wait behind: until its reply is there, moves.mjs loads the page again after a lost connection. */
@@ -89,7 +113,7 @@ export const writing = () => underWay > 0;
 let store = null;
 
 /**
- * Add events to the History list. Who writes is the callers' choice: the desk works for the active GM and may
+ * Add events to the History list. Who writes is the callers' choice: the desk works for the writer and may
  * finish what it began after another has become that one; notices.mjs asks for itself. An event already there
  * is not added again, so a second GM adds nothing.
  */

@@ -90,6 +90,10 @@
   border-radius: 50%;
   object-fit: cover;
 }
+/* Foundry's own default faces and bags are white line drawings: on a light window nothing of them shows without this */
+.pentaryn-stash img[src^="icons/svg/"] {
+  background: #55534c;
+}
 .pentaryn-stash i.pst-face {
   display: flex;
   align-items: center;

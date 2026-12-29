@@ -1,5 +1,5 @@
 /**
- * Pentaryn Stash — feature: the active GM records who has met whom (core/met.mjs).
+ * Pentaryn Stash — feature: the writer (settings.mjs `writer`) records who has met whom (core/met.mjs).
  *
  * It looks when this client's own `changed` says reach or the party did (tokens, doors, players, pins; watch.mjs
  * has gathered the burst), and once at ready. No canvas and no window needed. Who is connected is kept at that
@@ -9,9 +9,8 @@
 
 import { HOOKS, metToWrite, newPairs, seededRandom } from "./stash-core.mjs";
 import { placesCut } from "./party-adapter.mjs";
-import { counted } from "./settings.mjs";
+import { counted, isWriter } from "./settings.mjs";
 import { writeMet } from "./write-adapter.mjs";
-import { isActiveGM } from "./lib/election.mjs";
 
 /** At ready: pentaryn-pins may publish after us. */
 export const FIRST_LOOK_MS = 1000;
@@ -42,7 +41,7 @@ export function makeRecorder(log) {
 
   return {
     look() {
-      if (!isActiveGM()) return;
+      if (!isWriter()) return;
       for (const pair of newPairs(placesCut())) pairs.set(pair.join(" "), pair);
       if (pairs.size) plan();
     },

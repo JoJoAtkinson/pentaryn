@@ -293,7 +293,7 @@ class Tab {
       for (const tab of tabs.filter(t => t.userId === userId && !t.dead)) {
         const back = (settle, value) => { if (!tab.dead) clock.set(() => settle(value), tab.latency + this.latency); };
         clock.set(() => tab.do(() => CONFIG.queries[name](JSON.parse(sent), { user: tab.game.users.get(sender) }))
-          .then(out => back(resolve, JSON.parse(JSON.stringify(out))), err => back(reject, new Error(err.message))), this.latency + tab.latency);
+          .then(out => back(resolve, JSON.parse(JSON.stringify(out))), err => back(reject, new Error(err.message))), this.latency + tab.latency, tab);
       }
     });
   }
@@ -439,7 +439,7 @@ export function world({ items = {}, coins = {}, actors = {}, pile = [], pileCoin
     pinning, combats, messages: [],
     actors: [...NAMES.map(hero).map(ticked), { _id: "chestbase0000000", name: "Chest", type: "npc", ownership: { default: 2 }, flags: {}, system: { currency: {} }, items: [] },
       ...shops.map(shop => ({ ...structuredClone(shop), items: raw(shop.items) }))],
-    users: [{ _id: IDS.gm, name: "Gamemaster", role: 4, active: true, flags: {} }, { _id: "bot0000000000000", name: "Claude", role: 3, active: true, flags: {} },
+    users: [{ _id: IDS.gm, name: "Gamemaster", role: 4, active: true, flags: {} }, { _id: "bot0000000000000", name: "Second GM", role: 3, active: true, flags: {} },
       ...NAMES.map(key => ({ _id: uidOf(key), name: `Player ${key}`, role: 1, active: true, pin: IDS[key], flags: {} }))],
     scenes: [{ _id: IDS.scene, name: "Cave", grid: { size: 100, distance: 5 }, walls, tokens: [...NAMES.map(token),
       { _id: PILE, name: "Old Chest", actorId: "chestbase0000000", actorLink: false, hidden, x: 100, y: pileY, width: 2, height: 1, level: null, flags: { "item-piles": { data: { enabled: true, type: "container", distance: 3, ...pileFlags } } },

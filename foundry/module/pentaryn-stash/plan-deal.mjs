@@ -1,5 +1,5 @@
 /**
- * Pentaryn Stash — the party buy and its Undo, on the active GM: a Deal (core/deal.mjs) as one batch, its first step a
+ * Pentaryn Stash — the party buy and its Undo, on the writer: a Deal (core/deal.mjs) as one batch, its first step a
  * receipt that can be made only once.
  *
  * moves.mjs calls each alone on the desk. `request.dryRun`: the same answer and nothing written. Nobody has to be
