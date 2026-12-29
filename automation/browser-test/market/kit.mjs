@@ -187,6 +187,8 @@ export class Kit {
       return true;`, { kind, steps });
     return async () => {
       const of = await waitFor(() => gm0.ev("return window.zzOf"), `the first ${steps} steps of the ${kind}`, { timeout: 15_000 });
+      await sleep(200);
+      this.half = await this.books();                    // now: once this page is closed, the next GM's finishes it at once
       await gm0.close();
       await sleep(400);
       return of;

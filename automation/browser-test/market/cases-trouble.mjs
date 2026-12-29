@@ -115,7 +115,7 @@ add("E3", { must: true, needs: "cut", title: "The next day, only the last one, a
     const cut = await k.cut("undo", steps);
     await B.undo();
     of = await cut();
-    k.check((await k.books()).receipts.some(r => r.kind === "undo" && r.open), `cut after step ${steps} of ${of}: the Undo is there and open`);
+    k.check(k.half.receipts.some(r => r.kind === "undo" && r.open), `cut after step ${steps} of ${of}: the Undo is there and open`, k.half.receipts);
     await k.p.gm0.open();                              // the GM's page starts: that alone finishes it
     await back(`cut after step ${steps} of ${of}: finished by itself`);
     await noScare(k, "B");
@@ -216,7 +216,7 @@ add("F2", { must: true, needs: "cut", title: "The GM's page dies in the middle, 
     await k.restart(k.c.start);
     const cut = await k.cut("buy", steps);
     await I.buy();
-    const of = await cut(), half = await k.books();
+    const of = await cut(), { half } = k;
     if (steps && steps < of) k.check(half.receipts.length === 1 && half.receipts[0].open, `cut after step ${steps} of ${of}: one receipt, open`, half.receipts);
     return of;
   };
