@@ -1,5 +1,9 @@
 # Changelog — pentaryn-creatures
 
+## 0.5.2 — 2026-12-28
+
+- [declared] **The strip shows from one token on** (KaVE2V): a player with only their hero has his portrait above the hotbar; a click selects him and brings the map back to him. Before: from two on.
+
 ## 0.5.1 — 2026-11-21 (playtest round 2: linked dormant tokens, Bloodied marker)
 
 - **[declared] `dormant` works on a linked token.** Playtest 2026-11-21 (Assistant GM, linked copy

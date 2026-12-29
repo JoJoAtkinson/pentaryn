@@ -124,7 +124,7 @@ check("undefined → []", stripEntries(undefined), []);
 check("junk entries ignored", stripEntries([null, {}, T("a")]).map(e => e.id), ["a"]);
 
 /* ── shouldShowStrip / stripSignature ─────────────────────────────────────── */
-check("PC alone → hidden", shouldShowStrip([{ id: "pc" }]), false);
+check("PC alone → shown (the way back to it)", shouldShowStrip([{ id: "pc" }]), true);
 check("nothing → hidden", shouldShowStrip([]), false);
 check("PC + summon → shown", shouldShowStrip([{ id: "pc" }, { id: "s" }]), true);
 check("non-array → hidden", shouldShowStrip(null), false);

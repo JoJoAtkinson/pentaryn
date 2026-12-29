@@ -56,7 +56,7 @@ A row of round portraits just above the hotbar, one per token the player owns on
   **Double-click:** the sheet. **Hover:** the name and both gestures.
 - **Order:** the player's character first (gold ring; its Wild Shape form, `flags.dnd5e.originalActor`,
   counts as it), other characters they own, then the rest, each by name. Selected: orange glow.
-- **Shows** only to players, only while they own **2 or more** tokens on the scene. **Left out:**
+- **Shows** only to players, while they own a token on the scene; with only one, its portrait is the way back to it. **Left out:**
   GM-hidden tokens, Item Piles piles, `pentaryn-aoe` handles, tokens without an actor.
 - **Nothing is stored:** it is recomputed on token create/delete/updates that change name, image,
   hiding, actor or flags (not a move), on scene change, on actor ownership/name/image changes and

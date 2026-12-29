@@ -339,11 +339,14 @@ test("showStrip off removes the strip; the dock interval is cleared on its next 
   assert.ok(D.byId.length > 0, "a fresh interval is armed with the new strip");
 });
 
-test("fewer than two entries hides the strip; no canvas hides it", async () => {
+test("one entry keeps the strip (the way back to it), none hides it; no canvas hides it", async () => {
   for (const id of ["tEye", "tImp", "tTorch"]) W.tok(id).hidden = true;
   api().render();
-  assert.equal(W.strip(), null, "PC alone: no strip");
-  for (const id of ["tEye", "tImp", "tTorch"]) W.tok(id).hidden = false;
+  assert.deepEqual(ids(), ["tPC"], "PC alone: his portrait");
+  W.tok("tPC").hidden = true;
+  api().render();
+  assert.equal(W.strip(), null, "nothing: no strip");
+  for (const id of ["tPC", "tEye", "tImp", "tTorch"]) W.tok(id).hidden = false;
   api().render();
   assert.equal(ids().length, 4);
   F.canvas.ready = false;

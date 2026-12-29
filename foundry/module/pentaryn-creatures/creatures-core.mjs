@@ -11,7 +11,7 @@
 export const MODULE = "pentaryn-creatures";
 export const SHORT = "creatures";
 export const NS = "creatures";
-export const VERSION = "0.5.1";
+export const VERSION = "0.5.2";
 export const CONTRACT = "pentaryn-creatures/api@1";
 export const I18N = "PENTARYN_CREATURES";
 export const CSS = "pcr-";
@@ -144,9 +144,9 @@ export function stripEntries(tokens, { characterId = null } = {}) {
   return out.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
-/** The strip only earns its space once there is something to switch between. */
+/** One token is enough: its portrait is the button that brings the map back to it. */
 export function shouldShowStrip(entries) {
-  return Array.isArray(entries) && entries.length >= 2;
+  return Array.isArray(entries) && entries.length >= 1;
 }
 
 /** A cheap fingerprint so a token that only moved does not rebuild the strip. */
