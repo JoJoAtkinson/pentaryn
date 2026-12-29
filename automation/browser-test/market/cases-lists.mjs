@@ -337,6 +337,8 @@ add("D1", { title: "Ilse shares her savings", online: ["I", "O", "W"], before: S
   await k.everywhere(["I", "O", "W"], { power: 2375 }, "at the end");
   const lines = await I.historyTab();
   k.check(lines.some(l => l.includes("ZZ Ilse put 300 gp into the party purse.")) && lines.some(l => l.includes("ZZ Odo put 25 gp into the party purse.")), "both in the History", lines);
+  await I.tab("history");
+  await k.shot("history", "I");
   for (const theme of ["dark", "light"]) {
     await I.theme(theme);
     await I.tab("market");
