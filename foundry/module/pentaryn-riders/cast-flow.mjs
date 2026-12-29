@@ -321,6 +321,22 @@ function arcaneRecoveryPicker(activity, usage) {
 }
 
 /**
+ * dnd5e.restCompleted (a callAll on the resting client only): after a short rest the picker opens by itself for a wizard
+ * whose Arcane Recovery has a use left and who has a spent slot it could restore. The use is spent once slots were picked;
+ * "Not now" spends nothing.
+ */
+function recoveryAfterRest(actor, result, config) {
+  try {
+    if (config?.type !== "short" || !on("arcaneRecovery") || !actor?.isOwner || !actor.classes?.wizard) return;
+    const item = [...actor.items].find(i => isArcaneRecovery(itemInfo(i)));
+    if (!(item?.system?.uses?.value > 0) || !arcaneRecoveryRows(slotsFrom(actor.system?.spells), {}).some(r => r.spent)) return;
+    arcaneRecoveryDialog(actor).then(async picked => {
+      if (picked) await item.update({ "system.uses.spent": (item.system.uses.spent ?? 0) + 1 });
+    }).catch(err => log.warn("Arcane Recovery after a rest", err));
+  } catch (err) { log.warn("Arcane Recovery after a rest skipped", err); }
+}
+
+/**
  * dnd5e.preUseActivity: a second Arcane Recovery use while that actor's picker is open on this
  * client is stopped before dnd5e spends the use; the notice says the picker is open. Synchronous,
  * a literal `false`. (The postUseActivity check in arcaneRecoveryDialog stays for a use that got
@@ -413,6 +429,7 @@ export function install(reg, ctx) {
   reg.on("renderActivityChoiceDialog", oneChoiceDialog, { guard: false, label: "one choice dialog" });
   reg.on("dnd5e.preActivityConsumption", staleConcentration, { guard: false, label: "stale concentration" });
   reg.on("dnd5e.postUseActivity", arcaneRecoveryPicker, { guard: false, label: "Arcane Recovery picker" });
+  reg.on("dnd5e.restCompleted", recoveryAfterRest, { guard: false, label: "Arcane Recovery after a short rest" });
   ctx.expose({ arcaneRecoveryDialog });
 }
 

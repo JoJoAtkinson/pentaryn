@@ -49,7 +49,7 @@
       },
       "arcaneRecovery": {
         "name": "Arcane Recovery picks its slots",
-        "hint": "After a wizard uses Arcane Recovery, a small window shows their slots of level 1 to 5, how many are left of each, and a box per spent slot to tick; it opens with the highest ones that fit the PHB budget ticked (half the Wizard level, rounded up; +1 with an Arcane Grimoire). Recover restores them. A D&D Beyond import's own Arcane Recovery window is skipped while this is on. Turn off to restore slots on the sheet (or with the D&D Beyond macro) instead."
+        "hint": "After a wizard uses Arcane Recovery, or finishes a short rest with it unused, a small window shows their slots of level 1 to 5, how many are left of each, and a box per spent slot to tick; it opens with the highest ones that fit the PHB budget ticked (half the Wizard level, rounded up; +1 with an Arcane Grimoire). Recover restores them. A D&D Beyond import's own Arcane Recovery window is skipped while this is on. Turn off to restore slots on the sheet (or with the D&D Beyond macro) instead."
       },
       "projectiles": {
         "name": "One button per ray or dart",

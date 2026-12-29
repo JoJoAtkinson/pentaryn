@@ -26,7 +26,7 @@ test("registration manifest (non-lifecycle) equals golden/hooks.json", () => {
   pinJSON("hooks", atLoad.filter(h => !LIFECYCLE.has(h.name)), import.meta.url);
 });
 
-test("the 45 non-lifecycle registrations, in order (guide S1 list; 0.6.0: + summon fell, its prune, the self-cast expiry guard; 0.7.0: + the rest card's five and Empower's two; 0.7.1: + the rest card refresh; GDJJdi: + Empower's sheet-use veto (F3) and Dice So Nice decision (F2))", () => {
+test("the 46 non-lifecycle registrations, in order (guide S1 list; 0.6.0: + summon fell, its prune, the self-cast expiry guard; 0.7.0: + the rest card's five and Empower's two; 0.7.1: + the rest card refresh; GDJJdi: + Empower's sheet-use veto (F3) and Dice So Nice decision (F2))", () => {
   assert.deepEqual(atLoad.filter(h => !LIFECYCLE.has(h.name)).map(h => h.name), [
     "dnd5e.preUseActivity",                 // rituals: slot unticked
     "dnd5e.summonToken",                    // concentration: stamp
@@ -51,6 +51,7 @@ test("the 45 non-lifecycle registrations, in order (guide S1 list; 0.6.0: + summ
     "renderActivityChoiceDialog",           // cast-flow: one choice dialog per item (DsekWh)
     "dnd5e.preActivityConsumption",         // cast-flow: stale concentration replacement (tNdOEx)
     "dnd5e.postUseActivity",                // cast-flow: Arcane Recovery
+    "dnd5e.restCompleted",                  // cast-flow: Arcane Recovery after a short rest
     "dnd5e.postDamageRollConfiguration",    // riders: damage/healing riders
     "dnd5e.renderChatMessage",              // riders: card note
     "dnd5e.preCalculateDamage",             // riders: tray preset
@@ -143,7 +144,7 @@ test("the shared hooks run their listeners in manifest order (rituals → cast-f
     renderItemButtonArgonComponent: 2, changeSidebarTab: 1, "dnd5e.postSummon": 1, renderActivityUsageDialog: 1,
     renderActivityChoiceDialog: 2, "dnd5e.postUseActivity": 3, "dnd5e.postDamageRollConfiguration": 1, "dnd5e.preCalculateDamage": 1,
     renderCharacterActorSheet: 2, "dnd5e.preActivityConsumption": 1, updateActiveEffect: 1, "dnd5e.filterItem": 1,
-    updateActor: 1, deleteToken: 1, preCreateActiveEffect: 1, "dnd5e.restCompleted": 1, "dnd5e.applyDamage": 1,
+    updateActor: 1, deleteToken: 1, preCreateActiveEffect: 1, "dnd5e.restCompleted": 2, "dnd5e.applyDamage": 1,
     diceSoNiceMessagePreProcess: 1,
   });
 });

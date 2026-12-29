@@ -1,5 +1,9 @@
 # Changelog — pentaryn-riders
 
+## 0.8.1 — 2026-12-28
+
+- [declared] **Arcane Recovery asks by itself after a short rest** (ue7cxK): a wizard with the use left and a spent slot of level 1 to 5 gets the slot window when the rest is done. Picked slots spend the use; *Not now* spends nothing. Same setting (`arcaneRecovery`).
+
 ## 0.8.0 — 2026-11-21 (feedback triage 2026-11-19: E, F1, F2, F3, K)
 
 - [declared] **Cosmic Omen: the die decides, and the UI says so** (d3rePk, triage E). With no omen stored for

@@ -375,6 +375,35 @@ test("LdPm43: a D&D Beyond import's ddbmacro Arcane Recovery → the riders pick
   W.takeLog();
 });
 
+test("ue7cxK: after a short rest the picker opens by itself; picked slots spend the use, Not now spends nothing; no use, no spent slot, a long rest or the setting off: no window", async () => {
+  await resetSlots();
+  const item = wiz.items.get("arcanerec0000001"), had = item.system.uses, uses = item.system.uses = { value: 1, spent: 0, max: 1 };
+  const rest = async (answer, type = "short") => {
+    W.takeLog();
+    const before = F.calls.length;
+    W.answer = answer;
+    F.fire("dnd5e.restCompleted", wiz, {}, { type });
+    await drain();
+    W.answer = () => "cancel";
+    return [W.takeLog().filter(l => l.op === "DialogV2.wait").length, F.calls.slice(before).filter(c => c.op === "update").map(c => c.changes)];
+  };
+  Object.assign(uses, { value: 1, spent: 0 });
+  assert.deepEqual(await rest(() => "cancel"), [1, []]);
+  assert.deepEqual(await rest(() => ({ l1: 1, l2: 1, l3: 0 }), "long"), [0, []]);
+  await F.game.settings.set(MODULE, "arcaneRecovery", false);
+  assert.equal((await rest(() => "cancel"))[0], 0);
+  await F.game.settings.set(MODULE, "arcaneRecovery", true);
+  assert.deepEqual(await rest(() => ({ l1: 1, l2: 1, l3: 0 })), [1, [{ "system.spells.spell1.value": 2, "system.spells.spell2.value": 2 }, { "system.uses.spent": 1 }]]);
+  Object.assign(uses, { value: 0, spent: 1 });
+  await resetSlots();
+  assert.equal((await rest(() => "cancel"))[0], 0, "no use left");
+  Object.assign(uses, { value: 1, spent: 0 });
+  await wiz.update({ "system.spells.spell1.value": 4, "system.spells.spell2.value": 3, "system.spells.spell3.value": 2 });
+  assert.equal((await rest(() => "cancel"))[0], 0, "nothing spent");
+  item.system.uses = had;
+  await resetSlots();
+});
+
 test("LdPm43: a second use while the picker is open opens no second window (a notice instead) and writes once", async () => {
   await resetSlots();
   newNotes();

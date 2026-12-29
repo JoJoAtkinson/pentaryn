@@ -508,6 +508,10 @@
       "label": "Arcane Recovery picker"
     },
     {
+      "name": "dnd5e.restCompleted",
+      "label": "Arcane Recovery after a short rest"
+    },
+    {
       "name": "dnd5e.postDamageRollConfiguration",
       "label": "damage and healing riders"
     },
