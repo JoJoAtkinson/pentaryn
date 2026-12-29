@@ -1,24 +1,24 @@
 // Share the load (plan 2.3): a fixture row per rule, then random piles.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { drawWeight, seededRandom, shareCoins, shareTheLoad } from "../stash-core.mjs";
+import { drawWeight, seededRandom, shareTheLoad } from "../stash-core.mjs";
 
 const who = (id, room, counts = {}) => ({ id, carried: 100 - room, limit: 100, counts });
 const thing = (id, weight, quantity = 1, kind = "gear", over = {}) => ({ id, name: id, weight, quantity, kind, ...over });
 const run = (items, members, over = {}) => shareTheLoad({ items, members, looter: members[0].id, random: seededRandom("s"), ...over });
 const got = (r, id) => Object.fromEntries(r.gives.filter(g => g.to === id).map(g => [g.id, g.quantity]));
 
-test("coins: even, the odd ones to the looter, each denomination on its own", () => {
-  assert.deepEqual(shareCoins({ gp: 10, sp: 2, cp: 9 }, ["a", "b", "c"], "b"),
-    { a: { gp: 3, cp: 3 }, b: { gp: 4, sp: 2, cp: 3 }, c: { gp: 3, cp: 3 } });
-  assert.deepEqual(run([], [who("a", 10)], { coins: { gp: 7 } }).coins, { a: { gp: 7 } });
+test("coins: all of them to the looter, for the party purse; none, and nobody is named", () => {
+  const three = [who("a", 10), who("b", 10), who("c", 10)];
+  assert.deepEqual(run([], three, { looter: "b", coins: { gp: 10, sp: 2, cp: 9 } }).coins, { b: { gp: 10, sp: 2, cp: 9 } });
+  assert.deepEqual([run([], three).coins, run([], three, { coins: { gp: 0 } }).coins], [{}, {}]);
 });
 
-test("coins go first and weigh: 500 gp fill ten pounds of somebody's room", () => {
-  const r = run([thing("armor", 45)], [who("a", 50), who("b", 48)], { coins: { gp: 600 } });
-  assert.deepEqual(r.coins, { a: { gp: 300 }, b: { gp: 300 } });
-  assert.deepEqual(r.left, [{ id: "armor", name: "armor", quantity: 1 }], "44 and 42 lb free after the coins");
-  assert.deepEqual(run([thing("armor", 45)], [who("a", 50), who("b", 48)], { coins: { gp: 600 }, coinsPerLb: 0 }).left, []);
+test("coins go first and weigh on the looter: 300 gp fill six pounds of their room", () => {
+  const armor = over => run([thing("armor", 45)], [who("a", 50), who("b", 44)], { coins: { gp: 300 }, ...over });
+  assert.deepEqual(armor().left, [{ id: "armor", name: "armor", quantity: 1 }], "44 lb free on both after the coins");
+  assert.deepEqual(armor().carried, { a: 56, b: 56 });
+  assert.deepEqual(armor({ coinsPerLb: 0 }).gives, [{ id: "armor", to: "a", quantity: 1 }]);
 });
 
 test("heavy: heaviest first, each to whoever has the most room", () => {

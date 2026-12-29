@@ -332,7 +332,7 @@ test("property: 5,000 random loots, two tabs in any order, cut off anywhere, fin
   const rnd = seededRandom("two tabs");
   const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
   const heroes = [bram, dell, mira, sol];
-  const met = { create: 0, raise: 0, left: 0, undo: 0 };
+  const met = { create: 0, raise: 0, left: 0, undo: 0, oldPurse: 0 };
   for (let n = 0; n < 5000; n++) {
     const lists = [null, shared(heroes)];
     const pileItems = Array.from({ length: int(1, 6) }, (_, i) => {
@@ -342,6 +342,8 @@ test("property: 5,000 random loots, two tabs in any order, cut off anywhere, fin
     const have = Object.fromEntries(heroes.map(h => [h, pileItems.filter(() => rnd() < 0.3).filter(i => i.type !== "container")
       .map(i => ({ ...i, id: `own${i.id}`, container: null, quantity: int(1, 4), flag: cut("x", { flag: lists[int(0, 1)] }).flag }))]));
     const members = heroes.map((h, i) => member(["bram", "dell", "mira", "sol"][i], { items: have[h], tokens: [token(i, 0)], load: { carried: int(0, 100), limit: 120 } }));
+    const purse = n % 2 ? { ...cut("Party Purse", { type: "container", flag: { ...shared(heroes), purse: true } }), coins: { gp: 5 } } : null;
+    if (purse) have[sol].push(purse);
     const world = new World({ Pile: { items: pileItems, coins: { gp: int(0, 50) } }, ...Object.fromEntries(heroes.map(h => [uuid(h), { items: have[h] }])) });
     const start = { units: world.count(), gp: world.coins() };
     const pileGp = world.actors.get("Pile").coins.gp;
@@ -355,7 +357,8 @@ test("property: 5,000 random loots, two tabs in any order, cut off anywhere, fin
         weight: i.type === "container" ? totalWeight(i, pileItems) : i.weight, whole: i.type === "container" })) });
     const intent = planMove({ requestId: `request${n}000`, kind: "loot", by: IDS.uSol, now: NOW, how: "shared", knownBy: may.inReach,
       from: { uuid: "Pile", items: pileItems }, to: Object.fromEntries(heroes.map(h => [h, { uuid: uuid(h), items: have[h] }])), gives: split.gives,
-      coins: [...Object.entries(split.coins).map(([id, coins]) => ({ doc: uuid(id), side: "in", have: {}, coins })), { doc: "Pile", side: "out", have: { gp: pileGp }, coins: may.coins }] });
+      newPurse: pileGp && !purse ? { to: sol, coins: split.coins[sol] } : null,
+      coins: [...(pileGp && purse ? [{ doc: `${uuid(sol)}.Item.${purse.id}`, side: "in", have: purse.coins, coins: split.coins[sol] }] : []), { doc: "Pile", side: "out", have: { gp: pileGp }, coins: may.coins }] });
 
     // two tabs, each planning from the world as it finds it, their round trips interleaved, both cut off at random
     const queues = [world.steps(intent, { start: true }).steps];
@@ -371,6 +374,7 @@ test("property: 5,000 random loots, two tabs in any order, cut off anywhere, fin
     met.create += intent.create.length;
     met.raise += intent.raise.length;
     met.left += split.left.length;
+    met.oldPurse += pileGp && purse ? 1 : 0;
 
     assert.deepEqual(world.count(), start.units, `run ${n}`);
     assert.equal(world.coins(), start.gp, `run ${n} coins`);

@@ -154,7 +154,7 @@ test("with the stash: three buttons on a line of their own, no Loot all, Item Pi
   assert.equal(w.footer.children.length, 3, "Item Piles' buttons are hidden by the class, not taken out");
   assert.deepEqual(w.buttons.map(b => b.innerHTML.replace(/<.*> /, "")), ["Share the load", "I'll carry it", "Keep it"]);
   assert.deepEqual(looks(w), [
-    ["share", false, "Split between everyone in reach, by who can carry it. It goes in the party stash; coins are split evenly."],
+    ["share", false, "Split between everyone in reach, by who can carry it. It goes in the party stash; coins go in the Party Purse."],
     ["carry", false, "You carry it for the party. It goes in the party stash; coins go in the Party Purse."],
     ["keep", false, "Yours alone, not shared with the party. Coins go in your own purse."],
   ]);

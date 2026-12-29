@@ -86,11 +86,12 @@ export function loot(request, { sender, now }, desk) {
   if (!split.gives.length && !Object.keys(split.coins).length) return { answer: yes({ mode, got: [], left: split.left.map(count), emptied: false }) };
 
   const knownBy = mode === "keep" ? [id] : may.inReach;
-  const purse = mode === "carry" && coinCount(may.coins) ? ownPurse(looter) : null;
-  const newPurse = mode === "carry" && coinCount(may.coins) && !purse ? { to: id, coins: may.coins } : null;
+  const forParty = mode !== "keep" && coinCount(may.coins) > 0;
+  const purse = forParty ? ownPurse(looter) : null;
+  const newPurse = forParty && !purse ? { to: id, coins: may.coins } : null;
   const coins = [];
   if (purse) coins.push({ doc: `${looter.uuid}.Item.${purse.id}`, side: "in", have: purse.coins, coins: may.coins });
-  else if (!newPurse) for (const m of near) if (split.coins[m.id]) coins.push({ doc: m.uuid, side: "in", have: m.coins, coins: split.coins[m.id] });
+  else if (!newPurse && coinCount(may.coins)) coins.push({ doc: looter.uuid, side: "in", have: looter.coins, coins: may.coins });
   if (coinCount(may.coins)) coins.push({ doc: pile.actor, side: "out", have: pile.coins, coins: may.coins });
 
   const intent = planMove({ requestId, kind: "loot", by: sender.id, now, how: mode === "keep" ? "private" : "shared", knownBy, coins, newPurse,

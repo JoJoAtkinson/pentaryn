@@ -394,21 +394,20 @@ test("another module will not have a copy: that part stays in the pile, is named
   assert.equal((await play(flag, () => f.ask("share", uBram, { requestId: REQ, items: itemUuid("bram", "Bag") })))[0].code, "CONFLICT");
 });
 
-test("a receiver can have nothing, coins neither: History names the coins the others got, the pile keeps the rest", async () => {
-  const table = new Table(world(loot)), tab = table.open(), before = table.count();
-  tab.veto = op => {
-    if (op.documentName === "Actor") op.updates = op.updates.filter(u => u._id !== bram);      // the others' rows of the same write go through
-    return (op.documentName === "Item" && op.parentUuid === `Actor.${bram}`) || op.updates?.length === 0;
-  };
-  const [answer] = await play(table, () => tab.ask("loot", uSol, { requestId: REQ, pile: PILE_UUID, mode: "share" }));
-  const got = [dell, mira, sol].map(id => table.actor(id).system.currency), [event] = table.history;
-  const sum = d => got.reduce((n, c) => n + c[d], 0);
-  assert.deepEqual([answer.ok, answer.got.some(g => g.id === bram), event.to.includes(bram)], [true, false, false]);
-  assert.deepEqual(event.coins, { gp: sum("gp"), sp: sum("sp") });
-  const { gp, sp } = table.pile.own.system.currency;
-  assert.deepEqual([gp > 0, gp + event.coins.gp, sp + (event.coins.sp ?? 0)], [true, 10, 3]);
-  assert.deepEqual(table.count(), before);
-  settled(table, "veto of all");
+test("the one who takes the coins can have nothing: History names no coins, the pile keeps them all, the others have their things", async () => {
+  for (const own of [[], [purse(1)]]) {                    // a purse to be made; one that is there
+    const table = new Table(world({ ...loot, items: { ...loot.items, sol: [...loot.items.sol, ...own] } })), tab = table.open(), before = table.count();
+    tab.veto = op => {
+      if (op.documentName === "Actor") op.updates = op.updates.filter(u => u._id !== sol);      // the others' rows of the same write go through
+      return (op.documentName === "Item" && op.parentUuid === `Actor.${sol}`) || op.updates?.length === 0;
+    };
+    const [answer] = await play(table, () => tab.ask("loot", uSol, { requestId: REQ, pile: PILE_UUID, mode: "share" }));
+    const [event] = table.history, { gp, sp } = table.pile.own.system.currency;
+    assert.deepEqual([answer.ok, answer.got.some(g => g.id === sol), event.to.includes(sol), event.to.length > 0], [true, false, false, true]);
+    assert.deepEqual([event.coins, gp, sp], [{}, 10, 3]);
+    assert.deepEqual(table.count(), before);
+    settled(table, "veto of all");
+  }
 });
 
 test("a loot's record without its lost receivers: only a purse gone leaves the things; nobody left, no History line", () => {

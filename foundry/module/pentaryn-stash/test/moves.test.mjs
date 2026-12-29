@@ -286,12 +286,13 @@ test("an unidentified thing: its real name in no answer, line, History entry or 
 
 const chest = { pile: [plate(), potions(5), rawItem("Gem", { subtype: "gem", quantity: 3 }), rawItem("Claws", { type: "weapon", subtype: "natural" })], pileCoins: { gp: 10, sp: 3 } };
 
-test("Share the load: coins even and the odd ones to the looter, heavy to the most room, nobody over, all of it shared", async () => {
+test("Share the load: coins into the looter's Party Purse, heavy to the most room, nobody over, all of it shared", async () => {
   const w = { ...chest, coins: { sol: { gp: 1 } }, actors: { dell: { max: 300 }, mira: { max: 1 } } };
   const { answer, table } = await one(w, "loot", uSol, { pile: PILE_UUID, mode: "share" });
   assert.deepEqual([answer.ok, answer.mode, answer.emptied, answer.left], [true, "share", true, []]);
   assert.deepEqual(table.count(), { things: { Plate: 1, Potion: 5, Gem: 3 }, coins: 14 }, "the claws went with the chest");
-  assert.deepEqual([bram, dell, mira, sol].map(id => table.actor(id).system.currency.gp), [2, 2, 2, 5]);
+  assert.deepEqual([bram, dell, mira, sol].map(id => table.actor(id).system.currency.gp ?? 0), [0, 0, 0, 1], "nobody's own coins change");
+  assert.deepEqual([table.item(sol, "Party Purse").system.currency, flagOf(table.item(sol, "Party Purse")).purse], [{ gp: 10, sp: 3 }, true]);
   assert.ok(table.item(dell, "Plate"));
   assert.ok(answer.got.every(g => g.over === 0));
   for (const id of ALL) for (const i of table.actor(id).items) assert.deepEqual([flagOf(i).shared, flagOf(i).since, knowers(i), i.flags.ddbimporter.ignoreItemImport], [true, NOW, sorted(ALL), true], i.name);
@@ -300,6 +301,9 @@ test("Share the load: coins even and the odd ones to the looter, heavy to the mo
   assert.match(table.world.messages[0].content, /Sol shares out what was in Old Chest:.*<strong>Dell<\/strong>: Plate/);
   const again = await one(w, "loot", uSol, { pile: PILE_UUID, mode: "share" });
   assert.deepEqual(again.answer, answer, "the same request draws the same split");
+  const own = rawItem("Party Purse", { type: "container", currency: { gp: 1 }, flag: { ...shared([sol]), purse: true } });
+  const { table: same } = await one({ ...chest, items: { sol: [own] } }, "loot", uSol, { pile: PILE_UUID, mode: "share" });
+  assert.deepEqual([same.item(sol, "Party Purse")._id, same.item(sol, "Party Purse").system.currency, same.count().coins], [own._id, { gp: 11, sp: 3 }, 14], "a purse that is there is used");
 });
 
 test("Share the load: what fits nobody stays, is named, and the pile with it", async () => {
@@ -358,7 +362,7 @@ test("one item of a pile: no coins, the pile stays; Item Piles' share records ar
   assert.deepEqual([answer.emptied, table.pile.own.items.length, table.pile.own.system.currency.gp], [false, 3, 10]);
   assert.deepEqual(table.pile.own.flags["item-piles"].sharing.items, [{ _id: potion._id, name: "Potion", type: "consumable", system: { container: null }, actors: [{ uuid: `Actor.${sol}`, quantity: 5 }] }]);
   const coins = await one({ pile: [plate()], pileCoins: { gp: 9 }, actors: Object.fromEntries(["bram", "dell", "mira", "sol"].map(k => [k, { max: 20 }])) }, "loot", uSol, { pile: PILE_UUID, mode: "share" });
-  assert.deepEqual(coins.table.pile.own.flags["item-piles"].sharing.attributes[0], { path: "system.currency.gp", actors: [bram, dell, mira, sol].map((id, i) => ({ uuid: `Actor.${id}`, quantity: i === 3 ? 3 : 2 })) });
+  assert.deepEqual(coins.table.pile.own.flags["item-piles"].sharing.attributes[0], { path: "system.currency.gp", actors: [{ uuid: `Actor.${sol}`, quantity: 9 }] });
 });
 
 test("an emptied pile goes only when Item Piles says so", async () => {
