@@ -299,6 +299,7 @@ add("I1", { must: true, title: "The new friend", online: ["O", "I", "L"], start:
   await sleep(2000);
   const b = await k.books(), [x, y] = [await tickState(O, "L"), await tickState(I, "L")];
   k.check(Boolean(listOf(b, "L")) === Boolean(x?.on) && Boolean(x?.on) === Boolean(y?.on), "one state, the same on every screen", { server: listOf(b, "L"), x, y });
+  await k.counted({ party: ["B", "I", "O", "W", "T", "L"], gold: 590, T: 6920 }, "whichever tick won, the party gold is all there");      // unticked, Loner passes his 90 on
 });
 
 add("I2", { must: true, title: "ZZ Ilse keeps her savings to herself", online: ["W", "O", "I"], minutes: 8, start: { wishes: A1_BUY }, before: A1_MONEY }, async k => {

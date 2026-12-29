@@ -357,7 +357,7 @@ add("F4", { must: true, title: "The painting walks away", online: ["B", "I", "W"
   await B.equip("Spare Longsword");
   await B.closeSheet();
   await row("Spare Longsword", "ZZ Brannoc is using it.", 2000);
-  await k.selling(["B"], ["Silver Ewer 250 gp", "Oil Painting 750 gp", "Garnet ×10 500 gp", "Spare Longsword"], "a grey row has no price");
+  await k.selling(["B"], ["Silver Ewer 250 gp", "Oil Painting 750 gp", "Garnet ×10 500 gp", "Spare Longsword 50 gp"], "a grey row keeps its price and place");
   await O.openStash();
   await O.openSheet();
   const coffer = await O.ev(`return game.pentaryn.stash.sell.set({ item: "Actor." + A + ".Item.zzMktXCoffer0000" })`, PEOPLE.O.hero);      // a bag is a picture on the sheet, not a row with a menu
