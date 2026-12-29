@@ -32,8 +32,8 @@
  */
 
 import { LOOTABLE_TYPES, MODULE, isNoLootItem, lootAllState } from "./dropbin-core.mjs";
-import { api as itemPilesApi, actorClassType, footerOf, isValidItemPile, itemOfUuid, isItemPileEmpty, getActorFlagData, transferEverything, storeOf, stampRow as stamp, SELECTORS, STAMPED_ROW } from "./piles.mjs";
-import { stashApi } from "./stash-adapter.mjs";
+import { api as itemPilesApi, actorClassType, footerOf, isMerchant, isValidItemPile, itemOfUuid, isItemPileEmpty, getActorFlagData, transferEverything, storeOf, stampRow as stamp, SELECTORS, STAMPED_ROW } from "./piles.mjs";
+import { shopApi, stashApi } from "./stash-adapter.mjs";
 import { MORE, addMore, addStashButtons, forgetStashButtons, hasStashButtons, itemMenu, refreshStashButtons } from "./stash-ui.mjs";
 import { htmlRoot } from "./lib/api.mjs";
 
@@ -204,6 +204,10 @@ function refuseDrag(data, onto) {
   if (game.user.isGM || data?.type !== "Item") return;
   const pile = itemOfUuid(data.uuid)?.parent;
   if (pile?.documentName !== "Actor" || pile === onto || !isValidItemPile(pile)) return;
+  if (shopApi() && isMerchant(pile)) {
+    ui.notifications.info(_loc("PENTARYN_DROPBIN.shop.pressWish"));
+    return false;
+  }
   const loot = LOOTABLE_TYPES.has(getActorFlagData(pile)?.type ?? "pile");
   ui.notifications.warn(loot && stashApi() ? _loc("PENTARYN_DROPBIN.drag.stash") : _loc("PENTARYN_DROPBIN.drag.window"));
   return false;

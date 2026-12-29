@@ -78,6 +78,15 @@ export const giveHook = () => itempiles()?.hooks?.ITEM?.GIVE;
 /** The world's `item-piles.itemFilters` rows as Item Piles reads them (its ITEM_FILTERS), or undefined. */
 export const itemFilters = () => api()?.ITEM_FILTERS;
 
+/** Is this actor (or token) a shop? false without Item Piles. */
+export const isMerchant = doc => !!doc && api()?.isItemPileMerchant?.(doc) === true;
+
+/** Those of these hook names the Item Piles that runs does not know; all of them without it. */
+export function missingHooks(names) {
+  const all = Object.values(itempiles()?.hooks ?? {}).flatMap(h => (typeof h === "string" ? [h] : Object.values(h)));
+  return names.filter(name => !all.includes(name));
+}
+
 /** The actor type Item Piles treats as a character (its ACTOR_CLASS_TYPE), or undefined. */
 export const actorClassType = () => api()?.ACTOR_CLASS_TYPE;
 

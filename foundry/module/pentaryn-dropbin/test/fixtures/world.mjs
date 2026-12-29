@@ -52,13 +52,15 @@ export async function dropbinWorld() {
     return docs.map(t => t.uuid);
   };
   F.game.itempiles = {
-    hooks: { ITEM: { DROP: "item-piles-dropItem", PRE_TRANSFER: "item-piles-preTransferItems", GIVE: "item-piles-giveItem" } },
+    hooks: { OPEN_INTERFACE: "item-piles-openInterface", RENDER_MERCHANT_ITEM: "item-piles-renderMerchantItem",
+      ITEM: { DROP: "item-piles-dropItem", PRE_TRANSFER: "item-piles-preTransferItems", PRE_GIVE: "item-piles-preGiveItem", GIVE: "item-piles-giveItem" } },
     API: {
       ACTOR_CLASS_TYPE: "character",
       // the world setting item-piles.itemFilters as itempilesdnd5e 1.1.0's dnd5e ≥ 5 preset (A1: the healthy shape)
       ITEM_FILTERS: [{ path: "type", filters: "background,class,facility,feat,race,spell,subclass" }, { path: "system.type.value", filters: "natural" }],
       // a linked token's pile data is its actor's
       isValidItemPile: doc => piles.has(doc) || piles.has(doc?.actor) || !!(doc?.actorLink ? doc.actor : doc)?.flags?.["item-piles"]?.data?.enabled,
+      isItemPileMerchant: doc => { const d = doc?.flags?.["item-piles"]?.data; return !!d?.enabled && d.type === "merchant"; },
       // a bare document without an item list holds something
       getActorItems: actor => Array.from(actor.items ?? [{ system: { quantity: 1 } }]),
       getActorCurrencies: actor => Object.entries(actor.system?.currency ?? {}).filter(([, n]) => n > 0).map(([id, quantity]) => ({ id, quantity })),

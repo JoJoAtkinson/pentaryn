@@ -72,6 +72,7 @@ function inspect(ref, opts, isDead) {
 function selftest(ctx) {
   const log = setting("log"), counter = setting("counter");
   const filters = core.naturalFilterCheck(itemFilters());
+  const missing = ctx.exposed.shop.missing();
   const checks = [
     { label: "published as module.api", ok: game.modules.get(core.MODULE)?.api === ctx.api },
     { label: `game.pentaryn.${core.NS} is this API`, ok: game.pentaryn?.[core.NS] === ctx.api },
@@ -82,6 +83,7 @@ function selftest(ctx) {
     // A1: null when Item Piles is inactive (not applicable), false when the world still has the dnd5e 2.x path
     { label: "item-piles.itemFilters hides natural weapons by system.type.value (dnd5e 6)", ok: filters.ok !== false,
       detail: { path: filters.path, fix: filters.fix } },
+    { label: "Item Piles has the hooks our shop window stands on", ok: !missing.length, detail: missing.join(", ") || null },
     { label: "hooks registered", ok: ctx.reg.ids().length > 0, detail: ctx.reg.ids().length },
   ];
   return { ok: checks.every(c => c.ok), checks: checks.map(c => ({ detail: null, ...c })) };

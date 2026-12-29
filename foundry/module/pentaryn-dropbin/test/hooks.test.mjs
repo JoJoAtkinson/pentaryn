@@ -25,6 +25,8 @@ test("load-time registrations equal golden/hooks.json", () => {
     "on:dropActorSheetData", "on:dnd5e.dropItemSheetData", "on:item-piles-renderPileItem", "on:renderItemPileInventoryApp",
     // noloot (0.3.0): the item sheet control, a marked item arriving, the emptied pile kept
     "on:getHeaderControlsItemSheet5e", "on:createItem", "on:item-piles-preDeleteItemPile",
+    // shop (0.7.0): the party market in a shop's window, a gift out of To sell
+    "on:item-piles-openInterface", "on:item-piles-renderMerchantItem", "on:renderMerchantApp", "on:item-piles-preGiveItem", "on:pentaryn-stash.changed",
     // shim, entry, ledger, item piles
     "once:i18nInit", "once:init", "once:socketlib.ready", "once:ready", "once:ready", "on:renderActorDirectory", "on:renderJournalDirectory", "once:ready",
   ]);

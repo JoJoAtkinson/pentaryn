@@ -15,6 +15,12 @@ export function stashApi() {
   return typeof api?.canLoot === "function" && typeof api.loot === "function" ? api : null;
 }
 
+/** The same API when it has the party market (0.4.0), as shop.mjs needs it; else null, and shops sell as ever. */
+export function shopApi() {
+  const api = apiOf("pentaryn-stash");
+  return typeof api?.canWish === "function" && typeof api.market === "function" ? api : null;
+}
+
 /** The pile as the stash takes it: its token when it has one of its own, else the actor. */
 const pileRef = actor => actor.token ?? actor;
 
