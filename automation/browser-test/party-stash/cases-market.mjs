@@ -187,6 +187,7 @@ for (const [part, steps] of [["a", 1], ["b", 4]]) add(`L45${part}`, `The GM's pa
     const gm0 = t.client("gm0");
     await gm0.open();
     await sleep(1500);
+    await t.writer(LAYOUT.gm0.name);
     const active = await t.p("A").ev("return game.users.activeGM?.name ?? null");
     if (active !== LAYOUT.gm0.name) { t.skip(`the active GM is ${active}, not ${LAYOUT.gm0.name}`); return; }
     // only the first steps of the buy leave this page, and it never goes on

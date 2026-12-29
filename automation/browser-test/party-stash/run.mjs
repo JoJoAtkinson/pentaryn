@@ -9,7 +9,7 @@ import "./cases-findings.mjs";
 import "./cases-review.mjs";
 import "./cases-follow.mjs";
 import "./cases-market.mjs";
-import { CELLAR, HERE, LAYOUT, KEYS, Gm, Player, connectBrowser, docsOn, sleep, waitFor } from "./lib.mjs";
+import { CELLAR, HERE, LAYOUT, KEYS, Gm, Player, WRITER, connectBrowser, docsOn, sleep, waitFor } from "./lib.mjs";
 
 const argv = process.argv.slice(2);
 const flag = name => argv.includes(`--${name}`);
@@ -84,9 +84,9 @@ async function preflight() {
   const first = await gm.run("reset", {});
   if (!first?.ok) throw new Error(`reset.js: ${first?.error}`);
   const gmState = await gm.ev(`
-    const active = game.users.activeGM?.name ?? null;
+    const writer = ${WRITER}, active = writer?.name ?? null;
     try {
-      await game.users.activeGM.query("pentaryn-stash.tell", { actor: "Actor." + A, dryRun: true, requestId: foundry.utils.randomID(), at: Date.now() }, { timeout: 8000 });
+      await writer.query("pentaryn-stash.tell", { actor: "Actor." + A, dryRun: true, requestId: foundry.utils.randomID(), at: Date.now() }, { timeout: 8000 });
       return { active, ok: true };
     } catch (err) { return { active, ok: false, error: String(err.message ?? err) }; }`, LAYOUT.users.A.hero);
   report.activeGM = gmState.active;
@@ -146,10 +146,14 @@ async function attempt(c) {
       if (file) record.screenshots.push(file);
     }
   };
+  let writer = null;
+  const setWriter = name => gm.ev(`await game.settings.set("pentaryn-stash", "writer", A); return true`, name);
   const t = {
     options, gm, fx: null,
     p: k => players[k],
     client: kind => { const client = new Gm(browser, LAYOUT[kind]); extra.push(client); return client; },
+    /** This login writes for the stash until the case ends. */
+    writer: async name => { writer ??= await gm.ev(`return game.settings.get("pentaryn-stash", "writer")`); await setWriter(name); await sleep(300); },
     docs: () => docsOn(gm.online ? gm : players[c.online.find(k => players[k].online)]),
     reset: () => prepare(c),
     check: (ok, what, detail) => {
@@ -181,11 +185,12 @@ async function attempt(c) {
     for (const p of Object.values(players)) await p.close();
   } finally {
     for (const client of extra) await client.close();
+    if (writer !== null) await (gm.online ? Promise.resolve() : gm.open()).then(() => setWriter(writer)).catch(err => console.log(`  the setting writer is not back at "${writer}": ${err.message}`));
     record.pageErrors = Object.fromEntries(c.online.filter(k => players[k].logs.length).map(k => [k, players[k].logs.slice(-10)]));
     record.ms = Date.now() - started;
     record.at = new Date(started).toISOString();
     // whose client carried the writes out: other jobs' GM pages come and go on the shared server
-    record.activeGM = gm.online ? await gm.ev("return game.users.activeGM?.name ?? null").catch(() => null) : null;
+    record.activeGM = gm.online ? await gm.ev(`return ${WRITER}?.name ?? null`).catch(() => null) : null;
     console.log(`== ${c.id} ${record.status.toUpperCase()} (${record.checks.filter(x => x.ok).length}/${record.checks.length} checks, ${Math.round(record.ms / 1000)} s)`);
     save();
   }

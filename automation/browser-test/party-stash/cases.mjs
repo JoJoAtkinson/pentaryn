@@ -448,7 +448,7 @@ add("L11", "The GM bot on another scene: works; no GM: \"No GM connected\"", ["A
 
       // "No GM": on this client core is told there is none (the server is not touched)
       await t.p("A").openStash();
-      await t.p("A").ev(`Object.defineProperty(game.users, "activeGM", { configurable: true, get: () => null }); Hooks.callAll("pentaryn-stash.changed", { kinds: ["party"] }); return true`);
+      await t.p("A").noGM();
       try {
         const s = await t.p("A").waitStash(x => x.status.includes("No GM connected."), "the window to say there is no GM");
         t.check(s.rows.length >= 2, "the window still reads", names(s));
@@ -458,7 +458,7 @@ add("L11", "The GM bot on another scene: works; no GM: \"No GM connected\"", ["A
         t.check(has(await t.docs(), "B", "ZZ Second Gem").length === 1, "nothing moved");
         await t.shot("no-gm-simulated", ["A"]);
       } finally {
-        await t.p("A").ev(`delete game.users.activeGM; Hooks.callAll("pentaryn-stash.changed", { kinds: ["party"] }); return true`);
+        await t.p("A").noGM(false);
       }
 
       const others = () => t.p("A").ev(`return game.users.filter(u => u.isGM && u.active && u.name !== A).map(u => u.name)`, t.options.bot);
@@ -642,6 +642,7 @@ add("L13a", "Two tabs of the same GM account; the GM reloads between create and 
     try {
       for (const tab of tabs) await tab.open();
       await sleep(1500);
+      await t.writer(LAYOUT.gm0.name);
       const active = await t.p("A").ev("return game.users.activeGM?.name ?? null");
       if (active !== LAYOUT.gm0.name) { t.skip(`the active GM is ${active}, not ${LAYOUT.gm0.name} (a GM of higher role is online): cannot reload the writing tab`); return; }
       // the write and the removal arrive at the watching GM page with their times
