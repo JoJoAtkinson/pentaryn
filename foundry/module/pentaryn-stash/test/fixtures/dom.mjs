@@ -107,6 +107,8 @@ export class El {
   }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
   select() { this.selected = true; }
+  /** Every element is 40 high and starts at 0: `clientY` over 20 is its lower half. */
+  getBoundingClientRect() { return { top: 0, height: 40 }; }
   focus() { this.focused = (this.focused ?? 0) + 1; }
   addEventListener(type, fn, { capture = false } = {}) { (this.listeners[type] ??= []).push(Object.assign(event => fn(event), { capture })); }
   /** Dispatch: down through the capturing listeners, then bubbling up; returns the event. */

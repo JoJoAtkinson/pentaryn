@@ -1,7 +1,10 @@
 /**
  * Pentaryn Stash — the To sell and Market tabs: a Market (core/market-types.mjs) as what their templates draw. It
- * reads no document. window.mjs hands it to the window. (Party market, slice E; until then only the words are here.)
+ * reads no document. window.mjs hands it to the window.
  */
+
+import { gpText } from "./stash-core.mjs";
+import { refusalText } from "./text-adapter.mjs";
 
 /** Every fixed word of the two tabs. Sentences with something in them are functions. */
 export const marketLabels = () => ({
@@ -19,6 +22,7 @@ export const marketLabels = () => ({
   buy: _loc("PENTARYN_STASH.Market.Buy"), undo: _loc("PENTARYN_STASH.Market.Undo"), last: (text, when) => _loc("PENTARYN_STASH.Market.Last", { text, when }),
   emptyBuy: _loc("PENTARYN_STASH.Market.EmptyBuy"), emptyWishes: _loc("PENTARYN_STASH.Market.EmptyWishes"), emptySell: _loc("PENTARYN_STASH.Market.EmptySell"),
   sellOrder: _loc("PENTARYN_STASH.Market.SellOrder"), sell: _loc("PENTARYN_STASH.Market.Sell"), keep: _loc("PENTARYN_STASH.Market.Keep"), gm: _loc("PENTARYN_STASH.Market.GM"),
+  goldHow: _loc("PENTARYN_STASH.Buy.GoldHow"), someone: _loc("PENTARYN_STASH.History.Someone"),
 });
 
 const ACTS = Object.freeze({
@@ -29,12 +33,76 @@ const ACTS = Object.freeze({
 /** "Talo added it, yesterday": who moved a wish last. @param {string} what  one of WISH_ACTS */
 export const actText = (what, by, when) => (ACTS[what] ? _loc(ACTS[what], { by, when }) : "");
 
-/** What the Market tab draws. @param {import("./core/market-types.mjs").Market} _market  as `api.market()` answers it */
-export function marketPane(_market) {
-  throw new Error("UNSUPPORTED: marketPane is not built yet");
+const NEAR_DAYS = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+const WEEKDAY = new Intl.DateTimeFormat("en", { weekday: "long" });
+const DATE = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
+
+/** "today", "yesterday", "Monday", then "Dec 20". */
+export function whenText(at, now) {
+  const midnight = ms => new Date(ms).setHours(0, 0, 0, 0);
+  const days = Math.max(0, Math.round((midnight(now) - midnight(at)) / 86400000));
+  return days < 2 ? NEAR_DAYS.format(-days, "day") : (days < 7 ? WEEKDAY : DATE).format(at);
 }
 
-/** What the To sell tab draws. @param {import("./core/market-types.mjs").Market} _market */
-export function sellPane(_market) {
-  throw new Error("UNSUPPORTED: sellPane is not built yet");
+const gold = (l, cp) => l.gp(gpText(cp));
+
+/** The three figures and the two lines under them, on both tabs. */
+const money = (m, l) => ({
+  figures: [
+    { label: l.power, value: gold(l, m.power) },
+    { label: l.thisBuy, value: gold(l, m.pay.cost) },
+    { label: m.left < 0 ? l.short : l.left, value: gold(l, Math.abs(m.left)), short: m.left < 0 },
+  ],
+  sum: l.sum(gpText(m.coins), gpText(m.sellSum), m.cut),
+  own: m.own === null ? null : l.own(gpText(m.own)),
+});
+
+/** The bars, smallest first; who has none (a helper) but something in this buy stands below them. */
+function gearRows(m, l) {
+  const share = id => (id in m.share ? l.share(m.share[id]) : "");
+  return [...m.gear.map(g => ({ ...g, bar: true, share: share(g.id) })),
+    ...m.party.filter(p => p.id in m.share && !m.gear.some(g => g.id === p.id)).map(p => ({ ...p, bar: false, share: share(p.id) }))];
+}
+
+/**
+ * What the Market tab draws.
+ * @param {import("./core/market-types.mjs").Market} m  as `api.market()` answers it
+ * @param {{ now: number, gm: boolean, noGM: boolean, busy: Set<string> }} ui  gm: may change everybody's wishes; busy: ids on their way, "buy" for a buy or an Undo
+ */
+export function marketPane(m, { now, gm, noGM, busy }) {
+  const l = marketLabels(), people = new Map(m.party.map(p => [p.id, p]));
+  const lineAt = [...m.buy, ...m.wishes].find(r => !r.fits)?.id;
+  const row = r => {
+    const isGold = r.kind === "gold", inBuy = r.list === "buy";
+    const by = r.last.by === null ? l.gm : people.get(r.last.by)?.name ?? l.someone;
+    return {
+      id: r.id, who: people.get(r.wisher), isGold, img: r.img, name: isGold ? l.gold(gpText(r.cp)) : r.name, quantityText: !isGold && r.pieces > 1 ? l.quantity(r.pieces) : "",
+      sub: r.reason ? [r.reason, inBuy ? l.takeOffForNow : null].filter(Boolean).join(" ") : actText(r.last.what, by, whenText(r.last.at, now)),
+      why: Boolean(r.reason), price: r.cp ? gold(l, r.cp) : "", line: r.id === lineAt, beyond: !r.fits,
+      mayChange: gm || r.wisher === m.viewer, atOne: r.quantity <= 1, inBuy, busy: busy.has(r.id),
+    };
+  };
+  return {
+    labels: l, money: money(m, l), gear: gearRows(m, l), afterNext: m.afterNext ? l.afterNext(people.get(m.afterNext)?.name ?? "") : "",
+    last: m.last && { text: l.last(m.last.text, whenText(m.last.at, now)), busy: busy.has("buy") },
+    lists: [
+      { id: "buy", title: l.thisBuy, rows: m.buy.map(row), empty: l.emptyBuy,
+        buy: m.buy.length > 0 && { off: !m.pay.ok || noGM || busy.has("buy"), hint: noGM ? refusalText("NO_GM") : m.pay.short ? refusalText("SHORT") : "" } },
+      { id: "wish", title: l.wishes, rows: m.wishes.map(row), empty: l.emptyWishes, wishGold: m.viewer !== null },
+    ],
+  };
+}
+
+/** What the To sell tab draws; `ui` as in marketPane. */
+export function sellPane(m, { busy }) {
+  const l = marketLabels(), people = new Map(m.party.map(p => [p.id, p]));
+  return {
+    labels: l, money: money(m, l),
+    selling: { rows: m.sell.map(r => {
+      const who = people.get(r.carrier);
+      return { uuid: r.uuid, who, img: r.img, name: r.name, quantityText: r.quantity > 1 ? l.quantity(r.quantity) : "", out: !r.counts,
+        // a reason that names the carrier says it
+        sub: [r.reason?.includes(who?.name) ? null : who?.name, r.reason].filter(Boolean).join(" · "), price: r.cp ? gold(l, r.cp * r.quantity) : "", busy: busy.has(r.uuid) };
+    }) },
+  };
 }

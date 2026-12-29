@@ -1,0 +1,75 @@
+<div class="pst-list pst-market">
+  {{#if last}}
+  <p class="pst-last"><span>{{last.text}}</span> <button type="button" data-action="undo"{{#if last.busy}} disabled{{/if}}><i class="fa-solid fa-rotate-left" inert></i> {{labels.undo}}</button></p>
+  {{/if}}
+  {{#if gmLine}}
+  <p class="pst-last"><span>{{gmLine}}</span> <button type="button" data-action="prices">{{prices}}</button></p>
+  {{/if}}
+  {{#if gear}}
+  <section class="pst-gear">
+    <header class="pst-head"><span class="pst-head-title">{{labels.gear}}</span><span class="pst-head-more">{{afterNext}}</span></header>
+    {{#each gear}}
+    <div class="pst-gear-row{{#if next}} pst-next{{/if}}">
+      <img class="pst-face" src="{{img}}" alt="" draggable="false">
+      <span class="pst-who">{{name}}</span>
+      {{#if bar}}<span class="pst-bar"><span style="width: {{pct}}%"></span></span><span class="pst-pct">{{pct}}%</span>{{else}}<span></span><span></span>{{/if}}
+      <span class="pst-next-slot">{{#if next}}<span class="pst-new">{{@root.labels.next}}</span>{{/if}}</span>
+      <span class="pst-sub">{{share}}</span>
+    </div>
+    {{/each}}
+  </section>
+  {{/if}}
+  {{#each lists}}
+  <section class="pst-section" data-drop-list="{{id}}">
+    <header class="pst-head">
+      <span class="pst-head-title">{{title}}</span>
+      {{#if wishGold}}<button type="button" class="pst-head-more" data-action="wishGold"><i class="fa-solid fa-coins" inert></i> {{@root.labels.wishGold}}</button>{{/if}}
+    </header>
+    <ul class="pst-rows">
+      {{#each rows}}
+      {{#if line}}<li class="pst-reach">{{@root.labels.line}}</li>{{/if}}
+      <li class="pst-row{{#if beyond}} pst-beyond{{/if}}{{#if busy}} pst-busy{{/if}}" data-wish="{{id}}" draggable="true">
+        <i class="fa-solid fa-grip-vertical pst-grip" inert></i>
+        <img class="pst-face pst-carrier" src="{{who.img}}" alt="{{who.name}}" data-tooltip-text="{{who.name}}" draggable="false">
+        {{#if isGold}}<i class="fa-solid fa-coins pst-icon" inert></i>{{else}}<img class="pst-icon" src="{{img}}" alt="" draggable="false">{{/if}}
+        <span class="pst-text">
+          <span class="pst-title"><span class="pst-name">{{name}}</span>{{#if quantityText}} <span class="pst-qty">{{quantityText}}</span>{{/if}}</span>
+          <span class="pst-sub">{{#if why}}<em class="pst-reason">{{sub}}</em>{{else}}{{sub}}{{/if}}</span>
+        </span>
+        <span class="pst-amount">
+          {{#if mayChange}}{{#if isGold}}<button type="button" data-action="changeGold" data-tooltip-text="{{@root.labels.goldHow}}" aria-label="{{@root.labels.goldHow}}"{{#if busy}} disabled{{/if}}><i class="fa-solid fa-pen" inert></i></button>
+          {{else}}<button type="button" data-action="less" data-tooltip-text="{{@root.labels.less}}" aria-label="{{@root.labels.less}}"{{#if atOne}} disabled{{else if busy}} disabled{{/if}}><i class="fa-solid fa-minus" inert></i></button>
+          <button type="button" data-action="more" data-tooltip-text="{{@root.labels.more}}" aria-label="{{@root.labels.more}}"{{#if busy}} disabled{{/if}}><i class="fa-solid fa-plus" inert></i></button>{{/if}}{{/if}}
+        </span>
+        <span class="pst-price">{{price}}</span>
+        <span class="pst-actions">{{#if inBuy}}<button type="button" data-action="takeOff"{{#if busy}} disabled{{/if}}><i class="fa-solid fa-arrow-down" inert></i> {{@root.labels.takeOff}}</button>
+          {{else}}<button type="button" data-action="add"{{#if busy}} disabled{{/if}}><i class="fa-solid fa-arrow-up" inert></i> {{@root.labels.add}}</button>{{/if}}</span>
+      </li>
+      {{/each}}
+    </ul>
+    {{#unless rows.length}}<p class="pst-empty pst-drop-here">{{empty}}</p>{{/unless}}
+    {{#if buy}}<p class="pst-buy"><span class="pst-reason">{{buy.hint}}</span> <button type="button" data-action="buy"{{#if buy.off}} disabled{{/if}}><i class="fa-solid fa-check" inert></i> {{@root.labels.buy}}</button></p>{{/if}}
+  </section>
+  {{/each}}
+  {{#if selling}}
+  <section class="pst-section" data-drop-sell>
+    <header class="pst-head"><span class="pst-head-title">{{labels.toSell}}</span>{{#if selling.rows.length}}<span class="pst-head-more">{{labels.sellOrder}}</span>{{/if}}</header>
+    <ul class="pst-rows">
+      {{#each selling.rows}}
+      <li class="pst-row{{#if out}} pst-out{{/if}}{{#if busy}} pst-busy{{/if}}" data-sell="{{uuid}}" draggable="true">
+        <i class="fa-solid fa-grip-vertical pst-grip" inert></i>
+        <img class="pst-face pst-carrier" src="{{who.img}}" alt="{{who.name}}" data-tooltip-text="{{who.name}}" draggable="false">
+        <img class="pst-icon" src="{{img}}" alt="" draggable="false">
+        <span class="pst-text">
+          <span class="pst-title"><span class="pst-name">{{name}}</span>{{#if quantityText}} <span class="pst-qty">{{quantityText}}</span>{{/if}}</span>
+          <span class="pst-sub">{{#if out}}<em class="pst-reason">{{sub}}</em>{{else}}{{sub}}{{/if}}</span>
+        </span>
+        <span class="pst-price">{{price}}</span>
+        <span class="pst-actions"><button type="button" data-action="keep"{{#if busy}} disabled{{/if}}>{{@root.labels.keep}}</button></span>
+      </li>
+      {{/each}}
+    </ul>
+    {{#unless selling.rows.length}}<p class="pst-empty pst-drop-here">{{labels.emptySell}}</p>{{/unless}}
+  </section>
+  {{/if}}
+</div>

@@ -3,55 +3,10 @@
  * answer, or null when the dialog is dismissed (askConfirm: false). Sentences come in localised from the
  * caller, but for OK, "How many of …?" and the guess option; anything that came from a document is escaped here. `onOpen(show)`: called once it is drawn; `show()` brings
  * it back in front.
- *
- * A number that cannot be is answered in the dialog, by the browser's own words at the box: DialogV2 takes a
- * press on OK itself and never asks the form, so it would close as if nothing had been asked for.
  */
 
 import { DENOMS, MOVE_GROUPS } from "./stash-core.mjs";
-
-const esc = s => foundry.utils.escapeHTML(String(s ?? ""));
-
-const dialog = () => foundry.applications.api.DialogV2;
-
-/** Is every box of this form filled in as asked? If not, the browser says so at the box. */
-const fits = form => typeof form?.reportValidity !== "function" || form.reportValidity();
-
-/** The keyboard goes to the dialog, not to the hotbar; the number that is there is marked, so typing replaces it. */
-function focus(dialog) {
-  const first = dialog.element?.querySelector?.("[autofocus]");
-  first?.focus();
-  if (first?.type === "number") first.select();
-}
-
-/** Once a dialog is drawn: keep OK from closing over a wrong number. */
-function ready(dialog) {
-  const form = dialog.element?.querySelector?.("form");
-  if (!form) return;
-  form.addEventListener("click", event => {
-    if (!event.target.closest?.('[data-action="ok"]') || fits(form)) return;
-    event.preventDefault();
-    event.stopPropagation();
-  }, { capture: true });
-  focus(dialog);
-}
-
-const opened = onOpen => (_event, dialog) => {
-  ready(dialog);
-  onOpen?.(() => {
-    dialog.bringToFront();
-    focus(dialog);
-  });
-};
-
-const ask = ({ title, content, value, onOpen }) => dialog().prompt({
-  window: { title },
-  classes: ["pentaryn-stash", "pst-ask"],
-  content,
-  rejectClose: false,
-  render: opened(onOpen),
-  ok: { label: _loc("PENTARYN_STASH.Ask.Ok"), callback: (_event, button) => value(button.form) },
-});
+import { ask, esc, sure } from "./dialog-adapter.mjs";
 
 /** How many of a stack: an integer 1..max, the whole stack by default. */
 export async function askQuantity({ title, name, max, onOpen }) {
@@ -77,7 +32,7 @@ export async function askCoins({ title, have, onOpen }) {
 
 /** Yes or no, asked once. */
 export async function askConfirm({ title, content, onOpen }) {
-  return (await dialog().confirm({ window: { title }, classes: ["pentaryn-stash", "pst-ask"], content: `<p>${esc(content)}</p>`, rejectClose: false, render: opened(onOpen) })) === true;
+  return sure({ title, content: `<p>${esc(content)}</p>`, onOpen });
 }
 
 /**
