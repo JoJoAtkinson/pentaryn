@@ -30,7 +30,7 @@ export const priceLabels = () => ({
 export async function askPrices({ onOpen } = {}) {
   const shops = shopsHere(viewedScene()), words = priceLabels();
   if (!shops.length) return words.none;
-  const now = shops.every(s => s.pct === shops[0].pct) ? shops[0].pct : 100;
+  const now = shops.every(s => s.pct === shops[0].pct) ? shops[0].pct : "";
   const out = await ask({
     title: words.title, onOpen,
     content: `<p>${esc(words.how)}</p><div class="pst-shops">${shops.map(s =>

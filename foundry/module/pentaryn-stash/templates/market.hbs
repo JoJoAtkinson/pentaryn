@@ -33,8 +33,8 @@
         <img class="pst-face pst-carrier" src="{{who.img}}" alt="{{who.name}}" data-tooltip-text="{{who.name}}" draggable="false">
         {{#if isGold}}<i class="fa-solid fa-coins pst-icon" inert></i>{{else}}<img class="pst-icon" src="{{img}}" alt="" draggable="false">{{/if}}
         <span class="pst-text">
-          <span class="pst-title"><span class="pst-name">{{name}}</span>{{#if quantityText}} <span class="pst-qty">{{quantityText}}</span>{{/if}}</span>
-          <span class="pst-sub">{{#if why}}<em class="pst-reason">{{sub}}</em>{{else}}{{sub}}{{/if}}</span>
+          <span class="pst-title"><span class="pst-name" data-tooltip-text="{{name}}">{{name}}</span>{{#if quantityText}} <span class="pst-qty">{{quantityText}}</span>{{/if}}</span>
+          <span class="pst-sub" data-tooltip-text="{{sub}}">{{#if why}}<em class="pst-reason">{{sub}}</em>{{else}}{{sub}}{{/if}}</span>
         </span>
         <span class="pst-amount">
           {{#if mayChange}}{{#if isGold}}<button type="button" data-action="changeGold" data-tooltip-text="{{@root.labels.goldHow}}" aria-label="{{@root.labels.goldHow}}"{{#if busy}} disabled{{/if}}><i class="fa-solid fa-pen" inert></i></button>
@@ -62,8 +62,8 @@
         <img class="pst-face pst-carrier" src="{{who.img}}" alt="{{who.name}}" data-tooltip-text="{{who.name}}" draggable="false">
         <img class="pst-icon" src="{{img}}" alt="" draggable="false">
         <span class="pst-text">
-          <span class="pst-title"><span class="pst-name">{{name}}</span>{{#if quantityText}} <span class="pst-qty">{{quantityText}}</span>{{/if}}</span>
-          <span class="pst-sub">{{#if out}}<em class="pst-reason">{{sub}}</em>{{else}}{{sub}}{{/if}}</span>
+          <span class="pst-title"><span class="pst-name" data-tooltip-text="{{name}}">{{name}}</span>{{#if quantityText}} <span class="pst-qty">{{quantityText}}</span>{{/if}}</span>
+          <span class="pst-sub" data-tooltip-text="{{sub}}">{{#if out}}<em class="pst-reason">{{sub}}</em>{{else}}{{sub}}{{/if}}</span>
         </span>
         <span class="pst-price">{{price}}</span>
         <span class="pst-actions"><button type="button" data-action="keep"{{#if busy}} disabled{{/if}}>{{@root.labels.keep}}</button></span>

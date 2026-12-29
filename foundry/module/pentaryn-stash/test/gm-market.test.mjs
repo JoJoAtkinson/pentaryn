@@ -60,7 +60,7 @@ test("ten shops, one unticked: nine get the new prices, that one and the shop on
   const seen = answer((boxes, number) => { boxes[3].checked = false; number.value = 110; });
   assert.equal(await askOn(table), "New prices in 9 shops.");
   assert.deepEqual([seen.rows.length, seen.rows[1], seen.rows[3], seen.rows[9]], [10, "Stall 2, now 100 %", "Stall 4, now 150 %", "Stall 10, now 100 %"]);
-  assert.deepEqual([seen.ticked, seen.pct], [10, "100"]);
+  assert.deepEqual([seen.ticked, seen.pct], [10, ""], "they differ, so no number is offered");
   assert.equal(seen.rows[0], "Stall <1>, now 100 %", "a name is text, never markup");
   assert.equal(table.world.scenes[0].tokens.find(t => t.own?.name === "Stall 1").own.flags["item-piles"].data.buyPriceModifier, 1.1, "the unlinked one on the map");
   assert.deepEqual(levels(table).slice(1), [110, 110, 150, 110, 110, 110, 110, 110, 110, 100]);

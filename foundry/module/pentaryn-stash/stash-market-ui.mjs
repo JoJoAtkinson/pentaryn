@@ -59,7 +59,7 @@ export const marketActions = (Base, { deps, toast }) => class extends Base {
   async sell(uuid, change = {}) {
     const out = await this.send(uuid, api => api.sell.set({ item: uuid, ...change }));
     // the other tabs do not show it
-    if (out?.ok && out.on !== false && this.tab !== "sell") toast("info", _loc("PENTARYN_STASH.Notify.Selling", { name: globalThis.fromUuidSync(uuid)?.name ?? "" }));
+    if (out?.ok && this.tab !== "sell") toast("info", _loc(out.on === false ? "PENTARYN_STASH.Notify.Kept" : "PENTARYN_STASH.Notify.Selling", { name: globalThis.fromUuidSync(uuid)?.name ?? "" }));
     return out;
   }
 

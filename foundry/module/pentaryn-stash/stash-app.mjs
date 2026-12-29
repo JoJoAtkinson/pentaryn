@@ -303,7 +303,7 @@ export class StashApp extends rowGestures(marketActions(HandlebarsApplicationMix
     this.element.addEventListener("dragover", event => this.dragOver(event));
     this.element.addEventListener("dragleave", event => { if (!this.element.contains(event.relatedTarget)) this.markLanding(null); });
     this.element.addEventListener("drop", event => void this.drop(event));
-    this._createContextMenu(this.menuEntries, ".pst-row", { hookName: "get{}ContextOptions", fixed: true });
+    this._createContextMenu(this.menuEntries, ".pst-row, .pst-inner", { hookName: "get{}ContextOptions", fixed: true });
   }
 
   async _onRender(context, options) {

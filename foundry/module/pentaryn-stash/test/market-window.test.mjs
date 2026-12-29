@@ -83,6 +83,7 @@ test("over budget, a cut, nothing yet, no GM: what it says and what to do next",
   const { app } = await show(gone);
   game.users.get(gm).active = true;
   assert.equal(wish(app, "cloak").querySelector(".pst-sub").text, "Not in the shop now. Take it off for now.");
+  assert.equal(wish(app, "cloak").querySelector(".pst-sub").getAttribute("data-tooltip-text"), "Not in the shop now. Take it off for now.", "a cut-off line is read by pointing at it");
   assert.match(app.$(".pst-buy").text, /^No GM connected\./);
 });
 
@@ -143,11 +144,12 @@ test("onto To sell: a row of the Stash, an item from a sheet; its list sorts by 
   assert.deepEqual(await drag(app.$(`.pst-row[data-uuid="${ROPE}"]`), tab), [true, "pst-drop-into"]);
   await drag(null, tab, { data: sheet(RUBY) });
   await drag(null, tab, { data: { "text/plain": "some words" } });
-  assert.deepEqual(api.calls.splice(0), [["sell.set", { item: ROPE, before: null }], ["sell.set", { item: RUBY, before: null }]]);
+  assert.deepEqual(api.calls.splice(0), [["sell.set", { item: ROPE }], ["sell.set", { item: RUBY }]]);
   assert.deepEqual(toasts(F).map(([level, text]) => [level, /is in To sell now\.$/.test(text)]), [["info", true], ["info", true]], "the Stash does not show it");
   await app.setTab("sell");
   assert.deepEqual(names(app), ["Silver Ewer", "Oil Painting", "Cloak of Eyes", "Ruby", "Longsword", "Old Coffer", "Cold Iron Band"]);
   assert.deepEqual(app.$$(".pst-out .pst-sub").map(s => s.text), ["Mira is using it.", "Dell · Empty it first.", "Mira · No price yet. Ask the GM."]);
+  assert.equal(app.$(`[data-sell="${EWER}"] .pst-name`).getAttribute("data-tooltip-text"), "Silver Ewer");
   const row = uuid => app.$(`[data-sell="${uuid}"]`);
   await drag(row(RUBY), row(EWER));
   await drag(null, row(EWER), { data: sheet(ROPE), below: true });
@@ -171,6 +173,33 @@ test("the right-click menu does what a drag does: up, down, Remove for your own,
   assert.ok(!offered(rope).includes("Sell") && offered(rope).includes("Keep"));
   api.item = read;
   assert.ok(!offered(app.$$(".pst-row").find(r => r.text.startsWith("Party Purse"))).includes("Sell"));
+});
+
+test("Keep from the Stash tab's menu says so, for the list is not in view there", async () => {
+  const { app, api } = await show(X.MARKET, { tab: "stash", reply: { "sell.set": () => ({ ok: true, on: false }) } });
+  api.item = () => ({ selling: true });
+  app.menu.entries.find(e => e.label.endsWith("Keep")).onClick(null, app.$(`.pst-row[data-uuid="${ROPE}"]`));
+  await settle(5);
+  assert.deepEqual(api.calls, [["sell.set", { item: ROPE, on: false }]]);
+  assert.deepEqual(toasts(F), [["info", "Rope is not in To sell any more."]]);
+});
+
+test("a thing in a shared bag: its right-click menu offers Sell or Keep alone, and they are about the thing itself", async () => {
+  const { app, api } = await show(X.MARKET, { tab: "stash" });
+  assert.equal(app.menu.selector, ".pst-row, .pst-inner");
+  const offered = target => app.menu.entries.filter(e => e.visible(target)).map(e => e.label.split(".").at(-1));
+  const bag = () => app.$$(".pst-row").find(r => r.text.startsWith("Backpack"));
+  const before = offered(bag());
+  await app.click(bag().querySelector('[data-action="expand"]'));
+  assert.deepEqual(offered(bag()), before, "the bag itself is offered what it was before");
+  const inner = app.$(".pst-inner"), uuid = inner.dataset.uuid, read = api.item;
+  assert.notEqual(uuid, bag().dataset.uuid);
+  assert.deepEqual(offered(inner), ["Sell"]);
+  app.menu.entries.find(e => e.label.endsWith("Sell")).onClick(null, inner);
+  await settle(5);
+  assert.deepEqual(api.calls, [["sell.set", { item: uuid }]]);
+  api.item = asked => ({ ...read(asked), selling: asked === uuid });
+  assert.deepEqual(offered(inner), ["Keep"]);
 });
 
 test("Buy all of this: the question names everything; Not yet asks for nothing; a list that changed brings it back with the new numbers", async () => {

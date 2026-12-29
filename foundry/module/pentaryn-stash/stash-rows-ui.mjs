@@ -26,22 +26,27 @@ export const rowGestures = (Base, { deps }) => class extends Base {
 
   /* ── the menu ────────────────────────────────────────────────────────── */
 
-  /** The right-click menu of a row: Move to…, Make private for the carrier (or a GM), and what the market's buttons and drags do. */
+  /** The right-click menu of a row or a thing in a bag: Move to…, Make private for the carrier (or a GM), and what the market's buttons and drags do. */
   menuEntries() {
     const uuidOf = target => target?.closest?.("[data-uuid]")?.dataset.uuid;
     const sellOf = target => target?.closest?.("[data-sell]")?.dataset.sell;
-    /** Of a row of the stash: is it in To sell? Null for any other row, and for a Party Purse, which is money already. */
+    /** The row of the stash `target` is, or null for a thing in a bag: Move to… and Make private are about rows. */
+    const rowOf = target => {
+      const hit = this.index.get(uuidOf(target));
+      return hit && !hit.inner ? hit.row : null;
+    };
+    /** Of a row or a thing in a bag: is it in To sell? Null for anything else, and for a Party Purse, which is money already. */
     const selling = target => {
-      const row = this.index.get(uuidOf(target))?.row;
-      return !row || row.purse ? null : deps.api().item(uuidOf(target)).selling;
+      const hit = this.index.get(uuidOf(target)), thing = hit?.inner ?? hit?.row;
+      return !thing || thing.purse ? null : deps.api().item(uuidOf(target)).selling;
     };
     return [
       { label: "PENTARYN_STASH.Menu.move", icon: "fa-solid fa-folder-tree",
-        visible: target => this.index.has(uuidOf(target)) && this.index.get(uuidOf(target)).row.group !== "unidentified",
+        visible: target => { const row = rowOf(target); return !!row && row.group !== "unidentified"; },
         onClick: (_event, target) => void this.move(uuidOf(target)) },
       { label: "PENTARYN_STASH.Menu.private", icon: "fa-solid fa-user-lock",
         visible: target => {
-          const row = this.index.get(uuidOf(target))?.row;
+          const row = rowOf(target);
           return !!row && (row.mine || game.user.isGM === true);
         },
         onClick: (_event, target) => void this.makePrivate(uuidOf(target)) },
@@ -101,7 +106,8 @@ export const rowGestures = (Base, { deps }) => class extends Base {
       if (stays || (sell && !ids.length)) return null;          // it is there already; or its own tab's button
       if (wish) return this.wish(wish, { list, before });
       const item = sell ?? uuid ?? droppedItem(event);
-      return item && this.sell(item, { before });
+      // onto the tab button there are no rows, so no place was meant
+      return item && this.sell(item, ids.length ? { before } : {});
     } };
   }
 
