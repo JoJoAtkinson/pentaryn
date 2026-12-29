@@ -1,5 +1,15 @@
 # Changelog — Pentaryn Drop Bin (`pentaryn-dropbin`)
 
+## 0.7.0 — 2026-12-29 (shops for the party market)
+
+With pentaryn-stash 0.4.0 active; without it a shop is as before. Not tried in a browser yet. `module.json` changed: restart Foundry once.
+
+- **A player's shop has no Buy and no Sell [declared].** Every row has a **Wish** button instead, which puts the thing on the party's list; pressed again it takes it off. The top shows the party's buying power and opens the list. The tabs read *Goods* and *Services*.
+- **What a shop cannot simply sell** (a service, another price than coins) says "Ask the GM for this one."
+- **The GM's shop window is unchanged.**
+- **A thing given with Item Piles' *Give to character*** is taken out of To sell first, so it cannot be sold while the other player decides.
+- `selftest()` names an Item Piles hook the shop needs and does not find.
+
 ## 0.6.0 — 2026-12-26 (the loot review)
 
 At the table:

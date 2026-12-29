@@ -1,5 +1,9 @@
 # Changelog — Pentaryn Importer (`pentaryn-importer`)
 
+## 1.6.0 — 2026-12-29 — a sync leaves the coins of the party market alone
+
+- **[declared] New feature `coins-guard.mjs`.** Once pentaryn-stash has written a D&D Beyond hero's own coins (`flags.pentaryn-stash.coinsHere`), an import no longer changes them: gold put into the party purse would come back, gold from the party would vanish. Only an update with a new `flags.ddbimporter.importId` loses its `system.currency`; coins changed by hand go through, and a hero the stash never paid gets D&D Beyond's coins as before. Not tried with a real sync yet. The version bump re-runs the corrections once on every DDB character at the next GM login.
+
 ## 1.5.0 — 2026-12-21 — a sync no longer duplicates what the party stash gave away
 
 - **[declared] New rule `stash-given-away`** (party stash plan §4). With `pentaryn-stash` active, every correction run asks its `markers.plan` which copies a D&D Beyond sync put back of items that left the character (of a stack given in part, once the rest is used up), deletes them with the operation option `pentarynStash` (dropbin's ledger skips them), and moves whatever stays inside a removed bag to the nearest bag that stays. The sync listener hands it the sync's `ddbCharacter` and drops the markers it names (no longer on D&D Beyond, or back again); the GM-ready sweep, the API and the relay never drop one. A delete that fails keeps every marker; a stash that throws is reported and leaves the actor unstamped, so the next sweep asks again. A removed item gets no other correction. No marker, or no stash: nothing changes.

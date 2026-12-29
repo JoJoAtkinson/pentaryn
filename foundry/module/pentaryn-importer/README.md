@@ -48,6 +48,8 @@ one whispered chat line listing what changed (nothing when nothing changed).
 
 **The party stash (1.5.0, with `pentaryn-stash` active).** A D&D Beyond item given away is still on D&D Beyond, so a sync puts a copy back (of a stack given in part, only once the rest is used up): the corrections delete it ("<item>: the sync's copy removed"), with the option `pentarynStash` so dropbin's ledger does not log a loss, and move anything left inside a removed bag out of it. The stash names the copies (`markers.plan`). A marker is dropped only by the sync's own run, against the inventory that sync handed over (`ddbCharacter`) or because the item is back; the GM-login sweep, a version bump, the API and a relay delete copies and keep every marker. Without the stash, or with no marker, nothing changes.
 
+**Coins (1.6.0, with `pentaryn-stash` active).** Once the stash has written a D&D Beyond hero's own coins, they live in Foundry: a sync leaves them alone (`coins-guard.mjs`), whatever D&D Beyond says.
+
 ## Settings
 
 | Key | Scope | Default | Does |
@@ -162,7 +164,7 @@ JSON differs between Python and JS).
 No other module reads `flags.pentaryn.*` (the generator writes them, the importer reads them back) or
 `flags.pentaryn-importer.ddbCorrections`. The stash's markers are read through `pentaryn-stash`'s `markers.plan`, never off the actor. The importer reads `flags.ddbimporter.importId` and the
 freeze flag `ignoreItemImport` (ddb-importer's), dnd5e's `flags.dnd5e.cachedFor` on cached spell
-copies, and `flags.pentaryn-riders.stone` (its own effects' key).
+copies, `flags.pentaryn-stash.coinsHere` (the coins guard), and `flags.pentaryn-riders.stone` (its own effects' key).
 
 ## Events
 
@@ -173,6 +175,7 @@ copies, and `flags.pentaryn-riders.stone` (its own effects' key).
 
 Emits nothing of its own. Listens to: `init` and `ready` at load, then
 `ddb-importer.characterProcessDataComplete` from ready (pinned in `test/golden/hooks.json`), and
+`preUpdateActor` (the coins guard: drops `system.currency` from an import), and
 `createActor` for one id only during a new actor's create round trip (create-watch.mjs; registered on
 the module's hook registry and removed when the create resolves, so `uninstall()` unwinds it).
 
@@ -281,6 +284,7 @@ so the next run retries it. An empty diff is a real no-op and still counts as up
 | `settings.mjs` | `SETTINGS` (`ddbCorrections`), `setting()` |
 | `ddb-core.mjs` | pure: the DDB-correction rules (the party stash's removals among them), `planCorrections`, the stamp |
 | `ddb-adapter.mjs` | a live Actor → the rules' snapshot, the lookups (spells, PHB index), the writes |
+| `coins-guard.mjs` | feature: a sync leaves the coins the party stash wrote alone |
 | `ddb-corrections.mjs` | feature: the ddb-importer listener, the relay, the GM-ready sweep, the summary |
 | `api.mjs` | `importActors`, `buildApiFor`, `legacyRoot`, `selftest` |
 | `lib/` | the vendored kit (tier full) — never edited here |

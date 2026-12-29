@@ -1,10 +1,10 @@
 # Party stash: headless Chrome suite
 
-The live table of `context/plans/party-stash-2026-12.md` §6 (L1 to L16 with every sub-row, 26 cases) for `pentaryn-stash`, and L17 to L22: one case for each thing the player tester and the visual review found on 2026-12-22, and L23 and L24: who has met whom, whose stash the GM sees, with real clicks and typing in one browser context per player. How browser tests work here: `context/foundry/browser-testing.md`.
+The live table of `context/plans/party-stash-2026-12.md` §6 (L1 to L16 with every sub-row, 26 cases) for `pentaryn-stash`, L17 to L22: one case for each thing the player tester and the visual review found on 2026-12-22, L23 and L24: who is in the party, whose stash the GM sees, and L40 to L45: the party market, with real clicks and typing in one browser context per player. How browser tests work here: `context/foundry/browser-testing.md`.
 
 ## What it needs
 
-`pentaryn-stash` synced and enabled, `pentaryn-dropbin` with the three loot buttons, the headless GM restarted since (its tab answers the writes), pinning on (it already is), and the BOSS GPU Chrome running (`automation/browser-test/wingpu-start.sh` starts it; the runner only connects and opens its own contexts, it never restarts or closes the shared browser). Node 24 and puppeteer-core from `automation/headless-gm`.
+`pentaryn-stash` 0.4.0 or newer synced and enabled, `pentaryn-dropbin` 0.7.0 and `pentaryn-importer` 1.6.0 (L40 to L45), the first fill of the Party tab done (it runs once, at the first start of a GM page after the install, and only while nobody has ever had a tick: look at the Party tab before the first run), the headless GM restarted since (its tab answers the writes), pinning on (it already is), and the BOSS GPU Chrome running (`automation/browser-test/wingpu-start.sh` starts it; the runner only connects and opens its own contexts, it never restarts or closes the shared browser). Node 24 and puppeteer-core from `automation/headless-gm`.
 
 No real user may be online (`--force` overrides). Its own documents only: users "ZZ Stash A" to "E" (player role) and "ZZ Stash GM", "ZZ Stash GM0" (Assistant GM, L13a), no passwords; heroes "ZZ Stash Hero A" to "E"; scenes "ZZ Stash Cellar" and "ZZ Stash Loft"; piles "ZZ Stash Pile …". No vault scene, no real character, nothing of the movement tests. No world setting is changed (an already paused game is unpaused for the run and paused again).
 
@@ -36,14 +36,19 @@ At the end the runner runs `teardown.js`, which removes everything except the "Z
 | `teardown.js` | body: removes everything the suite made |
 | `lib.mjs` | CDP, one context per user, real mouse and keys, window and document readers |
 | `cases.mjs` | the cases of the plan, L1 to L16 |
-| `cases-findings.mjs` | L17 to L22: double presses, wrong numbers, a drag onto a sheet, icons on an unpinned sheet, what the windows look like (measured, both themes), lost races; L23: the faces of those one has met; L24: the GM's window |
+| `cases-findings.mjs` | L17 to L22: double presses, wrong numbers, a drag onto a sheet, icons on an unpinned sheet, what the windows look like (measured, both themes), lost races; L23: two parties and the ticks between them; L24: the GM's window |
 | `cases-review.mjs` | The loot review of 2026-12-26: L25 an emptied chest with a *Never loot this* item; L26 lids and locks; L27 the GM's connection cut in the middle of *Share the load*; L28 a `noLedger` character stays out of the lost-item log; L29 the dead, linked and unlinked, looted and healed; L30 a Party Purse in a shared bag. `pentaryn-movement` with real mouse drags on the same map: L31 round the corner and a shut door; L32 a click stops a walk; L33 the party comes along |
 | `cases-follow.mjs` | Following (movement 0.14.0): L35 a player drops a hero on another and drags it off again; L36 the GM takes a hero with a pet through a wall; L37 a chain of four round two corners, drawn frame by frame (halts, jumps, who is on top of whom); L38 the same chain through a wall |
+| `cases-market.mjs` | The party market: L40 Wish and no Buy; L41 two players dragging at the same moment; L42 coins in, then a D&D Beyond sync; L43 a buy while the others are offline, who log in afterwards; L44 Undo; L45a and L45b the GM's page closed after 1 and after 4 steps of a buy |
 | `case-kit.mjs` | what the case files share, and the list of cases |
 | `run.mjs` | preflight, run-one and run-all, screenshots, JSON, teardown |
 | `geometry-check.mjs` | offline: the corridor's sight premises, by the module's own reach core |
 
 ## Things to know
+
+**L23, L24 and L40 to L45, and the changes the party market made to L6, L7a, L9, L10, L17, L27 and L30, were written on 2026-12-29 and have not been run yet:** the live world still had the old modules. Expect to correct a selector or two in the first run.
+
+The suite's heroes are on lists of their own (`flags.pentaryn-stash.party`, set by `reset.js`; E is on none unless the case says so), so they never share a party with a real hero, and no buy of theirs can touch one. L42 writes the update ddb-importer makes, by hand: a test hero has no D&D Beyond character. L45 needs "ZZ Stash GM0" to be the active GM, as L13a does.
 
 What a case must do like a hand, or it tests nothing: press a menu or a tab only once it stands still (`hover` waits for it); hold a move key (core reads the keys 50 ms after the press) and use WASD, because in core 14 the arrows pan the map; end a drag with a few small moves on the target (Chrome drops only where a `dragover` was answered); give a pile's items ids before Item Piles gets them, or only the last one arrives.
 

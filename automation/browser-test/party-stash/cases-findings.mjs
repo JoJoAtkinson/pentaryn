@@ -1,10 +1,10 @@
-// L17 to L22: one case for each thing the player tester and the visual review found on 2026-12-22, so that it stays fixed. L23, L24: who has met whom, whose stash the GM sees.
+// L17 to L22: one case for each thing the player tester and the visual review found on 2026-12-22, so that it stays fixed. L23, L24: who is in the party, whose stash the GM sees.
 import { CELLAR, LAYOUT, LOFT, hero, sleep, waitFor, census, has, qty } from "./lib.mjs";
 import { ABCD, add, crafted, gem, names, potion, row, shared, waitDocs } from "./case-kit.mjs";
 
 /* ── what the player tester and the visual review found ────────────────── */
 
-add("L17", "A double click asks once and acts once: I'll carry it, Put in, Take out, Tell them, the sheet's icon", ["A", "B"],
+add("L17", "A double click asks once and acts once: I'll carry it, Put in, Tell them, the sheet's icon", ["A", "B"],
   () => ({ heroes: { A: { items: [gem("ZZ Told Gem", { shared: ["A"] })], coins: { gp: 20 } }, B: { items: [{ k: "arrows", n: "ZZ Double Arrows", q: 10, shared: "all" }, { k: "purse", n: "Party Purse", shared: "all", coins: { gp: 3 } }, gem("ZZ Double Gem")] } } }),
   async t => {
     const a = t.p("A"), dialogs = () => a.ev(`return document.querySelectorAll(".pst-ask").length`);
@@ -27,7 +27,7 @@ add("L17", "A double click asks once and acts once: I'll carry it, Put in, Take 
 
     const purse = action => [x => document.querySelector(`#pentaryn-stash-window .pst-row button[data-action="${x}"]`), action];
     const money = async () => { const x = await t.docs(); return [x.heroes.A.coins.gp ?? 0, has(x, "B", "Party Purse")[0]?.coins.gp ?? 0]; };
-    for (const [action, n, want] of [["purseIn", 5, [15, 8]], ["purseOut", 2, [17, 6]]]) {
+    for (const [action, n, want] of [["purseIn", 5, [15, 8]]]) {
       await a.doubleClick(...purse(action), action);
       await sleep(700);
       t.check(await dialogs() === 1, `${action}: one question`, await dialogs());
@@ -272,25 +272,28 @@ add("L22", "Losing a race is said in a sentence that fits: one left, none left, 
     await t.shot("race", ["A", "B"]);
   });
 
-/* ── who has met whom ──────────────────────────────────────────────────── */
+/* ── who is in the party ───────────────────────────────────────────────── */
 
-add("L23", "Two groups on two maps see only themselves; one walks over: both strips gain the faces; they part: grey, and still there after a reload; a stranger never shows", ABCD,
-  () => ({ heroes: { C: { at: ["loft", "C"] }, D: { at: ["loft", "D"] }, E: { at: ["cellar", "E"] } }, doors: { d2: "closed" } }),
+const faces = s => s.members.map(m => m.name.slice(-1) + (m.out ? "-" : "")).sort().join();
+const tabOf = (p, tab) => p.click(x => document.querySelector(`#pentaryn-stash-window .pst-tab[data-tab="${x}"]`), tab, `the tab ${tab}`);
+/** The Party tab: `[letter, ticked, the line under the name]` of everybody on it. */
+const ticks = p => p.ev(`return [...document.querySelectorAll("#pentaryn-stash-window [data-person]")].map(r => [r.querySelector(".pst-name").textContent.trim().slice(-1), r.querySelector('[data-action="tick"]').getAttribute("aria-checked") === "true", r.querySelector(".pst-sub").textContent.trim()])`);
+const tick = (p, k) => p.click(id => document.querySelector(`#pentaryn-stash-window [data-person="${id}"] [data-action="tick"]`), LAYOUT.users[k].hero, `the tick of ${k}`);
+
+add("L23", "Two parties see only themselves, also when one walks over to the other; a tick moves him from one to the other, and an untick takes him out", ABCD,
+  () => ({ heroes: { C: { at: ["loft", "C"], list: 2 }, D: { at: ["loft", "D"], list: 2 } }, doors: { d2: "closed" } }),
   async t => {
-    const strip = s => s.members.map(m => m.name.slice(-1) + (m.out ? "-" : "")).sort().join();
     const expect = async (when, want) => {
-      for (const [k, faces] of Object.entries(want)) {
-        const s = await t.p(k).waitStash(x => strip(x) === faces, `the strip ${faces}`).catch(() => t.p(k).stash());
-        t.check(strip(s) === faces, `${when}: ${k}'s strip is ${faces}`, s.members);
-        const strangers = Object.keys(LAYOUT.users).filter(x => !faces.includes(x));
+      for (const [k, who] of Object.entries(want)) {
+        const s = await t.p(k).waitStash(x => faces(x) === who, `the strip ${who}`).catch(() => t.p(k).stash());
+        t.check(faces(s) === who, `${when}: ${k}'s strip is ${who}`, s.members);
+        const strangers = Object.keys(LAYOUT.users).filter(x => !who.includes(x));
         t.check(!strangers.some(x => s.text.includes(hero(x))), `${when}: no word of ${strangers.join()} in ${k}'s window`, s.text);
       }
     };
     const met = () => t.gm.ev(`return Object.fromEntries(Object.entries(A).map(([k, u]) => [k, Object.keys(game.actors.get(u.hero).flags["pentaryn-stash"]?.met ?? {}).map(id => id.slice(-1)).sort().join("")]))`, LAYOUT.users);
     const recorded = async (when, want) => t.check(await waitFor(async () => JSON.stringify(await met()) === JSON.stringify(want), when, { timeout: 5000 }).catch(() => false), `${when}: on record`, await met());
-    await t.gm.ev(`window.__met = 0; window.__metHook ??= Hooks.on("updateActor", (doc, ch) => { if (doc.id.startsWith("zzStash") && ch.flags?.["pentaryn-stash"]?.met) window.__met++; }); return true`);
 
-    // recorded with no stash window open anywhere
     await recorded("two groups", { A: "B", B: "A", C: "D", D: "C", E: "" });
     for (const k of ABCD) await t.p(k).openStash();
     await expect("two groups", { A: "A,B", B: "A,B", C: "C,D", D: "C,D" });
@@ -304,104 +307,68 @@ add("L23", "Two groups on two maps see only themselves; one walks over: both str
       return true;`, { cellar: CELLAR, loft: LOFT });
     await t.p("C").view(CELLAR);
     await sleep(1000);
-    await expect("on one map, a door between", { A: "A,B", C: "C,D-" });
     await t.p("C").closeStash();
     await t.p("C").clickDoor("d2", true);
     await t.p("C").walk(["left", "left", "left", "left"]);
     await t.p("C").openStash();
-    await expect("connected", { A: "A,B,C", B: "A,B,C", C: "A,B,C,D-", D: "C-,D" });
-    await recorded("connected", { A: "BC", B: "AC", C: "ABD", D: "C", E: "" });
-    await t.shot("connected", ["A", "C"]);
+    await recorded("side by side", { A: "BC", B: "AC", C: "ABD", D: "C", E: "" });
+    await expect("side by side", { A: "A,B", B: "A,B", C: "C,D-", D: "C-,D" });
 
-    await t.p("C").closeStash();
-    await t.p("C").walk(["right", "right"]);
-    await t.p("C").openStash();
-    await expect("parted", { A: "A,B,C-", B: "A,B,C-", C: "A-,B-,C,D-", D: "C-,D" });
-    await t.shot("parted", ["A", "C"]);
-    await t.p("A").logOut();
-    await t.p("A").open();
-    await t.p("A").view(CELLAR);
-    await t.p("A").openStash();
-    await expect("parted, after logging in again", { A: "A,B,C-" });
-    const gmFaces = await t.gm.ev(`return game.pentaryn.stash.view({ everyone: true }).carriers.map(c => c.name)`);
-    t.check(Object.keys(LAYOUT.users).every(k => gmFaces.includes(hero(k))), "a GM who asks for everyone gets them", gmFaces);
-    const writes = await t.gm.ev("return window.__met");
-    t.check(writes <= 3, "one write on each of A, B and C for the meeting, none for all the walking", writes);
+    // A takes C in
+    await tabOf(t.p("A"), "party");
+    const shown = await waitFor(async () => { const r = await ticks(t.p("A")); return r.length === 3 && r; }, "A's Party tab");
+    t.check(shown.find(r => r[0] === "C")?.[1] === false && shown.find(r => r[0] === "C")[2].startsWith("In another party"), "C stands there without a tick, in another party", shown);
+    await t.shot("party-tab", ["A"]);
+    await tick(t.p("A"), "C");
+    await tabOf(t.p("A"), "stash");
+    await expect("C ticked by A", { A: "A,B,C", B: "A,B,C", C: "A,B,C", D: "D" });
+
+    // B takes him out again: he sees the Party tab and himself, nobody sees him
+    await tabOf(t.p("B"), "party");
+    await waitFor(async () => (await ticks(t.p("B"))).find(r => r[0] === "C")?.[1], "C ticked on B's tab");
+    await tick(t.p("B"), "C");
+    await tabOf(t.p("B"), "stash");
+    await expect("C unticked by B", { A: "A,B", B: "A,B", D: "D" });
+    await tabOf(t.p("C"), "party");
+    const alone = await waitFor(async () => { const r = await ticks(t.p("C")); return r.length === 1 && r; }, "C's Party tab").catch(() => ticks(t.p("C")));
+    t.check(alone.length === 1 && alone[0][0] === "C" && alone[0][1] === false, "C, in no party, sees only himself", alone);
   });
 
-add("L24", "The GM's window shows the party that plays: one group with a player away, nobody online on each map, both online, Show everyone; a drag inside the party", ABCD,
-  () => ({ heroes: { A: { items: [gem("ZZ One Ruby")] }, B: { items: [gem("ZZ One Beryl", { shared: ["B"] })] },
-    C: { at: ["loft", "C"], items: [gem("ZZ Two Coral")] }, D: { at: ["loft", "D"], items: [potion("ZZ Two Tonic", { shared: ["C", "D"] })] }, E: { at: null } } }),
+add("L24", "The GM's window shows one party: that of the hero whose token is selected, and it stays; a drag inside it, onto one who is away", ABCD,
+  () => ({ heroes: { A: { items: [gem("ZZ One Ruby", { shared: ["A", "B"] })] }, B: { items: [gem("ZZ One Beryl", { shared: ["B"] })] },
+    C: { at: ["loft", "C"], list: 2, items: [gem("ZZ Two Coral", { shared: ["C", "D"] })] }, D: { at: ["loft", "D"], list: 2, items: [potion("ZZ Two Tonic", { shared: ["C", "D"] })] } } }),
   async t => {
-    const gm = t.gm, everybody = Object.keys(LAYOUT.users);
-    const strip = s => s.members.map(m => m.name + (m.out ? "-" : "")).sort().join();
-    const list = keys => keys.map(k => hero(k[0]) + k.slice(1)).sort().join();
-    const others = await gm.ev(`return game.pentaryn.pins.pins().filter(p => p.actor && !p.actor.id.startsWith("zzStash")).map(p => ({ name: p.actor.name, on: game.users.get(p.user.id)?.active === true }))`);
-    if (others.some(o => o.on)) return t.skip(`somebody else's pinned character is online: ${others.filter(o => o.on).map(o => o.name).join()}`);
-    const expect = async (when, faces, things) => {
-      const s = await gm.waitStash(x => strip(x) === list(faces) && names(x).join() === things.join(), when).catch(() => gm.stash());
-      t.check(strip(s) === list(faces), `${when}: the faces are ${faces.join()}`, s.members);
+    const gm = t.gm, one = ["ZZ One Beryl", "ZZ One Ruby"], two = ["ZZ Two Coral", "ZZ Two Tonic"];
+    const others = await gm.ev(`return game.pentaryn.pins.pins().filter(p => p.actor && !p.actor.id.startsWith("zzStash")).map(p => p.actor.name)`);
+    const expect = async (when, who, things) => {
+      const s = await gm.waitStash(x => faces(x) === who && names(x).join() === things.join(), when).catch(() => gm.stash());
+      t.check(faces(s) === who, `${when}: the faces are ${who}`, s.members);
       t.check(names(s).join() === things.join(), `${when}: the rows are ${things.join()}`, names(s));
-      const strangers = [...everybody.filter(k => !faces.some(f => f[0] === k)).map(hero), ...others.map(o => o.name)];
+      const strangers = [...Object.keys(LAYOUT.users).filter(k => !who.includes(k)).map(hero), ...others];
       t.check(!strangers.some(n => s.text.includes(n)), `${when}: no word of anybody else`, s.text);
     };
-    const met = () => gm.ev(`return A.every(([a, b]) => game.actors.get(a).flags["pentaryn-stash"]?.met?.[b] === true)`, [["A", "B"], ["C", "D"]].map(p => p.map(k => LAYOUT.users[k].hero)));
-    await waitFor(met, "both groups on record");
-    for (const [k, n] of [["A", "ZZ One Ruby"], ["C", "ZZ Two Coral"]]) {
-      const did = await crafted(t.p(k), `api.share({ items: "Actor.${LAYOUT.users[k].hero}.Item.${t.fx.items[k][n]}" })`);
-      t.check(did.ok, `${k} shares ${n}`, did);
-    }
-    const one = ["ZZ One Beryl", "ZZ One Ruby"], two = ["ZZ Two Coral", "ZZ Two Tonic"];
+    /** The GM selects a hero's token on the map he looks at. */
+    const select = k => gm.ev(`canvas.tokens.placeables.find(x => x.document.actorId === A).control({ releaseOthers: true }); return true`, LAYOUT.users[k].hero);
 
-    // one group plays, B's player is away, and the GM looks at the other group's map
-    for (const k of ["B", "C", "D"]) await t.p(k).logOut();
-    await gm.view(LOFT);
+    await t.p("B").logOut();
+    await gm.view(CELLAR);
+    await select("A");
     await gm.openStash();
-    await expect("group 1 plays, B away", ["A", "B-"], one);
-    await gm.click(() => document.querySelector('#pentaryn-stash-window .pst-tab[data-tab="history"]'), null, "the History tab");
-    const past = await gm.waitStash(x => x.onHistory && x.history.length > 0, "the GM's History");
-    t.check(past.history.some(l => l.includes("ZZ One Ruby")) && !past.history.some(l => /ZZ Two|Hero [CDE]/.test(l)), "its History: group 1 only", past.history);
-    await gm.click(() => document.querySelector('#pentaryn-stash-window .pst-tab[data-tab="stash"]'), null, "the Stash tab");
-    await gm.waitStash(x => !x.onHistory, "the Stash tab");
-    await gm.screenshot(t.shotFile("gm-group-1"));
-
+    await expect("A selected", "A,B-", one);
+    await gm.screenshot(t.shotFile("gm-party-1"));
     await gm.drag(() => [...document.querySelectorAll("#pentaryn-stash-window .pst-row")].find(r => r.querySelector(".pst-name").childNodes[0].textContent.trim() === "ZZ One Ruby")?.querySelector(".pst-icon"), null,
       id => document.querySelector(`#pentaryn-stash-window .pst-member[data-drop-actor="${id}"] .pst-face`), LAYOUT.users.B.hero, "the GM's drag onto Hero B, who is away");
     await waitDocs(t, x => has(x, "B", "ZZ One Ruby").length === 1, "the drag to move it").then(() => t.check(true, "the GM drags a thing onto the one who is away"), e => t.check(false, "the GM's drag", e.message));
     await gm.waitStash(x => row(x, "ZZ One Ruby")?.carrier === hero("B"), "the ruby under Hero B").then(() => t.check(true, "and the window shows it there"), e => t.check(false, "the window after the drag", e.message));
 
-    // nobody is online: the map decides, with the window open all the while
-    await t.p("A").logOut();
-    await expect("nobody online, the loft", ["C", "D"], two);
-    await gm.view(CELLAR);
-    await expect("nobody online, the cellar", ["A", "B"], one);
-
-    // both groups play
-    await t.p("A").open();
-    await t.p("C").open();
-    await expect("both play, the cellar", ["A", "B-"], one);
+    // the window stays open all the while
     await gm.view(LOFT);
-    await expect("both play, the loft", ["C", "D-"], two);
-
-    // the way out
-    const menu = async label => {
-      await gm.click(() => document.querySelector('#pentaryn-stash-window [data-action="toggleControls"]'), null, "the three dots");
-      await gm.click(l => [...document.querySelectorAll(".context-item")].find(e => e.textContent.trim() === l), label, label);
-    };
-    await menu("Show everyone");
-    const all = await gm.waitStash(x => x.members.length === everybody.length + others.length, "everybody").catch(() => gm.stash());
-    t.check([...everybody.map(hero), ...others.map(o => o.name)].every(n => all.members.some(m => m.name === n)) && [...one, ...two].every(n => row(all, n)), "Show everyone: every pinned character and all their things", all.members);
-    await gm.screenshot(t.shotFile("gm-everyone"));
-    await menu("Show only the party");
-    await expect("back to the party", ["C", "D-"], two);
-    await menu("Show everyone");
-    await gm.waitStash(x => x.members.length > 2, "everybody again");
-    await gm.closeStash();
-    await gm.openStash();
-    await expect("opened again", ["C", "D-"], two);
-    await gm.closeStash();
-    await t.p("A").openStash();
-    await t.p("A").click(() => document.querySelector('#pentaryn-stash-window [data-action="toggleControls"]'), null, "a player's three dots");
-    await sleep(400);
-    t.check(!(await t.p("A").ev(`return [...document.querySelectorAll(".context-item")].map(e => e.textContent.trim())`)).includes("Show everyone"), "a player's menu has no Show everyone");
+    await expect("another map, nothing selected", "A,B-", one);
+    await select("D");
+    await expect("D selected", "C,D", two);
+    await gm.ev("canvas.tokens.releaseAll(); return true");
+    await expect("nothing selected again", "C,D", two);
+    await tabOf(gm, "party");
+    const all = await waitFor(async () => { const r = await gm.ev(`return [...document.querySelectorAll("#pentaryn-stash-window [data-person] .pst-name")].map(n => n.textContent.trim())`); return r.length && r; }, "the GM's Party tab");
+    t.check([...Object.values(LAYOUT.users).map(u => u.heroName), ...others].every(n => all.includes(n)), "his Party tab lists everybody who is pinned", all);
   });

@@ -1,5 +1,5 @@
 // Party stash suite: L25 to L30, one case for each fix of the loot review (2026-12-26) that only a real browser and a real server can prove.
-import { CELLAR, LAYOUT, G, hero, sleep, waitFor, has } from "./lib.mjs";
+import { CELLAR, LAYOUT, G, coinsAll, hero, sleep, waitFor, has } from "./lib.mjs";
 import { add, gem, potion, waitDocs } from "./case-kit.mjs";
 
 const there = (t, pile) => t.gm.ev(`return !!game.scenes.get(A.scene).tokens.get(A.id)`, { scene: CELLAR, id: pile.tokenId });
@@ -80,7 +80,7 @@ add("L27", "The writing GM's connection is cut in the middle of Share the load: 
     await sleep(2500);
     const d = await t.docs(), all = [...Object.values(d.heroes), ...Object.values(d.piles)].flatMap(h => h.items), count = n => all.filter(i => i.name === n).reduce((s, i) => s + i.q, 0);
     t.check(count("ZZ Cut Gem") === 1 && count("ZZ Cut Opal") === 1 && count("ZZ Cut Tonic") === 4, "every thing is there once", all.map(i => [i.name, i.q]));
-    const gp = [...Object.values(d.heroes), ...Object.values(d.piles)].reduce((s, h) => s + (h.coins.gp ?? 0), 0);
+    const gp = coinsAll(d).gp;
     t.check(gp === 8, "8 gp in all", gp);
     t.check(!d.piles.Cut?.items.length, "nothing is left in the pile", d.piles.Cut);
   });
@@ -129,16 +129,17 @@ add("L29", "The dead can be looted, linked or not; healed they are creatures aga
     }
   });
 
-add("L30", "A Party Purse in a shared bag has its own row, and Take out works", ["A", "B"],
-  () => ({ heroes: { A: { items: [{ k: "bag", n: "ZZ Purse Sack", shared: "all" }, { k: "purse", n: "Party Purse", in: "ZZ Purse Sack", shared: ["A"], coins: { gp: 5 } }] } } }),
+add("L30", "A Party Purse in a shared bag has its own row; Put in works, and a player has no Take out", ["A", "B"],
+  () => ({ heroes: { A: { items: [{ k: "bag", n: "ZZ Purse Sack", shared: "all" }, { k: "purse", n: "Party Purse", in: "ZZ Purse Sack", shared: ["A"], coins: { gp: 5 } }] }, B: { coins: { gp: 6 } } } }),
   async t => {
     const b = t.p("B"), s = await b.openStash();
     t.check(s.rows.filter(r => r.name === "Party Purse").length === 1 && !s.inner.some(r => r.name === "Party Purse"), "one row of its own, not listed in the bag as well", { rows: s.rows.map(r => r.name), inner: s.inner.map(r => r.name) });
-    await b.click(() => document.querySelector('#pentaryn-stash-window .pst-row button[data-action="purseOut"]'), null, "Take out");
+    t.check(await b.ev(`return !document.querySelector('#pentaryn-stash-window button[data-action="purseOut"]')`), "no Take out for a player");
+    await b.click(() => document.querySelector('#pentaryn-stash-window .pst-row button[data-action="purseIn"]'), null, "Put in");
     await b.type(() => document.querySelector('.pst-ask input[name="gp"]'), null, "the coins box", 2);
     await b.click(b.okButton(), null, "OK");
-    const d = await waitDocs(t, x => (x.heroes.B.coins.gp ?? 0) === 2, "2 gp to arrive");
-    t.check(has(d, "A", "Party Purse")[0]?.coins.gp === 3, "3 gp are left in the purse", has(d, "A", "Party Purse"));
+    const d = await waitDocs(t, x => x.heroes.B.coins.gp === 4, "2 gp to leave B");
+    t.check(has(d, "A", "Party Purse")[0]?.coins.gp === 7, "7 gp are in the purse", has(d, "A", "Party Purse"));
   });
 
 /* ── pentaryn-movement on the same map: the corridor is one square wide, Z-shaped (setup.js) ─────────────────── */

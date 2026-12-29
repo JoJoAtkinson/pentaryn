@@ -1,9 +1,10 @@
 // Party stash suite: put the suite's world into one case's start state. Body of an async function; GM only. Reads globalThis.ZZSTASH (the spec).
 // Touches ONLY the suite's scenes, heroes, users, piles, their combats, chat lines, History events and move records. Run setup.js once before.
-// Spec: { heroes: { A: { str, at: ["cellar","A"] | [scene, [c,r]] | null | [at, at], items: [Item], coins: {gp}, pinned } },
-//         doors: { d1: "open"|"closed" }, piles: [{ key, spot, type: "pile"|"container", locked, distance, deleteWhenEmpty, items: [Item], coins, never: [name] }],
+// Spec: { heroes: { A: { str, at: ["cellar","A"] | [scene, [c,r]] | null | [at, at], items: [Item], coins: {gp}, pinned,
+//                         list: 1 | 2 | null (whose party on the Party tab; left out: 1, for E none), ddb: true (a D&D Beyond character) } },
+//         doors: { d1: "open"|"closed" }, piles: [{ key, spot, type: "pile"|"container"|"merchant", locked, distance, deleteWhenEmpty, items: [Item], coins, never: [name] }],
 //         combats: [{ scene: "cellar", heroes: ["A"] }] }
-// Item: { k: kind, n: name, q, w, shared: "all" | ["A"], days: age of `since` in days, equipped, attuned, in: bag name, coins, hidden (unidentified name) }
+// Item: { k: kind, n: name, q, w, shared: "all" | ["A"], price: gp, days: age of `since` in days, equipped, attuned, in: bag name, coins, hidden (unidentified name) }
 const P = globalThis.ZZSTASH ?? {};
 if (!game.user.isGM) return { ok: false, error: "GM only" };
 const cellar = game.scenes.get("zzStashScene0001");
@@ -65,6 +66,7 @@ function dataOf(it) {
   const [type, subtype, weight, img] = base[it.k] ?? base.trinket;
   const system = { quantity: it.q ?? 1, weight: { value: it.w ?? weight, units: "lb" } };
   if (subtype) system.type = { value: subtype };
+  if (it.price !== undefined) system.price = { value: it.price, denomination: "gp" };
   if (type === "weapon") system.properties = it.k === "dagger" ? ["lgt", "fin"] : [];
   if (it.equipped) system.equipped = true;
   if (it.attune) system.attunement = "required";
@@ -102,7 +104,11 @@ for (const k of KEYS) {
   const update = { "system.abilities.str.value": h.str ?? 10, "system.attributes.hp.value": 20, "system.attributes.hp.max": 20 };
   for (const d of ["pp", "gp", "ep", "sp", "cp"]) update[`system.currency.${d}`] = h.coins?.[d] ?? 0;
   if (actor.getFlag("pentaryn-stash", "markers")) update["flags.pentaryn-stash.markers"] = _del;
-  if (actor.getFlag("pentaryn-stash", "stamp")) update["flags.pentaryn-stash.stamp"] = _del;
+  for (const flag of ["stamp", "wishes", "coinsHere"]) if (actor.getFlag("pentaryn-stash", flag) !== undefined) update[`flags.pentaryn-stash.${flag}`] = _del;
+  const list = h.list === undefined ? (k === "E" ? null : 1) : h.list;
+  update["flags.pentaryn-stash.party"] = _replace({ list: list && `zzStashList0000${list}`, by: null, at: null });
+  if (h.ddb) update["flags.ddbimporter"] = _replace({ importId: "zzSync1" });
+  else if (actor.flags.ddbimporter) update["flags.ddbimporter"] = _del;
   await actor.update(update);
   await addItems(actor, h.items);
   out.items[k] = Object.fromEntries(actor.items.map(i => [i._source.name, i.id]));

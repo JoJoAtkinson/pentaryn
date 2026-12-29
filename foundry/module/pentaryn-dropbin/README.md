@@ -85,6 +85,8 @@ Note in their Journal sidebar (a readable is found by looking at it). Handouts s
 
 **Only what is in view:** an eye, a pile or a chest is seen, and so used, only when it is in a player's view. For that the active GM's client, at every `ready`, turns sight off on every pile (prototype and placed tokens; not a dead linked NPC's prototype) and the *Global* tick off on every journal pin, on every scene. There is no opt-out: a pin ticked Global by hand loses it at the next GM login.
 
+**Shops** (`shop.mjs`, with `pentaryn-stash` active): a player sees an Item Piles merchant's goods and prices with **Wish** in place of Buy and Sell, the party's buying power on top, and tabs that read *Goods* and *Services*. Nothing here asks how far away anybody is. The GM's window is unchanged. How the party buys → [`context/foundry/market.md`](../../../context/foundry/market.md).
+
 **Unidentified items and the merchant Rarity column** read words, not raw `DND5E.*` keys (dnd5e 6).
 
 The **ledger** is invisible at the table; it is a GM tool (API below). What it records, and what not:
@@ -173,6 +175,7 @@ Listens to the load-time and post-ready hooks pinned in `test/golden/hooks.json`
 **Item Piles touch points** (all through `piles.mjs`, except the hook names):
 - drop capture: Item Piles' `ITEM.DROP` hook, with `ITEM.PRE_TRANSFER` for the item's old id; delete capture asks `isValidItemPile` and `ACTOR_CLASS_TYPE`; `ITEM.GIVE` for an accepted gift
 - attunement NaN repair (`itempiles.mjs`, `ATTUNEMENT_PACKS` / `repairAttunement`): `itempilesdnd5e` (Item Piles' dnd5e module), not Item Piles itself, writes NaN into `system.attunement`, and dnd5e stores "NaN"; the true value is looked up by the item's real name in the equipment packs. A homebrew item in none of them comes out with no attunement: the GM sets it by hand. Delete when itempilesdnd5e ships a fix. **Order:** pentaryn-attunement registers `preCreateItem` at load; this registers inside an async `ready` after the pack indexes load, so attunement's runs first.
+- shops: `item-piles-openInterface` builds a player's merchant window without a buyer, and Item Piles 3.3.4 then draws no Buy and no Sell; a hero dropped on it is stopped, since that would bring both back; `item-piles-renderMerchantItem` and `renderMerchantApp` place the Wish buttons and the bar and reword the tabs; `item-piles-preGiveItem` takes a gift out of To sell. `selftest()` names a missing hook
 - container locks: `item-piles-preRenderInterface`, `item-piles-preRenderActorSheet` (vetoes) and
   `item-piles-preRattleItemPile` (words only)
 - corpse sheets: `item-piles-preRenderActorSheet` (veto for players)
@@ -306,6 +309,7 @@ Rows in `foundry/adjustments.yml`: every row whose `modules` include `pentaryn-d
 | `settings.mjs` | SETTINGS store rows, readLog, the serialised appendLedger |
 | `piles.mjs`, `socketlib-adapter.mjs`, `stash-adapter.mjs` | adapters: Item Piles, socketlib, the party stash's API |
 | `stash-ui.mjs`, `styles/dropbin.css` | the party stash's three buttons: footer, item menu, what they hide |
+| `shop.mjs` | feature: a player's shop, Wish instead of Buy |
 | `corpse-actor-adapter.mjs`, `dead-overlay.mjs`, `corpse-eye-overlay.mjs` | `corpses.mjs`' helpers: a corpse's actor (ownership, the sheet veto); the one writer of dropbin's Dead (also deadmark's), old corpses' clean-up; the drawn eye |
 | `ledger.mjs`, `itempiles.mjs`, `corpses.mjs`, `deadmark.mjs`, `fade.mjs`, `loot.mjs`, `noloot.mjs`, `i18n-shim.mjs` | features (`loot.mjs`: the loot window: Loot all, its rows and their one menu, the refused drag; `noloot.mjs`: the *Never loot this* flag, the GM's menu entry and sheet control, the pile's filter row, the pile it keeps; `fade.mjs`: a body's skull and eye under a living token; `deadmark.mjs`: dnd5e's Dead on a combatant dnd5e missed) |
 | `api-manifest.mjs`, `api.mjs` | API rows; implementations, inspect, selftest |

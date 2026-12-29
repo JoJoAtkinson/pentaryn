@@ -155,6 +155,8 @@ shows them only inside the container. Open the Backpack or Component Pouch on th
 old clean-up script lists each container's contents (`scripts/foundry/fixes/2026-10-19-ddb-pc-cleanup.js`,
 dry run).
 
+**"A sync did not bring her gold across."** On purpose, once the party stash has written her coins (`flags.pentaryn-stash.coinsHere`): from then on they live in Foundry, or gold put into the party purse would come back with every sync ([`market.md`](market.md)). Change them on the sheet.
+
 ### Freeze or rule
 
 - **A rule** when the flaw is a *shape* ddb-importer produces for any character. Rules match by item

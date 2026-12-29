@@ -1,5 +1,25 @@
 # Changelog — Pentaryn Stash (`pentaryn-stash`)
 
+## 0.4.0 — 2026-12-29 — the party market
+
+Together with pentaryn-dropbin 0.7.0 and pentaryn-importer 1.6.0. Nothing here was tried in a browser or on a real server yet. `module.json` changed: restart Foundry once. How to use it: `context/foundry/market.md`.
+
+**At the table**
+
+- **The party buys together.** New tabs *To sell*, *Market* and *Party*. Wish for a shop's goods or for gold, sort the lists by dragging, put things in To sell, put own gold in, and **Buy all of this** in one press. Gold is spent first, then To sell from the top. Works alone, from any map, with everybody else offline.
+- **Undo** takes the newest buy back, whole or not at all.
+- **Gear value** bars, *Next big item*, and how much of this buy goes to whom.
+- **The Party tab says who is in:** a tick for each hero, for anybody to change, filled once from the world's party sheet. Two groups in one world no longer see or pay for each other. It takes the place of "whom you have met" at the top of the window, of the GM's window guessing which party is playing, and of *Show everyone*.
+- ***Share the load* puts coins into the looter's Party Purse** instead of splitting them. *Take out* is for the GM; players wish for gold.
+- A second GM tab that was behind no longer writes coins or lists as they were before.
+
+**For the GM and for code**
+
+- Settings *Trade-in cut (%)* and *Helpers in the party*; *Shop prices…* for all shops on the map; a line with what the party could raise.
+- A buy that is cut off is finished by itself from its receipt in the chat (README *The party buy*).
+- API: `market`, `canWish`, `wish.add`, `wish.set`, `sell.set`, `buy`, `undo`, `party.set`, `settle`; `view()` answers `list` and `people` and takes `list`; `everyone` is gone from `view` and `history`. `changed` has the kind `market`. New refusals: `NOT_TICKED`, `MET_TWO` and those of the market.
+- There is no 0.3.0.
+
 ## 0.2.1 — 2026-12-28
 
 - **A helper pinned to a login nobody uses** (an NPC who travels along) is in reach while a player who also owns him is logged in; before, he was always "not here today". A GM does not count.

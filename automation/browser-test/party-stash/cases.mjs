@@ -69,7 +69,7 @@ add("L2", "The middle player steps away: the far side greys within a second, row
     t.check(row(s, "ZZ C Gem").take === "off" && row(s, "ZZ D Gem").take === "off", "not claimable", s.rows.map(r => r.take));
     const order = x => x.rows.map(r => `${r.name}@${r.top}`).join();
     t.check(order(s) === order(before), "no row moved", { before: order(before), after: order(s) });
-    t.check(s.members.filter(m => m.name.startsWith("ZZ") && m.out).map(m => m.name).join() === [hero("C"), hero("D")].join(), "the load strip greys C and D; E, never met, is not in it", s.members);
+    t.check(s.members.filter(m => m.name.startsWith("ZZ") && m.out).map(m => m.name).join() === [hero("C"), hero("D")].join(), "the load strip greys C and D; E, who has no tick, is not in it", s.members);
     const c = await t.p("C").stash();
     t.check(row(c, "ZZ A Gem").out && row(c, "ZZ B Gem").out && !row(c, "ZZ D Gem").out, "C's screen: A and B grey, D not", c.rows.map(r => [r.name, r.out]));
     await t.shot("stepped-away", ["A", "C"]);
@@ -170,7 +170,7 @@ add("L5", "Two players each take 3 of a stack of 5: 3 and 2, or 3 and a clear re
 /* ── who is where ──────────────────────────────────────────────────────── */
 
 add("L6", "Logged out, on another map, no token, two tokens: grey with the right reason", ["A", "B", "C", "D", "E"],
-  () => ({ heroes: { B: { items: [shared("ZZ B Gem")] }, C: { items: [shared("ZZ C Gem")] }, D: { items: [shared("ZZ D Gem")] }, E: { items: [shared("ZZ E Gem")], at: ["cellar", [10, 2]] } }, doors: { dE: "open" } }),
+  () => ({ heroes: { B: { items: [shared("ZZ B Gem")] }, C: { items: [shared("ZZ C Gem")] }, D: { items: [shared("ZZ D Gem")] }, E: { list: 1, items: [shared("ZZ E Gem")], at: ["cellar", [10, 2]] } }, doors: { dE: "open" } }),
   async t => {
     const before = await t.p("A").openStash();
     t.check(before.rows.length === 4 && before.rows.every(r => !r.out), "all in reach to start", before.rows);
@@ -216,7 +216,7 @@ add("L7", "Tokens together, players viewing another map: all claimable", ["A", "
   });
 
 add("L7a", "A fifth pinned hero walks in: sees nothing old; sees the new item; after Tell them sees all", ["A", "B", "C", "D", "E"],
-  () => ({ heroes: { A: { items: [shared("ZZ Old Amber")] }, B: { items: [shared("ZZ Old Beryl"), gem("ZZ New Bauble")] }, C: { items: [shared("ZZ Old Coral")] }, D: { items: [shared("ZZ Old Diamond")] } } }),
+  () => ({ heroes: { A: { items: [shared("ZZ Old Amber")] }, B: { items: [shared("ZZ Old Beryl"), gem("ZZ New Bauble")] }, C: { items: [shared("ZZ Old Coral")] }, D: { items: [shared("ZZ Old Diamond")] }, E: { list: 1 } } }),
   async t => {
     const old = ["ZZ Old Amber", "ZZ Old Beryl", "ZZ Old Coral", "ZZ Old Diamond"];
     const nothing = async when => {
@@ -381,19 +381,19 @@ add("L8", "Share the load: uneven Strength, one full, a pile too heavy for all: 
     await t.shot("split", ["A", "B"]);
   });
 
-add("L9", "Coins that do not divide evenly: even shares, the odd coins to the looter", ABCD,
+add("L9", "Share the load: all coins go into one Party Purse on the looter, nobody's own coins change", ABCD,
   () => ({ piles: [{ key: "Purse", spot: "pile", items: [gem("ZZ Coin Gem")], coins: { gp: 10, sp: 7, cp: 3 } }] }),
   async t => {
     await t.p("A").openPile(t.fx.piles.Purse);
     await t.p("A").loot("share");
-    await waitDocs(t, x => (x.heroes.A.coins.gp ?? 0) > 0, "coins to arrive");
+    await waitDocs(t, x => has(x, "A", "Party Purse").length > 0, "the purse to arrive");
     await sleep(1500);
     const d = await t.docs();
-    const coins = k => ({ gp: d.heroes[k].coins.gp ?? 0, sp: d.heroes[k].coins.sp ?? 0, cp: d.heroes[k].coins.cp ?? 0 });
-    t.check(JSON.stringify(coins("A")) === JSON.stringify({ gp: 4, sp: 4, cp: 3 }), "the looter: 2+2 gp, 1+3 sp, 0+3 cp", coins("A"));
-    for (const k of ["B", "C", "D"]) t.check(JSON.stringify(coins(k)) === JSON.stringify({ gp: 2, sp: 1, cp: 0 }), `${k}: 2 gp, 1 sp`, coins(k));
+    const purses = ABCD.flatMap(k => has(d, k, "Party Purse").map(i => ({ k, ...i.coins })));
+    t.check(purses.length === 1 && purses[0].k === "A" && purses[0].gp === 10 && purses[0].sp === 7 && purses[0].cp === 3, "one purse, on the looter, with 10 gp, 7 sp, 3 cp", purses);
+    for (const k of ABCD) t.check(!Object.keys(d.heroes[k].coins).length, `${k}: no coins of their own`, d.heroes[k].coins);
     t.check(!Object.keys(d.piles.Purse?.coins ?? {}).length, "no coins left in the pile", d.piles.Purse?.coins);
-    for (const k of ["B", "C"]) t.check((await t.p(k).chat()).some(l => /ZZ Stash Hero B: [^:]*2 gp, 1 sp/.test(l)), `${k}: the chat line says who got what`, await t.p(k).chat());
+    for (const k of ["B", "C"]) t.check((await t.p(k).chat()).some(l => l.includes("10 gp")), `${k}: the chat line names the coins`, await t.p(k).chat());
     await t.shot("coins", ["A", "B"]);
   });
 
@@ -409,11 +409,11 @@ add("L10", "Two players press loot buttons on one pile together: every item in o
       await waitDocs(t, x => !x.piles.Heap?.items.length, "the pile to be taken", { timeout: 15_000 });
       await sleep(2500);
       const d = await t.docs(), after = census(d);
-      // "I'll carry it" puts the coins into a Party Purse on the looter, the one new thing there may be: when that press won, once, with all nine
+      // "Share the load" and "I'll carry it" put the coins into a Party Purse on the looter, the one new thing there may be: when that press won, once, with all nine
       const purses = Object.entries(d.heroes).flatMap(([k, h]) => h.items.filter(i => i.name === "Party Purse").map(i => ({ k, q: i.q, coins: i.coins, shared: i.shared })));
       if (purses.length) {
         const by = ["A", "B"].indexOf(purses[0].k);
-        t.check(purses.length === 1 && modes[by] === "carry" && purses[0].q === 1 && purses[0].shared && JSON.stringify(purses[0].coins) === JSON.stringify({ gp: 9 }), `run ${run + 1}: one shared Party Purse, on who pressed "I'll carry it", with the coins`, purses);
+        t.check(purses.length === 1 && modes[by] !== "keep" && purses[0].q === 1 && purses[0].shared && JSON.stringify(purses[0].coins) === JSON.stringify({ gp: 9 }), `run ${run + 1}: one shared Party Purse, on who took them for the party, with the coins`, purses);
         delete after["Party Purse"];
       }
       t.check(Object.keys(before).every(n => after[n] === before[n]) && Object.keys(after).every(n => n in before), `run ${run + 1} (${modes.join(" + ")}): every unit in exactly one place`, { before, after });
