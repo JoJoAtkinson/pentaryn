@@ -8,6 +8,8 @@
     { "from": "moves.mjs", "to": "plan-market.mjs", "why": "the party market's lists; as plan-flags.mjs" },
     { "from": "moves.mjs", "to": "plan-deal.mjs", "why": "the party buy and its Undo; as plan-hands.mjs" },
     { "from": "moves.mjs", "to": "plan-party.mjs", "why": "the ticks of the Party tab; as plan-flags.mjs" },
+    { "from": "stash-app.mjs", "to": "stash-market-ui.mjs", "why": "a part of the window's own class, split off by size: what it does on To sell, Market and Party" },
+    { "from": "stash-app.mjs", "to": "stash-rows-ui.mjs", "why": "as stash-market-ui.mjs: the row menu and dragging" },
     { "from": "window.mjs", "to": "market-pane.mjs", "why": "the render model of the To sell, Market and Party tabs with its words; a ui file may not import another, so the feature hands it to the window" },
     { "from": "window.mjs", "to": "gm-market.mjs", "why": "the GM's line and price question on the Market tab; as market-pane.mjs" }
   ]

@@ -216,7 +216,8 @@ A request that comes in more than 100 ms after it was sent waits 100 ms before i
 | `core/panel.mjs` | what the window draws from a view |
 | `window.mjs`, `sheet.mjs` | features: open, toolbar, refresh; sheet button, row icon, item menu |
 | `stash-app.mjs`, `card-app.mjs`, `ask-dialog.mjs` | the window; the description card; the four questions |
-| `templates/`, `styles/stash.css` | the window's parts and the card; theme-neutral styles |
+| `stash-market-ui.mjs`, `stash-rows-ui.mjs` | parts of the window: what To sell, Market and Party do; the row menu and dragging |
+| `templates/`, `styles/` | the window's parts and the card; theme-neutral styles |
 | `card-adapter.mjs` | the card's description |
 | `lib/`, `test/` | vendored kit; suites, goldens, fixtures |
 

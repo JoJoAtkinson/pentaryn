@@ -11,21 +11,20 @@
  *
  * Party shows `view().people`, one tick each. To sell and Market show `api.market()` through market-pane.mjs in the same three parts: the money stands where the
  * load strip is, and `list` has a template of its own. Whatever is dragged is one row of this window (`dragging`) or an
- * item from a sheet; #landing says where it would go.
+ * item from a sheet. What the market tabs do is in stash-market-ui.mjs; the row menu and dragging are in stash-rows-ui.mjs.
  *
  * The api, the log, the questions, the market's panes and the description card come in through configureStashApp(): a
- * ui file imports neither the API glue nor another ui file.
+ * ui file imports neither the API glue nor another ui file (its own two parts above aside: test/graph-allow.json).
  */
 
 import { MODULE, coinText, historyModel, listModel, listNames, loadModel, stripOrder, tellText } from "./stash-core.mjs";
 import { actorName, heldCoins, noGM } from "./card-adapter.mjs";
 import { groupTitles, reachText, refusalText } from "./text-adapter.mjs";
 import { flagPath, readFlag } from "./lib/flags.mjs";
+import { marketActions } from "./stash-market-ui.mjs";
+import { DRAG_TYPE, rowGestures } from "./stash-rows-ui.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
-
-/** The drag type of a row: our own, so the canvas and other sheets ignore a dropped stash row. */
-export const DRAG_TYPE = "text/x-pentaryn-stash";
 
 /** The tabs, in their order. */
 export const TABS = Object.freeze(["stash", "sell", "market", "party", "history"]);
@@ -43,6 +42,8 @@ const deps = {
   market: {},
   card: { show: () => {}, sync: () => {}, closeCard: () => {} },
 };
+
+export { DRAG_TYPE };
 
 /** Called by the window feature at install (and by a test). */
 export function configureStashApp(given) {
@@ -65,17 +66,7 @@ const tabTitles = () => ({ stash: _loc("PENTARYN_STASH.Window.Stash"), sell: _lo
 /** A toast with a sentence that may hold names: always escaped. */
 const toast = (level, message) => deps.log.notify(level, foundry.utils.escapeHTML(String(message)));
 
-/** The uuid of an item dragged from a sheet, or null. */
-function droppedItem(event) {
-  try {
-    const data = JSON.parse(event.dataTransfer.getData("text/plain"));
-    return data.type === "Item" ? data.uuid : null;
-  } catch {
-    return null;
-  }
-}
-
-export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
+export class StashApp extends rowGestures(marketActions(HandlebarsApplicationMixin(ApplicationV2), { deps, toast }), { deps }) {
   static DEFAULT_OPTIONS = {
     id: "pentaryn-stash-window",
     classes: ["pentaryn-stash", "pst-window"],
@@ -92,12 +83,12 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
       purseOut: StashApp.#onPurseOut,
       putOwn: function () { return this.purse(null, "put"); },
       wishGold: function () { return this.wishGold(); },
-      changeGold: function (_event, target) { return this.changeGold(StashApp.#wishId(target)); },
-      more: function (_event, target) { return this.amount(StashApp.#wishId(target), 1); },
-      less: function (_event, target) { return this.amount(StashApp.#wishId(target), -1); },
-      add: function (_event, target) { return this.wish(StashApp.#wishId(target), { list: "buy" }); },
-      takeOff: function (_event, target) { return this.wish(StashApp.#wishId(target), { list: "wish" }); },
-      remove: function (_event, target) { return this.remove(StashApp.#wishId(target)); },
+      changeGold: function (_event, target) { return this.changeGold(this.wishIdOf(target)); },
+      more: function (_event, target) { return this.amount(this.wishIdOf(target), 1); },
+      less: function (_event, target) { return this.amount(this.wishIdOf(target), -1); },
+      add: function (_event, target) { return this.wish(this.wishIdOf(target), { list: "buy" }); },
+      takeOff: function (_event, target) { return this.wish(this.wishIdOf(target), { list: "wish" }); },
+      remove: function (_event, target) { return this.remove(this.wishIdOf(target)); },
       tick: function (_event, target) { return this.tick(target.closest("[data-person]").dataset.person); },
       keep: function (_event, target) { return this.sell(target.closest("[data-sell]").dataset.sell, { on: false }); },
       buy: function () { return this.buy(); },
@@ -131,8 +122,6 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   view = null;
   /** The last `market()`; null until To sell or Market is open, or when it could not be read. */
   market = null;
-  /** The element that shows where a drop would land, or null. */
-  #marked = null;
   /** uuid → { row, inner }: every row and every thing in a bag of the last view, drawn or not. */
   index = new Map();
   #searchTimer = null;
@@ -169,7 +158,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
   }
 
-  #readMarket() {
+  readMarket() {
     try {
       this.market = deps.api().market(this.#shown());
       return null;
@@ -210,12 +199,12 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#built = null;
     const error = this.#read();
     const view = this.view;
-    const message = error ?? view?.message ?? (this.#onMarket ? this.#readMarket() : null);
+    const message = error ?? view?.message ?? (this.#onMarket ? this.readMarket() : null);
     const gm = game.user.isGM === true, titles = tabTitles();
     const context = { labels: L(), message, tab: this.tab, onHistory: this.tab === "history" || this.tab === "party", query: this.query,
       byKind: this.by === "kind", byCarrier: this.by === "carrier", gm, tabsOnly: this.tab !== "stash",
       tabs: TABS.map(id => ({ id, title: titles[id], pressed: id === this.tab, dropSell: id === "sell" })) };
-    if (this.#onMarket) return message ? context : this.#marketContext(context);
+    if (this.#onMarket) return message ? context : this.marketContext(context);
     if (this.tab === "party" && view?.people.length) return { ...context, message: null, people: deps.market.partyPane(view, { now: Date.now(), noGM: noGM(), busy: this.busy }) };
     if (!view || message) return { ...context, strip: null, sections: [], history: [], empty: null };
 
@@ -244,13 +233,6 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
       history: this.tab === "history" ? this.#history(view) : [],
       noHistory: _loc("PENTARYN_STASH.History.Empty"),
     };
-  }
-
-  #marketContext(context) {
-    const { marketPane, sellPane, gmLine, priceLabels } = deps.market;
-    const pane = (this.tab === "sell" ? sellPane : marketPane)(this.market, { now: Date.now(), gm: context.gm, noGM: noGM(), busy: this.busy });
-    const raise = this.tab === "market" ? gmLine(this.market) : null;
-    return { ...context, ...pane, labels: { ...context.labels, ...pane.labels }, ownBusy: this.busy.has("own"), gmLine: raise, prices: raise && priceLabels().button };
   }
 
   /** The window's own sentences for one row, and for what is in it. */
@@ -319,7 +301,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.element.addEventListener("dragstart", event => this.dragStart(event));
     this.element.addEventListener("dragend", () => this.dragEnd());
     this.element.addEventListener("dragover", event => this.dragOver(event));
-    this.element.addEventListener("dragleave", event => { if (!this.element.contains(event.relatedTarget)) this.#mark(null); });
+    this.element.addEventListener("dragleave", event => { if (!this.element.contains(event.relatedTarget)) this.markLanding(null); });
     this.element.addEventListener("drop", event => void this.drop(event));
     this._createContextMenu(this.menuEntries, ".pst-row", { hookName: "get{}ContextOptions", fixed: true });
   }
@@ -347,7 +329,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.dragging = null;
     this.view = null;
     this.market = null;
-    this.#marked = null;
+    this.marked = null;
     void deps.card.closeCard();
     return super._onClose?.(options);
   }
@@ -393,7 +375,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
    * One question at a time per thing: a second press brings the open one to the front instead of asking
    * again, or both answers would be carried out. Resolves the answer, null for none.
    */
-  async #ask(about, question) {
+  async ask(about, question) {
     if (this.asking.has(about)) {
       this.asking.get(about)?.();
       return null;
@@ -409,7 +391,7 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   /** One write at a time per thing; a refusal is a toast with the GM's own sentence. */
-  async #send(uuid, write) {
+  async send(uuid, write) {
     if (this.busy.has(uuid)) return null;
     this.busy.add(uuid);
     try {
@@ -430,10 +412,10 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const thing = hit.inner ?? hit.row;
     let quantity = thing.quantity;
     if (thing.quantity > 1) {
-      quantity = await this.#ask(uuid, onOpen => deps.ask.quantity({ title, name: thing.name, max: thing.quantity, onOpen }));
+      quantity = await this.ask(uuid, onOpen => deps.ask.quantity({ title, name: thing.name, max: thing.quantity, onOpen }));
       if (quantity === null) return null;
     }
-    const out = await this.#send(uuid, api => api.claim({ item: uuid, actor, quantity }));
+    const out = await this.send(uuid, api => api.claim({ item: uuid, actor, quantity }));
     if (out?.ok && out.over > 0) toast("warn", _loc("PENTARYN_STASH.Notify.Over", { name: out.to?.name ?? "", over: out.over }));
     return out;
   }
@@ -458,9 +440,9 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const bar = this.view?.bar, actor = this.viewer;      // the window may be somebody else's by the time of the answer
     if (!actor || !bar?.who.length || this.busy.has("tell")) return null;
     const who = listNames(bar.who.map(w => w.name));
-    const sure = await this.#ask("tell", onOpen => deps.ask.confirm({ title: _loc("PENTARYN_STASH.Ask.TellTitle"), content: _loc("PENTARYN_STASH.Ask.TellContent", { who }), onOpen }));
+    const sure = await this.ask("tell", onOpen => deps.ask.confirm({ title: _loc("PENTARYN_STASH.Ask.TellTitle"), content: _loc("PENTARYN_STASH.Ask.TellContent", { who }), onOpen }));
     if (!sure) return null;
-    const out = await this.#send("tell", api => api.tell({ actor }));
+    const out = await this.send("tell", api => api.tell({ actor }));
     if (out?.ok) {
       const told = { who: listNames((out.who ?? []).map(w => w.name)), count: out.count };
       toast("info", out.count && out.who?.length
@@ -479,9 +461,9 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const words = way === "put"
       ? { title: _loc("PENTARYN_STASH.Ask.PutTitle"), have: _loc("PENTARYN_STASH.Ask.PutHave", { coins: have }) }
       : { title: _loc("PENTARYN_STASH.Ask.TakeTitle"), have: _loc("PENTARYN_STASH.Ask.TakeHave", { coins: have }) };
-    const coins = await this.#ask(about, onOpen => deps.ask.coins({ ...words, onOpen }));
+    const coins = await this.ask(about, onOpen => deps.ask.coins({ ...words, onOpen }));
     if (!coins) return null;
-    return this.#send(about, api => api.purse[way]({ coins, actor, ...(uuid ? { purse: uuid } : {}) }));
+    return this.send(about, api => api.purse[way]({ coins, actor, ...(uuid ? { purse: uuid } : {}) }));
   }
 
   /** Move to…: the group a row shows in, for everyone. A GM without a character acts for the carrier. */
@@ -490,97 +472,20 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!row) return null;
     const actor = this.viewer ?? row.carrier.id;
     const titles = groupTitles();
-    const picked = await this.#ask(uuid, onOpen => deps.ask.group({
+    const picked = await this.ask(uuid, onOpen => deps.ask.group({
       onOpen,
       title: _loc("PENTARYN_STASH.Ask.MoveTitle"), label: _loc("PENTARYN_STASH.Ask.Move", { name: row.name }),
       groups: Object.entries(titles).map(([id, title]) => ({ id, title })), current: row.group,
     }));
     if (!picked) return null;
-    return this.#send(uuid, api => api.setGroup({ item: uuid, group: picked === "guess" ? null : picked, actor }));
+    return this.send(uuid, api => api.setGroup({ item: uuid, group: picked === "guess" ? null : picked, actor }));
   }
 
   makePrivate(uuid) {
-    return this.index.has(uuid) ? this.#send(uuid, api => api.unshare({ items: uuid })) : null;
+    return this.index.has(uuid) ? this.send(uuid, api => api.unshare({ items: uuid })) : null;
   }
 
-  /* ── the party market ────────────────────────────────────────────────── */
-
-  /** Change a wish: its list, its place (`before`), how many. */
-  wish(id, change) {
-    return this.#send(id, api => api.wish.set({ wish: id, ...change }));
-  }
-
-  /** Take a wish off both lists. */
-  remove(id) {
-    return this.wish(id, this.#wishRow(id)?.kind === "gold" ? { gold: 0 } : { quantity: 0 });
-  }
-
-  #wishRow(id) {
-    return [...this.market?.buy ?? [], ...this.market?.wishes ?? []].find(r => r.id === id) ?? null;
-  }
-
-  amount(id, by) {
-    const row = this.#wishRow(id);
-    return row && row.quantity + by > 0 ? this.wish(id, { quantity: row.quantity + by }) : null;
-  }
-
-  async changeGold(id) {
-    const now = this.#wishRow(id)?.quantity;
-    const gold = await this.#ask(id, onOpen => deps.market.askGold({ now, onOpen }));
-    return gold && gold !== now ? this.wish(id, { gold }) : null;
-  }
-
-  async wishGold() {
-    const actor = this.viewer;
-    const gold = await this.#ask("gold", onOpen => deps.market.askGold({ onOpen }));
-    return gold ? this.#send("gold", api => api.wish.add({ gold, actor })) : null;
-  }
-
-  /** Put a thing in To sell, move it there (`before`), or keep it (`on: false`). */
-  async sell(uuid, change = {}) {
-    const out = await this.#send(uuid, api => api.sell.set({ item: uuid, ...change }));
-    // the other tabs do not show it
-    if (out?.ok && out.on !== false && this.tab !== "sell") toast("info", _loc("PENTARYN_STASH.Notify.Selling", { name: globalThis.fromUuidSync(uuid)?.name ?? "" }));
-    return out;
-  }
-
-  /** "Buy all of this". When a list changed meanwhile nothing was bought: the question comes back with the new numbers. */
-  async buy() {
-    for (;;) {
-      if (this.busy.has("buy") || this.#readMarket() || !this.market.pay.ok) return null;
-      const { market } = this;
-      if (!await this.#ask("buy", onOpen => deps.market.askBuy({ market, onOpen }))) return null;
-      const out = await this.#send("buy", api => api.buy({ digest: market.digest, ...(market.viewer ? { actor: market.viewer } : { list: market.list }) }));
-      if (out?.code !== "LIST_CHANGED" || !this.rendered) return out;
-    }
-  }
-
-  async undo() {
-    const last = this.market?.last;
-    if (!last || this.busy.has("buy") || !await this.#ask("undo", onOpen => deps.market.askUndo({ last, onOpen }))) return null;
-    return this.#send("buy", api => api.undo({ receipt: last.id }));
-  }
-
-  /** Tick or untick somebody on the Party tab, in the party this window shows. */
-  tick(id) {
-    const { people = [], list } = this.view ?? {}, person = people.find(p => p.id === id);
-    return person ? this.#send(id, api => api.party.set({ who: id, on: !person.on, ...(list ? { list } : {}) })) : null;
-  }
-
-  async prices() {
-    const done = await this.#ask("prices", onOpen => deps.market.askPrices({ onOpen }));
-    if (done) toast("info", done);
-  }
-
-  /** Where a row of the market's lists stands: `{ send, ids, at }`, in its own list; null for any other element. */
-  #place(target) {
-    const { wish, sell } = target?.closest?.("[data-wish], [data-sell]")?.dataset ?? {};
-    const lists = this.market && [this.market.sell.map(r => r.uuid), this.market.buy.map(r => r.id), this.market.wishes.map(r => r.id)];
-    const ids = lists?.find(list => list.includes(sell ?? wish));
-    return ids ? { ids, at: ids.indexOf(sell ?? wish), send: before => (sell ? this.sell(sell, { before }) : this.wish(wish, { before })) } : null;
-  }
-
-  /* ── the card and the menu ───────────────────────────────────────────── */
+  /* ── the card ───────────────────────────────────────────── */
 
   /** What the description card shows for a row or a thing in a bag, and no more (a change redraws it); null when it is not in the stash. */
   cardInfo(uuid) {
@@ -601,117 +506,10 @@ export class StashApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return info ? deps.card.show(info) : null;
   }
 
-  /** The right-click menu of a row: Move to…, Make private for the carrier (or a GM), and what the market's buttons and drags do. */
-  menuEntries() {
-    const uuidOf = target => target?.closest?.("[data-uuid]")?.dataset.uuid;
-    const sellOf = target => target?.closest?.("[data-sell]")?.dataset.sell;
-    /** Of a row of the stash: is it in To sell? Null for any other row, and for a Party Purse, which is money already. */
-    const selling = target => {
-      const row = this.index.get(uuidOf(target))?.row;
-      return !row || row.purse ? null : deps.api().item(uuidOf(target)).selling;
-    };
-    return [
-      { label: "PENTARYN_STASH.Menu.move", icon: "fa-solid fa-folder-tree",
-        visible: target => this.index.has(uuidOf(target)) && this.index.get(uuidOf(target)).row.group !== "unidentified",
-        onClick: (_event, target) => void this.move(uuidOf(target)) },
-      { label: "PENTARYN_STASH.Menu.private", icon: "fa-solid fa-user-lock",
-        visible: target => {
-          const row = this.index.get(uuidOf(target))?.row;
-          return !!row && (row.mine || game.user.isGM === true);
-        },
-        onClick: (_event, target) => void this.makePrivate(uuidOf(target)) },
-      { label: "PENTARYN_STASH.Market.Sell", icon: "fa-solid fa-coins",
-        visible: target => selling(target) === false,
-        onClick: (_event, target) => void this.sell(uuidOf(target)) },
-      { label: "PENTARYN_STASH.Market.Keep", icon: "fa-solid fa-hand",
-        visible: target => Boolean(sellOf(target) || selling(target)),
-        onClick: (_event, target) => void this.sell(sellOf(target) ?? uuidOf(target), { on: false }) },
-      { label: "PENTARYN_STASH.Menu.up", icon: "fa-solid fa-arrow-up",
-        visible: target => this.#place(target)?.at > 0,
-        onClick: (_event, target) => { const { ids, at, send } = this.#place(target); void send(ids[at - 1]); } },
-      { label: "PENTARYN_STASH.Menu.down", icon: "fa-solid fa-arrow-down",
-        visible: target => { const place = this.#place(target); return !!place && place.at < place.ids.length - 1; },
-        onClick: (_event, target) => { const { ids, at, send } = this.#place(target); void send(ids[at + 2] ?? null); } },
-      { label: "PENTARYN_STASH.Market.Remove", icon: "fa-solid fa-trash",
-        visible: target => { const row = this.#wishRow(StashApp.#wishId(target)); return !!row && (game.user.isGM === true || row.wisher === this.market.viewer); },
-        onClick: (_event, target) => void this.remove(StashApp.#wishId(target)) },
-    ];
-  }
-
-  /* ── dragging ────────────────────────────────────────────────────────── */
-
-  dragStart(event) {
-    const row = event.target?.closest?.("[draggable='true']");
-    if (!row) return;
-    event.dataTransfer.setData(DRAG_TYPE, row.dataset.uuid ?? row.dataset.sell ?? row.dataset.wish);
-    event.dataTransfer.effectAllowed = "move";
-    this.dragging = row;
-  }
-
-  /** Let go, wherever that was: catch up with what happened meanwhile. */
-  dragEnd() {
-    this.#mark(null);
-    if (!this.dragging) return;
-    this.dragging = null;
-    void this.refresh();
-  }
-
-  /**
-   * Where what is in hand would land here: `mark` the element that shows it and `as` what, `drop` what letting go does.
-   * Null where it has no business. A wish goes into This buy and Wishes; a thing onto the To sell tab or into its list.
-   */
-  #landing(event) {
-    const box = event.target?.closest?.("[data-drop-list], [data-drop-sell]");
-    const { wish, sell, uuid } = this.dragging?.dataset ?? {}, list = box?.dataset.dropList;
-    if (!box || Boolean(list) !== Boolean(wish)) return null;
-    if (!wish && !sell && !uuid && ![...(event.dataTransfer?.types ?? [])].includes("text/plain")) return null;
-    const own = wish ?? sell, idOf = el => el.dataset.wish ?? el.dataset.sell;
-    const rows = box.querySelectorAll("[data-wish], [data-sell]"), ids = [...rows].map(idOf);
-    const over = event.target.closest("[data-wish], [data-sell]") ?? event.target.closest(".pst-reach")?.nextElementSibling ?? null, rect = over?.getBoundingClientRect();
-    const below = over !== null && event.clientY > rect.top + rect.height / 2;
-    const from = over ? ids.indexOf(idOf(over)) + (below ? 1 : 0) : ids.length;
-    const before = ids.slice(from).find(id => id !== own) ?? null;
-    const stays = ids.includes(own) && before === (ids[ids.indexOf(own) + 1] ?? null);
-    return { mark: over ?? box, as: over ? (below ? "pst-drop-after" : "pst-drop-before") : "pst-drop-into", drop: () => {
-      if (stays || (sell && !ids.length)) return null;          // it is there already; or its own tab's button
-      if (wish) return this.wish(wish, { list, before });
-      const item = sell ?? uuid ?? droppedItem(event);
-      return item && this.sell(item, { before });
-    } };
-  }
-
-  #mark(landing) {
-    this.#marked?.classList.remove("pst-drop-before", "pst-drop-after", "pst-drop-into");
-    this.#marked = landing?.mark ?? null;
-    this.#marked?.classList.add(landing.as);
-  }
-
-  dragOver(event) {
-    const landing = this.#landing(event);
-    this.#mark(landing);
-    const onto = event.target?.closest?.("[data-drop-actor]");
-    if (landing || (onto && game.user.isGM && [...(event.dataTransfer?.types ?? [])].includes(DRAG_TYPE))) event.preventDefault();
-  }
-
-  drop(event) {
-    const landing = this.#landing(event);
-    const onto = event.target?.closest?.("[data-drop-actor]");
-    const uuid = event.dataTransfer?.getData(DRAG_TYPE);
-    if (!landing && (!onto || !uuid)) return null;
-    event.preventDefault();
-    event.stopPropagation();
-    const done = landing ? landing.drop() : this.give(uuid, onto.dataset.dropActor);
-    this.dragEnd();
-    return done;
-  }
-
   /* ── data-action ─────────────────────────────────────────────────────── */
 
   static #uuid(target) {
     return target.closest("[data-uuid]")?.dataset.uuid;
-  }
-  static #wishId(target) {
-    return target?.closest?.("[data-wish]")?.dataset.wish;
   }
   // not "tab": ApplicationV2 keeps that action for its own tab groups
   static #onPane(_event, target) {
